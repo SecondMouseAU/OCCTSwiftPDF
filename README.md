@@ -32,8 +32,9 @@ resolve both:
 - **SwiftJWW** `from: "2.0.0"`, for `pdfprobe` only. OCCTSwiftIO 2.x requires SwiftJWW 2.0.0, and
   `from: "1.4.0"` stops short of it, so the two could not be resolved together. 2.0.0 is a major
   release for two source breaks (`JWW.RecoveredDimension.elementIndices` is get-only, and
-  `DXFWriter.Report.init` no longer takes `recoveredDimensionElements:`); `pdfprobe`'s calls
-  (`JWW.read`, `DXFWriter.output`, `DXFWriter.Options`) use neither.
+  `DXFWriter.Report.init` no longer takes `recoveredDimensionElements:`); `pdfprobe` uses neither: it
+  calls `JWW.read`, filters `elements` by their `attributes`, and calls `DXFWriter.output` with
+  `DXFWriter.Options` and reads its `text`.
 
 ## Status
 

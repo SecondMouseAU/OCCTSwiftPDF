@@ -25,9 +25,10 @@ let package = Package(
         // pdfprobe only: a JWW of the same drawing as the reference where its DXF is missing.
         // `from: "2.0.0"`, not `"1.4.0"` (which stays below 2.0.0): OCCTSwiftIO 2.x requires
         // SwiftJWW 2.0.0, so a package using both could not resolve. 2.0.0 is a major release for
-        // two source breaks, neither of which touches pdfprobe's calls (`JWW.read`,
-        // `DXFWriter.output`, `DXFWriter.Options`): `JWW.RecoveredDimension.elementIndices` is
-        // get-only, and `DXFWriter.Report.init` no longer takes `recoveredDimensionElements:`.
+        // two source breaks, neither of which touches pdfprobe's calls (`JWW.read`, the `elements`
+        // it filters, `DXFWriter.output` and `DXFWriter.Options`): `JWW.RecoveredDimension
+        // .elementIndices` is get-only, and `DXFWriter.Report.init` no longer takes
+        // `recoveredDimensionElements:`.
         .package(url: "https://github.com/SecondMouseAU/SwiftJWW.git", from: "2.0.0"),
     ],
     targets: [

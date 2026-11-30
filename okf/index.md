@@ -16,8 +16,8 @@ and PDFKit, with no third-party PDF library.
 ## Role in the ecosystem
 
 - **Cluster:** kernel
-- **Depends on:** SwiftDXF 0.6.x (the drawing model; capped at the minor); SwiftJWW 2.0.0 and later
-  for the `pdfprobe` tool only (OCCTSwiftIO 2.x requires it)
+- **Depends on:** SwiftDXF 0.6.1 up to but not including 0.7.0 (the drawing model); SwiftJWW 2.0.0 up
+  to but not including 3.0.0, for the `pdfprobe` tool only (OCCTSwiftIO 2.x requires it)
 - **Feeds products:** PDF import for OCCTSwiftIO's `DrawingLoader`, and through it the Drawings
   Toolbox (OCCTDesignLoop). Phase 4 of the ecosystem plan `okf/plans/drawings-toolbox.md`.
 - **Visibility:** public, LGPL-2.1 (as OCCTSwiftIO).
