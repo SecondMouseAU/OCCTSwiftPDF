@@ -19,6 +19,22 @@ there the cross-check is left out and each text run keeps what the package's own
 which for a font with no usable encoding can be missing or a guess. The comparison tooling
 (`PDF.readReference`) and `pdfprobe` are macOS only.
 
+## Dependencies
+
+The two version requirements are set so that a package which also depends on OCCTSwiftIO 2.x can
+resolve both:
+
+- **SwiftDXF** `.upToNextMinor(from: "0.6.1")`, so 0.6.1 up to but not including 0.7.0, as
+  OCCTSwiftIO caps it. A SwiftDXF minor can add `DXF.Entity` cases (0.6.0 added `.tolerance`,
+  `.solid`, `.wipeout` and `.face3D`), which stops an exhaustive `switch` compiling on a fresh
+  resolve, and the `default` arms in this package's comparison code would pass over one without
+  saying. A new minor is adopted on purpose, and the cap raised then.
+- **SwiftJWW** `from: "2.0.0"`, for `pdfprobe` only. OCCTSwiftIO 2.x requires SwiftJWW 2.0.0, and
+  `from: "1.4.0"` stops short of it, so the two could not be resolved together. 2.0.0 is a major
+  release for two source breaks (`JWW.RecoveredDimension.elementIndices` is get-only, and
+  `DXFWriter.Report.init` no longer takes `recoveredDimensionElements:`); `pdfprobe`'s calls
+  (`JWW.read`, `DXFWriter.output`, `DXFWriter.Options`) use neither.
+
 ## Status
 
 **Spike.** The question it answers is whether Apple's frameworks are enough to read the vector

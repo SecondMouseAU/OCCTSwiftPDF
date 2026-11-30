@@ -14,10 +14,21 @@ let package = Package(
         .executable(name: "pdfprobe", targets: ["pdfprobe"]),
     ],
     dependencies: [
-        // The drawing model a PDF is read into, as DXF, DWG and JWW are.
-        .package(url: "https://github.com/SecondMouseAU/SwiftDXF.git", from: "0.4.0"),
+        // The drawing model a PDF is read into, as DXF, DWG and JWW are. 0.6.1 up to 0.7.0, capped
+        // at the minor as OCCTSwiftIO caps it: a SwiftDXF minor can add `DXF.Entity` cases (0.6.0
+        // added .tolerance, .solid, .wipeout and .face3D), which stops an exhaustive `switch`
+        // compiling on a fresh resolve, and the `default` arms here would pass over one without
+        // saying. A new minor is adopted on purpose, and the cap raised then. `from: "0.4.0"` took
+        // every 0.y unreviewed.
+        .package(
+            url: "https://github.com/SecondMouseAU/SwiftDXF.git", .upToNextMinor(from: "0.6.1")),
         // pdfprobe only: a JWW of the same drawing as the reference where its DXF is missing.
-        .package(url: "https://github.com/SecondMouseAU/SwiftJWW.git", from: "1.4.0"),
+        // `from: "2.0.0"`, not `"1.4.0"` (which stays below 2.0.0): OCCTSwiftIO 2.x requires
+        // SwiftJWW 2.0.0, so a package using both could not resolve. 2.0.0 is a major release for
+        // two source breaks, neither of which touches pdfprobe's calls (`JWW.read`,
+        // `DXFWriter.output`, `DXFWriter.Options`): `JWW.RecoveredDimension.elementIndices` is
+        // get-only, and `DXFWriter.Report.init` no longer takes `recoveredDimensionElements:`.
+        .package(url: "https://github.com/SecondMouseAU/SwiftJWW.git", from: "2.0.0"),
     ],
     targets: [
         .target(
