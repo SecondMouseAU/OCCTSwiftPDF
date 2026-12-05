@@ -236,9 +236,11 @@ extension PDF {
 
         /// Whether the page is vector, raster, mixed or empty.
         ///
-        /// Raster: images cover at least half the page and fewer than 200 segments are drawn
-        /// over them. Vector: images cover under a quarter of the page (a logo or a photograph in
-        /// the title block). Mixed: anything else, such as a drawing over a full-page image.
+        /// Raster: images cover at least half the page and fewer than 200 segments are painted
+        /// (fills and a page frame count, though they are not drawn). Vector: images cover under a
+        /// quarter of the page (a logo or a photograph in the title block) and there is a path or
+        /// text. Empty: the same with neither. Mixed: anything else, such as 200 or more segments
+        /// over a full-page image.
         public var kind: Kind {
             let coverage = imageCoverage
             if coverage >= 0.5 && segmentCount < 200 { return .raster }
