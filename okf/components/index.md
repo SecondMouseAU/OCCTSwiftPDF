@@ -29,8 +29,8 @@ timestamp: 2026-12-06
     `Entity.fitted(tolerance:)` can fit arcs), and text. Each entity's identity names the page,
     the operator and any Form XObjects it came through, with the piece's place among those one
     painted path became (`p1:op120:0`, via `Fm0#1`). Filled-only paths, images, text with no
-    characters and a frame drawn on the page edge are counted in `skipped` (and by layer in
-    `skippedByLayer`).
+    characters and a closed rectangular outline on the crop box's edge (a page border) are counted
+    in `skipped`, and by layer in `skippedByLayer` (an image has no layer and is filed under `0`).
   - `PDF.Page.fittedDrawing(_:)` is `drawing()` with each run of Bezier curves, or of short
     straight lines, that is really one circle or arc replaced by that circle or arc, with the
     radius fitted over the whole run. It returns a `PDF.FittedDrawing`: the drawing, and one

@@ -205,6 +205,31 @@ struct InterpreterTests {
         }
     }
 
+    @Test("kind counts a page border and every placement of an image, though neither is drawn")
+    func kindCountsWhatIsNotDrawn() throws {
+        // 196 lines and a border of 4 segments: 200 painted, 196 drawn.
+        let lines = (0..<196).map { "10 \($0 + 10) m 20 \($0 + 10) l" }.joined(separator: " ")
+        let framed = try Self.page(
+            imagePlacedBy: Self.fullPage, then: "\(lines) S 0 0 612 792 re S")
+        #expect(framed.kind == .mixed)
+        #expect(framed.drawing().counts.line == 196)
+        #expect(framed.drawing().skipped["PAGE BORDER"] == 1)
+
+        // The same image placed twice over the same strip: 0.2 of the page, counted as 0.4.
+        let strip = "612 0 0 158 0 0"
+        let twice = try Self.page(imagePlacedBy: strip, then: "q \(strip) cm /Im0 Do Q")
+        #expect(abs(twice.imageCoverage - 316.0 / 792) < 1e-12)
+        #expect(twice.kind == .mixed)
+        #expect(twice.drawing().skipped["IMAGE"] == 2)
+
+        // Under a quarter of the page, a page with only text is vector, and one with nothing on
+        // it, not even an image, is empty.
+        let captioned = try Self.page(
+            imagePlacedBy: "612 0 0 150 0 0", then: "BT /F1 10 Tf 100 100 Td (A) Tj ET")
+        #expect(captioned.kind == .vector)
+        #expect(try Self.page(MiniPDF(content: "")).kind == .empty)
+    }
+
     @Test("a page turned by /Rotate is drawn upright")
     func rotatedPage() throws {
         var pdf = MiniPDF(content: "0 0 m 72 0 l S")
