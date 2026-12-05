@@ -54,9 +54,9 @@ shapes, and the wiring into OCCTSwiftIO.
 ## What it does not read
 
 A scanned or bitmap PDF. It holds a picture of a drawing, and nothing in a picture is read: each
-image is counted in `drawing().skipped["IMAGE"]` and is not drawn, and recognising lines or text
-from pixels is not done. What else is in the page's content stream is read as on any page, so a
-scan with an invisible OCR text layer gives text entities, as far as its fonts can be decoded
+placed image is counted in `drawing().skipped["IMAGE"]` and is not drawn, and recognising lines or
+text from pixels is not done. What else is in the page's content stream is read as on any page, so
+a scan with an invisible OCR text layer gives text entities, as far as its fonts can be decoded
 (text with no characters is counted in `skipped["TEXT"]`), and strokes drawn over it give lines.
 PDF annotations (`/Annots`, such as markup added in a viewer) are not read. An empty drawing is
 therefore not what marks a scan. `PDF.Page.kind` classifies a page from `imageCoverage` and the
@@ -74,7 +74,8 @@ A line or a Bezier curve is one segment and a rectangle is four. Every painted p
 or the frame on the page edge as much as a stroke, though neither is drawn. `imageCoverage` is
 approximate: it adds up the bounding rectangles of the images clipped to the crop box, so
 overlapping images count twice and a clip path is ignored. A caller that has to refuse a scan
-should test `imageCoverage`, and not `kind == .raster` alone or whether the drawing has entities.
+should test `imageCoverage` (`.raster` starts at a half), and not `kind == .raster` alone or
+whether the drawing has entities.
 
 On any page, filled-only paths (arrowheads, text drawn as filled outlines), images, text with no
 characters and a closed rectangular outline on the crop box's edge (a page border) are not drawn
