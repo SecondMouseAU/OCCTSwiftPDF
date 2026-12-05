@@ -131,6 +131,80 @@ struct InterpreterTests {
         #expect(try Self.page(logo).kind == .vector)
     }
 
+    /// A page with one 1 by 1 image placed by `placement` (a `cm` matrix) and `content` after it,
+    /// with Helvetica as `/F1`, on the 612 by 792 sheet `MiniPDF` writes.
+    static func page(
+        imagePlacedBy placement: String, then content: String = ""
+    ) throws -> PDF.Page {
+        var pdf = MiniPDF(content: "q \(placement) cm /Im0 Do Q \(content)")
+        pdf.objects = [
+            MiniPDF.stream(
+                "/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray "
+                    + "/BitsPerComponent 8", "\u{7F}")
+        ]
+        pdf.resources = "<< /XObject << /Im0 {1} >> /Font << /F1 \(MiniPDF.helvetica) >> >>"
+        return try Self.page(pdf)
+    }
+
+    static let fullPage = "612 0 0 792 0 0"
+
+    @Test("a scanned page draws nothing and counts its image")
+    func scanIsNotRead() throws {
+        let scanned = try Self.page(imagePlacedBy: Self.fullPage)
+        let drawing = scanned.drawing()
+        #expect(scanned.kind == .raster)
+        #expect(drawing.entities.isEmpty)
+        #expect(drawing.skipped["IMAGE"] == 1)
+    }
+
+    @Test("a scan's text layer, and vector content under 200 segments, are read")
+    func scanKeepsWhatIsNotItsImage() throws {
+        let layer = try Self.page(
+            imagePlacedBy: Self.fullPage, then: "BT /F1 10 Tf 3 Tr 100 100 Td (hello) Tj ET")
+        #expect(layer.kind == .raster)
+        #expect(layer.drawing().counts.text == 1)
+        #expect(layer.texts.map(\.text) == ["hello"])
+        #expect(layer.drawing().skipped["IMAGE"] == 1)
+
+        let lines = (0..<199).map { "0 \($0) m 10 \($0) l" }.joined(separator: " ")
+        let traced = try Self.page(imagePlacedBy: Self.fullPage, then: "\(lines) S")
+        #expect(traced.kind == .raster)
+        #expect(traced.drawing().counts.line == 199)
+    }
+
+    @Test("from 200 segments over a full-page image the page is mixed: strokes are read, fills not")
+    func mixedPage() throws {
+        let lines = (0..<200).map { "0 \($0) m 10 \($0) l" }.joined(separator: " ")
+        let stroked = try Self.page(imagePlacedBy: Self.fullPage, then: "\(lines) S")
+        #expect(stroked.kind == .mixed)
+        #expect(stroked.drawing().counts.line == 200)
+        #expect(stroked.drawing().skipped["IMAGE"] == 1)
+
+        // 50 filled rectangles of 4 segments each: 200 segments, but a fill is not drawn.
+        let boxes = (0..<50).map { "\($0 * 10) 0 5 5 re f" }.joined(separator: " ")
+        let filled = try Self.page(imagePlacedBy: Self.fullPage, then: boxes)
+        #expect(filled.kind == .mixed)
+        #expect(filled.drawing().entities.isEmpty)
+        #expect(filled.drawing().skipped["FILL"] == 50)
+    }
+
+    @Test("a lone image is never drawn; its share of the page sets the kind at 0.25 and 0.5")
+    func loneBitmapKinds() throws {
+        // The sheet is 612 by 792, so an image 612 wide and `height` high covers height / 792.
+        let cases: [(height: Int, share: Double, kind: PDF.Kind)] = [
+            (150, 150.0 / 792, .empty), (197, 197.0 / 792, .empty),
+            (198, 0.25, .mixed), (395, 395.0 / 792, .mixed),
+            (396, 0.5, .raster), (792, 1, .raster),
+        ]
+        for item in cases {
+            let page = try Self.page(imagePlacedBy: "612 0 0 \(item.height) 0 0")
+            #expect(abs(page.imageCoverage - item.share) < 1e-12, "height \(item.height)")
+            #expect(page.kind == item.kind, "height \(item.height)")
+            #expect(page.drawing().entities.isEmpty, "height \(item.height)")
+            #expect(page.drawing().skipped["IMAGE"] == 1, "height \(item.height)")
+        }
+    }
+
     @Test("a page turned by /Rotate is drawn upright")
     func rotatedPage() throws {
         var pdf = MiniPDF(content: "0 0 m 72 0 l S")

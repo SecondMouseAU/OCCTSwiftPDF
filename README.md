@@ -44,12 +44,40 @@ PDFs that CAD programs produce, or whether PDFium is needed. The results are in
 
 What it does: interprets each page (paths, transforms, Form XObjects, layers, clipping), decodes
 text with its own font decoding and checks it against PDFKit, joins text shown a character at a
-time into lines, says whether each page is vector, raster or mixed, and turns a page into a
+time into lines, says whether each page is vector, raster, mixed or empty, and turns a page into a
 `DXF.Drawing` in millimetres with an identity on every entity.
 
 Circles and arcs are recovered on request (`fittedDrawing()` below): `drawing()` leaves curves as
 splines. Not built yet, on purpose: dimension rebuilding, scale inference, reading text drawn as
 shapes, and the wiring into OCCTSwiftIO.
+
+## What it does not read
+
+A scanned or bitmap PDF. It holds a picture of a drawing, and nothing in a picture is read: each
+image is counted in `drawing().skipped["IMAGE"]` and is not drawn, and recognising lines or text
+from pixels is not done. What else is in the page's content stream is read as on any page, so a
+scan with an invisible OCR text layer gives text entities (where the text can be decoded: a run
+with no characters is counted in `skipped["TEXT"]`, as on tvOS for a font only PDFKit reads), and
+strokes drawn over it give lines. PDF annotations (`/Annots`, such as markup added in a viewer)
+are not read. An empty drawing is therefore not what marks a scan. `PDF.Page.kind` classifies a
+page from `imageCoverage` and the number of segments painted:
+
+- `.raster`: images cover at least half the page, and fewer than 200 segments are painted.
+- `.mixed`: images cover at least a quarter of the page, and either under half of it or 200
+  or more segments are painted. A drawing over a background bitmap is this, and so is a scan with
+  a ruled frame of 200 segments.
+- `.vector`: images cover under a quarter of the page, and a path or text is on it.
+- `.empty`: images cover under a quarter of the page, and no path or text is on it.
+
+Every painted path counts as segments, a fill or the frame on the page edge as much as a stroke,
+though neither is drawn. `imageCoverage` is approximate: it adds up the bounding rectangles of the
+images clipped to the crop box, so overlapping images count twice and a clip path is ignored. A
+caller that has to refuse a scan should test `imageCoverage`, and not `kind == .raster` alone or
+whether the drawing has entities.
+
+On any page, filled-only paths (arrowheads, text drawn as filled outlines), images, text with no
+characters and a frame drawn on the page edge are not drawn either. `drawing().skipped` counts
+them under `FILL`, `IMAGE`, `TEXT` and `PAGE BORDER`.
 
 ## Use
 

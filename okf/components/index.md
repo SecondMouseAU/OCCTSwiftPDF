@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [index]
 description: Public modules and API surfaces exposed by OCCTSwiftPDF.
-timestamp: 2026-11-23
+timestamp: 2026-12-06
 ---
 
 # Components
@@ -20,13 +20,17 @@ timestamp: 2026-11-23
     configuration turns off. A file encrypted with an empty password is opened.
   - `PDF.Page.kind` says whether a page is `vector`, `raster` (a scanned sheet), `mixed` or
     `empty`, from the fraction of the page images cover (`imageCoverage`) and the number of
-    segments drawn.
+    segments painted (fills included). A `raster` page's `drawing()` is not necessarily empty: it
+    still holds its text layer, if it has one, and strokes up to 199 segments; its images are left
+    out, as on any page (`skipped["IMAGE"]`). The thresholds are in the README's "What it does not
+    read".
   - `PDF.Page.drawing()` turns a page into a `DXF.Drawing` in millimetres on the upright sheet:
     lines, polylines and one degree-3 spline per Bezier curve (so SwiftDXF's
     `Entity.fitted(tolerance:)` can fit arcs), and text. Each entity's identity names the page,
     the operator and any Form XObjects it came through, with the piece's place among those one
-    painted path became (`p1:op120:0`, via `Fm0#1`). Filled-only paths, images and text with no
-    characters are counted in `skipped` by layer.
+    painted path became (`p1:op120:0`, via `Fm0#1`). Filled-only paths, images, text with no
+    characters and a frame drawn on the page edge are counted in `skipped` (and by layer in
+    `skippedByLayer`).
   - `PDF.Page.fittedDrawing(_:)` is `drawing()` with each run of Bezier curves, or of short
     straight lines, that is really one circle or arc replaced by that circle or arc, with the
     radius fitted over the whole run. It returns a `PDF.FittedDrawing`: the drawing, and one
