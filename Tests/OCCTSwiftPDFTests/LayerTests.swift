@@ -83,6 +83,8 @@ struct LayerTests {
             (["0", "0_2", "0"], ["0_3", "0_2", "0_4"]),
             // A DXF compares names without regard to case or the spaces around them.
             (["Dim", "dim", "Dim "], ["Dim", "dim_2", "Dim_3"]),
+            // Nor can it hold a line break or a control character, here at a name's end.
+            (["0\\r", "Dim", "Dim\\n", "\\001Dim"], ["0_2", "Dim", "Dim_2", "Dim_3"]),
             (["A/B", "A/B"], ["A/B", "A_B_2"]),
             (["unnamed", "", " "], ["unnamed", "unnamed_2", "unnamed_3"]),
         ])

@@ -104,8 +104,8 @@ Content in no optional content group is on layer `0`, and each group the file de
 (`/OCProperties /OCGs`) is a layer of its own. A group's layer is its name in the file, unless that
 name is already in use. Then the group is numbered, so that groups the file keeps apart stay apart:
 
-- Names are compared as a DXF compares them, without regard to case or to spaces around them. `0` is
-  always in use, so a group named `0` is `0_2`.
+- Names are compared as a DXF compares them: without regard to case, or to spaces, line breaks and
+  control characters at their ends. `0` is always in use, so a group named `0` is `0_2`.
 - The first group listed with a name keeps it; the next is `<name>_2`, then `_3`, passing over any
   number that makes another group's own name.
 - A numbered name has `_` for each character a DXF layer name cannot hold

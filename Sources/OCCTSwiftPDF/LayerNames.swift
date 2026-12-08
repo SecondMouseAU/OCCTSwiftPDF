@@ -74,8 +74,8 @@ final class LayerNames {
         let base =
             blank
             ? "unnamed"
-            : name.components(separatedBy: Self.forbidden).joined(separator: "_")
-                .trimmingCharacters(in: .whitespaces)
+            : name.trimmingCharacters(in: Self.ignoredAtEnds)
+                .components(separatedBy: Self.forbidden).joined(separator: "_")
         // The first blank one is `unnamed` itself, where no group is called that.
         if blank, claim(base) { return base }
         var number = nextNumber[Self.key(base), default: 2]
@@ -97,13 +97,18 @@ final class LayerNames {
     private static let forbidden = CharacterSet(charactersIn: "<>/\\\":;?*|,=`")
         .union(.controlCharacters).union(.newlines)
 
+    /// What does not tell two names apart at their ends in a DXF: spaces, which SwiftDXF's reader
+    /// takes off a layer name, and line breaks and control characters, which a name there cannot
+    /// hold.
+    private static let ignoredAtEnds = CharacterSet.whitespacesAndNewlines.union(.controlCharacters)
+
     private static func isBlank(_ name: String) -> Bool {
-        name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        name.trimmingCharacters(in: ignoredAtEnds).isEmpty
     }
 
-    /// A name as a DXF compares it: SwiftDXF reads an entity's layer name without the spaces around
-    /// it, and looks a layer up without regard to case.
+    /// A name as a DXF compares it, which is without regard to case, as SwiftDXF looks a layer up.
     private static func key(_ name: String) -> String {
-        name.trimmingCharacters(in: .whitespaces).folding(options: .caseInsensitive, locale: nil)
+        name.trimmingCharacters(in: ignoredAtEnds)
+            .folding(options: .caseInsensitive, locale: nil)
     }
 }

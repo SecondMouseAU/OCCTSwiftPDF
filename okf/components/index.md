@@ -19,9 +19,10 @@ timestamp: 2026-12-08
     count, the layers (optional content groups) its catalog declares, and those its default
     configuration turns off. A file encrypted with an empty password is opened.
     Groups are told apart by object, not by name: `0` is the layer of content in no group, a group
-    whose name is in use (compared as a DXF does, ignoring case and surrounding spaces) is
-    `<name>_2`, `_3` and so on, and a group with no name is `unnamed`. Every layer name the library
-    gives, `layersOff` included, is one of these; the README's "Layers" has the whole rule.
+    whose name is in use (compared as a DXF does, ignoring case, and spaces or line breaks at its
+    ends) is `<name>_2`, `_3` and so on, and a group with no name is `unnamed`. Every layer name the
+    library gives, `layersOff` included, is one of these; the README's "Layers" has the whole
+    rule.
   - `PDF.Page.kind` says whether a page is `vector`, `raster` (a scanned sheet), `mixed` or
     `empty`, from the fraction of the page images cover (`imageCoverage`) and the number of
     segments painted (fills included). A `raster` page's `drawing()` is not necessarily empty: it
