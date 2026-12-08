@@ -84,7 +84,9 @@ extension PDF {
     /// which pages did.
     static func read(
         _ input: Input, _ selection: PageSelection, crossCheck: Bool,
-        interpret: (CGPDFPage, Int) -> Page = { PDF.read($0, number: $1) }
+        interpret: (CGPDFPage, Int, LayerNames) -> Page = {
+            PDF.read($0, number: $1, layerNames: $2)
+        }
     ) throws -> Document {
         guard let document = input.openCoreGraphics() else { throw Error.cannotOpen }
         if document.isEncrypted && !document.isUnlocked && !document.unlockWithPassword("") {
@@ -94,10 +96,19 @@ extension PDF {
             let kit = crossCheck ? input.openPDFKit() : nil
             if let kit, kit.isLocked { _ = kit.unlock(withPassword: "") }
         #endif
+        // The groups are named from the catalog before any page is read, so a layer has the same
+        // name whichever pages are asked for.
+        let content = document.catalog.flatMap { PDFObjects.dictionary($0, "OCProperties") }
+        let listed = content.map { PDFObjects.dictionaries($0, "OCGs") } ?? []
+        let configuration = content.flatMap { PDFObjects.dictionary($0, "D") }
+        let off = configuration.map { PDFObjects.dictionaries($0, "OFF") } ?? []
+        let names = LayerNames(listed: listed)
+        let layers = listed.compactMap { names.layer(of: $0) }
+        let layersOff = off.compactMap { names.layer(of: $0) }
         var pages: [Page] = []
         for number in selection.numbers(of: document.numberOfPages) {
             guard let page = document.page(at: number) else { continue }
-            var read = interpret(page, number)
+            var read = interpret(page, number, names)
             #if canImport(PDFKit) && !os(tvOS)
                 if let kitPage = kit?.page(at: number - 1) {
                     TextPairing.pair(&read.texts, with: kitPage)
@@ -108,12 +119,12 @@ extension PDF {
         }
         return Document(
             url: input.url, pageCount: document.numberOfPages, pages: pages,
-            layers: declaredLayers(document), layersOff: layersOff(document),
+            layers: layers, layersOff: layersOff,
             producer: info(document, "Producer"), creator: info(document, "Creator"))
     }
 
-    static func read(_ page: CGPDFPage, number: Int) -> Page {
-        let interpreter = PageInterpreter(pageNumber: number)
+    static func read(_ page: CGPDFPage, number: Int, layerNames: LayerNames) -> Page {
+        let interpreter = PageInterpreter(pageNumber: number, layerNames: layerNames)
         interpreter.run(page)
         return Page(
             number: number, mediaBox: page.getBoxRect(.mediaBox),
@@ -122,33 +133,6 @@ extension PDF {
             texts: interpreter.texts, images: interpreter.images, clipPaths: interpreter.clipPaths,
             formInvocations: interpreter.formInvocations, inlineImages: interpreter.inlineImages,
             shadings: interpreter.shadings, layers: interpreter.layersSeen)
-    }
-
-    /// The names of the optional content groups in the catalog's `OCProperties`.
-    static func declaredLayers(_ document: CGPDFDocument) -> [String] {
-        guard let catalog = document.catalog,
-            let properties = PDFObjects.dictionary(catalog, "OCProperties"),
-            let groups = PDFObjects.array(properties, "OCGs")
-        else { return [] }
-        return (0..<CGPDFArrayGetCount(groups)).compactMap { index in
-            var group: CGPDFDictionaryRef?
-            guard CGPDFArrayGetDictionary(groups, index, &group), let group else { return nil }
-            return PDFObjects.text(group, "Name")
-        }
-    }
-
-    /// The names of the layers the default configuration (`/D`) lists in `/OFF`.
-    static func layersOff(_ document: CGPDFDocument) -> [String] {
-        guard let catalog = document.catalog,
-            let properties = PDFObjects.dictionary(catalog, "OCProperties"),
-            let configuration = PDFObjects.dictionary(properties, "D"),
-            let off = PDFObjects.array(configuration, "OFF")
-        else { return [] }
-        return (0..<CGPDFArrayGetCount(off)).compactMap { index in
-            var group: CGPDFDictionaryRef?
-            guard CGPDFArrayGetDictionary(off, index, &group), let group else { return nil }
-            return PDFObjects.text(group, "Name")
-        }
     }
 
     static func info(_ document: CGPDFDocument, _ key: String) -> String? {

@@ -18,6 +18,12 @@ timestamp: 2026-12-08
     of clip paths, Form XObjects, inline images and shadings. The document also gives its page
     count, the layers (optional content groups) its catalog declares, and those its default
     configuration turns off. A file encrypted with an empty password is opened.
+    Groups are told apart by object, not by name: `0` is the layer of content in no group, a group
+    whose name is in use (compared as a DXF does, ignoring case, and spaces, line breaks and control
+    characters at its ends) is `<name>_2`, `_3` and so on, and a group with no name is `unnamed`. A
+    group dictionary the catalog does not list goes by its name, or is `<name>_unlisted` where that
+    cannot stay. Every layer name the library gives, `layersOff` included, follows these rules; the
+    README's "Layers" has the whole of them.
   - `PDF.read(contentsOf:pages:)` reads only the pages with those numbers and interprets no others.
     Each is the `PDF.Page` a read of the whole document gives; they come in page order, a number
     with no page is passed over, and the document's own facts are given whatever is asked for (an
@@ -92,6 +98,11 @@ timestamp: 2026-12-08
   calibrated, ICC-based and Separation spaces; others draw black. It emits paths, text runs and
   images in page coordinates (points, y up), and is single-use and not thread-safe: one instance per
   page.
+- **Layer names** (`LayerNames.swift`): every read, of a file or of bytes and whichever pages it
+  asks for, names the catalog's groups before any page, keyed by the address CoreGraphics gives each
+  group's object (its public API exposes no object numbers, and gives one address for every
+  reference to an object). The pages' interpreters ask it for the layer of each group they meet, and
+  nothing in it changes after the list is named. A group's `/Name` is not its layer.
 - **Fonts** (`Fonts/`): how a font's bytes split into codes (one byte, two, Shift-JIS lead bytes,
   or the code space of a CMap), each character's advance (`Widths`, `W`, `DW`), and decoding:
   `ToUnicode` (a code it does not cover takes the font's own character when that is known, and

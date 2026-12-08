@@ -159,9 +159,9 @@ struct ReadTests {
     /// The numbers of the pages a read hands to the interpreter.
     static func interpreted(_ input: PDF.Input, _ selection: PDF.PageSelection) throws -> [Int] {
         var numbers: [Int] = []
-        _ = try PDF.read(input, selection, crossCheck: true) { page, number in
+        _ = try PDF.read(input, selection, crossCheck: true) { page, number, layerNames in
             numbers.append(number)
-            return PDF.read(page, number: number)
+            return PDF.read(page, number: number, layerNames: layerNames)
         }
         return numbers
     }

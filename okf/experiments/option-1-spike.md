@@ -120,6 +120,12 @@ Read where the file has them: the AutoCAD sheet's six (`TEXT-0.25`, `LINE-0.20`,
 content and the catalog's `OCProperties`. The Jw_cad, SOLIDWORKS, MicroStation and other exports
 have none; for those, pen colour, width and dash are what is left to group by.
 
+A group's name does not tell it apart, so a name already in use is numbered (README, "Layers").
+This happens in real files (measured 2026-12-08 over every PDF under the corpus folder, 590, of
+which 589 open): 7 declare groups, and in 2 of the 7 names alone did not keep layers apart. One has
+a group named `0`, which was put on the layer for content in no group, and one has three groups of
+one name, which were read as one layer.
+
 ### 4. Form XObjects
 
 Followed with their matrix and resources; the AutoCAD sheet draws inside one. Each entity's

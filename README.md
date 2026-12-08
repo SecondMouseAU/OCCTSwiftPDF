@@ -121,6 +121,38 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   gives, except `url`: no file was read, so it is `PDF.Document.inMemoryURL`, which is not a file URL
   and loads nothing. Assign `url` if you know where the bytes came from.
 
+## Layers
+
+Content in no optional content group is on layer `0`, and each group the file declares
+(`/OCProperties /OCGs`) is a layer of its own. A group's layer is its name in the file, unless that
+name is already in use. Then the group is numbered, so that groups the file keeps apart stay apart:
+
+- Names are compared as a DXF compares them: without regard to case, or to spaces, line breaks and
+  control characters at their ends. `0` is always in use, so a group named `0` is `0_2`.
+- The first group listed with a name keeps it; the next is `<name>_2`, then `_3`, passing over any
+  number that makes another group's own name.
+- A numbered name drops the spaces, line breaks and control characters at its ends, has `_` for
+  each other character a DXF layer name cannot hold (`` < > / \ " : ; ? * | , = ` `` and control
+  characters), and is cut to 255 characters. A name that needs no number is kept as the file writes
+  it, whatever it holds.
+- A group with a blank name, or none, is `unnamed`, or `unnamed_2` and so on.
+
+`drawing()`, `fittedDrawing()`, `PDF.Path.layer`, `PDF.TextRun.layer`, `PDF.Page.layers`,
+`Document.layers` and `Document.layersOff` all use these names. A declared group's name comes from
+the catalog's list alone, so it is the same on every page, from one read to the next, whichever
+pages are read, and from a file or from its bytes. A program that saves the file again can reorder
+the list, and so move a number from one group to another.
+
+A membership dictionary puts content on the layer of its first group. A group dictionary that the
+list does not hold, or one written into the content stream, is outside the PDF specification and
+goes by its name alone: it shares the layer of the first listed group of that name, if there is one.
+Otherwise its layer is its name, or `<name>_unlisted` where the name is blank, is in use by a
+declared group's layer or by `0`, or has `_unlisted` in it. `<name>` is cleaned as in a numbered
+name, so a blank one gives `_unlisted`, and where a declared group's layer already has the result it
+is `<name>_unlisted_2` and so on. That follows from the name and the declared groups only, so it too
+is the same whichever pages are read. Two such names share a marked layer only if they clean to the
+same text; two that a DXF would take as one, such as `dim` and `DIM`, can be two layers.
+
 ## Command line
 
 ```bash

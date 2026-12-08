@@ -91,7 +91,10 @@ extension PDF {
         public var dash: [Double]
         public var strokeColour: Colour
         public var fillColour: Colour
-        /// The PDF layer (optional content group) it was drawn in, or `nil`.
+        /// The layer of the optional content group it was drawn in, or `nil`.
+        ///
+        /// This is the group's name in the file unless another layer has it; see
+        /// ``Document/layers``.
         public var layer: String?
         public var source: Source
     }
@@ -166,6 +169,7 @@ extension PDF {
         /// Text render mode 3 (drawn invisibly, as the text layer of a scanned page is) or 7 (used
         /// only to clip).
         public var isInvisible: Bool
+        /// The layer of the optional content group it was shown in, or `nil`, as ``Path/layer``.
         public var layer: String?
         public var source: Source
         /// The sources of the runs joined to this one after the first, when the writer showed the
@@ -287,9 +291,24 @@ extension PDF {
         /// first pages or to numbered ones.
         public var pageCount: Int
         public var pages: [Page]
-        /// The names of the layers (optional content groups) the document declares.
+        /// The layers of the optional content groups the document declares, in the catalog's order.
+        ///
+        /// A group's layer is its name in the file, except that groups the file keeps apart are
+        /// kept apart: a group whose name is already in use, compared as a DXF compares names
+        /// (without regard to case, or to spaces, line breaks and control characters at its ends),
+        /// is `<name>_2`, `_3` and so on, in the catalog's order. A numbered name drops what is
+        /// ignored at its ends and has `_` for any other character a DXF layer name cannot hold.
+        /// `0` is always in use, by content in no group, so a group named `0` is `0_2`. A group
+        /// with a blank name or none is `unnamed`, `unnamed_2` and so on. These are the names that
+        /// ``Page/drawing()``, ``Path/layer`` and ``layersOff`` use.
+        ///
+        /// A group dictionary the catalog does not list, which the PDF specification does not
+        /// allow, is not here. It shares the layer of the declared group of its name, and otherwise
+        /// goes by that name, or `<name>_unlisted` (then `_unlisted_2` and so on) where the name
+        /// cannot stay.
         public var layers: [String]
-        /// The layers the document's default configuration turns off (`/D /OFF`).
+        /// The layers the document's default configuration turns off (`/D /OFF`), named as in
+        /// ``layers``, an entry the catalog does not list included.
         ///
         /// A watermark layer is often one. Their content is read like any other; this says it
         /// would not be shown.
