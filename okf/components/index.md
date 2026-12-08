@@ -27,11 +27,13 @@ timestamp: 2026-12-08
     document differs from that of a file of those bytes only in `url`, which is
     `PDF.Document.inMemoryURL`: not a file URL, and nothing loads from it.
   - `PDF.Page.kind` says whether a page is `vector`, `raster` (a scanned sheet), `mixed` or
-    `empty`, from the fraction of the page images cover (`imageCoverage`) and the number of
-    segments painted (fills included). A `raster` page's `drawing()` is not necessarily empty: it
-    still holds its text layer, if it has one, and strokes up to 199 segments; its images are left
-    out, as on any page (`skipped["IMAGE"]`). The thresholds are in the README's "What it does not
-    read".
+    `empty`, from the fraction of the page images cover (`imageCoverage`), whether `drawing()` would
+    have an entity, and the number of segments painted (fills included). A page whose images cover
+    a quarter of it or more and whose drawing would be empty is `raster`, so a `mixed` page always
+    has something drawn. A `raster` page's `drawing()` is not necessarily empty: it still holds its
+    text layer, if it has one, and strokes up to 199 segments; its images are left out, as on any
+    page (`skipped["IMAGE"]`). On tvOS a page that is `mixed` only for text that PDFKit alone reads
+    is `raster`. The thresholds are in the README's "What it does not read".
   - `PDF.Page.drawing()` turns a page into a `DXF.Drawing` in millimetres on the upright sheet:
     lines, polylines and one degree-3 spline per Bezier curve (so SwiftDXF's
     `Entity.fitted(tolerance:)` can fit arcs), and text. Each entity's identity names the page,
