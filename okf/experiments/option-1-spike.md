@@ -39,6 +39,30 @@ PDFs include scans: see the pairs below.
 All 47 files read in a few seconds in a release build (the summary reads the first five pages of a
 longer file).
 
+**Bitmaps painted over with fills** (2026-12-08,
+[#17](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/17)). Measured over every page of the
+corpus this package is measured on (590 PDFs, one of which does not open; 2,062 pages), 125 pages
+of 122 files were `mixed` with an empty drawing: images cover at least half of each, and filled
+paths, which are not drawn, took it to 200 segments or more. 121 of them are one-page bitmap sheets
+printed in strips, each with 71 white rectangles (284 segments). The other four are slides of one
+deck, a picture of a drawing on a background filled with 20,211 segments. All 125 were looked at as
+rendered thumbnails, and on each the drawing is in the images. `kind` now asks whether anything is
+drawn, and those pages are `raster`:
+
+| pages by kind | before | after |
+|---|---|---|
+| `vector` | 1,424 | 1,424 |
+| `raster` | 192 | 317 |
+| `mixed` | 446 | 321 |
+| `empty` | 0 | 0 |
+
+No other page changed, and the hash of `drawing()` over each file is the same before and after.
+Two things the corpus does not show, held by tests alone: it has no page with images over a quarter
+to under a half of it and nothing drawn, and none where an OCR text layer is all that is drawn over
+a bitmap with 200 or more painted segments (such a page stays `mixed`, since `drawing()` keeps the
+text). Counting only drawn segments towards the 200 was not taken: it would have made 178 pages
+`raster`, 53 of them with visible text (38 of those with strokes too).
+
 ### 2. Text
 
 This reader's own decoding covered every text run in the corpus except those in a Japanese font

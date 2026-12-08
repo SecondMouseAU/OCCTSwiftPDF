@@ -60,23 +60,27 @@ text from pixels is not done. What else is in the page's content stream is read 
 a scan with an invisible OCR text layer gives text entities, as far as its fonts can be decoded
 (text with no characters is counted in `skipped["TEXT"]`), and strokes drawn over it give lines.
 PDF annotations (`/Annots`, such as markup added in a viewer) are not read. An empty drawing is
-therefore not what marks a scan. `PDF.Page.kind` classifies a page from `imageCoverage` and the
-number of segments painted:
+therefore not what marks a scan. `PDF.Page.kind` classifies a page from `imageCoverage`, whether
+`drawing()` would have an entity, and the number of segments painted:
 
-- `.raster`: images cover at least half the page, and fewer than 200 segments are painted.
-- `.mixed`: images cover at least a quarter of the page, and either under half of it or 200
-  or more segments are painted: one bitmap over a quarter to under a half of the page, or a
-  drawing of 200 or more segments over a full-page bitmap. Fewer segments over a full-page bitmap
-  are `.raster`.
+- `.raster`: images cover at least a quarter of the page and nothing is drawn (each painted path is
+  a fill or the page border, and no text has characters), or images cover at least half of it and
+  fewer than 200 segments are painted.
+- `.mixed`: images cover at least a quarter of the page, something is drawn, and either images cover
+  under half of it or 200 or more segments are painted: a drawing beside a bitmap, or one of 200 or
+  more segments over a full-page bitmap. A `.mixed` page's drawing always has an entity.
 - `.vector`: images cover under a quarter of the page, and a path or text is on it.
 - `.empty`: images cover under a quarter of the page, and no path or text is on it.
 
-A line or a Bezier curve is one segment and a rectangle is four. Every painted path counts, a fill
-or the frame on the page edge as much as a stroke, though neither is drawn. `imageCoverage` is
-approximate: it adds up the bounding rectangles of the images clipped to the crop box, so
-overlapping images count twice and a clip path is ignored. A caller that has to refuse a scan
-should test `imageCoverage` (`.raster` starts at a half), and not `kind == .raster` alone or
-whether the drawing has entities.
+A line or a Bezier curve is one segment and a rectangle is four. Every painted path counts towards
+the 200, a fill or the frame on the page edge as much as a stroke, though neither is drawn: a few
+strokes and many fills over a full-page bitmap are `.mixed`. Since `kind` goes by what `drawing()`
+draws, it can differ on tvOS: a page that is `.mixed` only for text that PDFKit alone reads is
+`.raster` there. `imageCoverage` is approximate: it adds up the bounding rectangles of the images
+clipped to the crop box, so overlapping images count twice and a clip path is ignored. A caller that
+has to refuse a scan should test `imageCoverage` (a half is a figure to start from), and not
+`kind == .raster` alone or whether the drawing has entities: an OCR text layer gives a scan
+entities, and a scan with something drawn and 200 or more segments painted over it is `.mixed`.
 
 On any page, filled-only paths (arrowheads, text drawn as filled outlines), images, text with no
 characters and a closed rectangular outline on the crop box's edge (a page border) are not drawn
@@ -98,6 +102,25 @@ let fitted = page.fittedDrawing()
 for fit in fitted.fits { print(fit.shape, fit.radius, fit.maxResidual) }
 ```
 
+`PDF.read` reads every page, or the first `maximumPages`. To read pages by number and interpret no
+others, give `pages:`; to read bytes already in memory, give `data:`:
+
+```swift
+let data = try Data(contentsOf: url)                // the bytes to hash, say
+let document = try PDF.read(data: data, pages: [3]) // or PDF.read(contentsOf: url, pages: [3])
+let third = document.pages.first                    // nil if the document has no page 3
+print(document.pageCount, document.layers, document.layersOff)   // the document's own, whatever was read
+```
+
+- A page read by number is the same `PDF.Page` as in a read of the whole document. The pages come in
+  page order, a number the document has no page for is passed over, and an empty set reads the
+  document's own facts alone.
+- A read from `Data` opens no file for the bytes, so what is hashed is what is interpreted and
+  checked against PDFKit. (A memory-mapped `Data` can show later writes to its file, so read the
+  file without mapping where that has to hold.) The `PDF.Document` is the one a file of those bytes
+  gives, except `url`: no file was read, so it is `PDF.Document.inMemoryURL`, which is not a file URL
+  and loads nothing. Assign `url` if you know where the bytes came from.
+
 ## Layers
 
 Content in no optional content group is on layer `0`, and each group the file declares
@@ -116,16 +139,16 @@ name is already in use. Then the group is numbered, so that groups the file keep
 
 `drawing()`, `fittedDrawing()`, `PDF.Path.layer`, `PDF.TextRun.layer`, `PDF.Page.layers`,
 `Document.layers` and `Document.layersOff` all use these names. A declared group's name comes from
-the catalog's list alone, so it is the same on every page, from one read of a file to the next, and
-however many pages are read. A program that saves the file again can reorder the list, and so move a
-number from one group to another.
+the catalog's list alone, so it is the same on every page, from one read to the next, whichever
+pages are read, and from a file or from its bytes. A program that saves the file again can reorder
+the list, and so move a number from one group to another.
 
 A membership dictionary puts content on the layer of its first group. A group dictionary that the
 list does not hold, or one written into the content stream, is outside the PDF specification and
 goes by its name alone: it shares the layer of the first listed group of that name, if there is one.
 Otherwise its layer is its name, or `<name>_unlisted` (made as a numbered name is) where the name
 is blank, is in use by a declared group's layer or by `0`, or has `_unlisted` in it. That follows
-from the name and the declared groups only, so it too is the same however many pages are read; two
+from the name and the declared groups only, so it too is the same whichever pages are read; two
 such names that a DXF would take as one, such as `dim` and `DIM`, can then be two layers.
 
 ## Command line

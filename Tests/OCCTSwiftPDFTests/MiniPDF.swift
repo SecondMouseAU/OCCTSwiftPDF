@@ -13,8 +13,15 @@ struct MiniPDF {
     var rotate = 0
     /// Entries added to the catalog, such as `/OCProperties << ... >>`.
     var catalogExtra = ""
-    /// The content streams of the pages after the first, which share its resources and box.
-    var morePages: [String] = []
+    /// The pages after the first, which share its resources.
+    var morePages: [MorePage] = []
+
+    /// A page after the first.
+    struct MorePage {
+        var content: String
+        var mediaBox = "[0 0 612 792]"
+        var rotate = 0
+    }
 
     /// A stream object with `dictionary` entries (without `<<` `>>`) and `body`.
     static func stream(_ dictionary: String, _ body: String) -> String {
@@ -32,22 +39,23 @@ struct MiniPDF {
             }
             return out
         }
-        func page(contents number: Int) -> String {
+        func page(mediaBox: String, rotate: Int, contents: Int) -> String {
             "<< /Type /Page /Parent 2 0 R /MediaBox \(mediaBox) /Rotate \(rotate) "
-                + "/Resources \(resolve(resources)) /Contents \(number) 0 R >>"
+                + "/Resources \(resolve(resources)) /Contents \(contents) 0 R >>"
         }
-        // Each later page is a page object and its content stream, after the extra objects.
+        // The pages after the first follow the extra objects, each a page and its content stream.
         let later = morePages.indices.map { offset + objects.count + 1 + 2 * $0 }
         let kids = ([3] + later).map { "\($0) 0 R" }.joined(separator: " ")
         var bodies = [
             "<< /Type /Catalog /Pages 2 0 R \(resolve(catalogExtra)) >>",
             "<< /Type /Pages /Kids [\(kids)] /Count \(morePages.count + 1) >>",
-            page(contents: 4),
+            page(mediaBox: mediaBox, rotate: rotate, contents: 4),
             Self.stream("", content),
         ]
         bodies += objects.map(resolve)
-        for (number, content) in zip(later, morePages) {
-            bodies += [page(contents: number + 1), Self.stream("", content)]
+        for (number, more) in zip(later, morePages) {
+            bodies.append(page(mediaBox: more.mediaBox, rotate: more.rotate, contents: number + 1))
+            bodies.append(Self.stream("", more.content))
         }
         var out = Data("%PDF-1.7\n".utf8)
         var offsets: [Int] = []

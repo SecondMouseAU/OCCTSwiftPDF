@@ -23,12 +23,22 @@ timestamp: 2026-12-08
     ends) is `<name>_2`, `_3` and so on, and a group with no name is `unnamed`. Every layer name the
     library gives, `layersOff` included, is one of these; the README's "Layers" has the whole
     rule.
+  - `PDF.read(contentsOf:pages:)` reads only the pages with those numbers and interprets no others.
+    Each is the `PDF.Page` a read of the whole document gives; they come in page order, a number
+    with no page is passed over, and the document's own facts are given whatever is asked for (an
+    empty set gives them alone).
+  - `PDF.read(data:maximumPages:)` and `PDF.read(data:pages:)` are the same reads of bytes in
+    memory, which are both interpreted and given to PDFKit, with no file opened for them. The
+    document differs from that of a file of those bytes only in `url`, which is
+    `PDF.Document.inMemoryURL`: not a file URL, and nothing loads from it.
   - `PDF.Page.kind` says whether a page is `vector`, `raster` (a scanned sheet), `mixed` or
-    `empty`, from the fraction of the page images cover (`imageCoverage`) and the number of
-    segments painted (fills included). A `raster` page's `drawing()` is not necessarily empty: it
-    still holds its text layer, if it has one, and strokes up to 199 segments; its images are left
-    out, as on any page (`skipped["IMAGE"]`). The thresholds are in the README's "What it does not
-    read".
+    `empty`, from the fraction of the page images cover (`imageCoverage`), whether `drawing()` would
+    have an entity, and the number of segments painted (fills included). A page whose images cover
+    a quarter of it or more and whose drawing would be empty is `raster`, so a `mixed` page always
+    has something drawn. A `raster` page's `drawing()` is not necessarily empty: it still holds its
+    text layer, if it has one, and strokes up to 199 segments; its images are left out, as on any
+    page (`skipped["IMAGE"]`). On tvOS a page that is `mixed` only for text that PDFKit alone reads
+    is `raster`. The thresholds are in the README's "What it does not read".
   - `PDF.Page.drawing()` turns a page into a `DXF.Drawing` in millimetres on the upright sheet:
     lines, polylines and one degree-3 spline per Bezier curve (so SwiftDXF's
     `Entity.fitted(tolerance:)` can fit arcs), and text. Each entity's identity names the page,
@@ -55,7 +65,8 @@ timestamp: 2026-12-08
     circle as two half circles in two strokes, with different pens.
   - `PDF.Source` is where something came from: page, operator index, Form XObjects.
   - The library builds for macOS 15, iOS 18, visionOS 1 and tvOS 18, as OCCTSwiftIO does. PDFKit is
-    not used on tvOS, so there a text run keeps the text this package's own decoding gave it (it
+    not used on tvOS (older SDKs lack it, and an app built with a newer one might not launch on a
+    tvOS without it), so there a text run keeps the text this package's own decoding gave it (it
     may have none, and `drawing()` then counts it in `skipped["TEXT"]`, or hold a guess or a U+FFFD
     that PDFKit would have corrected).
     `Scripts/build-without-pdfkit.sh` builds for tvOS with PDFKit rewritten out, which CI runs.
@@ -74,15 +85,23 @@ timestamp: 2026-12-08
     points as small circles); the fits with no reference circle or arc; the reference's that no
     fit matched; and for each fit the fraction of its length within 0.1 mm of any reference
     geometry.
+- **Read path**: `PDF.read` (`PDF+Read.swift`) opens a `CGPDFDocument` and runs each page through
+  the interpreter, which decodes text with the fonts as it goes, then through text pairing and text
+  assembly. `PDF.Page.drawing()` (`Page+Drawing.swift`) is the only place that converts to the output
+  model. Its `toPaper` is the one coordinate transform (crop box to origin, the page's `/Rotate`,
+  points to millimetres), and text rotation is corrected for the page rotation there too.
 - **Interpreter** (`Interpreter/PageInterpreter.swift`): runs a page's content stream through
   `CGPDFScanner`, keeping the graphics state stack, the current path, the text state, marked
   content (`BDC /OC` and a Form XObject's `/OC` become layers) and Form XObjects (followed with
   their matrix and resources, at most 16 deep, never into themselves). Colours are read in device,
-  calibrated, ICC-based and Separation spaces; others draw black.
-- **Layer names** (`LayerNames.swift`): names the catalog's groups once per read, before any page,
-  keyed by the address CoreGraphics gives each group's object (its public API exposes no object
-  numbers, and gives one address for every reference to an object). The pages' interpreters ask it
-  for the layer of each group they meet.
+  calibrated, ICC-based and Separation spaces; others draw black. It emits paths, text runs and
+  images in page coordinates (points, y up), and is single-use and not thread-safe: one instance per
+  page.
+- **Layer names** (`LayerNames.swift`): every read, of a file or of bytes and whichever pages it
+  asks for, names the catalog's groups before any page, keyed by the address CoreGraphics gives each
+  group's object (its public API exposes no object numbers, and gives one address for every
+  reference to an object). The pages' interpreters ask it for the layer of each group they meet, and
+  nothing in it changes after the list is named. A group's `/Name` is not its layer.
 - **Fonts** (`Fonts/`): how a font's bytes split into codes (one byte, two, Shift-JIS lead bytes,
   or the code space of a CMap), each character's advance (`Widths`, `W`, `DW`), and decoding:
   `ToUnicode` (a code it does not cover takes the font's own character when that is known, and
@@ -116,6 +135,7 @@ timestamp: 2026-12-08
 - **Comparison support** (`Comparison+Sampling.swift`, `Similarity.swift`, `SegmentIndex.swift`):
   drawings as straight segments sampled at a fixed step, the similarity fit (least squares, and
   robust with a fixed-seed sampler so results repeat), and a grid index for nearest-segment queries.
+  Spike tooling, not part of the reader: `pdfprobe` and the corpus tests are its callers.
 - **`pdfprobe`** (executable): `pdfprobe [--detail] <file-or-folder>...` reports what each PDF is
   made of; `pdfprobe arcs [--detail] <file-or-folder>...` counts the circles and arcs recovered
   per producer (`--tolerance`, `--line-tolerance`, `--relative`, `--min-sweep`, `--max-step`,

@@ -120,21 +120,33 @@ struct LayerTests {
         #expect(page.drawing().layers.map(\.name) == ["0", "unnamed", "unnamed_2"])
     }
 
-    @Test("a group has one name on every page, however many pages are read, and from read to read")
+    @Test("a group has one name on every page, whichever pages are read, from a file or its bytes")
     func stableNames() throws {
         // The second page uses only the second group of the name, and the group named 0.
         var pdf = Self.pdf(["Dim", "Dim", "0"], off: [2], content: Self.lines(3))
-        pdf.morePages = [[Self.line(10, in: 3), Self.line(20, in: 2)].joined(separator: "\n")]
+        pdf.morePages = [
+            .init(content: [Self.line(10, in: 3), Self.line(20, in: 2)].joined(separator: "\n"))
+        ]
         let first = try Self.read(pdf)
         let again = try Self.read(pdf)
         let short = try Self.read(pdf, maximumPages: 1)
+        let secondAlone = [
+            try PDF.read(contentsOf: try pdf.file(), pages: [2]),
+            try PDF.read(data: pdf.data(), pages: [2]),
+        ]
+        let others = [
+            try PDF.read(data: pdf.data()), try PDF.read(data: pdf.data(), pages: []),
+        ]
         #expect(
             first.pages.map { $0.paths.map(\.layer) } == [
                 ["Dim", "Dim_2", "0_2"], ["0_2", "Dim_2"],
             ])
         #expect(
             again.pages.map { $0.paths.map(\.layer) } == first.pages.map { $0.paths.map(\.layer) })
-        for document in [first, again, short] {
+        for document in secondAlone {
+            #expect(document.pages.map { $0.paths.map(\.layer) } == [["0_2", "Dim_2"]])
+        }
+        for document in [first, again, short] + secondAlone + others {
             #expect(document.layers == ["Dim", "Dim_2", "0_2"])
             #expect(document.layersOff == ["Dim_2"])
         }
@@ -191,14 +203,16 @@ struct LayerTests {
 
     @Test("a name only unlisted dictionaries have does not depend on what was read before it")
     func unlistedAcrossPages() throws {
-        // Page 2 is named as it would be if read alone: `DIM` is not marked for page 1's `dim`,
-        // and `0 ` gets the layer page 1's `0` got.
+        // Page 2 is named as it is when read alone: `DIM` is not marked for page 1's `dim`, and
+        // `0 ` gets the layer page 1's `0` got.
         var pdf = MiniPDF(content: Self.inline(["dim", "0"]))
-        pdf.morePages = [Self.inline(["DIM", "0 "])]
+        pdf.morePages = [.init(content: Self.inline(["DIM", "0 "]))]
         let document = try Self.read(pdf)
         #expect(
             document.pages.map { $0.paths.map(\.layer) }
                 == [["dim", "0_unlisted"], ["DIM", "0_unlisted"]])
+        let alone = try PDF.read(data: pdf.data(), pages: [2])
+        #expect(alone.pages.map { $0.paths.map(\.layer) } == [["DIM", "0_unlisted"]])
     }
 
     @Test("different names that only unlisted dictionaries have are different layers")

@@ -101,6 +101,7 @@ extension PDF.Page {
                     blocks: source.forms.map { String($0.split(separator: "#").first ?? "") }))
         }
 
+        // What is left out below is restated in `hasDrawnContent`, which `kind` goes by.
         for (pathIndex, path) in paths.enumerated() {
             let layer = layerName(path.layer)
             guard path.paint != .fill else {
