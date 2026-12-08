@@ -1,0 +1,71 @@
+// PDF+Input.swift
+// OCCTSwiftPDF
+//
+// What a read is asked for: where the PDF comes from (a file, or bytes in memory) and which of its
+// pages, and how each of the two frameworks that read it, CoreGraphics and PDFKit, opens it.
+
+import CoreGraphics
+import Foundation
+
+#if canImport(PDFKit) && !os(tvOS)
+    import PDFKit
+#endif
+
+extension PDF {
+    /// The PDF to read.
+    enum Input {
+        case file(URL)
+        case data(Data)
+
+        /// What ``PDF/Document/url`` is for a document read from this input.
+        var url: URL {
+            switch self {
+            case .file(let url): url
+            case .data: Document.inMemoryURL
+            }
+        }
+
+        func openCoreGraphics() -> CGPDFDocument? {
+            switch self {
+            case .file(let url): CGPDFDocument(url as CFURL)
+            case .data(let data):
+                CGDataProvider(data: data as CFData).flatMap { CGPDFDocument($0) }
+            }
+        }
+
+        #if canImport(PDFKit) && !os(tvOS)
+            func openPDFKit() -> PDFDocument? {
+                switch self {
+                case .file(let url): PDFDocument(url: url)
+                case .data(let data): PDFDocument(data: data)
+                }
+            }
+        #endif
+    }
+
+    /// Which pages of a document to read.
+    enum PageSelection {
+        /// The first so many, or all of them for `nil`.
+        case first(Int?)
+        /// The pages with these numbers, from 1.
+        case only(Set<Int>)
+
+        /// The numbers of the pages to read from a document of `count` pages, in page order.
+        func numbers(of count: Int) -> [Int] {
+            switch self {
+            case .first(let maximum):
+                Array(stride(from: 1, through: min(count, maximum ?? count), by: 1))
+            case .only(let wanted):
+                wanted.filter { $0 >= 1 && $0 <= count }.sorted()
+            }
+        }
+    }
+}
+
+extension PDF.Document {
+    /// The ``url`` of a document read from `Data`, which was read from no file.
+    ///
+    /// It is not a file URL and nothing can be loaded from it. A caller that knows where its bytes
+    /// came from can assign ``url`` afterwards.
+    public static let inMemoryURL = URL(string: "occtswiftpdf:in-memory")!
+}

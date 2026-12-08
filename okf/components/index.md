@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [index]
 description: Public modules and API surfaces exposed by OCCTSwiftPDF.
-timestamp: 2026-12-06
+timestamp: 2026-12-08
 ---
 
 # Components
@@ -18,6 +18,14 @@ timestamp: 2026-12-06
     of clip paths, Form XObjects, inline images and shadings. The document also gives its page
     count, the layers (optional content groups) its catalog declares, and those its default
     configuration turns off. A file encrypted with an empty password is opened.
+  - `PDF.read(contentsOf:pages:)` reads only the pages with those numbers and interprets no others.
+    Each is the `PDF.Page` a read of the whole document gives; they come in page order, a number
+    with no page is passed over, and the document's own facts are given whatever is asked for (an
+    empty set gives them alone).
+  - `PDF.read(data:maximumPages:)` and `PDF.read(data:pages:)` are the same reads of bytes in
+    memory, which are both interpreted and given to PDFKit, with no file opened for them. The
+    document differs from that of a file of those bytes only in `url`, which is
+    `PDF.Document.inMemoryURL`: not a file URL, and nothing loads from it.
   - `PDF.Page.kind` says whether a page is `vector`, `raster` (a scanned sheet), `mixed` or
     `empty`, from the fraction of the page images cover (`imageCoverage`) and the number of
     segments painted (fills included). A `raster` page's `drawing()` is not necessarily empty: it

@@ -265,8 +265,10 @@ extension PDF {
 
     /// A PDF document, read.
     public struct Document: Sendable {
+        /// The file read, or ``inMemoryURL`` for a document read from `Data`.
         public var url: URL
-        /// The number of pages in the file; ``pages`` can hold fewer when a read was limited.
+        /// The number of pages in the file; ``pages`` holds fewer when a read was limited to the
+        /// first pages or to numbered ones.
         public var pageCount: Int
         public var pages: [Page]
         /// The names of the layers (optional content groups) the document declares.
