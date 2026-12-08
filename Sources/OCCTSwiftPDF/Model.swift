@@ -188,9 +188,10 @@ extension PDF {
     public enum Kind: String, Sendable {
         /// Paths and text, no significant image.
         case vector
-        /// Mostly one or more images, as a scanned sheet is.
+        /// Mostly one or more images, as a scanned sheet is, or a significant image and nothing
+        /// that ``PDF/Page/drawing()`` draws.
         case raster
-        /// Images and vector content together.
+        /// Images and drawn vector content together.
         case mixed
         /// Nothing drawn.
         case empty
@@ -236,18 +237,30 @@ extension PDF {
 
         /// Whether the page is vector, raster, mixed or empty.
         ///
-        /// Raster: images cover at least half the page and fewer than 200 segments are painted
-        /// (fills and a page frame count, though they are not drawn). Vector: images cover under a
-        /// quarter of the page (a logo or a photograph in the title block) and there is a path or
-        /// text. Empty: the same with neither. Mixed: anything else, such as 200 or more segments
-        /// over a full-page image.
+        /// Vector: images cover under a quarter of the page (a logo or a photograph in the title
+        /// block) and there is a path or text. Empty: the same with neither. Raster: images cover
+        /// at least a quarter of the page and ``drawing()`` would have no entity (each painted path
+        /// is a fill or the page border, and no text has characters), or they cover at least half
+        /// of it and fewer than 200 segments are painted (fills and a page border count). Mixed:
+        /// anything else, such as 200 or more stroked segments over a full-page image.
         public var kind: Kind {
             let coverage = imageCoverage
-            if coverage >= 0.5 && segmentCount < 200 { return .raster }
             if coverage < 0.25 {
                 return segmentCount > 0 || !texts.isEmpty ? .vector : .empty
             }
+            if !hasDrawnContent || (coverage >= 0.5 && segmentCount < 200) { return .raster }
             return .mixed
+        }
+
+        /// Whether ``drawing()`` would have an entity, found without building it.
+        ///
+        /// This restates what `drawing()` leaves out, so a change to one is a change to both.
+        var hasDrawnContent: Bool {
+            texts.contains { !($0.text ?? "").isEmpty }
+                || paths.contains { path in
+                    path.paint != .fill
+                        && path.subpaths.contains { !$0.segments.isEmpty && !isPageBorder($0) }
+                }
         }
 
         /// The area of the part of a quadrilateral inside `box`, approximated by its bounding

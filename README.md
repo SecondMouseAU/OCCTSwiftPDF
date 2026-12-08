@@ -60,23 +60,25 @@ text from pixels is not done. What else is in the page's content stream is read 
 a scan with an invisible OCR text layer gives text entities, as far as its fonts can be decoded
 (text with no characters is counted in `skipped["TEXT"]`), and strokes drawn over it give lines.
 PDF annotations (`/Annots`, such as markup added in a viewer) are not read. An empty drawing is
-therefore not what marks a scan. `PDF.Page.kind` classifies a page from `imageCoverage` and the
-number of segments painted:
+therefore not what marks a scan. `PDF.Page.kind` classifies a page from `imageCoverage`, whether
+`drawing()` would have an entity, and the number of segments painted:
 
-- `.raster`: images cover at least half the page, and fewer than 200 segments are painted.
-- `.mixed`: images cover at least a quarter of the page, and either under half of it or 200
-  or more segments are painted: one bitmap over a quarter to under a half of the page, or a
-  drawing of 200 or more segments over a full-page bitmap. Fewer segments over a full-page bitmap
-  are `.raster`.
+- `.raster`: images cover at least a quarter of the page and nothing is drawn (each painted path is
+  a fill or the page border, and no text has characters), or images cover at least half of it and
+  fewer than 200 segments are painted.
+- `.mixed`: images cover at least a quarter of the page, something is drawn, and either images cover
+  under half of it or 200 or more segments are painted: a drawing beside a bitmap, or one of 200 or
+  more segments over a full-page bitmap. A `.mixed` page's drawing always has an entity.
 - `.vector`: images cover under a quarter of the page, and a path or text is on it.
 - `.empty`: images cover under a quarter of the page, and no path or text is on it.
 
-A line or a Bezier curve is one segment and a rectangle is four. Every painted path counts, a fill
-or the frame on the page edge as much as a stroke, though neither is drawn. `imageCoverage` is
-approximate: it adds up the bounding rectangles of the images clipped to the crop box, so
-overlapping images count twice and a clip path is ignored. A caller that has to refuse a scan
-should test `imageCoverage` (`.raster` starts at a half), and not `kind == .raster` alone or
-whether the drawing has entities.
+A line or a Bezier curve is one segment and a rectangle is four. Every painted path counts towards
+the 200, a fill or the frame on the page edge as much as a stroke, though neither is drawn: a few
+strokes and many fills over a full-page bitmap are `.mixed`. `imageCoverage` is approximate: it adds
+up the bounding rectangles of the images clipped to the crop box, so overlapping images count twice
+and a clip path is ignored. A caller that has to refuse a scan should test `imageCoverage`, and not
+`kind == .raster` alone or whether the drawing has entities: an OCR text layer gives a scan
+entities, and a scan with something drawn and 200 or more segments painted over it is `.mixed`.
 
 On any page, filled-only paths (arrowheads, text drawn as filled outlines), images, text with no
 characters and a closed rectangular outline on the crop box's edge (a page border) are not drawn
