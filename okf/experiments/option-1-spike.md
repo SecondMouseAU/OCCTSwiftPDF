@@ -4,7 +4,7 @@ title: Option 1 spike, Apple's frameworks only
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [spike, pdf, cgpdfscanner, pdfkit, vector]
 description: CoreGraphics' PDF scanner with this package's own font decoding reads CAD-exported vector PDFs into DXF.Drawing, matching 289 of 321 TECS pairs to hundredths of a millimetre; PDFium is not needed. Text drawn as shapes is the gap, and the bridge to scans.
-timestamp: 2026-11-23
+timestamp: 2026-12-08
 ---
 
 # Option 1 spike: Apple's frameworks only
@@ -95,6 +95,11 @@ Read where the file has them: the AutoCAD sheet's six (`TEXT-0.25`, `LINE-0.20`,
 `border`, `Imprial to metric`, `Watermark`) and the ODA sheet's four, from `BDC /OC` marked
 content and the catalog's `OCProperties`. The Jw_cad, SOLIDWORKS, MicroStation and other exports
 have none; for those, pen colour, width and dash are what is left to group by.
+
+A group's name does not tell it apart, so a name already in use is numbered (README, "Layers").
+This happens in real files (measured 2026-12-08 over every PDF under the corpus folder, 590, of
+which 589 open): 7 declare groups, and 2 of the 7 had two layers read as one. One has a group named
+`0`, which merged with the content in no group, and one has three groups of one name.
 
 ### 4. Form XObjects
 

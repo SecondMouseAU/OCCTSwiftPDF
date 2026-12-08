@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [index]
 description: Public modules and API surfaces exposed by OCCTSwiftPDF.
-timestamp: 2026-12-06
+timestamp: 2026-12-08
 ---
 
 # Components
@@ -18,6 +18,10 @@ timestamp: 2026-12-06
     of clip paths, Form XObjects, inline images and shadings. The document also gives its page
     count, the layers (optional content groups) its catalog declares, and those its default
     configuration turns off. A file encrypted with an empty password is opened.
+    Groups are told apart by object, not by name: `0` is the layer of content in no group, a group
+    whose name is in use (compared as a DXF does, ignoring case and surrounding spaces) is
+    `<name>_2`, `_3` and so on, and a group with no name is `unnamed`. Every layer name the library
+    gives, `layersOff` included, is one of these; the README's "Layers" has the whole rule.
   - `PDF.Page.kind` says whether a page is `vector`, `raster` (a scanned sheet), `mixed` or
     `empty`, from the fraction of the page images cover (`imageCoverage`) and the number of
     segments painted (fills included). A `raster` page's `drawing()` is not necessarily empty: it
@@ -74,6 +78,10 @@ timestamp: 2026-12-06
   content (`BDC /OC` and a Form XObject's `/OC` become layers) and Form XObjects (followed with
   their matrix and resources, at most 16 deep, never into themselves). Colours are read in device,
   calibrated, ICC-based and Separation spaces; others draw black.
+- **Layer names** (`LayerNames.swift`): names the catalog's groups once per read, before any page,
+  keyed by the address CoreGraphics gives each group's object (its public API exposes no object
+  numbers, and gives one address for every reference to an object). The pages' interpreters ask it
+  for the layer of each group they meet.
 - **Fonts** (`Fonts/`): how a font's bytes split into codes (one byte, two, Shift-JIS lead bytes,
   or the code space of a CMap), each character's advance (`Widths`, `W`, `DW`), and decoding:
   `ToUnicode` (a code it does not cover takes the font's own character when that is known, and

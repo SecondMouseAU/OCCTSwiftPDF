@@ -98,6 +98,31 @@ let fitted = page.fittedDrawing()
 for fit in fitted.fits { print(fit.shape, fit.radius, fit.maxResidual) }
 ```
 
+## Layers
+
+Content in no optional content group is on layer `0`, and each group the file declares
+(`/OCProperties /OCGs`) is a layer of its own. A group's layer is its name in the file, unless that
+name is already in use. Then the group is numbered, so that groups the file keeps apart stay apart:
+
+- Names are compared as a DXF compares them, without regard to case or to spaces around them. `0` is
+  always in use, so a group named `0` is `0_2`.
+- The first group listed with a name keeps it; the next is `<name>_2`, then `_3`, passing over any
+  number that makes another group's own name.
+- A numbered name has `_` for each character a DXF layer name cannot hold
+  (`` < > / \ " : ; ? * | , = ` `` and control characters), and is cut to 255 characters. A name that
+  needs no number is kept as the file writes it, whatever it holds.
+- A group with a blank name, or none, is `unnamed`, or `unnamed_2` and so on.
+
+`drawing()`, `fittedDrawing()`, `PDF.Path.layer`, `PDF.TextRun.layer`, `PDF.Page.layers`,
+`Document.layers` and `Document.layersOff` all use these names. A declared group's name comes from
+the catalog's list alone, so it is the same on every page, from one read of a file to the next, and
+however many pages are read. A program that saves the file again can reorder the list, and so move a
+number from one group to another.
+
+A membership dictionary puts content on the layer of its first group. A group dictionary that the
+list does not hold, or one written into the content stream, is outside the PDF specification and
+goes by its name alone: it shares the layer of the first listed group of that name, if there is one.
+
 ## Command line
 
 ```bash

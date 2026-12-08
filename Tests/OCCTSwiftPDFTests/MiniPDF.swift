@@ -13,6 +13,8 @@ struct MiniPDF {
     var rotate = 0
     /// Entries added to the catalog, such as `/OCProperties << ... >>`.
     var catalogExtra = ""
+    /// The content streams of the pages after the first, which share its resources and box.
+    var morePages: [String] = []
 
     /// A stream object with `dictionary` entries (without `<<` `>>`) and `body`.
     static func stream(_ dictionary: String, _ body: String) -> String {
@@ -30,14 +32,23 @@ struct MiniPDF {
             }
             return out
         }
+        func page(contents number: Int) -> String {
+            "<< /Type /Page /Parent 2 0 R /MediaBox \(mediaBox) /Rotate \(rotate) "
+                + "/Resources \(resolve(resources)) /Contents \(number) 0 R >>"
+        }
+        // Each later page is a page object and its content stream, after the extra objects.
+        let later = morePages.indices.map { offset + objects.count + 1 + 2 * $0 }
+        let kids = ([3] + later).map { "\($0) 0 R" }.joined(separator: " ")
         var bodies = [
             "<< /Type /Catalog /Pages 2 0 R \(resolve(catalogExtra)) >>",
-            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox \(mediaBox) /Rotate \(rotate) "
-                + "/Resources \(resolve(resources)) /Contents 4 0 R >>",
+            "<< /Type /Pages /Kids [\(kids)] /Count \(morePages.count + 1) >>",
+            page(contents: 4),
             Self.stream("", content),
         ]
         bodies += objects.map(resolve)
+        for (number, content) in zip(later, morePages) {
+            bodies += [page(contents: number + 1), Self.stream("", content)]
+        }
         var out = Data("%PDF-1.7\n".utf8)
         var offsets: [Int] = []
         for (index, body) in bodies.enumerated() {

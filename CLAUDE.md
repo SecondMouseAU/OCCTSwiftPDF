@@ -67,8 +67,9 @@ catches a use outside a guard even on an SDK that has the framework.
 The read path is a pipeline, and the stages only make sense together:
 
 1. **`PDF.read(contentsOf:)`** (`PDF+Read.swift`) opens a `CGPDFDocument` (an empty password is
-   tried), and for each page runs the stages below, then collects document-level layers (optional
-   content groups) and the producer and creator strings.
+   tried), names the catalog's optional content groups (`LayerNames.swift`, one per read: each group
+   has its own layer name, so never take a group's `/Name` for its layer), then for each page runs
+   the stages below, and collects the producer and creator strings.
 2. **`PageInterpreter`** (`Interpreter/`) drives `CGPDFScanner` over the content stream.
    CoreGraphics only tokenises operators; this class keeps the graphics-state stack, current path,
    text state, marked content (layers) and Form XObjects itself, and emits `PDF.Path`, `PDF.TextRun`
