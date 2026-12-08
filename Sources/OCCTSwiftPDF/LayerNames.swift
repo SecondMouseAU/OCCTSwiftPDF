@@ -61,13 +61,13 @@ struct LayerNames {
 
     /// The layer of a name that no listed group has, which follows from the name and the list alone.
     ///
-    /// A name that cannot stay is marked, and so is one that already carries the mark, so that it
-    /// does not get the layer made for another.
+    /// A name that cannot stay is marked, and so is one that already carries the mark, so that no
+    /// name kept as it is can be one that was made. Two names get one made layer only if they clean
+    /// to the same text, and only a blank name cleans to nothing.
     private func unlisted(_ name: String) -> String {
-        let blank = Self.isBlank(name)
         let key = Self.key(name)
-        if !blank, !taken.contains(key), !key.contains(Self.mark) { return name }
-        let base = blank ? "unnamed" : Self.cleaned(name)
+        if !Self.isBlank(name), !taken.contains(key), !key.contains(Self.mark) { return name }
+        let base = Self.cleaned(name)
         var layer = Self.suffixed(base, Self.mark)
         var number = 2
         while taken.contains(Self.key(layer)) {

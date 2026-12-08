@@ -225,7 +225,10 @@ struct LayerTests {
         #expect(
             document.pages.first?.paths.map(\.layer) == [
                 "DIM_unlisted", "0_unlisted_2", "0_unlisted_2_unlisted", "0_2", "unnamed",
-                "unnamed_unlisted", "Walls",
+                "_unlisted", "Walls",
             ])
+        // A declared group with no name takes `unnamed`, from a blank name and from `unnamed`.
+        let blank = try Self.read(Self.pdf([nil], content: Self.inline([" ", "unnamed"])))
+        #expect(blank.pages.first?.paths.map(\.layer) == ["_unlisted", "unnamed_unlisted"])
     }
 }

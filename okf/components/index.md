@@ -19,10 +19,11 @@ timestamp: 2026-12-08
     count, the layers (optional content groups) its catalog declares, and those its default
     configuration turns off. A file encrypted with an empty password is opened.
     Groups are told apart by object, not by name: `0` is the layer of content in no group, a group
-    whose name is in use (compared as a DXF does, ignoring case, and spaces or line breaks at its
-    ends) is `<name>_2`, `_3` and so on, and a group with no name is `unnamed`. Every layer name the
-    library gives, `layersOff` included, is one of these; the README's "Layers" has the whole
-    rule.
+    whose name is in use (compared as a DXF does, ignoring case, and spaces, line breaks and control
+    characters at its ends) is `<name>_2`, `_3` and so on, and a group with no name is `unnamed`. A
+    group dictionary the catalog does not list goes by its name, or is `<name>_unlisted` where that
+    cannot stay. Every layer name the library gives, `layersOff` included, follows these rules; the
+    README's "Layers" has the whole of them.
   - `PDF.read(contentsOf:pages:)` reads only the pages with those numbers and interprets no others.
     Each is the `PDF.Page` a read of the whole document gives; they come in page order, a number
     with no page is passed over, and the document's own facts are given whatever is asked for (an

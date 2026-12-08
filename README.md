@@ -146,10 +146,12 @@ the list, and so move a number from one group to another.
 A membership dictionary puts content on the layer of its first group. A group dictionary that the
 list does not hold, or one written into the content stream, is outside the PDF specification and
 goes by its name alone: it shares the layer of the first listed group of that name, if there is one.
-Otherwise its layer is its name, or `<name>_unlisted` (made as a numbered name is) where the name
-is blank, is in use by a declared group's layer or by `0`, or has `_unlisted` in it. That follows
-from the name and the declared groups only, so it too is the same whichever pages are read; two
-such names that a DXF would take as one, such as `dim` and `DIM`, can then be two layers.
+Otherwise its layer is its name, or `<name>_unlisted` where the name is blank, is in use by a
+declared group's layer or by `0`, or has `_unlisted` in it. `<name>` is cleaned as in a numbered
+name, so a blank one gives `_unlisted`, and where a declared group's layer already has the result it
+is `<name>_unlisted_2` and so on. That follows from the name and the declared groups only, so it too
+is the same whichever pages are read. Two such names share a marked layer only if they clean to the
+same text; two that a DXF would take as one, such as `dim` and `DIM`, can be two layers.
 
 ## Command line
 

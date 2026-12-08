@@ -301,9 +301,14 @@ extension PDF {
         /// `0` is always in use, by content in no group, so a group named `0` is `0_2`. A group
         /// with a blank name or none is `unnamed`, `unnamed_2` and so on. These are the names that
         /// ``Page/drawing()``, ``Path/layer`` and ``layersOff`` use.
+        ///
+        /// A group dictionary the catalog does not list, which the PDF specification does not
+        /// allow, is not here. It shares the layer of the declared group of its name, and otherwise
+        /// goes by that name, or `<name>_unlisted` (then `_unlisted_2` and so on) where the name
+        /// cannot stay.
         public var layers: [String]
         /// The layers the document's default configuration turns off (`/D /OFF`), named as in
-        /// ``layers``.
+        /// ``layers``, an entry the catalog does not list included.
         ///
         /// A watermark layer is often one. Their content is read like any other; this says it
         /// would not be shown.
