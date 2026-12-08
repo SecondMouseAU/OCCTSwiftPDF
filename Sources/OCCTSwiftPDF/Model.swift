@@ -278,10 +278,11 @@ extension PDF {
         /// A group's layer is its name in the file, except that groups the file keeps apart are
         /// kept apart: a group whose name is already in use, compared as a DXF compares names
         /// (without regard to case, or to spaces, line breaks and control characters at its ends),
-        /// is `<name>_2`, `_3` and so on, in the catalog's order, with any character a DXF layer
-        /// name cannot hold made `_`. `0` is always in use, by content in no group, so a group
-        /// named `0` is `0_2`. A group with a blank name or none is `unnamed`, `unnamed_2` and so
-        /// on. These are the names that ``Page/drawing()``, ``Path/layer`` and ``layersOff`` use.
+        /// is `<name>_2`, `_3` and so on, in the catalog's order. A numbered name drops what is
+        /// ignored at its ends and has `_` for any other character a DXF layer name cannot hold.
+        /// `0` is always in use, by content in no group, so a group named `0` is `0_2`. A group
+        /// with a blank name or none is `unnamed`, `unnamed_2` and so on. These are the names that
+        /// ``Page/drawing()``, ``Path/layer`` and ``layersOff`` use.
         public var layers: [String]
         /// The layers the document's default configuration turns off (`/D /OFF`), named as in
         /// ``layers``.

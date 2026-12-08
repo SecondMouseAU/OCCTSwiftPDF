@@ -11,17 +11,16 @@ import Foundation
 /// The layer names of one document's optional content groups.
 ///
 /// `0` is the layer of content in no group, so no group gets it. The groups the catalog lists are
-/// named first, from the list alone: each keeps its own name unless that is blank or in use, and
-/// then it is `<name>_2`, `_3` and so on (`unnamed` for a blank one). So a group has one name on
-/// every page, whichever pages are read, and the same name from one read of the file to the next.
+/// named from the list alone: each keeps its own name unless that is blank or in use, and then it
+/// is `<name>_2`, `_3` and so on (`unnamed` for a blank one). So a group has one name on every
+/// page, whichever pages are read, and the same name from one read of the file to the next.
 ///
-/// One per read, shared by the interpreters of the pages, which run one after another: not
-/// thread-safe.
-final class LayerNames {
+/// Nothing changes once the list is named, so no layer depends on which pages were read before.
+struct LayerNames {
     /// The layer of each listed group, by the address CoreGraphics gives its object.
     private var listed: [Int: String] = [:]
-    /// The layer a group's own name stands for, for a dictionary that is not a listed group: that
-    /// of the first group listed under the name, or one made for a name only such dictionaries have.
+    /// The layer of the first group listed under each name, which a dictionary that is not a listed
+    /// group shares.
     private var byName: [String: String] = [:]
     /// The names of the listed groups' layers, as a DXF compares them.
     private var taken: Set<String> = [LayerNames.key("0")]
@@ -57,35 +56,41 @@ final class LayerNames {
     func layer(of group: CGPDFDictionaryRef, isInline: Bool = false) -> String? {
         if !isInline, let layer = listed[PageInterpreter.key(group)] { return layer }
         guard let name = PDFObjects.text(group, "Name") else { return nil }
-        if let layer = byName[name] { return layer }
-        // A name no listed group has is settled from it and the listed groups alone: nothing is
-        // left taken, so it is the same whichever pages have been read before.
-        let listedOnly = (taken, nextNumber)
-        let layer = claim(name) ? name : numbered(name)
-        (taken, nextNumber) = listedOnly
-        byName[name] = layer
+        return byName[name] ?? unlisted(name)
+    }
+
+    /// The layer of a name that no listed group has, which follows from the name and the list alone.
+    ///
+    /// A name that cannot stay is marked, and so is one that already carries the mark, so that it
+    /// does not get the layer made for another.
+    private func unlisted(_ name: String) -> String {
+        let blank = Self.isBlank(name)
+        let key = Self.key(name)
+        if !blank, !taken.contains(key), !key.contains(Self.mark) { return name }
+        let base = blank ? "unnamed" : Self.cleaned(name)
+        var layer = Self.suffixed(base, Self.mark)
+        var number = 2
+        while taken.contains(Self.key(layer)) {
+            layer = Self.suffixed(base, "\(Self.mark)_\(number)")
+            number += 1
+        }
         return layer
     }
 
     /// Takes `name` as it is, if it is not blank and not in use.
-    private func claim(_ name: String) -> Bool {
+    private mutating func claim(_ name: String) -> Bool {
         !Self.isBlank(name) && taken.insert(Self.key(name)).inserted
     }
 
     /// Takes a free name made from `name`, in characters a DXF layer name may hold.
-    private func numbered(_ name: String) -> String {
+    private mutating func numbered(_ name: String) -> String {
         let blank = Self.isBlank(name)
-        let base =
-            blank
-            ? "unnamed"
-            : name.trimmingCharacters(in: Self.ignoredAtEnds)
-                .components(separatedBy: Self.forbidden).joined(separator: "_")
+        let base = blank ? "unnamed" : Self.cleaned(name)
         // The first blank one is `unnamed` itself, where no group is called that.
         if blank, claim(base) { return base }
         var number = nextNumber[Self.key(base), default: 2]
         while true {
-            let suffix = "_\(number)"
-            let candidate = String(base.prefix(Self.longestName - suffix.count)) + suffix
+            let candidate = Self.suffixed(base, "_\(number)")
             number += 1
             if claim(candidate) {
                 nextNumber[Self.key(base)] = number
@@ -93,6 +98,9 @@ final class LayerNames {
             }
         }
     }
+
+    /// What tells the layer made for an unlisted name from a numbered one.
+    private static let mark = "_unlisted"
 
     /// A DXF symbol name holds at most this many characters.
     private static let longestName = 255
@@ -105,6 +113,17 @@ final class LayerNames {
     /// takes off a layer name, and line breaks and control characters, which a name there cannot
     /// hold.
     private static let ignoredAtEnds = CharacterSet.whitespacesAndNewlines.union(.controlCharacters)
+
+    /// A name without what is ignored at its ends, with `_` for what a layer name may not hold.
+    private static func cleaned(_ name: String) -> String {
+        name.trimmingCharacters(in: ignoredAtEnds)
+            .components(separatedBy: forbidden).joined(separator: "_")
+    }
+
+    /// `base` and `suffix`, with `base` cut so that the two make a name no longer than a DXF's.
+    private static func suffixed(_ base: String, _ suffix: String) -> String {
+        String(base.prefix(longestName - suffix.count)) + suffix
+    }
 
     private static func isBlank(_ name: String) -> Bool {
         name.trimmingCharacters(in: ignoredAtEnds).isEmpty

@@ -179,16 +179,39 @@ struct LayerTests {
         let document = try Self.read(pdf)
         #expect(document.layers == ["Dim", "Dim_2"])
         let page = try #require(document.pages.first)
-        #expect(page.paths.map(\.layer) == ["Dim", "Dim", "Other", nil, "0_2"])
+        #expect(page.paths.map(\.layer) == ["Dim", "Dim", "Other", nil, "0_unlisted"])
+    }
+
+    /// One line on each of the groups written into the content stream under `names`.
+    private static func inline(_ names: [String]) -> String {
+        names.enumerated().map { y, name in
+            "/OC << /Type /OCG /Name (\(name)) >> BDC 0 \(y) m 1 \(y) l S EMC"
+        }.joined(separator: "\n")
     }
 
     @Test("a name only unlisted dictionaries have does not depend on what was read before it")
     func unlistedAcrossPages() throws {
-        // Numbering `DIM` because page 1 had used `dim` would name page 2's layer differently
-        // for a reader that had not read page 1.
-        var pdf = MiniPDF(content: "/OC << /Type /OCG /Name (dim) >> BDC 0 0 m 1 0 l S EMC")
-        pdf.morePages = ["/OC << /Type /OCG /Name (DIM) >> BDC 0 0 m 1 0 l S EMC"]
+        // Page 2 is named as it would be if read alone: `DIM` is not marked for page 1's `dim`,
+        // and `0 ` gets the layer page 1's `0` got.
+        var pdf = MiniPDF(content: Self.inline(["dim", "0"]))
+        pdf.morePages = [Self.inline(["DIM", "0 "])]
         let document = try Self.read(pdf)
-        #expect(document.pages.map { $0.paths.map(\.layer) } == [["dim"], ["DIM"]])
+        #expect(
+            document.pages.map { $0.paths.map(\.layer) }
+                == [["dim", "0_unlisted"], ["DIM", "0_unlisted"]])
+    }
+
+    @Test("different names that only unlisted dictionaries have are different layers")
+    func unlistedDistinct() throws {
+        // The declared groups take `Dim` and `0_unlisted`, so `DIM` and `0` cannot stay or be
+        // marked plainly.
+        let names = ["DIM", "0", "0_unlisted_2", "0_2", "unnamed", "", "Walls"]
+        let document = try Self.read(
+            Self.pdf(["Dim", "0_unlisted"], content: Self.inline(names)))
+        #expect(
+            document.pages.first?.paths.map(\.layer) == [
+                "DIM_unlisted", "0_unlisted_2", "0_unlisted_2_unlisted", "0_2", "unnamed",
+                "unnamed_unlisted", "Walls",
+            ])
     }
 }

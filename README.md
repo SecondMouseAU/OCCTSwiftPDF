@@ -108,9 +108,10 @@ name is already in use. Then the group is numbered, so that groups the file keep
   control characters at their ends. `0` is always in use, so a group named `0` is `0_2`.
 - The first group listed with a name keeps it; the next is `<name>_2`, then `_3`, passing over any
   number that makes another group's own name.
-- A numbered name has `_` for each character a DXF layer name cannot hold
-  (`` < > / \ " : ; ? * | , = ` `` and control characters), and is cut to 255 characters. A name that
-  needs no number is kept as the file writes it, whatever it holds.
+- A numbered name drops the spaces, line breaks and control characters at its ends, has `_` for
+  each other character a DXF layer name cannot hold (`` < > / \ " : ; ? * | , = ` `` and control
+  characters), and is cut to 255 characters. A name that needs no number is kept as the file writes
+  it, whatever it holds.
 - A group with a blank name, or none, is `unnamed`, or `unnamed_2` and so on.
 
 `drawing()`, `fittedDrawing()`, `PDF.Path.layer`, `PDF.TextRun.layer`, `PDF.Page.layers`,
@@ -122,9 +123,10 @@ number from one group to another.
 A membership dictionary puts content on the layer of its first group. A group dictionary that the
 list does not hold, or one written into the content stream, is outside the PDF specification and
 goes by its name alone: it shares the layer of the first listed group of that name, if there is one.
-Otherwise its layer follows from its name and the declared groups only, so that it too is the same
-however many pages are read; two such names that a DXF would take as one, such as `dim` and `DIM`,
-are then two layers.
+Otherwise its layer is its name, or `<name>_unlisted` (made as a numbered name is) where the name
+is blank, is in use by a declared group's layer or by `0`, or has `_unlisted` in it. That follows
+from the name and the declared groups only, so it too is the same however many pages are read; two
+such names that a DXF would take as one, such as `dim` and `DIM`, can then be two layers.
 
 ## Command line
 
