@@ -60,7 +60,8 @@ timestamp: 2026-12-08
     circle as two half circles in two strokes, with different pens.
   - `PDF.Source` is where something came from: page, operator index, Form XObjects.
   - The library builds for macOS 15, iOS 18, visionOS 1 and tvOS 18, as OCCTSwiftIO does. PDFKit is
-    not used on tvOS, so there a text run keeps the text this package's own decoding gave it (it
+    not used on tvOS (older SDKs lack it, and an app built with a newer one might not launch on a
+    tvOS without it), so there a text run keeps the text this package's own decoding gave it (it
     may have none, and `drawing()` then counts it in `skipped["TEXT"]`, or hold a guess or a U+FFFD
     that PDFKit would have corrected).
     `Scripts/build-without-pdfkit.sh` builds for tvOS with PDFKit rewritten out, which CI runs.
@@ -79,11 +80,18 @@ timestamp: 2026-12-08
     points as small circles); the fits with no reference circle or arc; the reference's that no
     fit matched; and for each fit the fraction of its length within 0.1 mm of any reference
     geometry.
+- **Read path**: `PDF.read` (`PDF+Read.swift`) opens a `CGPDFDocument` and runs each page through
+  the interpreter, which decodes text with the fonts as it goes, then through text pairing and text
+  assembly. `PDF.Page.drawing()` (`Page+Drawing.swift`) is the only place that converts to the output
+  model. Its `toPaper` is the one coordinate transform (crop box to origin, the page's `/Rotate`,
+  points to millimetres), and text rotation is corrected for the page rotation there too.
 - **Interpreter** (`Interpreter/PageInterpreter.swift`): runs a page's content stream through
   `CGPDFScanner`, keeping the graphics state stack, the current path, the text state, marked
   content (`BDC /OC` and a Form XObject's `/OC` become layers) and Form XObjects (followed with
   their matrix and resources, at most 16 deep, never into themselves). Colours are read in device,
-  calibrated, ICC-based and Separation spaces; others draw black.
+  calibrated, ICC-based and Separation spaces; others draw black. It emits paths, text runs and
+  images in page coordinates (points, y up), and is single-use and not thread-safe: one instance per
+  page.
 - **Fonts** (`Fonts/`): how a font's bytes split into codes (one byte, two, Shift-JIS lead bytes,
   or the code space of a CMap), each character's advance (`Widths`, `W`, `DW`), and decoding:
   `ToUnicode` (a code it does not cover takes the font's own character when that is known, and
@@ -117,6 +125,7 @@ timestamp: 2026-12-08
 - **Comparison support** (`Comparison+Sampling.swift`, `Similarity.swift`, `SegmentIndex.swift`):
   drawings as straight segments sampled at a fixed step, the similarity fit (least squares, and
   robust with a fixed-seed sampler so results repeat), and a grid index for nearest-segment queries.
+  Spike tooling, not part of the reader: `pdfprobe` and the corpus tests are its callers.
 - **`pdfprobe`** (executable): `pdfprobe [--detail] <file-or-folder>...` reports what each PDF is
   made of; `pdfprobe arcs [--detail] <file-or-folder>...` counts the circles and arcs recovered
   per producer (`--tolerance`, `--line-tolerance`, `--relative`, `--min-sweep`, `--max-step`,
