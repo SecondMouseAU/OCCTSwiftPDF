@@ -102,6 +102,25 @@ let fitted = page.fittedDrawing()
 for fit in fitted.fits { print(fit.shape, fit.radius, fit.maxResidual) }
 ```
 
+`PDF.read` reads every page, or the first `maximumPages`. To read pages by number and interpret no
+others, give `pages:`; to read bytes already in memory, give `data:`:
+
+```swift
+let data = try Data(contentsOf: url)                // the bytes to hash, say
+let document = try PDF.read(data: data, pages: [3]) // or PDF.read(contentsOf: url, pages: [3])
+let third = document.pages.first                    // nil if the document has no page 3
+print(document.pageCount, document.layers, document.layersOff)   // the document's own, whatever was read
+```
+
+- A page read by number is the same `PDF.Page` as in a read of the whole document. The pages come in
+  page order, a number the document has no page for is passed over, and an empty set reads the
+  document's own facts alone.
+- A read from `Data` opens no file for the bytes, so what is hashed is what is interpreted and
+  checked against PDFKit. (A memory-mapped `Data` can show later writes to its file, so read the
+  file without mapping where that has to hold.) The `PDF.Document` is the one a file of those bytes
+  gives, except `url`: no file was read, so it is `PDF.Document.inMemoryURL`, which is not a file URL
+  and loads nothing. Assign `url` if you know where the bytes came from.
+
 ## Command line
 
 ```bash
