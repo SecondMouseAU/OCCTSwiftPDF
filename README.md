@@ -21,15 +21,17 @@ which for a font with no usable encoding can be missing or a guess. The comparis
 
 ## Dependencies
 
-The two version requirements are set so that a package which also depends on OCCTSwiftIO 2.5 or
-later can resolve both. Both are `from:` requirements on a tag, with no cap:
+The two version requirements are set so that a package which also depends on OCCTSwiftIO 2.5.0 can
+resolve both. Both are `from:` requirements on a tag, which allow any later version below the next
+major and are not capped at the minor:
 
-- **SwiftDXF** `from: "0.7.0"`, which OCCTSwiftIO 2.5 requires. On a 0.x package `from:` takes
-  every later 0.y on a fresh resolve. A SwiftDXF minor can add `DXF.Entity` cases (0.6.0 added
+- **SwiftDXF** `from: "0.7.0"` (below 1.0.0), which OCCTSwiftIO 2.5.0 requires. So a fresh resolve
+  takes every later 0.y. A SwiftDXF minor can add `DXF.Entity` cases (0.6.0 added
   `.tolerance`, `.solid`, `.wipeout` and `.face3D`), and the `default` arms in this package's
   comparison code pass over such a case without saying so. The code that reads a PDF does not
   switch over `DXF.Entity`.
-- **SwiftJWW** `from: "2.2.0"`, for `pdfprobe` only, which OCCTSwiftIO 2.5 requires. 2.0.0 was a
+- **SwiftJWW** `from: "2.2.0"` (below 3.0.0), for `pdfprobe` only, which OCCTSwiftIO 2.5.0
+  requires. 2.0.0 was a
   major release for two source breaks (`JWW.RecoveredDimension.elementIndices` is get-only, and
   `DXFWriter.Report.init` no longer takes `recoveredDimensionElements:`); `pdfprobe` uses neither: it
   calls `JWW.read`, filters `elements` by their `attributes`, and calls `DXFWriter.output` with

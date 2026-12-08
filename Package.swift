@@ -14,11 +14,11 @@ let package = Package(
         .executable(name: "pdfprobe", targets: ["pdfprobe"]),
     ],
     dependencies: [
-        // The drawing model a PDF is read into, as DXF, DWG and JWW are. A `from:` requirement with
-        // no cap, on purpose, as OCCTSwiftIO has it from v2.5.0. 0.7.0 is the floor because IO
-        // requires it. On a 0.x package `from:` takes every later 0.y on a fresh resolve, and the
-        // `default` arms of the three `switch`es over `DXF.Entity` (the comparison code only) pass
-        // over a case a new minor adds without saying so.
+        // The drawing model a PDF is read into, as DXF, DWG and JWW are. A `from:` requirement, not
+        // capped at the minor, on purpose, as OCCTSwiftIO has it from v2.5.0. 0.7.0 is the floor
+        // because IO requires it. `from:` stops below 1.0.0, so it takes every later 0.y on a fresh
+        // resolve, and the `default` arms of the three `switch`es over `DXF.Entity` (the comparison
+        // code only) pass over a case a new minor adds without saying so.
         .package(url: "https://github.com/SecondMouseAU/SwiftDXF.git", from: "0.7.0"),
         // pdfprobe only: a JWW of the same drawing as the reference where its DXF is missing.
         // 2.2.0 is the floor because OCCTSwiftIO requires it. 2.0.0 was a major release for two
