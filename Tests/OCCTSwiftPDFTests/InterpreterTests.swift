@@ -172,7 +172,7 @@ struct InterpreterTests {
         #expect(traced.drawing().counts.line == 199)
     }
 
-    @Test("from 200 segments over a full-page image the page is mixed: strokes are read, fills not")
+    @Test("200 segments over a full-page image: mixed when they are stroked, raster when filled")
     func mixedPage() throws {
         let lines = (0..<200).map { "0 \($0) m 10 \($0) l" }.joined(separator: " ")
         let stroked = try Self.page(imagePlacedBy: Self.fullPage, then: "\(lines) S")
@@ -183,17 +183,17 @@ struct InterpreterTests {
         // 50 filled rectangles of 4 segments each: 200 segments, but a fill is not drawn.
         let boxes = (0..<50).map { "\($0 * 10) 0 5 5 re f" }.joined(separator: " ")
         let filled = try Self.page(imagePlacedBy: Self.fullPage, then: boxes)
-        #expect(filled.kind == .mixed)
+        #expect(filled.kind == .raster)
         #expect(filled.drawing().entities.isEmpty)
         #expect(filled.drawing().skipped["FILL"] == 50)
     }
 
-    @Test("a lone image is never drawn; its share of the page sets the kind at 0.25 and 0.5")
+    @Test("a lone image is never drawn; from a quarter of the page it makes the page raster")
     func loneBitmapKinds() throws {
         // The sheet is 612 by 792, so an image 612 wide and `height` high covers height / 792.
         let cases: [(height: Int, share: Double, kind: PDF.Kind)] = [
             (150, 150.0 / 792, .empty), (197, 197.0 / 792, .empty),
-            (198, 0.25, .mixed), (395, 395.0 / 792, .mixed),
+            (198, 0.25, .raster), (395, 395.0 / 792, .raster),
             (396, 0.5, .raster), (792, 1, .raster),
         ]
         for item in cases {
@@ -219,7 +219,7 @@ struct InterpreterTests {
         let strip = "612 0 0 158 0 0"
         let twice = try Self.page(imagePlacedBy: strip, then: "q \(strip) cm /Im0 Do Q")
         #expect(abs(twice.imageCoverage - 316.0 / 792) < 1e-12)
-        #expect(twice.kind == .mixed)
+        #expect(twice.kind == .raster)
         #expect(twice.drawing().skipped["IMAGE"] == 2)
 
         // Under a quarter of the page, a page with only text is vector, and one with nothing on
