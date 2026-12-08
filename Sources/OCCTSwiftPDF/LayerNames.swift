@@ -21,9 +21,9 @@ final class LayerNames {
     /// The layer of each listed group, by the address CoreGraphics gives its object.
     private var listed: [Int: String] = [:]
     /// The layer a group's own name stands for, for a dictionary that is not a listed group: that
-    /// of the first group listed under the name, or one given to a name only such dictionaries have.
+    /// of the first group listed under the name, or one made for a name only such dictionaries have.
     private var byName: [String: String] = [:]
-    /// The names given out, as a DXF compares them.
+    /// The names of the listed groups' layers, as a DXF compares them.
     private var taken: Set<String> = [LayerNames.key("0")]
     /// The first number not yet tried for a name, so that many groups of one name are not each
     /// counted up from 2.
@@ -58,7 +58,11 @@ final class LayerNames {
         if !isInline, let layer = listed[PageInterpreter.key(group)] { return layer }
         guard let name = PDFObjects.text(group, "Name") else { return nil }
         if let layer = byName[name] { return layer }
+        // A name no listed group has is settled from it and the listed groups alone: nothing is
+        // left taken, so it is the same whichever pages have been read before.
+        let listedOnly = (taken, nextNumber)
         let layer = claim(name) ? name : numbered(name)
+        (taken, nextNumber) = listedOnly
         byName[name] = layer
         return layer
     }

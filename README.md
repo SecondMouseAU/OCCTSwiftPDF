@@ -122,6 +122,9 @@ number from one group to another.
 A membership dictionary puts content on the layer of its first group. A group dictionary that the
 list does not hold, or one written into the content stream, is outside the PDF specification and
 goes by its name alone: it shares the layer of the first listed group of that name, if there is one.
+Otherwise its layer follows from its name and the declared groups only, so that it too is the same
+however many pages are read; two such names that a DXF would take as one, such as `dim` and `DIM`,
+are then two layers.
 
 ## Command line
 

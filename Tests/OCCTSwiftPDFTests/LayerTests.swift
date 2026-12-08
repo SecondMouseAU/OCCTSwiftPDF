@@ -160,7 +160,8 @@ struct LayerTests {
 
     @Test("a dictionary the catalog does not list as a group goes by its name")
     func unlisted() throws {
-        // `/inline` is written in the content stream; `/u1` to `/u3` are objects not in `/OCGs`.
+        // The first and last dictionaries are written in the content stream; `/u1` to `/u3` are
+        // objects not in `/OCGs`.
         var pdf = Self.pdf(
             ["Dim", "Dim"],
             content: [
@@ -179,5 +180,15 @@ struct LayerTests {
         #expect(document.layers == ["Dim", "Dim_2"])
         let page = try #require(document.pages.first)
         #expect(page.paths.map(\.layer) == ["Dim", "Dim", "Other", nil, "0_2"])
+    }
+
+    @Test("a name only unlisted dictionaries have does not depend on what was read before it")
+    func unlistedAcrossPages() throws {
+        // Numbering `DIM` because page 1 had used `dim` would name page 2's layer differently
+        // for a reader that had not read page 1.
+        var pdf = MiniPDF(content: "/OC << /Type /OCG /Name (dim) >> BDC 0 0 m 1 0 l S EMC")
+        pdf.morePages = ["/OC << /Type /OCG /Name (DIM) >> BDC 0 0 m 1 0 l S EMC"]
+        let document = try Self.read(pdf)
+        #expect(document.pages.map { $0.paths.map(\.layer) } == [["dim"], ["DIM"]])
     }
 }
