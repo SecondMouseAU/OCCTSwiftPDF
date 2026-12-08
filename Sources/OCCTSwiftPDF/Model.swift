@@ -243,6 +243,9 @@ extension PDF {
         /// is a fill or the page border, and no text has characters), or they cover at least half
         /// of it and fewer than 200 segments are painted (fills and a page border count). Mixed:
         /// anything else, such as 200 or more stroked segments over a full-page image.
+        ///
+        /// It can differ on tvOS, where PDFKit is not used and so fewer runs have characters: a
+        /// page that is mixed only for text that PDFKit alone reads is raster there.
         public var kind: Kind {
             let coverage = imageCoverage
             if coverage < 0.25 {

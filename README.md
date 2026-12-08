@@ -74,9 +74,11 @@ therefore not what marks a scan. `PDF.Page.kind` classifies a page from `imageCo
 
 A line or a Bezier curve is one segment and a rectangle is four. Every painted path counts towards
 the 200, a fill or the frame on the page edge as much as a stroke, though neither is drawn: a few
-strokes and many fills over a full-page bitmap are `.mixed`. `imageCoverage` is approximate: it adds
-up the bounding rectangles of the images clipped to the crop box, so overlapping images count twice
-and a clip path is ignored. A caller that has to refuse a scan should test `imageCoverage`, and not
+strokes and many fills over a full-page bitmap are `.mixed`. Since `kind` goes by what `drawing()`
+draws, it can differ on tvOS: a page that is `.mixed` only for text that PDFKit alone reads is
+`.raster` there. `imageCoverage` is approximate: it adds up the bounding rectangles of the images
+clipped to the crop box, so overlapping images count twice and a clip path is ignored. A caller that
+has to refuse a scan should test `imageCoverage` (a half is a figure to start from), and not
 `kind == .raster` alone or whether the drawing has entities: an OCR text layer gives a scan
 entities, and a scan with something drawn and 200 or more segments painted over it is `.mixed`.
 

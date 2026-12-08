@@ -24,7 +24,8 @@ timestamp: 2026-12-08
     a quarter of it or more and whose drawing would be empty is `raster`, so a `mixed` page always
     has something drawn. A `raster` page's `drawing()` is not necessarily empty: it still holds its
     text layer, if it has one, and strokes up to 199 segments; its images are left out, as on any
-    page (`skipped["IMAGE"]`). The thresholds are in the README's "What it does not read".
+    page (`skipped["IMAGE"]`). On tvOS a page that is `mixed` only for text that PDFKit alone reads
+    is `raster`. The thresholds are in the README's "What it does not read".
   - `PDF.Page.drawing()` turns a page into a `DXF.Drawing` in millimetres on the upright sheet:
     lines, polylines and one degree-3 spline per Bezier curve (so SwiftDXF's
     `Entity.fitted(tolerance:)` can fit arcs), and text. Each entity's identity names the page,
