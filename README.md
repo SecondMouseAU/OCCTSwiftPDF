@@ -21,17 +21,18 @@ which for a font with no usable encoding can be missing or a guess. The comparis
 
 ## Dependencies
 
-The two version requirements are set so that a package which also depends on OCCTSwiftIO 2.x can
-resolve both:
+The two version requirements are set so that a package which also depends on OCCTSwiftIO 2.5.0 can
+resolve both. Both are `from:` requirements on a tag, which allow any later version below the next
+major and are not capped at the minor:
 
-- **SwiftDXF** `.upToNextMinor(from: "0.6.1")`, so 0.6.1 up to but not including 0.7.0, as
-  OCCTSwiftIO caps it. A SwiftDXF minor can add `DXF.Entity` cases (0.6.0 added `.tolerance`,
-  `.solid`, `.wipeout` and `.face3D`), which stops an exhaustive `switch` compiling on a fresh
-  resolve, and the `default` arms in this package's comparison code would pass over one without
-  saying. A new minor is adopted on purpose, and the cap raised then.
-- **SwiftJWW** `from: "2.0.0"`, for `pdfprobe` only. OCCTSwiftIO 2.x requires SwiftJWW 2.0.0, and
-  `from: "1.4.0"` stops short of it, so the two could not be resolved together. 2.0.0 is a major
-  release for two source breaks (`JWW.RecoveredDimension.elementIndices` is get-only, and
+- **SwiftDXF** `from: "0.7.0"` (below 1.0.0), which OCCTSwiftIO 2.5.0 requires. So a fresh resolve
+  takes every later 0.y. A SwiftDXF minor can add `DXF.Entity` cases (0.6.0 added
+  `.tolerance`, `.solid`, `.wipeout` and `.face3D`), and the `default` arms in this package's
+  comparison code pass over such a case without saying so. The code that reads a PDF does not
+  switch over `DXF.Entity`.
+- **SwiftJWW** `from: "2.2.0"` (below 3.0.0), for `pdfprobe` only, which OCCTSwiftIO 2.5.0
+  requires. 2.0.0 was a
+  major release for two source breaks (`JWW.RecoveredDimension.elementIndices` is get-only, and
   `DXFWriter.Report.init` no longer takes `recoveredDimensionElements:`); `pdfprobe` uses neither: it
   calls `JWW.read`, filters `elements` by their `attributes`, and calls `DXFWriter.output` with
   `DXFWriter.Options` and reads its `text`.
