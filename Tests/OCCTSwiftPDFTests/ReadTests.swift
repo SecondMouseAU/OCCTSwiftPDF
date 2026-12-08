@@ -232,13 +232,22 @@ struct ReadTests {
 
     @Test("a slice of a longer Data is read as the bytes in the slice")
     func slice() throws {
+        // A whole PDF of one page on each side, so a read of more than the slice shows.
+        let other = MiniPDF(content: "0 0 m 1 1 l S").data()
         let data = Self.fourPages().data()
-        let longer = Data("not a PDF".utf8) + data + Data("nor this".utf8)
-        let slice = longer.dropFirst(9).dropLast(8)
+        let longer = other + data + other
+        let slice = longer.dropFirst(other.count).dropLast(other.count)
         #expect(slice.startIndex != 0)
+        #expect(try PDF.read(data: longer).pageCount != 4)
         #expect(
             Self.everything(try PDF.read(data: slice))
                 == Self.everything(try PDF.read(data: data)))
+    }
+
+    @Test("the first pages are counted off, not listed, whatever count a file states")
+    func enormousPageCount() {
+        let numbers = PDF.PageSelection.first(nil).numbers(of: .max)
+        #expect(Array(numbers.prefix(3)) == [1, 2, 3])
     }
 
     @Test("data that is no PDF, or is locked with a password, cannot be opened")

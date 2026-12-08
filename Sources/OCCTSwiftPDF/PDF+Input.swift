@@ -51,12 +51,15 @@ extension PDF {
         case only(Set<Int>)
 
         /// The numbers of the pages to read from a document of `count` pages, in page order.
-        func numbers(of count: Int) -> [Int] {
+        ///
+        /// The first pages are counted off one at a time and never held as a list: the count is
+        /// the file's own word, and a damaged file can state an enormous one.
+        func numbers(of count: Int) -> AnySequence<Int> {
             switch self {
             case .first(let maximum):
-                Array(stride(from: 1, through: min(count, maximum ?? count), by: 1))
+                AnySequence(stride(from: 1, through: min(count, maximum ?? count), by: 1))
             case .only(let wanted):
-                wanted.filter { $0 >= 1 && $0 <= count }.sorted()
+                AnySequence(wanted.filter { $0 >= 1 && $0 <= count }.sorted())
             }
         }
     }
