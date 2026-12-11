@@ -116,7 +116,9 @@ counted in the report with its reason. It is slow (about a minute for a thousand
 readings each) and synchronous: call it off the main thread. OCR can still confuse look-alike characters that the
 geometry cannot tell apart (`/` read as `V`, `&` as a dot); `okf/experiments/option-1-spike.md` has the
 measured rate. A line is taken to read left to right or upward on the page as shown, so text that
-runs the other way can be read upside down (`86` as `98`).
+runs the other way can be read upside down (`86` as `98`). Text that is read only once turned the
+other way round is refused when every character of it could be a look-alike from that side (`666`
+and `999`): nothing is given, whichever of the two the page holds.
 
 `PDF.read` reads every page, or the first `maximumPages`. To read pages by number and interpret no
 others, give `pages:`; to read bytes already in memory, give `data:`:

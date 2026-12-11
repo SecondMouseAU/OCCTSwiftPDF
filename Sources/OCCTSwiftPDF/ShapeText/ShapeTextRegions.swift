@@ -276,6 +276,8 @@ enum ShapeTextRegions {
             var filled = false
             /// It is one subpath that is an upright rectangle.
             var isBox = false
+            /// It is one stroked subpath that goes all the way round, as a frame does.
+            var canFrame = false
             var alongLength: Double { along.high - along.low }
             var acrossLength: Double { across.high - across.low }
         }
@@ -300,11 +302,14 @@ enum ShapeTextRegions {
             }
             if glyph.pieces.count == 1, let only = glyph.pieces.first {
                 let piece = pieces[only]
-                own.isBox = isRectangle(page.paths[piece.path].subpaths[piece.subpath])
+                let path = page.paths[piece.path]
+                let subpath = path.subpaths[piece.subpath]
+                own.isBox = isRectangle(subpath)
+                own.canFrame = path.paint != .fill && goesRound(subpath)
             }
             measured.append(own)
         }
-        let frames = frames(in: measured.map { ($0.along, $0.across, $0.filled, $0.isBox) })
+        let frames = frames(in: measured.map { ($0.along, $0.across, $0.canFrame, $0.isBox) })
         let sizes = measured.map { max($0.alongLength, $0.acrossLength) }.sorted()
         let median = sizes.isEmpty ? 0 : sizes[sizes.count / 2]
         let text = measured.enumerated().filter { index, glyph in
@@ -337,9 +342,10 @@ enum ShapeTextRegions {
             shapes: shapes)
     }
 
-    /// A glyph's extent in a line's frame, whether it is filled, and whether it is a rectangle.
+    /// A glyph's extent in a line's frame, whether it can be a frame (stroked, and going all the
+    /// way round), and whether it is a rectangle.
     typealias Extent = (
-        along: (low: Double, high: Double), across: (low: Double, high: Double), filled: Bool,
+        along: (low: Double, high: Double), across: (low: Double, high: Double), canFrame: Bool,
         isBox: Bool
     )
 
@@ -347,13 +353,16 @@ enum ShapeTextRegions {
     /// search takes the square of the number.
     static let maximumFramedLine = 500
 
-    /// The indices of the strokes that frame the others of a line: a stroked shape whose box holds
-    /// two or more of them side by side along the line (a letter holds only its counters, which
-    /// are over one another), or an upright rectangle that holds one clear of all its sides.
+    /// The indices of the strokes that frame the others of a line: a closed stroked shape whose box
+    /// holds two or more of them side by side along the line (a letter holds only its counters,
+    /// which are over one another), or an upright rectangle that holds one clear of all its sides.
+    ///
+    /// An open stroke is never a frame: in a stroked font the diagonal of an `N` has the box of
+    /// the whole letter.
     static func frames(in glyphs: [Extent]) -> Set<Int> {
         guard glyphs.count > 1, glyphs.count <= maximumFramedLine else { return [] }
         var out: Set<Int> = []
-        for (index, outer) in glyphs.enumerated() where !outer.filled {
+        for (index, outer) in glyphs.enumerated() where outer.canFrame {
             let clear = 0.05 * (outer.across.high - outer.across.low)
             let inside = glyphs.enumerated().filter { other, inner in
                 other != index && inner.along.low >= outer.along.low
@@ -380,6 +389,19 @@ enum ShapeTextRegions {
             if boxed || apart >= 2 { out.insert(index) }
         }
         return out
+    }
+
+    /// Whether a subpath ends where it starts: closed, or its last point within a hundredth of its
+    /// size of its first.
+    static func goesRound(_ subpath: PDF.Subpath) -> Bool {
+        if subpath.isClosed { return true }
+        let all = points(of: subpath)
+        let (xs, ys) = (all.map(\.x), all.map(\.y))
+        guard all.count > 2, let last = all.last, let x0 = xs.min(), let x1 = xs.max(),
+            let y0 = ys.min(), let y1 = ys.max()
+        else { return false }
+        let gap = hypot(last.x - subpath.start.x, last.y - subpath.start.y)
+        return gap <= 0.01 * max(x1 - x0, y1 - y0)
     }
 
     /// Whether a subpath is a rectangle with sides along the page's axes.

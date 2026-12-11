@@ -153,9 +153,11 @@ timestamp: 2026-12-11
      already under a text run of about its size (`TextCoverage.swift`, a grid of points tested
      against the run's own box, so a run across the page covers only what it crosses) is skipped, or
      recognised for comparison. Shapes on a layer that is off are not looked at (they are not
-     rendered), and a stroked frame or balloon round a line (a shape whose box holds two of its
-     glyphs side by side, or an upright rectangle that holds one) is not part of it, so it stays in
-     the drawing. A frame drawn as separate strokes is not recognised as one.
+     rendered), and a frame or balloon round a line (a stroked shape that goes all the way round and
+     whose box holds two of its glyphs side by side, or an upright rectangle that holds one) is not
+     part of it, so it stays in the drawing. A rectangle filled and stroked takes no holes, so that
+     the text on a label's box is not joined to it. A frame drawn as separate strokes, or not closed,
+     is not recognised as one.
   2. **Render** (`ShapeTextRenderer.swift`): the page rendered by CoreGraphics (`CGPDFPage`) in
      tiles at the scale that makes a line a wanted number of pixels high, and each line cut out
      upright with a margin; a line is read at each of `ShapeTextOptions.readingPixels` (40, 64
@@ -167,7 +169,10 @@ timestamp: 2026-12-11
      direction, or of a line up or down the page, is tried the other way round. Which way a line
      runs cannot be told from its shapes, so text that runs against that convention (right to left,
      or downward, as shown) can be read upside down, and where the upside-down reading also passes
-     (`86` and `98`) it is accepted wrong.
+     (`86` and `98`) it is accepted wrong. What is read only the other way round is refused where
+     every character of it could be a look-alike from that side
+     (`ShapeTextValidator.halfTurnLookalikes`): Vision can take `666` the right way up for `999`
+     upside down, with full confidence.
   4. **Validate** (`ShapeTextValidator.swift`): the recognised line is accepted only if its
      confidence, characters (a letter or digit, no replacement character, nothing outside the
      Unicode blocks a drawing's text is in, no Latin and Cyrillic in one word), box (intersection over union with the shapes' box), direction (within 8 degrees),

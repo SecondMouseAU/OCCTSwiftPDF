@@ -33,7 +33,9 @@ extension PDF {
         case position
         /// More than one line was recognised in it, and they are not one line split in pieces.
         case ambiguous
-        /// The recognised line runs in another direction than the shapes do.
+        /// The recognised line runs in another direction than the shapes do, or it was read only
+        /// with the shapes turned round and is all characters that read as others from that side
+        /// (`666` and `999`).
         case direction
         /// The recognised line's height disagrees with the shapes'
         /// (``ShapeTextOptions/heightRatio``).

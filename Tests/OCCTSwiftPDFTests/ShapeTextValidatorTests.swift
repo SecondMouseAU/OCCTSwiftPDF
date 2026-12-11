@@ -37,6 +37,16 @@ struct ShapeTextValidatorTests {
         return nil
     }
 
+    @Test(
+        "a string that can be read from either side is one of look-alikes only",
+        arguments: [
+            ("999", true), ("606", true), ("76", true), ("10 5", true), ("NO", true),
+            ("10,439", false), ("R6", false), ("SECTION", false), ("", false),
+        ])
+    func eitherWay(string: String, expected: Bool) {
+        #expect(ShapeTextValidator.readsEitherWay(string) == expected)
+    }
+
     @Test("a line that agrees is accepted, with its confidence")
     func accepted() {
         #expect(

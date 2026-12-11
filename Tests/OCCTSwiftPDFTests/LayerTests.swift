@@ -52,6 +52,15 @@ struct LayerTests {
         #expect(drawing.entities.map { PDF.describe(layerOf: $0) } == ["0_2", "0"])
     }
 
+    @Test("with a base state of off, every group that is not turned on is off")
+    func baseStateOff() throws {
+        var pdf = Self.pdf(["Shown", "Hidden", "Also"], content: Self.lines(3))
+        pdf.catalogExtra =
+            "/OCProperties << /OCGs [{1} {2} {3}] /D << /BaseState /OFF /ON [{1}] >> >>"
+        let document = try Self.read(pdf)
+        #expect(document.layersOff == ["Hidden", "Also"])
+    }
+
     @Test(
         "two groups of one name are two layers, and only the one turned off is reported off",
         arguments: [(1, "Dim"), (2, "Dim_2")])

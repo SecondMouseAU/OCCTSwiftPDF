@@ -268,13 +268,17 @@ struct ShapeTextRecoveryTests {
         #expect(drawn(drawing) > 0 && drawn(drawing) < drawn(plain))
     }
 
-    @Test("a frame round the text stays in the drawing")
-    func frameStays() throws {
-        let text = OutlineText.drawn("10,439", at: Self.origin)
+    @Test(
+        "a frame round the text stays in the drawing, stroked or filled and stroked",
+        arguments: ["10,439", "10"], ["S", "B"])
+    func frameStays(string: String, paint: String) throws {
+        let text = OutlineText.drawn(string, at: Self.origin)
         let box = text.ink.insetBy(dx: -0.5 * text.ink.height, dy: -0.5 * text.ink.height)
+        // Before the text, as a label's box is, so that its white does not hide the text.
         let content =
-            text.content + "0.3 w \(box.minX) \(box.minY) \(box.width) \(box.height) re S\n"
-        let (_, recovery) = try Self.recover(content, recogniser: Self.visionLike("10,439"))
+            "q 1 g 0 G 0.3 w \(box.minX) \(box.minY) \(box.width) \(box.height) re \(paint) Q\n"
+            + text.content
+        let (_, recovery) = try Self.recover(content, recogniser: Self.visionLike(string))
         #expect(recovery.reports[1]?.accepted == 1)
         let drawing = try #require(recovery.document.pages.first).drawing()
         #expect(drawing.counts.polyline == 1 && drawing.counts.text == 1)
@@ -355,6 +359,30 @@ struct ShapeTextRecoveryTests {
         #expect(recovery.reports[1]?.rejected == [.direction: 1])
         // The recogniser said the text runs another way, so it was asked about the other way too.
         #expect(recogniser.calls == 2)
+    }
+
+    @Test("the strokes of a stroked letter are not taken for a frame")
+    func strokedLettersAreNotFrames() throws {
+        // An N of three strokes, whose diagonal has the box of the whole letter, and an O.
+        let content = """
+            0.3 w 100 100 m 100 110 l S 100 110 m 106 100 l S 106 100 m 106 110 l S
+            109 100 6 10 re S
+            """
+        let (_, recovery) = try Self.recover(content, recogniser: Self.visionLike("NO"))
+        #expect(recovery.reports[1]?.accepted == 1)
+        let drawing = try #require(recovery.document.pages.first).drawing()
+        #expect(drawing.counts.line == 0 && drawing.counts.polyline == 0)
+        #expect(drawing.skipped["OCR TEXT"] == 4)
+    }
+
+    @Test(
+        "text read only turned round is refused where it could be a look-alike the right way up")
+    func turnedLookAlike() throws {
+        let text = OutlineText.drawn("999", at: Self.origin)
+        let (_, recovery) = try Self.recover(text.content, recogniser: UpsideDownFirst("999"))
+        #expect(recovery.reports[1]?.accepted == 0)
+        #expect(recovery.reports[1]?.rejected == [.direction: 1])
+        #expect(try #require(recovery.document.pages.first).texts.isEmpty)
     }
 
     /// Reads the ink as upside down the first time a reading asks, as Vision does for text that runs

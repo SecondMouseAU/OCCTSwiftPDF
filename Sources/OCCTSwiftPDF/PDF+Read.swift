@@ -131,7 +131,13 @@ extension PDF {
         let content = document.catalog.flatMap { PDFObjects.dictionary($0, "OCProperties") }
         let listed = content.map { PDFObjects.dictionaries($0, "OCGs") } ?? []
         let configuration = content.flatMap { PDFObjects.dictionary($0, "D") }
-        let off = configuration.map { PDFObjects.dictionaries($0, "OFF") } ?? []
+        var off = configuration.map { PDFObjects.dictionaries($0, "OFF") } ?? []
+        // `/BaseState /OFF` (which the default configuration should not have) turns off every
+        // group that `/ON` does not list.
+        if let configuration, PDFObjects.name(configuration, "BaseState") == "OFF" {
+            let on = PDFObjects.dictionaries(configuration, "ON")
+            off += listed.filter { !on.contains($0) && !off.contains($0) }
+        }
         let names = LayerNames(listed: listed)
         return (
             names, listed.compactMap { names.layer(of: $0) }, off.compactMap { names.layer(of: $0) }
