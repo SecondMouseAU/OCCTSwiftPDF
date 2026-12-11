@@ -4,7 +4,7 @@ title: Option 1 spike, Apple's frameworks only
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [spike, pdf, cgpdfscanner, pdfkit, vector]
 description: CoreGraphics' PDF scanner with this package's own font decoding reads CAD-exported vector PDFs into DXF.Drawing, matching 289 of 321 TECS pairs to hundredths of a millimetre; PDFium is not needed. Text drawn as shapes is the gap, and the bridge to scans.
-timestamp: 2026-11-26
+timestamp: 2026-12-11
 ---
 
 # Option 1 spike: Apple's frameworks only
@@ -19,9 +19,9 @@ left out on purpose; arc recovery was left out of the spike and has since been a
 
 ## The corpus
 
-`~/Projects/OCCTDesignLoop/drawingfiles`: 47 PDFs in `PDFs/` (the McMaster sheets, the Fowler
-set, UK railway sheets, a model engineering set and eight probed files from as many CAD programs
-and PDF writers), and
+The folder `PDF_CORPUS` names, which is in no repository: 47 PDFs in `PDFs/` (the McMaster sheets,
+the Fowler set, UK railway sheets, a model engineering set and eight probed files from as many CAD
+programs and PDF writers), and
 the TECS drawings in `tecs-pairs/`, each a PDF beside a zipped DXF of the same drawing.
 
 ## Results
@@ -38,6 +38,30 @@ PDFs include scans: see the pairs below.
 
 All 47 files read in a few seconds in a release build (the summary reads the first five pages of a
 longer file).
+
+**Bitmaps painted over with fills** (2026-12-08,
+[#17](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/17)). Measured over every page of the
+corpus this package is measured on (590 PDFs, one of which does not open; 2,062 pages), 125 pages
+of 122 files were `mixed` with an empty drawing: images cover at least half of each, and filled
+paths, which are not drawn, took it to 200 segments or more. 121 of them are one-page bitmap sheets
+printed in strips, each with 71 white rectangles (284 segments). The other four are slides of one
+deck, a picture of a drawing on a background filled with 20,211 segments. All 125 were looked at as
+rendered thumbnails, and on each the drawing is in the images. `kind` now asks whether anything is
+drawn, and those pages are `raster`:
+
+| pages by kind | before | after |
+|---|---|---|
+| `vector` | 1,424 | 1,424 |
+| `raster` | 192 | 317 |
+| `mixed` | 446 | 321 |
+| `empty` | 0 | 0 |
+
+No other page changed, and the hash of `drawing()` over each file is the same before and after.
+Two things the corpus does not show, held by tests alone: it has no page with images over a quarter
+to under a half of it and nothing drawn, and none where an OCR text layer is all that is drawn over
+a bitmap with 200 or more painted segments (such a page stays `mixed`, since `drawing()` keeps the
+text). Counting only drawn segments towards the 200 was not taken: it would have made 178 pages
+`raster`, 53 of them with visible text (38 of those with strokes too).
 
 ### 2. Text
 
@@ -95,6 +119,12 @@ Read where the file has them: the AutoCAD sheet's six (`TEXT-0.25`, `LINE-0.20`,
 `border`, `Imprial to metric`, `Watermark`) and the ODA sheet's four, from `BDC /OC` marked
 content and the catalog's `OCProperties`. The Jw_cad, SOLIDWORKS, MicroStation and other exports
 have none; for those, pen colour, width and dash are what is left to group by.
+
+A group's name does not tell it apart, so a name already in use is numbered (README, "Layers").
+This happens in real files (measured 2026-12-08 over every PDF under the corpus folder, 590, of
+which 589 open): 7 declare groups, and in 2 of the 7 names alone did not keep layers apart. One has
+a group named `0`, which was put on the layer for content in no group, and one has three groups of
+one name, which were read as one layer.
 
 ### 4. Form XObjects
 
@@ -365,10 +395,6 @@ What was tried and set aside, against the reference by the same matching (bound 
   `ToUnicode` map (or, if composite, an empty one); one that has a map keeps it, gaps included.
   Where a `CIDToGIDMap` stream does not show the CIDs to be Unicode, a space the subset left out is
   U+FFFD. One corpus file reaches this path, so how far it generalises is not measured.
-- On tvOS PDFKit is not used. A run only PDFKit can read (the HiraginoSans runs on the Fowler
-  sheets) has no text there, and `drawing()` counts it in `skipped["TEXT"]`; a run this reader only
-  guessed (`asciiGuess`) or read with U+FFFD keeps that reading, which can be wrong text, not
-  missing text.
 - A code a `ToUnicode` map does not cover takes the font's own character when its encoding is
   known, and U+FFFD otherwise, rather than being dropped. Codes from a symbolic, TrueType, Type 3
   or embedded font with no encoding are only guessed to be ASCII (`TextDecoding.asciiGuess`).
@@ -397,9 +423,7 @@ binary for nothing the corpus needs.
    lines.
 4. Scale inference from values against drawn lengths, per view.
 5. Wire into OCCTSwiftIO's `DrawingLoader` as `.pdf`. This package is public and LGPL-2.1 like
-   OCCTSwiftIO, which builds for iOS, visionOS and tvOS. The PDFKit use is now guarded and off on
-   tvOS ([#3](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/3)), and the comparison's `unzip`
-   reader is macOS only, so the package builds on all four; what is left is the wiring and a first
-   tag to pin.
+   OCCTSwiftIO, and builds for macOS, iOS and visionOS (the comparison's `unzip` reader is macOS
+   only).
 6. Text drawn as shapes: OCR on the rendered area (Apple Vision), accepted only where it agrees
    with the measured geometry. The first piece of the raster path.

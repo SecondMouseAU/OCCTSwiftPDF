@@ -38,7 +38,8 @@ extension PDF.Page {
     /// that draws text as shapes often lays the same text invisibly over them, so it can be
     /// searched, and that is then the only text there is. Filled-only paths, images, text with no
     /// characters and a frame drawn on the page's own edge (`PAGE BORDER`) are counted in
-    /// `skipped` by layer, not drawn.
+    /// `skipped` by layer, not drawn. Content in no optional content group is on layer `0`, and
+    /// each group is on a layer of its own, named as ``PDF/Document/layers`` says.
     public func drawing() -> DXF.Drawing {
         build(fitting: nil).drawing
     }
@@ -100,6 +101,7 @@ extension PDF.Page {
                     blocks: source.forms.map { String($0.split(separator: "#").first ?? "") }))
         }
 
+        // What is left out below is restated in `hasDrawnContent`, which `kind` goes by.
         for (pathIndex, path) in paths.enumerated() {
             let layer = layerName(path.layer)
             guard path.paint != .fill else {

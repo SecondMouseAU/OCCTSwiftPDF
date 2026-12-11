@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [index]
 description: Public modules and API surfaces exposed by OCCTSwiftPDF.
-timestamp: 2026-11-26
+timestamp: 2026-12-11
 ---
 
 # Components
@@ -18,15 +18,34 @@ timestamp: 2026-11-26
     of clip paths, Form XObjects, inline images and shadings. The document also gives its page
     count, the layers (optional content groups) its catalog declares, and those its default
     configuration turns off. A file encrypted with an empty password is opened.
+    Groups are told apart by object, not by name: `0` is the layer of content in no group, a group
+    whose name is in use (compared as a DXF does, ignoring case, and spaces, line breaks and control
+    characters at its ends) is `<name>_2`, `_3` and so on, and a group with no name is `unnamed`. A
+    group dictionary the catalog does not list goes by its name, or is `<name>_unlisted` where that
+    cannot stay. Every layer name the library gives, `layersOff` included, follows these rules; the
+    README's "Layers" has the whole of them.
+  - `PDF.read(contentsOf:pages:)` reads only the pages with those numbers and interprets no others.
+    Each is the `PDF.Page` a read of the whole document gives; they come in page order, a number
+    with no page is passed over, and the document's own facts are given whatever is asked for (an
+    empty set gives them alone).
+  - `PDF.read(data:maximumPages:)` and `PDF.read(data:pages:)` are the same reads of bytes in
+    memory, which are both interpreted and given to PDFKit, with no file opened for them. The
+    document differs from that of a file of those bytes only in `url`, which is
+    `PDF.Document.inMemoryURL`: not a file URL, and nothing loads from it.
   - `PDF.Page.kind` says whether a page is `vector`, `raster` (a scanned sheet), `mixed` or
-    `empty`, from the fraction of the page images cover (`imageCoverage`) and the number of
-    segments drawn.
+    `empty`, from the fraction of the page images cover (`imageCoverage`), whether `drawing()` would
+    have an entity, and the number of segments painted (fills included). A page whose images cover
+    a quarter of it or more and whose drawing would be empty is `raster`, so a `mixed` page always
+    has something drawn. A `raster` page's `drawing()` is not necessarily empty: it still holds its
+    text layer, if it has one, and strokes up to 199 segments; its images are left out, as on any
+    page (`skipped["IMAGE"]`). The thresholds are in the README's "What it does not read".
   - `PDF.Page.drawing()` turns a page into a `DXF.Drawing` in millimetres on the upright sheet:
     lines, polylines and one degree-3 spline per Bezier curve (so SwiftDXF's
     `Entity.fitted(tolerance:)` can fit arcs), and text. Each entity's identity names the page,
     the operator and any Form XObjects it came through, with the piece's place among those one
-    painted path became (`p1:op120:0`, via `Fm0#1`). Filled-only paths, images and text with no
-    characters are counted in `skipped` by layer.
+    painted path became (`p1:op120:0`, via `Fm0#1`). Filled-only paths, images, text with no
+    characters and a closed rectangular outline on the crop box's edge (a page border) are counted
+    in `skipped`, and by layer in `skippedByLayer` (an image has no layer and is filed under `0`).
   - `PDF.Page.fittedDrawing(_:)` is `drawing()` with each run of Bezier curves, or of short
     straight lines, that is really one circle or arc replaced by that circle or arc, with the
     radius fitted over the whole run. It returns a `PDF.FittedDrawing`: the drawing, and one
@@ -46,11 +65,7 @@ timestamp: 2026-11-26
     across subpaths and strokes and fitted again as one, because DraftingCAD through Quartz draws a
     circle as two half circles in two strokes, with different pens.
   - `PDF.Source` is where something came from: page, operator index, Form XObjects.
-  - The library builds for macOS 15, iOS 18, visionOS 1 and tvOS 18, as OCCTSwiftIO does. PDFKit is
-    not used on tvOS, so there a text run keeps the text this package's own decoding gave it (it
-    may have none, and `drawing()` then counts it in `skipped["TEXT"]`, or hold a guess or a U+FFFD
-    that PDFKit would have corrected).
-    `Scripts/build-without-pdfkit.sh` builds for tvOS with PDFKit rewritten out, which CI runs.
+  - The library builds for macOS 15, iOS 18 and visionOS 1, as OCCTSwiftIO does.
   - `PDF.readReference(at:)` (spike tooling, macOS only) reads the drawing to compare with from a
     DXF, or from a zip holding exactly one entry, a DXF, through `/usr/bin/unzip`.
   - `PDF.compare(_:with:tolerance:)` (spike tooling) places a reference drawing of the same sheet
@@ -73,11 +88,23 @@ timestamp: 2026-11-26
     curves and how many straight segments, and the contacts (`PDF.EndContacts`: how many of its
     two ends meet another piece within `join`, and how many of those leave in its own direction)
     in the reference and on the page. `fitContacts` gives the same contacts for each fit.
+- **Read path**: `PDF.read` (`PDF+Read.swift`) opens a `CGPDFDocument` and runs each page through
+  the interpreter, which decodes text with the fonts as it goes, then through text pairing and text
+  assembly. `PDF.Page.drawing()` (`Page+Drawing.swift`) is the only place that converts to the output
+  model. Its `toPaper` is the one coordinate transform (crop box to origin, the page's `/Rotate`,
+  points to millimetres), and text rotation is corrected for the page rotation there too.
 - **Interpreter** (`Interpreter/PageInterpreter.swift`): runs a page's content stream through
   `CGPDFScanner`, keeping the graphics state stack, the current path, the text state, marked
   content (`BDC /OC` and a Form XObject's `/OC` become layers) and Form XObjects (followed with
   their matrix and resources, at most 16 deep, never into themselves). Colours are read in device,
-  calibrated, ICC-based and Separation spaces; others draw black.
+  calibrated, ICC-based and Separation spaces; others draw black. It emits paths, text runs and
+  images in page coordinates (points, y up), and is single-use and not thread-safe: one instance per
+  page.
+- **Layer names** (`LayerNames.swift`): every read, of a file or of bytes and whichever pages it
+  asks for, names the catalog's groups before any page, keyed by the address CoreGraphics gives each
+  group's object (its public API exposes no object numbers, and gives one address for every
+  reference to an object). The pages' interpreters ask it for the layer of each group they meet, and
+  nothing in it changes after the list is named. A group's `/Name` is not its layer.
 - **Fonts** (`Fonts/`): how a font's bytes split into codes (one byte, two, Shift-JIS lead bytes,
   or the code space of a CMap), each character's advance (`Widths`, `W`, `DW`), and decoding:
   `ToUnicode` (a code it does not cover takes the font's own character when that is known, and
@@ -92,11 +119,10 @@ timestamp: 2026-11-26
   read as a space where the font has shown its CIDs are Unicode (at least two resolve, and every one
   resolves to itself). A font that has a map keeps it, gaps included; CFF programs (`FontFile3`) and
   other encodings are not read this way.
-- **Text pairing** (`TextPairing.swift`, `TextPairing+PDFKit.swift`): on every platform but tvOS
-  (the asking is behind `#if canImport(PDFKit) && !os(tvOS)`), asks PDFKit for each run's characters
-  (inside its box for a run along or across the page, from its first character to its end for an
-  inclined one), as a check on this reader's decoding and as its fallback where this reader has no
-  characters. For a run along or across the page, PDFKit's characters also replace guessed ASCII
+- **Text pairing** (`TextPairing.swift`, `TextPairing+PDFKit.swift`): asks PDFKit for each run's
+  characters (inside its box for a run along or across the page, from its first character to its end
+  for an inclined one), as a check on this reader's decoding and as its fallback where this reader
+  has no characters. For a run along or across the page, PDFKit's characters also replace guessed ASCII
   they contradict and a reading with U+FFFD; an inclined run's axis-aligned box can take in its
   neighbours, so there they never replace this reader's own reading and fill in only when they
   number its codes.
@@ -115,6 +141,7 @@ timestamp: 2026-11-26
 - **Comparison support** (`Comparison+Sampling.swift`, `Similarity.swift`, `SegmentIndex.swift`):
   drawings as straight segments sampled at a fixed step, the similarity fit (least squares, and
   robust with a fixed-seed sampler so results repeat), and a grid index for nearest-segment queries.
+  Spike tooling, not part of the reader: `pdfprobe` and the corpus tests are its callers.
 - **`pdfprobe`** (executable): `pdfprobe [--detail] <file-or-folder>...` reports what each PDF is
   made of; `pdfprobe arcs [--detail] <file-or-folder>...` counts the circles and arcs recovered
   per producer (`--tolerance`, `--line-tolerance`, `--relative`, `--min-sweep`,

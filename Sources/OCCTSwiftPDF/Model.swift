@@ -91,7 +91,10 @@ extension PDF {
         public var dash: [Double]
         public var strokeColour: Colour
         public var fillColour: Colour
-        /// The PDF layer (optional content group) it was drawn in, or `nil`.
+        /// The layer of the optional content group it was drawn in, or `nil`.
+        ///
+        /// This is the group's name in the file unless another layer has it; see
+        /// ``Document/layers``.
         public var layer: String?
         public var source: Source
     }
@@ -123,8 +126,6 @@ extension PDF {
         case asciiGuess
         /// The characters are PDFKit's, found by position: this reader had none, or (for a run
         /// along or across the page) only guessed ASCII that PDFKit contradicted, or a U+FFFD.
-        ///
-        /// Never on tvOS, where PDFKit is not used.
         case pdfKit
         /// Nothing could decode it: the font has no way back from codes to characters.
         case none
@@ -146,10 +147,6 @@ extension PDF {
         /// This reader's own decoding of ``codes``, or `nil`.
         public var ownText: String?
         /// The characters PDFKit reports inside the run's box, or `nil` when not paired.
-        ///
-        /// Always `nil` on tvOS, where PDFKit is not used: ``text`` is then this reader's own
-        /// decoding alone. That is `nil` (with a ``decoding`` of ``TextDecoding/none``) for a run it
-        /// cannot read, and a guess (``TextDecoding/asciiGuess``) or a U+FFFD stays as it is.
         public var pdfKitText: String?
         /// The start of the baseline.
         public var origin: CGPoint
@@ -166,6 +163,7 @@ extension PDF {
         /// Text render mode 3 (drawn invisibly, as the text layer of a scanned page is) or 7 (used
         /// only to clip).
         public var isInvisible: Bool
+        /// The layer of the optional content group it was shown in, or `nil`, as ``Path/layer``.
         public var layer: String?
         public var source: Source
         /// The sources of the runs joined to this one after the first, when the writer showed the
@@ -188,9 +186,10 @@ extension PDF {
     public enum Kind: String, Sendable {
         /// Paths and text, no significant image.
         case vector
-        /// Mostly one or more images, as a scanned sheet is.
+        /// Mostly one or more images, as a scanned sheet is, or a significant image and nothing
+        /// that ``PDF/Page/drawing()`` draws.
         case raster
-        /// Images and vector content together.
+        /// Images and drawn vector content together.
         case mixed
         /// Nothing drawn.
         case empty
@@ -236,16 +235,30 @@ extension PDF {
 
         /// Whether the page is vector, raster, mixed or empty.
         ///
-        /// Raster: images cover at least half the page and fewer than 200 segments are drawn
-        /// over them. Vector: images cover under a quarter of the page (a logo or a photograph in
-        /// the title block). Mixed: anything else, such as a drawing over a full-page image.
+        /// Vector: images cover under a quarter of the page (a logo or a photograph in the title
+        /// block) and there is a path or text. Empty: the same with neither. Raster: images cover
+        /// at least a quarter of the page and ``drawing()`` would have no entity (each painted path
+        /// is a fill or the page border, and no text has characters), or they cover at least half
+        /// of it and fewer than 200 segments are painted (fills and a page border count). Mixed:
+        /// anything else, such as 200 or more stroked segments over a full-page image.
         public var kind: Kind {
             let coverage = imageCoverage
-            if coverage >= 0.5 && segmentCount < 200 { return .raster }
             if coverage < 0.25 {
                 return segmentCount > 0 || !texts.isEmpty ? .vector : .empty
             }
+            if !hasDrawnContent || (coverage >= 0.5 && segmentCount < 200) { return .raster }
             return .mixed
+        }
+
+        /// Whether ``drawing()`` would have an entity, found without building it.
+        ///
+        /// This restates what `drawing()` leaves out, so a change to one is a change to both.
+        var hasDrawnContent: Bool {
+            texts.contains { !($0.text ?? "").isEmpty }
+                || paths.contains { path in
+                    path.paint != .fill
+                        && path.subpaths.contains { !$0.segments.isEmpty && !isPageBorder($0) }
+                }
         }
 
         /// The area of the part of a quadrilateral inside `box`, approximated by its bounding
@@ -263,13 +276,30 @@ extension PDF {
 
     /// A PDF document, read.
     public struct Document: Sendable {
+        /// The file read, or ``inMemoryURL`` for a document read from `Data`.
         public var url: URL
-        /// The number of pages in the file; ``pages`` can hold fewer when a read was limited.
+        /// The number of pages in the file; ``pages`` holds fewer when a read was limited to the
+        /// first pages or to numbered ones.
         public var pageCount: Int
         public var pages: [Page]
-        /// The names of the layers (optional content groups) the document declares.
+        /// The layers of the optional content groups the document declares, in the catalog's order.
+        ///
+        /// A group's layer is its name in the file, except that groups the file keeps apart are
+        /// kept apart: a group whose name is already in use, compared as a DXF compares names
+        /// (without regard to case, or to spaces, line breaks and control characters at its ends),
+        /// is `<name>_2`, `_3` and so on, in the catalog's order. A numbered name drops what is
+        /// ignored at its ends and has `_` for any other character a DXF layer name cannot hold.
+        /// `0` is always in use, by content in no group, so a group named `0` is `0_2`. A group
+        /// with a blank name or none is `unnamed`, `unnamed_2` and so on. These are the names that
+        /// ``Page/drawing()``, ``Path/layer`` and ``layersOff`` use.
+        ///
+        /// A group dictionary the catalog does not list, which the PDF specification does not
+        /// allow, is not here. It shares the layer of the declared group of its name, and otherwise
+        /// goes by that name, or `<name>_unlisted` (then `_unlisted_2` and so on) where the name
+        /// cannot stay.
         public var layers: [String]
-        /// The layers the document's default configuration turns off (`/D /OFF`).
+        /// The layers the document's default configuration turns off (`/D /OFF`), named as in
+        /// ``layers``, an entry the catalog does not list included.
         ///
         /// A watermark layer is often one. Their content is read like any other; this says it
         /// would not be shown.

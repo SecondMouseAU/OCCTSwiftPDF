@@ -3,7 +3,7 @@ import Testing
 
 @testable import OCCTSwiftPDF
 
-/// The text path on tvOS, where PDFKit is not used, run here by leaving PDFKit out of the read.
+/// The text path without PDFKit's cross-check, so that a test sees this reader's own decoding.
 @Suite("Without PDFKit")
 struct WithoutPDFKitTests {
     /// The first page of the PDF at `url`, read with or without the PDFKit cross-check.
