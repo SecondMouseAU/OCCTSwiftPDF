@@ -3,14 +3,11 @@
 //
 // Reading a PDF document, from a file or from bytes (PDF+Input.swift): each page asked for goes
 // through the interpreter, then each text run is paired with the characters PDFKit finds in its box
-// (TextPairing+PDFKit.swift, on every platform but tvOS), then runs are joined into lines.
+// (TextPairing+PDFKit.swift), then runs are joined into lines.
 
 import CoreGraphics
 import Foundation
-
-#if canImport(PDFKit) && !os(tvOS)
-    import PDFKit
-#endif
+import PDFKit
 
 extension PDF {
     public enum Error: Swift.Error, Equatable {
@@ -21,8 +18,7 @@ extension PDF {
     /// Read every page of the PDF at `url`, or the first `maximumPages`.
     ///
     /// A file encrypted with an empty user password (only its permissions restricted) is opened.
-    /// Except on tvOS, where PDFKit is not used, each text run is also checked against PDFKit; on
-    /// tvOS a run keeps the text this reader's own font decoding gave it.
+    /// Each text run is also checked against PDFKit.
     public static func read(contentsOf url: URL, maximumPages: Int? = nil) throws -> Document {
         try read(contentsOf: url, maximumPages: maximumPages, crossCheck: true)
     }
@@ -72,7 +68,7 @@ extension PDF {
     }
 
     /// As ``read(contentsOf:maximumPages:)``, with `crossCheck: false` leaving PDFKit out of the
-    /// text, as on tvOS, so that path is also exercised on the other platforms.
+    /// text, so that a test can see what this reader's own decoding gives.
     static func read(contentsOf url: URL, maximumPages: Int?, crossCheck: Bool) throws -> Document {
         try read(.file(url), .first(maximumPages), crossCheck: crossCheck)
     }
@@ -92,10 +88,8 @@ extension PDF {
         if document.isEncrypted && !document.isUnlocked && !document.unlockWithPassword("") {
             throw Error.cannotOpen
         }
-        #if canImport(PDFKit) && !os(tvOS)
-            let kit = crossCheck ? input.openPDFKit() : nil
-            if let kit, kit.isLocked { _ = kit.unlock(withPassword: "") }
-        #endif
+        let kit = crossCheck ? input.openPDFKit() : nil
+        if let kit, kit.isLocked { _ = kit.unlock(withPassword: "") }
         // The groups are named from the catalog before any page is read, so a layer has the same
         // name whichever pages are asked for.
         let content = document.catalog.flatMap { PDFObjects.dictionary($0, "OCProperties") }
@@ -109,11 +103,9 @@ extension PDF {
         for number in selection.numbers(of: document.numberOfPages) {
             guard let page = document.page(at: number) else { continue }
             var read = interpret(page, number, names)
-            #if canImport(PDFKit) && !os(tvOS)
-                if let kitPage = kit?.page(at: number - 1) {
-                    TextPairing.pair(&read.texts, with: kitPage)
-                }
-            #endif
+            if let kitPage = kit?.page(at: number - 1) {
+                TextPairing.pair(&read.texts, with: kitPage)
+            }
             read.texts = TextAssembly.lines(read.texts)
             pages.append(read)
         }

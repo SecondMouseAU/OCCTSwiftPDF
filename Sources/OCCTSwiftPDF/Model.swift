@@ -126,8 +126,6 @@ extension PDF {
         case asciiGuess
         /// The characters are PDFKit's, found by position: this reader had none, or (for a run
         /// along or across the page) only guessed ASCII that PDFKit contradicted, or a U+FFFD.
-        ///
-        /// Never on tvOS, where PDFKit is not used.
         case pdfKit
         /// Nothing could decode it: the font has no way back from codes to characters.
         case none
@@ -149,10 +147,6 @@ extension PDF {
         /// This reader's own decoding of ``codes``, or `nil`.
         public var ownText: String?
         /// The characters PDFKit reports inside the run's box, or `nil` when not paired.
-        ///
-        /// Always `nil` on tvOS, where PDFKit is not used: ``text`` is then this reader's own
-        /// decoding alone. That is `nil` (with a ``decoding`` of ``TextDecoding/none``) for a run it
-        /// cannot read, and a guess (``TextDecoding/asciiGuess``) or a U+FFFD stays as it is.
         public var pdfKitText: String?
         /// The start of the baseline.
         public var origin: CGPoint
@@ -247,9 +241,6 @@ extension PDF {
         /// is a fill or the page border, and no text has characters), or they cover at least half
         /// of it and fewer than 200 segments are painted (fills and a page border count). Mixed:
         /// anything else, such as 200 or more stroked segments over a full-page image.
-        ///
-        /// It can differ on tvOS, where PDFKit is not used and so fewer runs have characters: a
-        /// page that is mixed only for text that PDFKit alone reads is raster there.
         public var kind: Kind {
             let coverage = imageCoverage
             if coverage < 0.25 {

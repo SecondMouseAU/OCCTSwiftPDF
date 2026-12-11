@@ -216,7 +216,7 @@ struct ReadTests {
         #expect(!PDF.Document.inMemoryURL.isFileURL)
     }
 
-    @Test("without PDFKit too, as on tvOS")
+    @Test("without PDFKit too")
     func dataWithoutPDFKit() throws {
         let url = try Self.fourPages().file()
         let data = try Data(contentsOf: url)

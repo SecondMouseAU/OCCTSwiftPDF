@@ -6,10 +6,7 @@
 
 import CoreGraphics
 import Foundation
-
-#if canImport(PDFKit) && !os(tvOS)
-    import PDFKit
-#endif
+import PDFKit
 
 extension PDF {
     /// The PDF to read.
@@ -33,14 +30,12 @@ extension PDF {
             }
         }
 
-        #if canImport(PDFKit) && !os(tvOS)
-            func openPDFKit() -> PDFDocument? {
-                switch self {
-                case .file(let url): PDFDocument(url: url)
-                case .data(let data): PDFDocument(data: data)
-                }
+        func openPDFKit() -> PDFDocument? {
+            switch self {
+            case .file(let url): PDFDocument(url: url)
+            case .data(let data): PDFDocument(data: data)
             }
-        #endif
+        }
     }
 
     /// Which pages of a document to read.

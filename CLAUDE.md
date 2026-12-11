@@ -28,8 +28,7 @@ spike today (Option 1 of the research: Apple's frameworks only); see
   may depend on them.
 - su-pdfimporter (MIT) may be read as a reference design. Credit any code that follows it.
 - The PDFs in the corpus are third-party drawings. They stay out of the repository and are read
-  from `PDF_CORPUS` (default `~/Projects/OCCTDesignLoop/drawingfiles`); tests that need them skip
-  where it is absent.
+  from the folder `PDF_CORPUS` names; tests that need them skip where it is unset.
 
 ## Build and test
 
@@ -41,15 +40,14 @@ swift test --filter InterpreterTests          # one suite
 swift test --filter TextTests/invisible       # one test: <Suite>/<function name>
 swift test list                               # identifiers, to build a --filter from
 swift run pdfprobe <file-or-folder>...
-xcodebuild build -scheme OCCTSwiftPDF-Package -destination 'generic/platform=tvOS'   # also iOS, visionOS
-Scripts/build-without-pdfkit.sh tvOS          # PDFKit rewritten out: catches a use outside a guard
+xcodebuild build -scheme OCCTSwiftPDF-Package -destination 'generic/platform=iOS'    # also visionOS
 swift-format lint --strict --recursive Sources Tests
 swiftlint lint --strict
 ```
 
 `--filter` matches the Swift function name (`invisible()`), not the `@Test("...")` display string.
-Where the corpus is present (it is on the maintainer's machine) the `CorpusTests` run as ordinary
-tests and fail like any other; they skip only where their files are absent. `pdfprobe` has more
+With `PDF_CORPUS` set to the corpus folder (the maintainer has one) the `CorpusTests` run as
+ordinary tests and fail like any other; they skip where their files are absent. `pdfprobe` has more
 subcommands (`compare`, `pairs`, `debug-text`, `arcs`, `arc-pairs`, `digest`); see the README.
 
 ## Architecture
@@ -57,10 +55,7 @@ subcommands (`compare`, `pairs`, `debug-text`, `arcs`, `arc-pairs`, `digest`); s
 `okf/components/index.md` describes the public surface, each stage of the read path and the spike
 tooling. A change to how the reader works is written there, not here.
 
-One rule to hold while editing: PDFKit is not used on tvOS and `Process` is macOS only, so a new use
-of either sits behind a guard (`#if canImport(PDFKit) && !os(tvOS)`).
-`Scripts/build-without-pdfkit.sh` builds for tvOS with PDFKit rewritten out, which catches a use
-outside a guard even on an SDK that has the framework.
+One rule to hold while editing: `Process` is macOS only, so a use of it sits behind `#if os(macOS)`.
 
 ## Testing notes
 
@@ -92,4 +87,4 @@ outside a guard even on an SDK that has the framework.
 - Analytic, not pixels: correctness is shown against the paired DXF or JWW of the same drawing,
   by coordinates, never by comparing pictures.
 - CI runs on GitHub's hosted `macos-15` runners, which are free for this public repo. `tests.yml`
-  also builds the package for iOS, tvOS and visionOS.
+  also builds the package for iOS and visionOS.
