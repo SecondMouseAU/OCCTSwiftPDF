@@ -38,8 +38,7 @@ timestamp: 2026-12-08
     a quarter of it or more and whose drawing would be empty is `raster`, so a `mixed` page always
     has something drawn. A `raster` page's `drawing()` is not necessarily empty: it still holds its
     text layer, if it has one, and strokes up to 199 segments; its images are left out, as on any
-    page (`skipped["IMAGE"]`). On tvOS a page that is `mixed` only for text that PDFKit alone reads
-    is `raster`. The thresholds are in the README's "What it does not read".
+    page (`skipped["IMAGE"]`). The thresholds are in the README's "What it does not read".
   - `PDF.Page.drawing()` turns a page into a `DXF.Drawing` in millimetres on the upright sheet:
     lines, polylines and one degree-3 spline per Bezier curve (so SwiftDXF's
     `Entity.fitted(tolerance:)` can fit arcs), and text. Each entity's identity names the page,
@@ -65,12 +64,7 @@ timestamp: 2026-12-08
     across subpaths and strokes and fitted again as one, because DraftingCAD through Quartz draws a
     circle as two half circles in two strokes, with different pens.
   - `PDF.Source` is where something came from: page, operator index, Form XObjects.
-  - The library builds for macOS 15, iOS 18, visionOS 1 and tvOS 18, as OCCTSwiftIO does. PDFKit is
-    not used on tvOS (older SDKs lack it, and an app built with a newer one might not launch on a
-    tvOS without it), so there a text run keeps the text this package's own decoding gave it (it
-    may have none, and `drawing()` then counts it in `skipped["TEXT"]`, or hold a guess or a U+FFFD
-    that PDFKit would have corrected).
-    `Scripts/build-without-pdfkit.sh` builds for tvOS with PDFKit rewritten out, which CI runs.
+  - The library builds for macOS 15, iOS 18 and visionOS 1, as OCCTSwiftIO does.
   - `PDF.readReference(at:)` (spike tooling, macOS only) reads the drawing to compare with from a
     DXF, or from a zip holding exactly one entry, a DXF, through `/usr/bin/unzip`.
   - `PDF.compare(_:with:tolerance:)` (spike tooling) places a reference drawing of the same sheet
@@ -117,11 +111,10 @@ timestamp: 2026-12-08
   read as a space where the font has shown its CIDs are Unicode (at least two resolve, and every one
   resolves to itself). A font that has a map keeps it, gaps included; CFF programs (`FontFile3`) and
   other encodings are not read this way.
-- **Text pairing** (`TextPairing.swift`, `TextPairing+PDFKit.swift`): on every platform but tvOS
-  (the asking is behind `#if canImport(PDFKit) && !os(tvOS)`), asks PDFKit for each run's characters
-  (inside its box for a run along or across the page, from its first character to its end for an
-  inclined one), as a check on this reader's decoding and as its fallback where this reader has no
-  characters. For a run along or across the page, PDFKit's characters also replace guessed ASCII
+- **Text pairing** (`TextPairing.swift`, `TextPairing+PDFKit.swift`): asks PDFKit for each run's
+  characters (inside its box for a run along or across the page, from its first character to its end
+  for an inclined one), as a check on this reader's decoding and as its fallback where this reader
+  has no characters. For a run along or across the page, PDFKit's characters also replace guessed ASCII
   they contradict and a reading with U+FFFD; an inclined run's axis-aligned box can take in its
   neighbours, so there they never replace this reader's own reading and fill in only when they
   number its codes.

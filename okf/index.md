@@ -20,7 +20,7 @@ and PDFKit, with no third-party PDF library.
   to but not including 3.0.0, for the `pdfprobe` tool only (both floors are what OCCTSwiftIO 2.5.0
   requires)
 - **Feeds products:** PDF import for OCCTSwiftIO's `DrawingLoader`, and through it the Drawings
-  Toolbox (OCCTDesignLoop). Phase 4 of the ecosystem plan `okf/plans/drawings-toolbox.md`.
+  Toolbox (a private repository). Phase 4 of the ecosystem plan `okf/plans/drawings-toolbox.md`.
 - **Visibility:** public, LGPL-2.1 (as OCCTSwiftIO).
 
 ## Components

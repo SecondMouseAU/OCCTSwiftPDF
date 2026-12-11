@@ -13,10 +13,7 @@ transforms, text placement, marked content), the package's own font decoding for
 PDFKit as a cross-check on that decoding and a fallback where it has no characters. No third-party
 PDF library is linked.
 
-It builds for macOS, iOS, visionOS and tvOS, as OCCTSwiftIO does. PDFKit is not used on tvOS (older
-SDKs lack it, and guarding by platform keeps the result the same whichever Xcode builds it), so
-there the cross-check is left out and each text run keeps what the package's own decoding read,
-which for a font with no usable encoding can be missing or a guess. The comparison tooling
+It builds for macOS, iOS and visionOS, as OCCTSwiftIO does. The comparison tooling
 (`PDF.readReference`) and `pdfprobe` are macOS only.
 
 ## Dependencies
@@ -74,11 +71,10 @@ therefore not what marks a scan. `PDF.Page.kind` classifies a page from `imageCo
 
 A line or a Bezier curve is one segment and a rectangle is four. Every painted path counts towards
 the 200, a fill or the frame on the page edge as much as a stroke, though neither is drawn: a few
-strokes and many fills over a full-page bitmap are `.mixed`. Since `kind` goes by what `drawing()`
-draws, it can differ on tvOS: a page that is `.mixed` only for text that PDFKit alone reads is
-`.raster` there. `imageCoverage` is approximate: it adds up the bounding rectangles of the images
-clipped to the crop box, so overlapping images count twice and a clip path is ignored. A caller that
-has to refuse a scan should test `imageCoverage` (a half is a figure to start from), and not
+strokes and many fills over a full-page bitmap are `.mixed`. `imageCoverage` is approximate: it
+adds up the bounding rectangles of the images clipped to the crop box, so overlapping images count
+twice and a clip path is ignored. A caller that has to refuse a scan should test `imageCoverage` (a
+half is a figure to start from), and not
 `kind == .raster` alone or whether the drawing has entities: an OCR text layer gives a scan
 entities, and a scan with something drawn and 200 or more segments painted over it is `.mixed`.
 

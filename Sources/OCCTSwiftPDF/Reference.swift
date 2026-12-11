@@ -6,7 +6,7 @@
 import Foundation
 import SwiftDXF
 
-// `Process` exists on macOS only; iOS, visionOS and tvOS have no way to run `unzip`.
+// `Process` exists on macOS only; iOS and visionOS have no way to run `unzip`.
 #if os(macOS)
     extension PDF {
         /// The drawing in a DXF file, or in a zip holding exactly one entry, a DXF, with block
