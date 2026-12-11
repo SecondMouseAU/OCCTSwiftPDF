@@ -58,7 +58,8 @@ timestamp: 2026-12-11
     and of points sampled along every curve (0.01 mm on the paper for a run with curves, or 0.0004
     of the radius if that is larger; 0.003 mm for a run of chords only) and it sweeps at least 25
     degrees if it is curves only (`minimumCurveSweepDeg`) and at least 45 if it has chords. A run
-    of chords also needs at least 8 of them, each subtending at most 24 degrees,
+    of both that stays under 45 gives up its chords and its curves are judged alone, so a short
+    stub beside an arc does not lose the arc. A run of chords also needs at least 8 of them, each subtending at most 24 degrees,
     the largest no more than 1.5 times the smallest, and the polyline must not carry on in the
     same curve past either end: that keeps ellipses, spirals and freehand curves from being cut
     into arcs. Arcs that meet end to start on one circle, in one layer and colour, are joined

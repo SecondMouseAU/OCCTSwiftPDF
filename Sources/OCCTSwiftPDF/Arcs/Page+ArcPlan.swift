@@ -29,14 +29,20 @@ extension PDF.Page {
     /// The circles and arcs of this page's stroked paths.
     ///
     /// Each subpath is searched for runs one circle fits; arcs that meet on one circle, in one
-    /// subpath or several, are joined and fitted again over the whole; then arcs with curves that
-    /// still sweep less than their minimum are dropped.
+    /// subpath or several, are joined and fitted again over the whole. A run of curves and chords
+    /// that still sweeps less than the general minimum gives up its chords, and its curves are
+    /// searched again on their own; then arcs with curves that sweep less than their minimum are
+    /// dropped.
     func arcPlan(_ options: PDF.ArcFitting) -> ArcPlan {
         struct Candidate {
             var arc: RecoveredArc
             var path: Int
             var subpath: Int
             var style: String
+        }
+        struct Run {
+            var arc: RecoveredArc
+            var members: [Int]
         }
         let transform = toPaper
         func paper(_ p: CGPoint) -> SIMD2<Double> {
@@ -46,6 +52,8 @@ extension PDF.Page {
         // Pieces of a circle can each be short; the minimum applies to the whole.
         let curveSweepDeg = min(options.curveFloorDeg, 10)
         var candidates: [Candidate] = []
+        // The elements of each subpath that has a candidate, by path and subpath.
+        var searched: [SIMD2<Int>: [ArcElement]] = [:]
         for (pathIndex, path) in paths.enumerated() where path.paint != .fill {
             let style = "\(path.layer ?? "0")|\(Self.aci(path.strokeColour))"
             for (subpathIndex, subpath) in path.subpaths.enumerated()
@@ -64,29 +72,71 @@ extension PDF.Page {
                 for arc in ArcRecovery.recover(elements, options, curveSweepDeg: curveSweepDeg) {
                     candidates.append(
                         Candidate(arc: arc, path: pathIndex, subpath: subpathIndex, style: style))
+                    searched[SIMD2(pathIndex, subpathIndex)] = elements
                 }
             }
         }
 
         // Join what meets on one circle; what does not stays as it was found.
-        let joins = ArcJoining.join(candidates.map(\.arc), keys: candidates.map(\.style), options)
-        var joinedMembers = Set<Int>()
-        var runs: [(arc: RecoveredArc, members: [Int])] = []
-        for join in joins {
-            runs.append((join.arc, join.members))
-            joinedMembers.formUnion(join.members)
+        func joined() -> [Run] {
+            let joins = ArcJoining.join(
+                candidates.map(\.arc), keys: candidates.map(\.style), options)
+            var members = Set<Int>()
+            var runs: [Run] = []
+            for join in joins {
+                runs.append(Run(arc: join.arc, members: join.members))
+                members.formUnion(join.members)
+            }
+            for index in candidates.indices where !members.contains(index) {
+                runs.append(Run(arc: candidates[index].arc, members: [index]))
+            }
+            return runs
         }
-        for index in candidates.indices where !joinedMembers.contains(index) {
-            runs.append((candidates[index].arc, [index]))
+        // The arcs of each unbroken stretch of curves in a candidate, its chords left out.
+        func curvesAlone(_ candidate: Candidate) -> [Candidate] {
+            let elements = searched[SIMD2(candidate.path, candidate.subpath)] ?? []
+            var stretches: [Range<Int>] = []
+            for index in candidate.arc.range where elements[index].isCurve {
+                if let last = stretches.last, last.upperBound == index {
+                    stretches[stretches.count - 1] = last.lowerBound..<(index + 1)
+                } else {
+                    stretches.append(index..<(index + 1))
+                }
+            }
+            return stretches.flatMap { stretch in
+                ArcRecovery.recover(
+                    Array(elements[stretch]), options, curveSweepDeg: curveSweepDeg
+                ).map {
+                    var found = candidate
+                    found.arc = $0
+                    let offset = stretch.lowerBound
+                    let (lower, upper) = ($0.range.lowerBound, $0.range.upperBound)
+                    found.arc.range = (lower + offset)..<(upper + offset)
+                    return found
+                }
+            }
+        }
+        var runs = joined()
+
+        // Runs of curves only are held to the curve floor; runs with chords, to the general one.
+        let minimum = options.minimumSweepDeg * .pi / 180 - 1e-9
+        let curveMinimum = options.curveFloorDeg * .pi / 180 - 1e-9
+        // A short chord beside a short arc of curves makes a mixed run, held to the general
+        // minimum: the chords are given up, so that the curves are judged as they would be alone.
+        let short = Set(
+            runs.filter { $0.arc.curves > 0 && $0.arc.lines > 0 && abs($0.arc.sweep) < minimum }
+                .flatMap(\.members))
+        if !short.isEmpty {
+            candidates = candidates.indices.flatMap {
+                short.contains($0) ? curvesAlone(candidates[$0]) : [candidates[$0]]
+            }
+            runs = joined()
         }
 
         var plan = ArcPlan()
         plan.owner = paths.map { path in
             path.subpaths.map { [Int32](repeating: -1, count: $0.segments.count) }
         }
-        // Runs of curves only are held to the curve floor; runs with chords, to the general one.
-        let minimum = options.minimumSweepDeg * .pi / 180 - 1e-9
-        let curveMinimum = options.curveFloorDeg * .pi / 180 - 1e-9
         for run in runs {
             let floor = run.arc.lines == 0 ? curveMinimum : minimum
             if run.arc.curves > 0 && abs(run.arc.sweep) < floor { continue }

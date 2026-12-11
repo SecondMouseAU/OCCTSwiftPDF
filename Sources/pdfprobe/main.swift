@@ -376,12 +376,22 @@ import Foundation
         var misses: String?
         var fits: String?
         func take(_ flag: String) -> String? {
-            guard let at = rest.firstIndex(of: flag), at + 1 < rest.count else { return nil }
+            guard let at = rest.firstIndex(of: flag) else { return nil }
+            guard at + 1 < rest.count else {
+                print("\(flag) needs a value")
+                exit(2)
+            }
             let value = rest[at + 1]
             rest.removeSubrange(at...(at + 1))
             return value
         }
-        if let value = take("--bound"), let number = Double(value) { bound = number }
+        if let value = take("--bound") {
+            guard let number = Double(value) else {
+                print("--bound needs a number")
+                exit(2)
+            }
+            bound = number
+        }
         misses = take("--misses")
         fits = take("--fits")
         var look: (file: String, refs: Set<Int>)?
@@ -398,9 +408,10 @@ import Foundation
             print("arc-misses needs a folder")
             exit(2)
         }
-        arcMisses(
+        let done = arcMisses(
             URL(fileURLWithPath: folder), options, excluded: excludedLayers, bound: bound,
             missesPath: misses, fitsPath: fits, look: look)
+        if !done { exit(1) }
     case "digest" where arguments.count >= 2:
         for url in pdfs(in: Array(arguments.dropFirst())) { digest(url) }
     case "debug-text" where arguments.count == 3:

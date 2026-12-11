@@ -25,8 +25,8 @@ NOISE_STEPS = 20
 FORMS = [
     "nothing (not printed, or another version)",
     "curves that lie on the circle",
-    "8 or more chords that lie on it",
-    "fewer than 8 chords",
+    "8 or more chords in one piece that lie on it",
+    "chords that lie on it, no 8 in one piece",
     "curves and chords",
     "geometry along it, not wholly on the circle",
 ]
