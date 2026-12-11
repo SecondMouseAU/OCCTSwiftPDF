@@ -143,7 +143,7 @@ on one sheet that nothing decodes:
     Position: the accepted cluster's centre is inside or within 0.58 mm of a text run's box in every
     case. Of the 34 on `repw618j`, 25 are `L/R` read as `LYR` or `LVR` (the slash), 5 are a
     fraction read as `½` or `¾`, one is a Cyrillic `Х-Х` for `X-X`, and 3 are other fragments; of the
-    27 on `TS.pdf`, 8 are `W.Ariyaratne` with its full stop lost, 11 are the centre-line sign read
+    27 on `TS.pdf`, 8 are one name with its full stop lost, 11 are the centre-line sign read
     as `&`, `*` or `E` (the text layer has a replacement character there), 5 are superscripts
     (`x 10^7`) and 3 other. Where the text layer is itself wrong (mojibake for `°` and `¶`) the OCR
     is the likelier right.

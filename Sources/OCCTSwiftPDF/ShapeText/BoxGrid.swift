@@ -58,7 +58,7 @@ final class BoxGrid {
         query &+= 1
         for x in range(rect.minX, rect.maxX) {
             for y in range(rect.minY, rect.maxY) {
-                let bucket = buckets[PDF.SegmentIndex.key(x, y)] ?? []
+                let bucket = buckets[Self.key(x, y)] ?? []
                 work += bucket.count + 1
                 if exceeded { return }
                 for index in bucket where stamp[index] != query {

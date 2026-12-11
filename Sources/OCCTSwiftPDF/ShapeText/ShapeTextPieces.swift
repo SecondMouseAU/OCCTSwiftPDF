@@ -57,10 +57,13 @@ enum ShapeTextPieces {
         return box
     }
 
-    /// Every subpath of a painted path whose longest side is at most `maximumSize`.
-    static func pieces(in paths: [PDF.Path], maximumSize: Double) -> [ShapePiece] {
+    /// Every subpath of a painted path whose longest side is at most `maximumSize`, the paths on
+    /// a layer in `hidden` left out.
+    static func pieces(
+        in paths: [PDF.Path], maximumSize: Double, hidden: Set<String> = []
+    ) -> [ShapePiece] {
         var out: [ShapePiece] = []
-        for (index, path) in paths.enumerated() {
+        for (index, path) in paths.enumerated() where !hidden.contains(path.layer ?? "0") {
             let widen = path.paint == .fill ? 0 : path.lineWidth / 2
             for (subpathIndex, subpath) in path.subpaths.enumerated() {
                 guard let raw = bounds(subpath) else { continue }

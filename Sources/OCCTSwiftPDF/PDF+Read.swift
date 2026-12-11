@@ -93,13 +93,7 @@ extension PDF {
         if let kit, kit.isLocked { _ = kit.unlock(withPassword: "") }
         // The groups are named from the catalog before any page is read, so a layer has the same
         // name whichever pages are asked for.
-        let content = document.catalog.flatMap { PDFObjects.dictionary($0, "OCProperties") }
-        let listed = content.map { PDFObjects.dictionaries($0, "OCGs") } ?? []
-        let configuration = content.flatMap { PDFObjects.dictionary($0, "D") }
-        let off = configuration.map { PDFObjects.dictionaries($0, "OFF") } ?? []
-        let names = LayerNames(listed: listed)
-        let layers = listed.compactMap { names.layer(of: $0) }
-        let layersOff = off.compactMap { names.layer(of: $0) }
+        let (names, layers, layersOff) = catalogLayers(document)
         var pages: [Page] = []
         for number in selection.numbers(of: document.numberOfPages) {
             guard let page = document.page(at: number) else { continue }
@@ -127,6 +121,21 @@ extension PDF {
             texts: interpreter.texts, images: interpreter.images, clipPaths: interpreter.clipPaths,
             formInvocations: interpreter.formInvocations, inlineImages: interpreter.inlineImages,
             shadings: interpreter.shadings, layers: interpreter.layersSeen)
+    }
+
+    /// The optional content groups the document's catalog declares: their names, the layer of
+    /// each in the catalog's order, and those the default configuration turns off.
+    static func catalogLayers(_ document: CGPDFDocument) -> (
+        names: LayerNames, layers: [String], off: [String]
+    ) {
+        let content = document.catalog.flatMap { PDFObjects.dictionary($0, "OCProperties") }
+        let listed = content.map { PDFObjects.dictionaries($0, "OCGs") } ?? []
+        let configuration = content.flatMap { PDFObjects.dictionary($0, "D") }
+        let off = configuration.map { PDFObjects.dictionaries($0, "OFF") } ?? []
+        let names = LayerNames(listed: listed)
+        return (
+            names, listed.compactMap { names.layer(of: $0) }, off.compactMap { names.layer(of: $0) }
+        )
     }
 
     static func info(_ document: CGPDFDocument, _ key: String) -> String? {

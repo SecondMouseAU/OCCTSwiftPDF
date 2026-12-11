@@ -102,7 +102,8 @@ extension PDF.Page {
     func recoveringShapeText(
         from source: CGPDFPage, options: PDF.ShapeTextOptions, recogniser: some TextRecogniser
     ) throws -> (page: PDF.Page, report: PDF.ShapeTextReport) {
-        let found = ShapeTextRegions.find(in: self, options: options)
+        let hidden = source.document.map { PDF.catalogLayers($0).off } ?? []
+        let found = ShapeTextRegions.find(in: self, options: options, hidden: Set(hidden))
         let regions = found.regions
         let failures = FirstFailure()
         var report = PDF.ShapeTextReport(

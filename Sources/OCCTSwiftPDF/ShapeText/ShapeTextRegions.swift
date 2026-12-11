@@ -31,10 +31,14 @@ enum ShapeTextRegions {
     static let workLimit = 40_000_000
 
     static func find(
-        in page: PDF.Page, options: PDF.ShapeTextOptions, workLimit: Int = workLimit
+        in page: PDF.Page, options: PDF.ShapeTextOptions, hidden: Set<String> = [],
+        workLimit: Int = workLimit
     ) -> Found {
         var found = Found()
-        let pieces = ShapeTextPieces.pieces(in: page.paths, maximumSize: options.maximumShapeSize)
+        // What is on a layer that is off is not rendered, so nothing can be read from it, and it
+        // must not be taken out of the drawing with what is read beside it.
+        let pieces = ShapeTextPieces.pieces(
+            in: page.paths, maximumSize: options.maximumShapeSize, hidden: hidden)
         found.shapes = pieces.count
         guard pieces.count >= options.minimumGlyphs else { return found }
         // Shapes so many, or so many over one another, that grouping them would take too long are
@@ -60,8 +64,14 @@ enum ShapeTextRegions {
                     found.tooSmall += 1
                     continue
                 }
-                found.regions.append(
-                    region(line, direction: direction, glyphs: glyphs, pieces: pieces, page: page))
+                let made = region(
+                    line, direction: direction, glyphs: glyphs, pieces: pieces, page: page)
+                // A frame or a ruled line can have been all that made one glyph look like two.
+                guard made.glyphs >= options.minimumGlyphs else {
+                    found.tooSmall += 1
+                    continue
+                }
+                found.regions.append(made.upright(onPageTurned: page.rotation))
             }
         }
         return found
@@ -249,9 +259,10 @@ enum ShapeTextRegions {
     /// The region a line of glyphs makes: its ink box along `direction`, measured over the points
     /// of its pieces (so a line at an angle is not widened by its glyphs' own bounding boxes).
     ///
-    /// A thin stroke that runs the length of several glyphs (a strike-through, an overline) is in
-    /// the line but is not a glyph: it is left out of the box, the glyph count and the shapes the
-    /// text is drawn with.
+    /// A thin stroke that runs the length of several glyphs (a strike-through, an overline) and a
+    /// stroked frame or balloon round the text are in the line but are not glyphs: they are left
+    /// out of the box, the glyph count and the shapes the text is drawn with, and so stay in the
+    /// drawing.
     static func region(
         _ line: [Int], direction d: CGPoint, glyphs: [ShapeGlyph], pieces: [ShapePiece],
         page: PDF.Page
@@ -263,6 +274,8 @@ enum ShapeTextRegions {
             var shapes: [PDF.ShapeReference] = []
             var paths: [Int] = []
             var filled = false
+            /// It is one subpath that is an upright rectangle.
+            var isBox = false
             var alongLength: Double { along.high - along.low }
             var acrossLength: Double { across.high - across.low }
         }
@@ -285,13 +298,20 @@ enum ShapeTextRegions {
                     own.across = (min(own.across.low, pv - widen), max(own.across.high, pv + widen))
                 }
             }
+            if glyph.pieces.count == 1, let only = glyph.pieces.first {
+                let piece = pieces[only]
+                own.isBox = isRectangle(page.paths[piece.path].subpaths[piece.subpath])
+            }
             measured.append(own)
         }
+        let frames = frames(in: measured.map { ($0.along, $0.across, $0.filled, $0.isBox) })
         let sizes = measured.map { max($0.alongLength, $0.acrossLength) }.sorted()
         let median = sizes.isEmpty ? 0 : sizes[sizes.count / 2]
-        let text = measured.filter {
-            !($0.alongLength > 3 * median && $0.acrossLength < 0.25 * $0.alongLength)
-        }
+        let text = measured.enumerated().filter { index, glyph in
+            let rule =
+                glyph.alongLength > 3 * median && glyph.acrossLength < 0.25 * glyph.alongLength
+            return !rule && !frames.contains(index)
+        }.map(\.element)
         let kept = text.isEmpty ? measured : text
 
         var u = (low: Double.infinity, high: -Double.infinity)
@@ -315,6 +335,73 @@ enum ShapeTextRegions {
             paths: paths,
             spans: kept.map { ($0.across.low - v.low)...($0.across.high - v.low) },
             shapes: shapes)
+    }
+
+    /// A glyph's extent in a line's frame, whether it is filled, and whether it is a rectangle.
+    typealias Extent = (
+        along: (low: Double, high: Double), across: (low: Double, high: Double), filled: Bool,
+        isBox: Bool
+    )
+
+    /// The most glyphs in a line that is searched for a frame: no line of text has more, and the
+    /// search takes the square of the number.
+    static let maximumFramedLine = 500
+
+    /// The indices of the strokes that frame the others of a line: a stroked shape whose box holds
+    /// two or more of them side by side along the line (a letter holds only its counters, which
+    /// are over one another), or an upright rectangle that holds one clear of all its sides.
+    static func frames(in glyphs: [Extent]) -> Set<Int> {
+        guard glyphs.count > 1, glyphs.count <= maximumFramedLine else { return [] }
+        var out: Set<Int> = []
+        for (index, outer) in glyphs.enumerated() where !outer.filled {
+            let clear = 0.05 * (outer.across.high - outer.across.low)
+            let inside = glyphs.enumerated().filter { other, inner in
+                other != index && inner.along.low >= outer.along.low
+                    && inner.along.high <= outer.along.high
+                    && inner.across.low >= outer.across.low
+                    && inner.across.high <= outer.across.high
+                    && inner.along.high - inner.along.low < outer.along.high - outer.along.low
+            }.map(\.element)
+            let boxed =
+                outer.isBox
+                && inside.contains { inner in
+                    inner.along.low > outer.along.low + clear
+                        && inner.along.high < outer.along.high - clear
+                        && inner.across.low > outer.across.low + clear
+                        && inner.across.high < outer.across.high - clear
+                }
+            var reach = -Double.infinity
+            var apart = 0
+            for inner in inside.sorted(by: { $0.along.high < $1.along.high })
+            where inner.along.low >= reach {
+                apart += 1
+                reach = inner.along.high
+            }
+            if boxed || apart >= 2 { out.insert(index) }
+        }
+        return out
+    }
+
+    /// Whether a subpath is a rectangle with sides along the page's axes.
+    static func isRectangle(_ subpath: PDF.Subpath) -> Bool {
+        guard (3...5).contains(subpath.segments.count) else { return false }
+        for segment in subpath.segments {
+            guard case .line = segment else { return false }
+        }
+        let all = points(of: subpath)
+        let (xs, ys) = (all.map(\.x), all.map(\.y))
+        guard let x0 = xs.min(), let x1 = xs.max(), let y0 = ys.min(), let y1 = ys.max(),
+            x1 - x0 > 0, y1 - y0 > 0
+        else { return false }
+        let slack = 0.01 * max(x1 - x0, y1 - y0)
+        var corners: Set<Int> = []
+        for point in all {
+            let left = point.x - x0 <= slack
+            let low = point.y - y0 <= slack
+            guard left || x1 - point.x <= slack, low || y1 - point.y <= slack else { return false }
+            corners.insert((left ? 0 : 1) + (low ? 0 : 2))
+        }
+        return corners.count == 4
     }
 
     /// Every point of a subpath, control points included.

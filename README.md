@@ -115,7 +115,8 @@ height agree with the shapes and its characters are plausible for their number. 
 counted in the report with its reason. It is slow (about a minute for a thousand clusters, three
 readings each) and synchronous: call it off the main thread. OCR can still confuse look-alike characters that the
 geometry cannot tell apart (`/` read as `V`, `&` as a dot); `okf/experiments/option-1-spike.md` has the
-measured rate.
+measured rate. A line is taken to read left to right or upward on the page as shown, so text that
+runs the other way can be read upside down (`86` as `98`).
 
 `PDF.read` reads every page, or the first `maximumPages`. To read pages by number and interpret no
 others, give `pages:`; to read bytes already in memory, give `data:`:

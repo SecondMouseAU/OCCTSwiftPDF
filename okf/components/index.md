@@ -152,15 +152,22 @@ timestamp: 2026-12-11
      ink box measured along its reading direction, with the baseline where most glyphs stand. A line
      already under a text run of about its size (`TextCoverage.swift`, a grid of points tested
      against the run's own box, so a run across the page covers only what it crosses) is skipped, or
-     recognised for comparison.
+     recognised for comparison. Shapes on a layer that is off are not looked at (they are not
+     rendered), and a stroked frame or balloon round a line (a shape whose box holds two of its
+     glyphs side by side, or an upright rectangle that holds one) is not part of it, so it stays in
+     the drawing. A frame drawn as separate strokes is not recognised as one.
   2. **Render** (`ShapeTextRenderer.swift`): the page rendered by CoreGraphics (`CGPDFPage`) in
      tiles at the scale that makes a line a wanted number of pixels high, and each line cut out
      upright with a margin; a line is read at each of `ShapeTextOptions.readingPixels` (40, 64
      and 96).
   3. **Recognise** (`TextRecogniser.swift`, `TextRecogniser+Vision.swift`): a protocol, with
      `VNRecognizeTextRequest` (accurate, no language correction) behind `#if canImport(Vision)`, one
-     request in flight in the process at a time (parallel requests deadlock inside Vision). A
-     reading that fails by direction is tried the other way round.
+     request in flight in the process at a time (parallel requests deadlock inside Vision). A line
+     is read first the way the page as shown reads, left to right or upward; a reading that fails by
+     direction, or of a line up or down the page, is tried the other way round. Which way a line
+     runs cannot be told from its shapes, so text that runs against that convention (right to left,
+     or downward, as shown) can be read upside down, and where the upside-down reading also passes
+     (`86` and `98`) it is accepted wrong.
   4. **Validate** (`ShapeTextValidator.swift`): the recognised line is accepted only if its
      confidence, characters (a letter or digit, no replacement character, nothing outside the
      Unicode blocks a drawing's text is in, no Latin and Cyrillic in one word), box (intersection over union with the shapes' box), direction (within 8 degrees),

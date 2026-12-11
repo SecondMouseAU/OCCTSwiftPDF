@@ -123,16 +123,23 @@ struct ShapeTextRecoveryTests {
         "text on a page with a crop box inside its media box, turned or not, is placed all the same",
         arguments: [0, 90])
     func cropBoxPage(rotate: Int) throws {
-        let text = OutlineText.drawn("SCALE 1:50", at: CGPoint(x: 200, y: 200))
+        // Drawn to read upright on the page as shown, so turned with it.
+        let text = OutlineText.drawn(
+            "SCALE 1:50", at: CGPoint(x: 220, y: 170), rotationDegrees: Double(rotate))
         let (_, recovery) = try Self.recover(
             text.content, recogniser: Self.visionLike("SCALE 1:50"),
             mediaBox: "[100 100 400 300] /CropBox [150 150 350 250]", rotate: rotate)
         let report = try #require(recovery.reports[1])
         #expect(report.accepted == 1)
         let run = try #require(recovery.document.pages.first?.texts.first)
-        // Page coordinates are the file's own, whatever the crop box and the turn.
-        #expect(abs(run.origin.x - text.ink.minX) < 0.1)
-        #expect(abs(run.origin.y - 200) < 0.15)
+        #expect(abs(run.rotationDeg - Double(rotate)) < 0.5)
+        // Page coordinates are the file's own, whatever the crop box and the turn: the baseline
+        // starts where the text was drawn from, along or across.
+        if rotate == 0 {
+            #expect(abs(run.origin.x - text.ink.minX) < 0.1 && abs(run.origin.y - 170) < 0.15)
+        } else {
+            #expect(abs(run.origin.x - 220) < 0.15 && abs(run.origin.y - text.ink.minY) < 0.5)
+        }
     }
 
     @Test("a row of ticks read as a run of I is refused, not taken for text")
@@ -229,6 +236,49 @@ struct ShapeTextRecoveryTests {
             options: .init(), recogniser: Self.visionLike("10,439"))
         #expect(recovery.reports[1]?.accepted == 1)
         #expect(recovery.document.pages.first?.texts.first?.text == "10,439")
+    }
+
+    @Test("shapes on a layer that is off are not read, and stay in the drawing")
+    func hiddenLayer() throws {
+        let hidden = OutlineText.drawn(
+            "CONFIDENTIAL", at: CGPoint(x: 100, y: 103), stroke: true)
+        let shown = OutlineText.drawn("10,439", at: Self.origin, stroke: true)
+        var pdf = MiniPDF(content: "/OC /g1 BDC \(hidden.content) EMC \(shown.content)")
+        pdf.objects = ["<< /Type /OCG /Name (watermark) >>"]
+        pdf.resources = "<< /Properties << /g1 {1} >> >>"
+        pdf.catalogExtra = "/OCProperties << /OCGs [{1}] /D << /OFF [{1}] >> >>"
+        let document = try PDF.read(data: pdf.data())
+        let recovery = try document.recoveringShapeText(
+            options: .init(), recogniser: Self.visionLike("10,439"))
+        #expect(recovery.reports[1]?.accepted == 1)
+        let page = try #require(recovery.document.pages.first)
+        let run = try #require(page.texts.first)
+        #expect(run.layer != "watermark")
+        let shapes = run.shapes
+        #expect(shapes.allSatisfy { page.paths[$0.path].layer != "watermark" })
+        // What is hidden is drawn on its own layer as before, for a consumer to leave out.
+        let drawing = page.drawing()
+        #expect(drawing.skipped["OCR TEXT"] == shapes.count)
+        #expect(drawing.skippedByLayer["OCR TEXT"]?["watermark"] == nil)
+        // Its lines are all still there, as they are on the page not recovered.
+        let plain = try #require(document.pages.first).drawing()
+        let drawn = { (drawing: DXF.Drawing) in
+            drawing.counts.line + drawing.counts.polyline + drawing.counts.spline
+        }
+        #expect(drawn(drawing) > 0 && drawn(drawing) < drawn(plain))
+    }
+
+    @Test("a frame round the text stays in the drawing")
+    func frameStays() throws {
+        let text = OutlineText.drawn("10,439", at: Self.origin)
+        let box = text.ink.insetBy(dx: -0.5 * text.ink.height, dy: -0.5 * text.ink.height)
+        let content =
+            text.content + "0.3 w \(box.minX) \(box.minY) \(box.width) \(box.height) re S\n"
+        let (_, recovery) = try Self.recover(content, recogniser: Self.visionLike("10,439"))
+        #expect(recovery.reports[1]?.accepted == 1)
+        let drawing = try #require(recovery.document.pages.first).drawing()
+        #expect(drawing.counts.polyline == 1 && drawing.counts.text == 1)
+        #expect(drawing.skipped["OCR TEXT"] == nil)
     }
 
     @Test("no circle or arc is recovered in shapes that are OCR text")

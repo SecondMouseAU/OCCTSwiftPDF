@@ -24,8 +24,8 @@ struct ShapeTextRegion {
     var glyphs: Int
     /// Most of its pieces are strokes, not filled outlines.
     var mostlyStroked: Bool
-    /// The direction is steep enough that its reverse is also a way text may run (up a sheet or
-    /// down it), so a reading that fails is tried the other way round.
+    /// The direction is steep enough on the page as shown that its reverse is also a way text may
+    /// run (up a sheet or down it), so a reading that fails is tried the other way round.
     var canReverse: Bool
     /// The indices into `Page.paths` of the paths its pieces belong to, in content order, once
     /// each.
@@ -68,6 +68,24 @@ struct ShapeTextRegion {
         other.canReverse = false
         other.spans = spans.map { (height - $0.upperBound)...(height - $0.lowerBound) }
         return other
+    }
+
+    /// This region as a reader of the page takes it, the page being shown turned clockwise by
+    /// `rotation` degrees: left to right, or upward where it is near vertical.
+    ///
+    /// The shapes do not say which way a line runs, and some strings read both ways (86 and 98),
+    /// each plausibly enough to pass, so the convention of a drawing, readable from its bottom or
+    /// its right side, decides which is tried first. ``canReverse`` is then about the page as
+    /// shown.
+    func upright(onPageTurned rotation: Int) -> ShapeTextRegion {
+        var shown = (angleDegrees - Double(rotation)).truncatingRemainder(dividingBy: 360)
+        if shown < 0 { shown += 360 }
+        // Up to 5 degrees past vertical still reads upward.
+        let backwards = shown > 95 && shown <= 275
+        var region = backwards ? reversed : self
+        if backwards { shown -= 180 } else if shown > 180 { shown -= 360 }
+        region.canReverse = abs(abs(shown) - 90) < 45
+        return region
     }
 
     /// Where the baseline is across the box, from its bottom: where most glyphs stand.
