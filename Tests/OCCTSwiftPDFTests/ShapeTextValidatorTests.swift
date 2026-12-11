@@ -41,6 +41,7 @@ struct ShapeTextValidatorTests {
         "a string that can be read from either side is one of look-alikes only",
         arguments: [
             ("999", true), ("606", true), ("76", true), ("10 5", true), ("NO", true),
+            ("#999", true), ("$999", true), ("·909", true), ("v999", true), ("99<", true),
             ("10,439", false), ("R6", false), ("SECTION", false), ("", false),
         ])
     func eitherWay(string: String, expected: Bool) {

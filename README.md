@@ -113,17 +113,19 @@ let report = recovery.reports[1]            // regions found, accepted, rejected
 let text = recovery.document.pages[0].texts // the accepted runs have decoding == .ocr and a confidence
 ```
 
-`PDF.read` and `drawing()` never call Vision. Recovery renders the page, finds lines of small
-filled or stroked shapes, recognises each, and keeps the result only if its position, direction and
-height agree with the shapes and its characters are plausible for their number. Accepted text is
-`.ocr` (never read from the file), and a wrong string is worse than none, so everything else is
-counted in the report with its reason. It is slow (about a minute for a thousand clusters, three
-readings each) and synchronous: call it off the main thread. OCR can still confuse look-alike characters that the
-geometry cannot tell apart (`/` read as `V`, `&` as a dot); `okf/experiments/option-1-spike.md` has the
-measured rate. A line is taken to read left to right or upward on the page as shown, so text that
-runs the other way can be read upside down (`86` as `98`). Text that is read only once turned the
-other way round is refused when every character of it could be a look-alike from that side (`666`
-and `999`): nothing is given, whichever of the two the page holds.
+`PDF.read` and `drawing()` never call Vision. Recovery renders the page, finds lines of small filled
+or stroked shapes, recognises each, and keeps the result only if its position, direction and height
+agree with the shapes and its characters are plausible for their number. Accepted text is `.ocr`
+(never read from the file), and a wrong string is worse than none, so everything else is counted in
+the report with its reason. It is slow (about a minute for a thousand clusters, three readings each)
+and synchronous: call it off the main thread. OCR can still confuse look-alike characters that the
+geometry cannot tell apart (`/` read as `V`, `&` as a dot, `±` as `+`, which changes what a
+tolerance means); `okf/experiments/option-1-spike.md` has the measured rate. A line is taken to read
+left to right or upward on the page as shown, so text that runs the other way can be read upside
+down (`86` as `98`). Text that is read only once turned the other way round, or on a line that
+points steeply down the page, is refused when every letter and digit of it could be a look-alike
+from that side (`666` and `999`): nothing is given, whichever of the two the page holds. The angle
+given for an inclined line can be some 20 degrees out.
 
 Dimensions and scale are an inference, so they are a separate, opt-in call. The page's drawing stays
 at the paper's size; the scale is a fact the caller reads and applies:

@@ -189,7 +189,9 @@ timestamp: 2026-12-11
      (`86` and `98`) it is accepted wrong. What is read only the other way round is refused where
      every character of it could be a look-alike from that side
      (`ShapeTextValidator.halfTurnLookalikes`): Vision can take `666` the right way up for `999`
-     upside down, with full confidence.
+     upside down, with full confidence. The same holds on a line within 30 degrees of straight down,
+     where a small error in the angle has turned an upward line over. Only letters and digits are
+     evidence of which way up: `#`, `±` and `>` read as something from either side.
   4. **Validate** (`ShapeTextValidator.swift`): the recognised line is accepted only if its
      confidence, characters (a letter or digit, no replacement character, nothing outside the
      Unicode blocks a drawing's text is in, no Latin and Cyrillic in one word), box (intersection over union with the shapes' box), direction (within 8 degrees),
