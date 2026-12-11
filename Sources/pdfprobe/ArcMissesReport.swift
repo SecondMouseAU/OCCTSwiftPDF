@@ -13,11 +13,12 @@
     /// `pdfprobe arc-misses [--bound <mm>] [--misses <file>] [--fits <file>] <folder>`.
     ///
     /// Uses the placements `arc-pairs` keeps with `PDFPROBE_PLACEMENTS`, and makes (and keeps,
-    /// where that is set) the ones that are missing, which takes minutes over a folder.
+    /// where that is set) the ones that are missing, which takes minutes over a folder. Returns
+    /// `false`, having said why, when no pair was read or a table could not be written.
     func arcMisses(
         _ folder: URL, _ options: PDF.ArcFitting, excluded: Set<String>, bound: Double,
         missesPath: String?, fitsPath: String?, look: (file: String, refs: Set<Int>)? = nil
-    ) {
+    ) -> Bool {
         var missRows: [String] = [
             "file\tproducer\tscale\tref\tshape\tradius\tsweep\trefMet\trefTan\tpdfMet\tpdfTan"
                 + "\tsupport\tcovered\tcurves\tlines\twidest\trun\tlayer"
@@ -92,20 +93,27 @@
                 fitRows.append(fields.joined(separator: "\t"))
             }
         }
-        if look != nil { return }
+        if let look {
+            if pairs == 0 { print("arc-misses: no pair named \(look.file) in \(folder.path)") }
+            return pairs > 0
+        }
         guard pairs > 0 else {
             print("arc-misses: no pair read in \(folder.path); nothing written")
-            return
+            return false
         }
-        if let missesPath {
-            try? missRows.joined(separator: "\n").write(
-                toFile: missesPath, atomically: true, encoding: .utf8)
-        }
-        if let fitsPath {
-            try? fitRows.joined(separator: "\n").write(
-                toFile: fitsPath, atomically: true, encoding: .utf8)
+        var written = true
+        for (path, rows) in [(missesPath, missRows), (fitsPath, fitRows)] {
+            guard let path else { continue }
+            do {
+                try rows.joined(separator: "\n").write(
+                    toFile: path, atomically: true, encoding: .utf8)
+            } catch {
+                print("arc-misses: cannot write \(path): \(error.localizedDescription)")
+                written = false
+            }
         }
         print("arc-misses: \(pairs) pairs, \(missRows.count - 1) missed, \(fitRows.count - 1) fits")
+        return written
     }
 
     /// What the page's drawing has along the circle or arc `round`: each piece with a vertex

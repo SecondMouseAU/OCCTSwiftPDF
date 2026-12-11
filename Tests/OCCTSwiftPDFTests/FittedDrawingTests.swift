@@ -333,6 +333,36 @@ struct FittedDrawingTests {
         #expect(both.count == 1 && both.first?.input == .mixed)
     }
 
+    @Test("a short chord beside an arc of curves under 45 degrees does not lose the arc")
+    func chordBesideShortArc() throws {
+        let curve = ArcShapes.bezierArc(
+            centre: Self.centre, radius: 40, from: 10, sweep: 30, curves: 1)
+        let start = curve[0].start
+        let end = curve[0].end
+        // The direction the arc leaves its end in, a unit long.
+        let along = P(-sin(40 * Double.pi / 180), cos(40 * Double.pi / 180))
+        // A chord of no length at the end, a short tangent stub after it, and one before it: each
+        // is within the tolerance of the circle, so each was taken into the run, which then had a
+        // chord and fell short of 45 degrees.
+        let before = P(-sin(10 * Double.pi / 180), cos(10 * Double.pi / 180))
+        let cases: [(name: String, elements: [ArcElement], lines: Int)] = [
+            ("no length", curve + [.line(end, end)], 0),
+            ("a stub after", curve + [.line(end, end + along)], 1),
+            ("a stub before", [.line(start - before, start)] + curve, 1),
+        ]
+        for item in cases {
+            let fitted = try Self.page(Self.operators(item.elements) + " S").fittedDrawing()
+            #expect(fitted.fits.count == 1, "\(item.name)")
+            if let fit = fitted.fits.first {
+                #expect(fit.input == .curves && fit.segments == 1, "\(item.name)")
+                #expect(abs(fit.sweepDeg - 30) < 0.1, "\(item.name)")
+            }
+            // The chord stays what it was; one of no length makes no entity of its own to count.
+            let others = fitted.drawing.counts.line + fitted.drawing.counts.polyline
+            #expect(others >= item.lines, "\(item.name)")
+        }
+    }
+
     /// An ellipse of semi-axes `a` and `b` (page units) as `curves` Bezier curves, a circle's
     /// scaled, the way a writer draws one.
     static func ellipse(_ a: Double, _ b: Double, curves: Int) -> [ArcElement] {
