@@ -235,8 +235,9 @@ extension PDF.Page {
     /// round where it may run up or down a sheet, or where the recogniser read it but running the
     /// other way (upside down).
     ///
-    /// What is read only the other way round is refused where it could as well be a look-alike of
-    /// text the right way up (``ShapeTextValidator/readsEitherWay(_:)``).
+    /// What is read only the other way round, or on a line that points steeply down the page, is
+    /// refused where it could as well be a look-alike of text read from the other side
+    /// (``ShapeTextValidator/readsEitherWay(_:)``).
     private static func attempt(
         _ region: ShapeTextRegion, in tile: ShapeTextTile, options: PDF.ShapeTextOptions,
         recogniser: some TextRecogniser, failures: FirstFailure
@@ -249,7 +250,7 @@ extension PDF.Page {
             let verdict = read(candidate, in: tile, padding: padding, options, recogniser, failures)
             if case .accepted(let text, _) = verdict {
                 // Turned round, `999` is what `666` looks like: not to be believed.
-                if first != nil, ShapeTextValidator.readsEitherWay(text) {
+                if first != nil || region.doubtful, ShapeTextValidator.readsEitherWay(text) {
                     return (.rejected(.direction, text: text), region)
                 }
                 return (verdict, candidate)

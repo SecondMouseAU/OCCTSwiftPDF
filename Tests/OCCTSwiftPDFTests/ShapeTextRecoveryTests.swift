@@ -385,6 +385,18 @@ struct ShapeTextRecoveryTests {
         #expect(try #require(recovery.document.pages.first).texts.isEmpty)
     }
 
+    @Test("on a line that points steeply down the page no look-alike is believed")
+    func steeplyDown() throws {
+        // 285 degrees: the same line as one 15 degrees past vertical that reads upward.
+        for (string, accepted) in [("999999", 0), ("SECTION", 1)] {
+            let text = OutlineText.drawn(string, at: Self.origin, rotationDegrees: 285)
+            let (_, recovery) = try Self.recover(
+                text.content, recogniser: Self.visionLike(string))
+            let report = try #require(recovery.reports[1])
+            #expect(report.accepted == accepted, "\(string)")
+        }
+    }
+
     /// Reads the ink as upside down the first time a reading asks, as Vision does for text that runs
     /// the other way, and the right way up the second time, with `text`.
     final class UpsideDownFirst: TextRecogniser {

@@ -27,6 +27,9 @@ struct ShapeTextRegion {
     /// The direction is steep enough on the page as shown that its reverse is also a way text may
     /// run (up a sheet or down it), so a reading that fails is tried the other way round.
     var canReverse: Bool
+    /// The line points steeply down the page as shown: the convention does not settle which way a
+    /// line so near vertical runs, since a small error in its angle turns it over.
+    var doubtful = false
     /// The indices into `Page.paths` of the paths its pieces belong to, in content order, once
     /// each.
     var paths: [Int]
@@ -85,6 +88,7 @@ struct ShapeTextRegion {
         var region = backwards ? reversed : self
         if backwards { shown -= 180 } else if shown > 180 { shown -= 360 }
         region.canReverse = abs(abs(shown) - 90) < 45
+        region.doubtful = shown < -60
         return region
     }
 

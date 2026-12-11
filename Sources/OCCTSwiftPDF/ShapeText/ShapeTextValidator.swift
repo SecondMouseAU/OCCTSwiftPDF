@@ -114,20 +114,24 @@ enum ShapeTextValidator {
         0x2100...0x218F, 0x2190...0x21FF, 0x2200...0x22FF, 0x2300...0x23FF,
     ]
 
-    /// The characters that, turned half a turn, can be read as a character: themselves (`0`, `8`,
-    /// `S`), one another (`6` and `9`, `L` and `7`, `M` and `W`), or near enough for a recogniser
-    /// (`3` and `E`).
-    static let halfTurnLookalikes = Set(
-        "012356789EHILMNOSWXZbdlnopqsuxz" + ".,:;'\"-_–/\\|()[]+=*×Øø⌀°%")
+    /// The letters and digits that, turned half a turn, can be read as a character: themselves
+    /// (`0`, `8`, `S`), one another (`6` and `9`, `L` and `7`, `M` and `W`), or near enough for a
+    /// recogniser (`3` and `E`, `V` and `^`).
+    static let halfTurnLookalikes = Set("012356789EHILMNOSVWXZbdlnopqsuvxz")
 
-    /// Whether a string can be read from either side: every character of it, spaces apart, is one
-    /// of ``halfTurnLookalikes``.
+    /// Whether a string can be read from either side: it has no letter or digit but those of
+    /// ``halfTurnLookalikes``.
+    ///
+    /// A symbol says nothing either way: turned, `#` is `#`, `±` can be a middle dot and `>` is
+    /// `<`.
     ///
     /// Such a string read only after its shapes were turned round is not believed: a recogniser
     /// can take `666` the right way up for `999` upside down, and nothing in the shapes says which.
     static func readsEitherWay(_ text: String) -> Bool {
-        let characters = text.filter { !$0.isWhitespace }
-        return !characters.isEmpty && characters.allSatisfy(halfTurnLookalikes.contains)
+        !text.isEmpty
+            && !text.contains {
+                ($0.isLetter || $0.isNumber) && !halfTurnLookalikes.contains($0)
+            }
     }
 
     /// At least one letter or digit, and nothing a drawing's text would not hold.
