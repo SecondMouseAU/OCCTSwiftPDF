@@ -22,8 +22,7 @@ timestamp: 2026-11-23
 
 ## Research behind the design (2026-11-18)
 
-A deep-research pass and a probe of real drawing PDFs, run from a private repository. The points
-that shaped this package:
+A deep-research pass and a probe of real drawing PDFs. The points that shaped this package:
 
 - **Licences.** Poppler and Xpdf are GPL and MuPDF is AGPL, so none may be linked. PDFium is
   BSD-3/Apache-2.0 and stays in reserve as Option 2; `bblanchon/pdfium-binaries` (MIT) ships
