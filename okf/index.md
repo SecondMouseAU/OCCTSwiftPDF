@@ -4,7 +4,7 @@ title: OCCTSwiftPDF
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [pdf, vector, 2d, import, drawing, swift]
 description: Reader for vector PDF drawings into the SwiftDXF drawing model, on Apple's frameworks only. A spike today.
-timestamp: 2026-11-23
+timestamp: 2026-12-11
 ---
 
 # OCCTSwiftPDF
@@ -17,9 +17,11 @@ library.
 ## Role in the ecosystem
 
 - **Cluster:** kernel
-- **Depends on:** SwiftDXF (the drawing model); SwiftJWW for the `pdfprobe` tool only
+- **Depends on:** SwiftDXF 0.7.0 up to but not including 1.0.0 (the drawing model); SwiftJWW 2.2.0 up
+  to but not including 3.0.0, for the `pdfprobe` tool only (both floors are what OCCTSwiftIO 2.5.0
+  requires)
 - **Feeds products:** PDF import for OCCTSwiftIO's `DrawingLoader`, and through it the Drawings
-  Toolbox (OCCTDesignLoop). Phase 4 of the ecosystem plan `okf/plans/drawings-toolbox.md`.
+  Toolbox. Phase 4 of the ecosystem plan `okf/plans/drawings-toolbox.md`.
 - **Visibility:** public, LGPL-2.1 (as OCCTSwiftIO).
 
 ## Components

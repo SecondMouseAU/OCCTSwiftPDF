@@ -4,7 +4,7 @@ title: Option 1 spike, Apple's frameworks only
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [spike, pdf, cgpdfscanner, pdfkit, vector]
 description: CoreGraphics' PDF scanner with this package's own font decoding reads CAD-exported vector PDFs into DXF.Drawing, matching 289 of 321 TECS pairs to hundredths of a millimetre; PDFium is not needed. Text drawn as shapes, which has no text to read, is recovered by opt-in OCR where it agrees with the geometry; the first piece of the raster path.
-timestamp: 2026-11-23
+timestamp: 2026-12-11
 ---
 
 # Option 1 spike: Apple's frameworks only
@@ -13,14 +13,15 @@ timestamp: 2026-11-23
 
 The reader interprets each page with `CGPDFScanner`, keeps the graphics and text state itself,
 decodes text with its own font decoding, and asks PDFKit for the characters in each run's box as
-a check and a fallback. Arc recovery, dimension rebuilding, scale inference and the OCCTSwiftIO
-wiring were left out on purpose.
+a check and a fallback. Dimension rebuilding, scale inference and the OCCTSwiftIO wiring were
+left out on purpose; arc recovery was left out of the spike and has since been added
+(`fittedDrawing()`, see Arcs below).
 
 ## The corpus
 
-`~/Projects/OCCTDesignLoop/drawingfiles`: 47 PDFs in `PDFs/` (the McMaster sheets, the Fowler
-set, UK railway sheets, a model engineering set and eight probed files from as many CAD programs
-and PDF writers), and
+The folder `PDF_CORPUS` names, which is in no repository: 47 PDFs in `PDFs/` (the McMaster sheets,
+the Fowler set, UK railway sheets, a model engineering set and eight probed files from as many CAD
+programs and PDF writers), and
 the TECS drawings in `tecs-pairs/`, each a PDF beside a zipped DXF of the same drawing.
 
 ## Results
@@ -37,6 +38,30 @@ PDFs include scans: see the pairs below.
 
 All 47 files read in a few seconds in a release build (the summary reads the first five pages of a
 longer file).
+
+**Bitmaps painted over with fills** (2026-12-08,
+[#17](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/17)). Measured over every page of the
+corpus this package is measured on (590 PDFs, one of which does not open; 2,062 pages), 125 pages
+of 122 files were `mixed` with an empty drawing: images cover at least half of each, and filled
+paths, which are not drawn, took it to 200 segments or more. 121 of them are one-page bitmap sheets
+printed in strips, each with 71 white rectangles (284 segments). The other four are slides of one
+deck, a picture of a drawing on a background filled with 20,211 segments. All 125 were looked at as
+rendered thumbnails, and on each the drawing is in the images. `kind` now asks whether anything is
+drawn, and those pages are `raster`:
+
+| pages by kind | before | after |
+|---|---|---|
+| `vector` | 1,424 | 1,424 |
+| `raster` | 192 | 317 |
+| `mixed` | 446 | 321 |
+| `empty` | 0 | 0 |
+
+No other page changed, and the hash of `drawing()` over each file is the same before and after.
+Two things the corpus does not show, held by tests alone: it has no page with images over a quarter
+to under a half of it and nothing drawn, and none where an OCR text layer is all that is drawn over
+a bitmap with 200 or more painted segments (such a page stays `mixed`, since `drawing()` keeps the
+text). Counting only drawn segments towards the 200 was not taken: it would have made 178 pages
+`raster`, 53 of them with visible text (38 of those with strokes too).
 
 ### 2. Text
 
@@ -147,6 +172,12 @@ Read where the file has them: the AutoCAD sheet's six (`TEXT-0.25`, `LINE-0.20`,
 content and the catalog's `OCProperties`. The Jw_cad, SOLIDWORKS, MicroStation and other exports
 have none; for those, pen colour, width and dash are what is left to group by.
 
+A group's name does not tell it apart, so a name already in use is numbered (README, "Layers").
+This happens in real files (measured 2026-12-08 over every PDF under the corpus folder, 590, of
+which 589 open): 7 declare groups, and in 2 of the 7 names alone did not keep layers apart. One has
+a group named `0`, which was put on the layer for content in no group, and one has three groups of
+one name, which were read as one layer.
+
 ### 4. Form XObjects
 
 Followed with their matrix and resources; the AutoCAD sheet draws inside one. Each entity's
@@ -217,13 +248,180 @@ percent covered, median 0.007 mm, 107 of 107 texts), so either is a sound refere
 Nothing found points at the reader: where geometry is missing, it is missing from one file, not
 lost by the interpretation.
 
-### Arcs (out of scope, one finding)
+### Arcs
 
-Curves come through as degree-3 splines, and SwiftDXF's `Entity.fitted(tolerance:)` turns them
-into arcs within the tolerance. It holds position, not radius: a one-inch circle drawn as four
-curves came back as eight arcs of radius 25.29 mm against 25.4 at a tolerance of 0.01 mm. Values
-for the ledger need a direct test that a run of curves, or of short lines, is one circle, with the
-radius fitted over the whole run.
+**The problem.** Curves come through `drawing()` as degree-3 splines, and SwiftDXF's
+`Entity.fitted(tolerance:)` turns each into arcs within the tolerance. It holds position, not
+radius: a one-inch circle drawn as four curves came back as eight arcs of radius 25.29 mm against
+25.4 at a tolerance of 0.01 mm. `PDF.Page.fittedDrawing()` (2026-11-23) tests the whole run
+instead: that circle comes back as one circle of radius 25.403 mm (the four curves are 0.027
+percent out of round themselves), with a largest residual of 0.0036 mm, tagged `FITTED`.
+`drawing()` is unchanged: its hash over every page of all 590 PDFs (entities, identities,
+`skipped`) is the same before and after.
+
+**What is taken.** One circle fitted over the whole run (least squares on the geometric distance,
+not a bias-prone algebraic fit) must pass within a tolerance of every vertex and of eight samples
+along every curve, a run of curves only must sweep at least 25 degrees
+(`ArcFitting.minimumCurveSweepDeg`) and a run with chords at least 45, and a run of chords must
+have at least 8 of them, each at most 24 degrees, of near equal steps, that the polyline does not
+carry on past in the same curve. Arcs that meet end to start on one circle in one layer and colour are joined across
+subpaths and strokes and fitted again. The numbers came from the corpus, not from a guess:
+
+- A first version (0.01 mm for every run, arcs from 4 chords and 20 degrees) found 54,271 arcs in
+  the 47 files of `PDFs/`, and against the TECS DXFs only 625 of the 6,281 arcs it took from
+  chords matched a reference arc (10 percent). The rest were locally round pieces of freehand
+  curves, spirals (the SOLIDWORKS Acme thread on a McMaster sheet) and the arcs of ellipses: any
+  smooth polyline is round to a hundredth of a millimetre over a few chords. Chords from the
+  writers that flatten exactly (iText: 0.0002 mm median residual, a second cluster at
+  0.005 to 0.009 for the rest) are why chords now need 0.003 mm, 8 segments and the rest.
+- For arcs from curves, in that first run, the share a reference arc confirms rose with the
+  sweep: 44 percent under 25 degrees, 62 at 25 to 30, 72 to 89 at 30 to 45, 93 at 45 to 60, 97
+  at 60 to 90 and 98 from 90, which is why an arc had to sweep 45 degrees. That run still had the
+  loose chord rules; with the rules above, arcs of curves only are confirmed in 91 percent at 20
+  to 25 degrees, 96.5 at 25 to 30 and 96 at 30 to 45 (within 0.5 mm of a reference arc, default
+  tolerances), so the floor for them is 25 degrees (2026-11-26). Arcs of chords are not: under 45
+  degrees they are confirmed in 17 to 59 percent, so chords keep 45. A shorter arc stays a spline,
+  and SwiftDXF's `fitted` can still turn it into arcs.
+- Unit tests on hand-built runs: polygons of 3 to 14 sides, ellipses (five axis ratios, three
+  chord counts), a spiral, a parabola, an S-curve and an eccentric Bezier arc are not taken; a
+  rounded rectangle is four lines and four arcs of the corner radius, never one circle.
+
+**Recovered, over the corpus** (`pdfprobe arcs`; 589 of the 590 PDFs open, 430 have at least one
+circle or arc; 69,254 circles and 231,193 arcs, 206,084 before the curve floor was lowered to
+25 degrees):
+
+| Producer | files (with fits) | circles | arcs | from curves / lines / mixed | median residual (mm) |
+|---|---|---|---|---|---|
+| Acrobat Distiller | 314 (177) | 49892 | 160390 | 167051 / 0 / 43231 | 0.0020 |
+| Acrobat PDFWriter | 175 (169) | 5367 | 22897 | 22896 / 1 / 5367 | 0.0028 |
+| Adobe PDF Library | 7 (4) | 2046 | 12575 | 14208 / 0 / 413 | 0.0040 |
+| Aspose.PDF for .NET | 1 (1) | 1 | 0 | 0 / 1 / 0 | 0.0002 |
+| GPL Ghostscript | 2 (2) | 0 | 624 | 564 / 0 / 60 | 0.0036 |
+| JUST PDF | 2 (2) | 1910 | 4283 | 5796 / 0 / 397 | 0.0026 |
+| MicroArts PDF Exchange Project | 35 (35) | 6844 | 21948 | 28792 / 0 / 0 | 0.0001 |
+| Microsoft: Print To PDF | 1 (1) | 12 | 138 | 150 / 0 / 0 | 0.0037 |
+| Microsoft PowerPoint | 7 (3) | 146 | 823 | 941 / 0 / 28 | 0.0034 |
+| Nitro Pro | 1 (1) | 0 | 6 | 6 / 0 / 0 | 0.0049 |
+| ODA PDF Export | 1 (1) | 3 | 4 | 7 / 0 / 0 | 0.0018 |
+| Online2PDF.com | 1 (1) | 0 | 4 | 4 / 0 / 0 | 0.0012 |
+| PDF-XChange Viewer [Version: | 1 (1) | 0 | 319 | 281 / 0 / 38 | 0.0031 |
+| iText | 3 (3) | 1691 | 5287 | 0 / 6978 / 0 | 0.0002 |
+| macOS Version | 1 (1) | 27 | 58 | 0 / 85 / 0 | 0.0002 |
+| Quartz PDFContext (macOS) | 27 (27) | 1311 | 1660 | 2883 / 0 / 88 | 0.0003 |
+| pdfplot12.hdi | 1 (1) | 4 | 177 | 181 / 0 / 0 | 0.0001 |
+
+No circle or arc in the five SOLIDWORKS sheets (the McMaster sheets draw threads as spirals of
+chords), nor in Acrobat Pro, Corel, doPDF and Conv2pdf output. Mixed is curves and straight
+segments together, usually a circle's curves and its closing line.
+
+**Against the paired DXF or JWW, by coordinates** (`pdfprobe arc-pairs`, 326 pairs, a reference
+circle or arc within 0.15 mm of the fit's centre and radius on the paper, angles overlapping; a
+bound given as 0.5 mm below is `arc-pairs`' default):
+
+- 247,917 fits (228,659 before the curve floor was lowered to 25 degrees): 230,081 (92.8 percent;
+  94.4 before) match a reference circle or arc, 7,832 are circles centred on a reference `POINT`
+  (Jw_cad prints each point as a small circle: `Igata` has 161 `POINT`s and 161 such circles, of
+  the same 3 mm radius), 10,004 (4.0 percent; 2.2 before) are neither, and 1,448 of those (0.6
+  percent of all) have under a tenth of their length within 0.1 mm of any reference geometry.
+  Nine files hold 90 percent of the 1,448 (`ec33`, `ec34`, `dt71`, `dd20-1`, `tr4000`, `tr1`,
+  `to20000r`, `tm16000`, `to20000s`); `ec33`, `ec34` and `dd20-1` are in the pairs listed above as
+  holding other versions or extents of the sheet, and the rest have not been looked into. The
+  rise in "neither" is the arcs of curves from 25 to 45 degrees (5,026 of the 10,004): within 0.5
+  mm of a reference arc in 96 percent, but with a centre or radius more than 0.15 mm off, as
+  below.
+- Radius error, fit less reference, in millimetres at full size: MicroArts JWtoPDF median 0.003,
+  90th percentile 0.02, and 0.0001 mm on the paper; centre error median 0.0002 mm on the paper.
+  Acrobat Distiller median 0.96, 90th percentile 2.5 (at 1:50 to 1:100): its coordinates are on a
+  grid of 0.06 points (1/1200 inch, 0.021 mm on the paper, as in the `ec01` content stream), the
+  median error on the paper is 0.012 mm, about half a step, and the fit's own residual is
+  smaller. Arcs of curves
+  that sweep 25 to 45 degrees are rougher on a coarse grid: for Distiller the median radius error
+  is 0.074 mm on the paper (5.9 mm at full size, 90th percentile 16.9) and the centre error 0.088
+  mm, against 0.014 and 0.023 at 45 to 90 degrees, and 26.6 percent are more than 0.15 mm off in
+  radius or centre, against 1.5 percent. By sweep, the share within 0.15 mm: 58 percent at 25 to
+  30 degrees, 70 at 30 to 35, 69 at 35 to 40, 88 at 40 to 45, 95 at 45 to 60 and 98 at 60 to 90.
+  MicroArts arcs are exact at any sweep (0.001 mm at 25 to 45). The fit's own residual does not
+  show it (median 0.0008 mm): the points lie on a slightly wrong circle, which a short arc cannot
+  say apart. Acrobat
+  PDFWriter median 3.5: its circles are 0.03 to 0.05 mm smaller on the paper than the CAD's,
+  whatever the fit, so what the file draws is not what the CAD drew. Fitting does not beat the
+  writer; it stops adding error to it.
+- Not recovered: 139,020 of the 364,776 reference circles and arcs have no fit within 0.15 mm
+  (152,357 before the curve floor was lowered); within 0.5 mm, the bound the next section uses,
+  134,127 (150,839 before). The 2120 (Jw_cad through Acrobat
+  PDFWriter 3.0J) has none of its 1,909 reference circles and arcs recovered: its arcs are runs of
+  3 to 10 chords whose vertices lie 0.03 mm off the circle, the writer's 0.1 point grid, on
+  circles of 0.2 to 0.5 mm radius on the paper, so no circle fits them within the tolerance. No
+  flattened circle was found in any TECS pair, so how well chords
+  are recovered is measured only by unit tests and by the corpus's exact flatteners (iText: 1,691
+  circles, 5,287 arcs), which have no reference.
+- Joining matters for DraftingCAD through Quartz (the Fowler sheets), which draws each circle as
+  two half circles in two strokes with different pens. Over the 47 files of `PDFs/` the circles
+  went from 3,203 (runs inside one subpath only) to 3,284 with joining and the rule that a circle
+  drawn a little past its start is still a circle (Quartz 1,293 to 1,311, iText 1,631 to 1,691).
+  Arcs that still meet on one circle but were not joined (690 pairs over the corpus, mostly the
+  strokes of text drawn as shapes) have more than one neighbour, another layer or colour, or no
+  circle that fits them all.
+
+Not done: elliptical arcs and ellipses are not recovered (they stay splines), though an ellipse
+that is nearly round is cut into circular arcs where it is round to the tolerance in pieces of 25
+degrees or more (a 150 by 140 ellipse of twelve curves gives several arcs of different radii, each
+within the tolerance of the curve, where the 45 degree floor gave fewer; three to one gives none);
+a circle drawn as
+two strokes of different layers or colours is not joined; a flattened arc with an odd chord at an
+end is taken without that chord, which stays a line; a run that starts with many chords and goes
+on to curves, or a circle of curves and finely flattened chords, is missed or cut at the chords; a
+very large radius drawn with coarse rounding (over the 2 m limit, or too flat for a few points to
+say) is not taken; tolerances were set on
+TECS and `PDFs/` and are options (`PDF.ArcFitting`), not measured on other writers.
+
+### Arcs not recovered, remeasured
+
+`pdfprobe arc-misses` (2026-11-25) writes a row for each reference circle or arc no fit matched,
+placed on the paper by the placement `arc-pairs` found and matched within 0.5 mm (its default
+bound), with what the page draws along it and at its ends (`--look <pdf> --refs <n,...>` prints the geometry round chosen ones), and a row for each
+fit. `Scripts/arc-misses-summary.py misses <before.tsv> <after.tsv>` and `bands <fits.tsv>` make the
+tables below from them. Over the 326 pairs, 150,839 of the 364,776 had no fit before the curve
+floor was lowered, and 134,127 after:
+
+| What the page has along the arc | before | after | above the noise floor, after |
+|---|---|---|---|
+| nothing (not printed, or another version of the sheet) | 20,182 | 20,075 | 11,593 |
+| curves that lie on the circle | 32,659 | 20,873 | 19,337 |
+| 8 or more chords that lie on it | 12,920 | 12,918 | 10,138 |
+| fewer than 8 chords | 24,340 | 24,278 | 7,457 |
+| curves and chords | 2,179 | 1,731 | 1,341 |
+| geometry along it, not wholly on the circle | 58,559 | 54,252 | 11,578 |
+
+The noise floor is a paper radius of 20 steps of the writer's coordinate grid: 0.71 mm for Acrobat
+PDFWriter, whose grid step is 0.035 mm (it rounds to 0.1 point), and 0.42 mm for Distiller (step
+0.021 mm); MicroArts and the other writers are taken to have none. At the floor one grid step is 5
+percent of the radius. What it showed:
+
+- Under 45 degrees is 41 percent of the 150,839 (62,245), not four in five.
+- More than half are below the noise floor (72,683 of the 134,127 after). The arcs Acrobat PDFWriter missed
+  have a median radius of 0.3 mm on the paper, against a grid of 0.035 mm. That is a limit of the
+  file, not of the method, and no rule recovers them reliably.
+- 20,075 are not drawn by the page, in few files (`dt71`, `es05`, `ec23`, `rinjikus` and `c5000x`
+  hold almost half of the 20,182 before), on reference layers such as `_0-5____6`, `_0-a_` and
+  `_0-1_`.
+- That leaves 61,444 above the floor, of which 11,593 are not drawn. The other 49,851: 19,337 are
+  curves, 15,903 of them too short for the floor (7,432 at 15 to 25 degrees, 8,471 under 15) and
+  3,434 of 25 degrees or more that the fitter rejects (not looked into); 10,138 are 8 or more
+  chords on the circle that the fitter rejects (cause not found; a looser step ratio and tolerance
+  take some of them); 7,457 are fewer than 8 chords; 1,341 are curves and chords; and 11,578 are
+  arcs the page draws as part of longer pieces or off the circle (not looked into).
+
+What was tried and set aside, against the reference by the same matching (bound 0.5 mm):
+
+| Rule | Result |
+|---|---|
+| Take a short arc where a line leaves its end smoothly (within 3 degrees, polyline neighbours counted) | Arcs of curves under 45 degrees: 83 percent confirmed with a tangent end, 79 without; chords 37 and 35, and only 21 chord arcs have a tangent end at both. Not a lever. |
+| Tolerance 0.03 to 0.08 mm for curves and chords | Acrobat PDFWriter +78 matches; Acrobat Distiller 179,219 fits fall to 174,452 |
+| Step ratio 3 and tolerance 0.05 mm | Acrobat PDFWriter 22,750 fits to 25,010, and unmatched 838 to 1,472 |
+| Every floor lowered, with tolerance 0.05 and step ratio 3 (sweep 20 and 5 chords; sweep 8) | 257,564 fits, 96.5 percent matched; 271,008, 94.1 percent |
+| Chords under 45 degrees (tolerance 0.05, ratio 3) | confirmed 17 percent at 8 to 12 degrees, 35 at 12 to 15, 47 at 15 to 20, 59 at 20 to 25, 58 at 25 to 30, 38 at 30 to 35, 34 at 35 to 45 |
+| Curves only, by sweep | 35 percent at 8 to 12, 51 at 12 to 15, 70 at 15 to 20, 91 at 20 to 25, 96 at 25 and above |
 
 ### Known limits of the spike reader
 
@@ -267,10 +465,6 @@ radius fitted over the whole run.
   the ink above its baseline, not a font size, and the baseline is estimated from where most
   glyphs stand. The first Vision call after a boot takes tens of seconds while the system loads its
   model.
-- On tvOS PDFKit is not used. A run only PDFKit can read (the HiraginoSans runs on the Fowler
-  sheets) has no text there, and `drawing()` counts it in `skipped["TEXT"]`; a run this reader only
-  guessed (`asciiGuess`) or read with U+FFFD keeps that reading, which can be wrong text, not
-  missing text.
 - A code a `ToUnicode` map does not cover takes the font's own character when its encoding is
   known, and U+FFFD otherwise, rather than being dropped. Codes from a symbolic, TrueType, Type 3
   or embedded font with no encoding are only guessed to be ASCII (`TextDecoding.asciiGuess`).
@@ -289,17 +483,18 @@ binary for nothing the corpus needs.
 ## Next
 
 1. Done: the ODA text is recovered from the embedded font's `cmap` (`TextDecoding.embeddedFont`).
-2. Arc and circle recovery from curves and from runs of short lines, tagged `FITTED` with the
-   residual, radius fitted over the whole run.
+2. Done: arc and circle recovery from curves and from runs of short lines, tagged `FITTED` with
+   the residual, radius fitted over the whole run (`PDF.Page.fittedDrawing()`, see Arcs). Curves
+   are taken from 25 degrees and chords from 45. Still open: arcs of curves under 25 degrees,
+   chords the rules reject, a radius uncertainty for short arcs (the fit's residual does not show
+   how rough it is), flattened circles with a reference to check against, ellipses.
 3. Dimension rebuilding without Jw_cad's flags (shared with OCCTSwiftIO#72): value text first, then
    the dimension line, arrowheads (filled-only paths, kept now as `skipped["FILL"]`) and extension
    lines.
 4. Scale inference from values against drawn lengths, per view.
 5. Wire into OCCTSwiftIO's `DrawingLoader` as `.pdf`. This package is public and LGPL-2.1 like
-   OCCTSwiftIO, which builds for iOS, visionOS and tvOS. The PDFKit use is now guarded and off on
-   tvOS ([#3](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/3)), and the comparison's `unzip`
-   reader is macOS only, so the package builds on all four; what is left is the wiring and a first
-   tag to pin.
+   OCCTSwiftIO, and builds for macOS, iOS and visionOS (the comparison's `unzip` reader is macOS
+   only).
 6. Done: text drawn as shapes is recovered by OCR on the rendered area (Apple Vision), accepted only
    where it agrees with the measured geometry (`PDF.Document.recoveringShapeText`, opt-in; the
    figures are in Results, section 2). It is the first piece of the raster path: its render and

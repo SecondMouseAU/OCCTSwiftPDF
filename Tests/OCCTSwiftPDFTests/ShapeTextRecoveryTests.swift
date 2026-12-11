@@ -220,6 +220,44 @@ struct ShapeTextRecoveryTests {
         #expect(page.texts.first?.shapes.count == subpaths)
     }
 
+    @Test("a document read from Data is rendered from its bytes")
+    func readFromData() throws {
+        let text = OutlineText.drawn("10,439", at: Self.origin)
+        let document = try PDF.read(data: MiniPDF(content: text.content).data())
+        #expect(document.url == PDF.Document.inMemoryURL)
+        let recovery = try document.recoveringShapeText(
+            options: .init(), recogniser: Self.visionLike("10,439"))
+        #expect(recovery.reports[1]?.accepted == 1)
+        #expect(recovery.document.pages.first?.texts.first?.text == "10,439")
+    }
+
+    @Test("no circle or arc is recovered in shapes that are OCR text")
+    func noArcsInText() throws {
+        // Three small circles in a row read as text, and a large circle that is not.
+        var content = "0.3 w\n"
+        for index in 0..<3 {
+            let circle = ArcShapes.bezierArc(
+                centre: ArcShapes.P(103 + 8 * Double(index), 103), radius: 3, curves: 4)
+            content += FittedDrawingTests.operators(circle) + " h S\n"
+        }
+        let large = ArcShapes.bezierArc(centre: ArcShapes.P(300, 300), radius: 80, curves: 4)
+        content += FittedDrawingTests.operators(large) + " h S\n"
+        let (document, recovery) = try Self.recover(content, recogniser: Self.visionLike("ooo"))
+        #expect(recovery.reports[1]?.accepted == 1)
+        let before = try #require(document.pages.first).fittedDrawing()
+        #expect(before.fits.count == 4)
+        let fitted = try #require(recovery.document.pages.first).fittedDrawing()
+        #expect(fitted.drawing.counts.circle == 1 && fitted.drawing.counts.text == 1)
+        #expect(fitted.fits.count == 1)
+        #expect(fitted.curvesReplaced == 4 && fitted.linesReplaced == 0)
+        if let fit = fitted.fits.first {
+            guard case .circle = fitted.drawing.entities[fit.entityIndex] else {
+                Issue.record("the fit does not point at its circle")
+                return
+            }
+        }
+    }
+
     @Test("text turned a quarter turn is read along its own direction")
     func turned() throws {
         let text = OutlineText.drawn(

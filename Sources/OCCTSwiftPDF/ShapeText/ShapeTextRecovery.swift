@@ -29,6 +29,9 @@ private struct ShapeTextReading {
 extension PDF.Document {
     /// The document with text drawn as shapes recovered by OCR where it agrees with the geometry.
     ///
+    /// A document read from a file is rendered from ``url``, so the file must still be there and
+    /// unchanged; one read from `Data` is rendered from those bytes.
+    ///
     /// Each page is rendered, the lines of small filled or stroked shapes that might be text are
     /// found from the geometry already read, Apple Vision recognises each, and the result is
     /// accepted only where its position, direction and height agree with the shapes and its
@@ -59,7 +62,9 @@ extension PDF.Document {
     func recoveringShapeText(options: PDF.ShapeTextOptions, recogniser: some TextRecogniser) throws
         -> PDF.ShapeTextRecovery
     {
-        guard let file = CGPDFDocument(url as CFURL) else { throw PDF.Error.cannotOpen }
+        // The bytes that were read, where the document was read from bytes; else the file.
+        let input = data.map(PDF.Input.data) ?? .file(url)
+        guard let file = input.openCoreGraphics() else { throw PDF.Error.cannotOpen }
         if file.isEncrypted && !file.isUnlocked && !file.unlockWithPassword("") {
             throw PDF.Error.cannotOpen
         }
