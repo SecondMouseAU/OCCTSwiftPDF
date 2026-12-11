@@ -59,6 +59,26 @@ import Testing
             text?.filter { !$0.isWhitespace }
         }
 
+        @Test(
+            "text that reads both ways is read as the page is shown",
+            .enabled(if: VisionAvailability.reads, "Vision does not read the fixture here"),
+            arguments: [0, 90, 180, 270])
+        func asShown(rotation: Int) throws {
+            // Upside down, 86 is 98 and 66 is 99; each reading passes every check. `86` must be
+            // read; `66` may be refused, but is never to be read as anything else.
+            for (string, required) in [("86", true), ("66", false)] {
+                let text = OutlineText.drawn(
+                    string, at: CGPoint(x: 300, y: 300), rotationDegrees: Double(rotation))
+                let document = try ShapeTextFixtures.document(text.content, rotate: rotation)
+                let recovery = try document.recoveringShapeText()
+                let found = recovery.document.pages.first?.texts.first
+                if required { #expect(found != nil, "\(string) at \(rotation)") }
+                guard let run = found else { continue }
+                #expect(Self.characters(run.text) == string)
+                #expect(abs(run.rotationDeg - Double(rotation)) < 1)
+            }
+        }
+
         @Test("whether Vision reads text on this machine, for the log")
         func probe() {
             print("Vision reads a clean fixture on this machine: \(VisionAvailability.reads)")

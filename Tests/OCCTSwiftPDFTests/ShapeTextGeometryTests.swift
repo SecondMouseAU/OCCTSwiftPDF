@@ -95,6 +95,65 @@ struct ShapeTextGeometryTests {
         #expect(abs(region.length - OutlineText.drawn("SECTION", at: .zero).ink.width) < 0.5)
     }
 
+    @Test(
+        "a line runs the way the page as shown reads: left to right, or upward",
+        arguments: [0, 90, 180, 270])
+    func orientation(rotation: Int) throws {
+        // Text that reads left to right, then upward, on the page as shown: in page coordinates
+        // each is turned by the page's rotation.
+        for upward in [false, true] {
+            let degrees = Double(rotation) + (upward ? 90 : 0)
+            let text = OutlineText.drawn(
+                "10,439", at: CGPoint(x: 300, y: 300), rotationDegrees: degrees)
+            let (_, found) = try Self.found(text.content, rotate: rotation)
+            let region = try #require(found.regions.first)
+            var error = abs(region.angleDegrees - degrees.truncatingRemainder(dividingBy: 360))
+            if error > 180 { error = 360 - error }
+            #expect(error < 0.5, "found \(region.angleDegrees), drawn \(degrees)")
+            // Only text that runs up or down the page as shown may be tried the other way.
+            #expect(region.canReverse == upward)
+        }
+    }
+
+    @Test(
+        "a frame or a balloon round the text is not part of it",
+        arguments: ["10,439", "125"])
+    func framed(string: String) throws {
+        let text = OutlineText.drawn(string, at: CGPoint(x: 100, y: 100))
+        let box = text.ink.insetBy(dx: -0.5 * text.ink.height, dy: -0.5 * text.ink.height)
+        let frame = "0.3 w \(box.minX) \(box.minY) \(box.width) \(box.height) re S\n"
+        let circle = ArcShapes.bezierArc(
+            centre: ArcShapes.P(text.ink.midX, text.ink.midY),
+            radius: 0.5 * hypot(box.width, box.height), curves: 4)
+        let balloon = "0.3 w " + FittedDrawingTests.operators(circle) + " h S\n"
+        for round in [frame, balloon] {
+            let (page, found) = try Self.found(text.content + round)
+            let region = try #require(found.regions.first)
+            #expect(found.regions.count == 1)
+            #expect(!region.paths.contains(page.paths.count - 1), "\(round)")
+            #expect(abs(region.height - text.ink.height) < 0.1)
+            #expect(abs(region.length - text.ink.width) < 0.1)
+        }
+    }
+
+    @Test("a letter alone in a box is one glyph, and so no line of text")
+    func boxedLetter() throws {
+        let text = OutlineText.drawn("A", at: CGPoint(x: 100, y: 100))
+        let box = text.ink.insetBy(dx: -0.5 * text.ink.height, dy: -0.5 * text.ink.height)
+        let frame = "0.3 w \(box.minX) \(box.minY) \(box.width) \(box.height) re S\n"
+        let (_, found) = try Self.found(text.content + frame)
+        #expect(found.regions.isEmpty && found.tooSmall == 1)
+    }
+
+    @Test("a hollow letter holds its counters and is not taken for a frame")
+    func hollowLettersAreText() throws {
+        let text = OutlineText.drawn("0O8B", at: CGPoint(x: 100, y: 100), stroke: true)
+        let (page, found) = try Self.found(text.content)
+        let region = try #require(found.regions.first)
+        #expect(found.regions.count == 1)
+        #expect(region.shapes.count == page.paths.reduce(0) { $0 + $1.subpaths.count })
+    }
+
     @Test("a line of one glyph, a long shape and a page-sized one are not regions")
     func notRegions() throws {
         let single = OutlineText.drawn("A", at: CGPoint(x: 100, y: 100))

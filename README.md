@@ -120,7 +120,10 @@ height agree with the shapes and its characters are plausible for their number. 
 counted in the report with its reason. It is slow (about a minute for a thousand clusters, three
 readings each) and synchronous: call it off the main thread. OCR can still confuse look-alike characters that the
 geometry cannot tell apart (`/` read as `V`, `&` as a dot); `okf/experiments/option-1-spike.md` has the
-measured rate.
+measured rate. A line is taken to read left to right or upward on the page as shown, so text that
+runs the other way can be read upside down (`86` as `98`). Text that is read only once turned the
+other way round is refused when every character of it could be a look-alike from that side (`666`
+and `999`): nothing is given, whichever of the two the page holds.
 
 Dimensions and scale are an inference, so they are a separate, opt-in call. The page's drawing stays
 at the paper's size; the scale is a fact the caller reads and applies:

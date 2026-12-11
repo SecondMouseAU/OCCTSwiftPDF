@@ -193,9 +193,10 @@ extension PDF {
                     abs(d - radius) <= onTolerance && (isCircle || offset <= sweepDeg + 1))
             }
             // Each segment lies on the circle when both ends do and, for a straight one, it
-            // subtends no more than a chord of an arc may: a longer line with its ends on the
-            // circle, such as a diameter, is not part of it.
-            let widestChord = PDF.ArcFitting().maximumLineStepDeg
+            // subtends no more than a quarter turn: a longer line with its ends on the circle,
+            // such as a diameter, is not a chord of it. The limit is far above the 24 degrees a
+            // fit allows, since a writer draws a very small circle with few chords.
+            let widestChord = 90.0
             var onSegment: [Bool] = []
             var sweeps: [Double] = []
             var places: [(from: Double, span: Double)] = []
@@ -256,7 +257,7 @@ extension PDF {
     /// meeting the arc's end. A piece is counted along an arc where its vertices are within 0.05 mm
     /// (0.0004 of the radius, where that is more) of the circle and inside the span; a whole
     /// circle's span is the circle. A straight segment is counted only where it subtends no more
-    /// than the default ``PDF/ArcFitting/maximumLineStepDeg``.
+    /// than 90 degrees.
     public static func missedArcs(
         on page: Page, comparison: ArcComparison, reference: DXF.Drawing,
         placedBy location: Placement, join: Double = 0.2

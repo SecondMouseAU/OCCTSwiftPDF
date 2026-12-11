@@ -16,6 +16,8 @@ struct ShapePiece {
     var box: CGRect
     /// Painted with a fill (an outline), not only stroked.
     var filled: Bool
+    /// A rectangle that is filled and stroked, which takes no other piece into its glyph.
+    var isPanel = false
     var size: Double { max(box.width, box.height) }
 }
 
@@ -57,20 +59,27 @@ enum ShapeTextPieces {
         return box
     }
 
-    /// Every subpath of a painted path whose longest side is at most `maximumSize`.
-    static func pieces(in paths: [PDF.Path], maximumSize: Double) -> [ShapePiece] {
+    /// Every subpath of a painted path whose longest side is at most `maximumSize`, the paths on
+    /// a layer in `hidden` left out.
+    static func pieces(
+        in paths: [PDF.Path], maximumSize: Double, hidden: Set<String> = []
+    ) -> [ShapePiece] {
         var out: [ShapePiece] = []
-        for (index, path) in paths.enumerated() {
+        for (index, path) in paths.enumerated() where !hidden.contains(path.layer ?? "0") {
             let widen = path.paint == .fill ? 0 : path.lineWidth / 2
             for (subpathIndex, subpath) in path.subpaths.enumerated() {
                 guard let raw = bounds(subpath) else { continue }
                 let box = raw.insetBy(dx: -widen, dy: -widen)
                 let size = max(box.width, box.height)
                 guard size <= maximumSize, size >= minimumSize, isOnPage(box) else { continue }
+                // A rectangle filled and stroked is a label's box: it takes no holes, so
+                // that the text on it is not joined to it.
+                let panel =
+                    path.paint == .fillAndStroke && ShapeTextRegions.isRectangle(subpath)
                 out.append(
                     ShapePiece(
-                        path: index, subpath: subpathIndex, box: box, filled: path.paint != .stroke)
-                )
+                        path: index, subpath: subpathIndex, box: box, filled: path.paint != .stroke,
+                        isPanel: panel))
             }
         }
         return out
@@ -91,7 +100,7 @@ enum ShapeTextPieces {
         let grid = BoxGrid(
             boxes: pieces.map(\.box), cell: cell(for: pieces.map(\.size)), limit: limit)
         var sets = DisjointSets(count: pieces.count)
-        for (outer, piece) in pieces.enumerated() where piece.filled {
+        for (outer, piece) in pieces.enumerated() where piece.filled && !piece.isPanel {
             let slack = 0.02 * piece.size
             let reach = piece.box.insetBy(dx: -slack, dy: -slack)
             let area = max(piece.box.width * piece.box.height, 1e-9)

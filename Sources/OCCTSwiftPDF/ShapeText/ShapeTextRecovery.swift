@@ -102,7 +102,8 @@ extension PDF.Page {
     func recoveringShapeText(
         from source: CGPDFPage, options: PDF.ShapeTextOptions, recogniser: some TextRecogniser
     ) throws -> (page: PDF.Page, report: PDF.ShapeTextReport) {
-        let found = ShapeTextRegions.find(in: self, options: options)
+        let hidden = source.document.map { PDF.catalogLayers($0).off } ?? []
+        let found = ShapeTextRegions.find(in: self, options: options, hidden: Set(hidden))
         let regions = found.regions
         let failures = FirstFailure()
         var report = PDF.ShapeTextReport(
@@ -233,6 +234,9 @@ extension PDF.Page {
     /// What recognising a region gives: tried as it reads, and, if the first fails, the other way
     /// round where it may run up or down a sheet, or where the recogniser read it but running the
     /// other way (upside down).
+    ///
+    /// What is read only the other way round is refused where it could as well be a look-alike of
+    /// text the right way up (``ShapeTextValidator/readsEitherWay(_:)``).
     private static func attempt(
         _ region: ShapeTextRegion, in tile: ShapeTextTile, options: PDF.ShapeTextOptions,
         recogniser: some TextRecogniser, failures: FirstFailure
@@ -243,7 +247,13 @@ extension PDF.Page {
             candidates.removeFirst()
             let padding = ShapeTextRenderer.padding(for: candidate, scale: tile.scale)
             let verdict = read(candidate, in: tile, padding: padding, options, recogniser, failures)
-            if case .accepted = verdict { return (verdict, candidate) }
+            if case .accepted(let text, _) = verdict {
+                // Turned round, `999` is what `666` looks like: not to be believed.
+                if first != nil, ShapeTextValidator.readsEitherWay(text) {
+                    return (.rejected(.direction, text: text), region)
+                }
+                return (verdict, candidate)
+            }
             guard let earlier = first else {
                 first = verdict
                 var upsideDown = false
