@@ -44,6 +44,7 @@ import Foundation
                 case "--no-views": options.separateViews = false
                 case "--no-arrowheads": options.arrowheads = false
                 case "--detail": detail = true
+                case _ where next.hasPrefix("-"): Self.fail("unknown flag \(next)")
                 default: paths.append(next)
                 }
             }

@@ -92,6 +92,20 @@ struct DimensionTests {
         #expect(withBoth.scale == withTips.scale)
     }
 
+    @Test("a filled triangle that OCR read as text is not an arrowhead")
+    func textIsNotAnArrowhead() throws {
+        var sheet = DimensionSheet()
+        sheet.column(x: 30, y: 60, count: 6, scale: 2, extensionLines: false, arrowheads: true)
+        var page = try sheet.page()
+        #expect(page.workingDrawing(arrowheads: true).counts.point == 12)
+        var run = try #require(page.texts.first)
+        run.decoding = .ocr
+        let filled = try #require(page.paths.firstIndex { $0.paint == .fill })
+        run.shapes = [PDF.ShapeReference(path: filled, subpath: 0)]
+        page.texts.append(run)
+        #expect(page.workingDrawing(arrowheads: true).counts.point == 11)
+    }
+
     @Test("lines and text on different layers still make a dimension, which keeps its text's layer")
     func layers() throws {
         var sheet = DimensionSheet()

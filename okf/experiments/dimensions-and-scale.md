@@ -16,7 +16,7 @@ nothing that says which belong together or at what scale they were drawn.
 
 ## What it builds on
 
-SwiftDXF 0.6.0 already holds the rebuild (`DXF.Drawing.rebuildingDimensions(_:)`, SwiftDXF#37, shared
+SwiftDXF (0.6.0 on) holds the rebuild (`DXF.Drawing.rebuildingDimensions(_:)`, SwiftDXF#37, shared
 with Jw_cad DXF and DWG exports): from each value text it finds the dimension line beside it, the
 ends that line spans (where an extension line meets it, or an end mark is), the circle or arc of a
 diameter or radius, the scale that explains the most values (a least-squares scale made round when
@@ -182,9 +182,10 @@ There is no paired drawing for these, so the scale is judged by whether it is ro
 
 82 of the 129 PDFs outside the TECS pairs give dimensions and a scale. The Jw_cad sheets give round
 scales every time and the Fowler sheets in 16 of 18; the others are not 1:N and cannot be judged without
-a paired drawing. On a sheet drawn as shapes with invisible text over it (`TS.pdf`, `repw618j.pdf`) or
-with no text (`Repw604s.pdf`) there is nothing to rebuild from: the dimension lines are shapes the
-interpreter does not see as lines.
+a paired drawing. A sheet whose text is drawn as shapes gives no dimensions: `Repw604s.pdf` has no
+text (and none with OCR's text either), and `TS.pdf` and `repw618j.pdf`, with invisible text over the
+shapes, have no scale for the sheet. In `repw618j` many views favour a scale of their own, about 1:17,
+which is reported as an `alternative` and not applied; whether it is right was not judged.
 
 ### Value text and units
 
@@ -198,9 +199,9 @@ not rebuilt, and are warnings with the reason. On the 460 TECS pages 2,768 value
 dimension, which is rebuilt and warned (`symbolDisagrees`). There are no feet and inches in the corpus
 (the only inch values are McMaster's `0.5in`, listed as a unit), so none are supported.
 
-A diameter or radius needs a circle or an arc, which `drawing()` gives as degree-3 splines until arc
-recovery lands (Next item 2). Until then `φ860` and `R40` are rebuilt, where a straight span of that
-length is there, as straight dimensions.
+A diameter or radius needs a circle or an arc, which `drawing()` gives as degree-3 splines. The
+rebuild runs on `drawing()`, not on `fittedDrawing()` (which recovers them), so `φ860` and `R40` are
+rebuilt, where a straight span of that length is there, as straight dimensions.
 
 ### Time
 
@@ -218,14 +219,14 @@ a release build).
 - Arrowheads that are the only end of a dimension line, on a real file.
 - Diameter and radius dimensions from a PDF (they need circles and arcs).
 - The pages after the first of a multi-page PDF; `pdfprobe` reads the first.
-- iOS, tvOS and visionOS were built, not run.
+- iOS and visionOS were built, not run.
 - Whether a better scale hides behind a wrong one. The range is applied after SwiftDXF has picked the
   scale that explains most values, and its rebuild has no option to search only within a range, so a
   wrong winner above 1:300 leaves a sheet with none (the four `dt` sheets, above).
 
 ## For the maintainer
 
-- **Recovered, not stored.** SwiftDXF 0.6.0 already has the mark: `Dimension.rebuilt` (the pieces and
+- **Recovered, not stored.** SwiftDXF already has the mark: `Dimension.rebuilt` (the pieces and
   the scale), set by `rebuildingDimensions()` and `nil` for a dimension a file holds. This package uses
   it and invents nothing. SwiftJWW's recovered dimensions are told apart through its report instead
   (`DXFWriter` gives the handles in `recoveredDimensions`), so OCCTSwiftIO#67 and #72 can make the two

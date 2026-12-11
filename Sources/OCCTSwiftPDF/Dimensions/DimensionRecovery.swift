@@ -145,6 +145,11 @@ extension PDF {
         /// A dimension's `rebuilt.pieces` name entities of the page's `drawing()`, except an
         /// arrowhead's tip: `drawing()` leaves the filled path out (`skipped["FILL"]`), so its
         /// identity (`p1:op12:0`) is the path's and has no entity there.
+        ///
+        /// ``Page/fittedDrawing(_:)``'s drawing takes the dimensions too, but not all of their
+        /// pieces resolve there: it puts circles and arcs in place of runs and numbers the pieces
+        /// of a path differently. Apply to ``Page/drawing()`` where the pieces are to be looked
+        /// up.
         public func applied(to drawing: DXF.Drawing) -> DXF.Drawing {
             rebuild.applied(to: drawing)
         }

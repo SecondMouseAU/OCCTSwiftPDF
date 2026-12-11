@@ -32,8 +32,10 @@ extension PDF.Page {
     /// the tip of each arrowhead that is the only mark of its end, added as a point.
     ///
     /// An arrowhead is a triangle of a filled-only path. A path counts only when every one of its
-    /// subpaths is such a triangle, so the outlines of glyphs a writer drew as shapes (whose
-    /// counters can be triangles) are not taken for arrowheads. The triangle is as the page draws
+    /// subpaths is such a triangle, which leaves out most glyphs a writer drew as shapes (whose
+    /// counters can be triangles). A glyph that is one triangle, such as a `/`, is not told apart
+    /// by its shape; where OCR read it as text (``PDF/TextDecoding/ocr``), it is the text and not
+    /// an arrowhead. The triangle is as the page draws
     /// it: three corners, with a vertex that lies on the line between its neighbours (the dart some
     /// writers draw has one on its base) dropped. The tip is the corner between its two longer,
     /// nearly equal sides; a triangle that is not narrow like an arrow has none and is left out.
@@ -45,11 +47,14 @@ extension PDF.Page {
         var out = drawing()
         guard arrowheads else { return out }
         let transform = toPaper
+        // The subpaths that text recovered by OCR was drawn with are the text, not arrowheads.
+        let text = ocrShapes
         var found: [(Arrowhead, PDF.Path, Int)] = []
-        for path in paths where path.paint == .fill {
+        for (pathIndex, path) in paths.enumerated() where path.paint == .fill {
             let triangles = path.subpaths.map { Self.triangle($0, transform) }
             guard !triangles.isEmpty, triangles.allSatisfy({ $0 != nil }) else { continue }
-            for (piece, corners) in triangles.enumerated() {
+            for (piece, corners) in triangles.enumerated()
+            where text[pathIndex]?.contains(piece) != true {
                 if let corners, let arrowhead = Self.arrowhead(of: corners) {
                     found.append((arrowhead, path, piece))
                 }
