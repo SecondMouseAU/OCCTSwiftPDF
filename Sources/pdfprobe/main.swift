@@ -7,10 +7,31 @@
 //   pdfprobe compare <pdf> <dxf-or-zip>         the PDF's first page against the DXF
 //   pdfprobe pairs <folder>                     every <name>.pdf beside <name>_dxf.zip, or beside
 //                                               <name>_jww.zip or .lzh where that is missing
+//   pdfprobe arcs [--detail] <file-or-folder>...  the circles and arcs recovered, by producer
+//   pdfprobe arc-pairs [--detail] [--bound <mm>] [--table <file>] <folder>
+//                                               the same against the circles and arcs of each
+//                                               PDF's paired DXF or JWW, by coordinates
+//   pdfprobe arc-misses [--bound <mm>] [--misses <file>] [--fits <file>] <folder>
+//   pdfprobe arc-misses --look <pdf name> --refs <n,...> <folder>
+//                                               the reference arcs no fit matched, and the fits,
+//                                               with what the page has along and at their ends;
+//                                               or the geometry round the arcs numbered
+//   pdfprobe digest <file-or-folder>...         a hash of each page's `drawing()`, to see that a
+//                                               change to the reader left it alone
+//   pdfprobe ocr [--compare] [--detail] [--pages N] <file-or-folder>...
+//                                               text drawn as shapes, recovered by OCR where it
+//                                               agrees with the geometry (ShapeTextProbe.swift)
 //   pdfprobe dimensions <file-or-folder>...     the dimensions, scale and evidence of each PDF
 //   pdfprobe dimension-pairs <folder>           the same, against the DXF or JWW beside each PDF
 //
-// `--exclude-layer <name>` (repeatable) leaves a DXF layer out of a comparison, such as Jw_cad's
+// `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`, `--relative`,
+// `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
+// `--max-ratio`, `--min-radius` and `--max-radius`.
+// `PDFPROBE_PLACEMENTS=<file>` keeps the reference placements of `arc-pairs` and `arc-misses`
+// between runs.
+//
+// `--exclude-layer <name>` (repeatable) leaves a DXF layer out of a comparison (`compare`, `pairs`,
+// `arc-pairs` and `arc-misses`), such as Jw_cad's
 // auxiliary lines (`ADD_LINE` in the TECS DXFs), which are never printed.
 //
 // macOS only: it reads PDFs through PDFKit as well and runs `/usr/bin/unzip`. Where there is no
@@ -313,6 +334,97 @@ import Foundation
         dimensionsCommand(Array(arguments.dropFirst()))
     case "dimension-pairs" where arguments.count >= 2:
         dimensionPairsCommand(Array(arguments.dropFirst()), excluded: excludedLayers)
+    case "ocr":
+        ShapeTextProbe.run(Array(arguments.dropFirst()), files: pdfs(in:))
+    case "arcs" where arguments.count >= 2:
+        var (options, rest) = arcOptions(Array(arguments.dropFirst()))
+        let detail = rest.contains("--detail")
+        rest.removeAll { $0 == "--detail" }
+        var results: [ArcFileResult] = []
+        for url in pdfs(in: rest) {
+            guard let result = arcResult(url, options) else {
+                print("\(url.lastPathComponent)\tcannot open")
+                continue
+            }
+            results.append(result)
+            print(arcLine(result))
+            if detail { result.fits.forEach(printArcFit) }
+        }
+        printArcSummary(results)
+    case "arc-pairs" where arguments.count >= 2:
+        var (options, rest) = arcOptions(Array(arguments.dropFirst()))
+        let detail = rest.contains("--detail")
+        rest.removeAll { $0 == "--detail" }
+        var bound = 0.5
+        if let at = rest.firstIndex(of: "--bound") {
+            guard at + 1 < rest.count, let value = Double(rest[at + 1]) else {
+                print("--bound needs a number")
+                exit(2)
+            }
+            bound = value
+            rest.removeSubrange(at...(at + 1))
+        }
+        var table: String?
+        if let at = rest.firstIndex(of: "--table") {
+            guard at + 1 < rest.count else {
+                print("--table needs a file name")
+                exit(2)
+            }
+            table = rest[at + 1]
+            rest.removeSubrange(at...(at + 1))
+        }
+        guard let folder = rest.first else {
+            print("arc-pairs needs a folder")
+            exit(2)
+        }
+        let results = arcPairs(
+            URL(fileURLWithPath: folder), options, excluded: excludedLayers, detail: detail,
+            bound: bound, table: table)
+        printArcPairSummary(results)
+    case "arc-misses" where arguments.count >= 2:
+        var (options, rest) = arcOptions(Array(arguments.dropFirst()))
+        var bound = 0.5
+        var misses: String?
+        var fits: String?
+        func take(_ flag: String) -> String? {
+            guard let at = rest.firstIndex(of: flag) else { return nil }
+            guard at + 1 < rest.count else {
+                print("\(flag) needs a value")
+                exit(2)
+            }
+            let value = rest[at + 1]
+            rest.removeSubrange(at...(at + 1))
+            return value
+        }
+        if let value = take("--bound") {
+            guard let number = Double(value) else {
+                print("--bound needs a number")
+                exit(2)
+            }
+            bound = number
+        }
+        misses = take("--misses")
+        fits = take("--fits")
+        var look: (file: String, refs: Set<Int>)?
+        let lookFile = take("--look")
+        let lookRefs = take("--refs")
+        if lookFile != nil || lookRefs != nil {
+            guard let file = lookFile, let refs = lookRefs else {
+                print("--look <pdf name> and --refs <n,...> go together")
+                exit(2)
+            }
+            look = (file, Set(refs.split(separator: ",").compactMap { Int($0) }))
+        }
+        guard let folder = rest.first else {
+            print("arc-misses needs a folder")
+            exit(2)
+        }
+        let done = arcMisses(
+            URL(fileURLWithPath: folder), options, excluded: excludedLayers, bound: bound,
+            missesPath: misses, fitsPath: fits, look: look)
+        if !done { exit(1) }
+    case "digest" where arguments.count >= 2:
+        for url in pdfs(in: Array(arguments.dropFirst())) { digest(url) }
     case "debug-text" where arguments.count == 3:
         debugText(arguments[1], arguments[2])
     case "compare" where arguments.count == 3:
@@ -363,9 +475,13 @@ import Foundation
         guard !paths.isEmpty, !["dimensions", "dimension-pairs"].contains(arguments.first) else {
             print(
                 "usage: pdfprobe [--detail] <file-or-folder>... | compare <pdf> <dxf-or-zip> | "
-                    + "pairs <folder> | debug-text <pdf> <text> | "
+                    + "pairs <folder> | digest <file-or-folder>... | "
+                    + "arcs [--detail] <file-or-folder>... | arc-pairs [--detail] <folder> | "
+                    + "arc-misses <folder> | debug-text <pdf> <text> | "
+                    + "ocr [--compare] [--detail] [--pages N] <file-or-folder>... | "
                     + "dimensions [flags] <file-or-folder>... | dimension-pairs [flags] <folder>; "
-                    + "--exclude-layer <name> for compare, pairs and dimension-pairs"
+                    + "--exclude-layer <name> for compare, pairs, arc-pairs, arc-misses and "
+                    + "dimension-pairs"
             )
             exit(2)
         }

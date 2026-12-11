@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [index]
 description: Public modules and API surfaces exposed by OCCTSwiftPDF.
-timestamp: 2026-11-23
+timestamp: 2026-12-11
 ---
 
 # Components
@@ -18,15 +18,54 @@ timestamp: 2026-11-23
     of clip paths, Form XObjects, inline images and shadings. The document also gives its page
     count, the layers (optional content groups) its catalog declares, and those its default
     configuration turns off. A file encrypted with an empty password is opened.
+    Groups are told apart by object, not by name: `0` is the layer of content in no group, a group
+    whose name is in use (compared as a DXF does, ignoring case, and spaces, line breaks and control
+    characters at its ends) is `<name>_2`, `_3` and so on, and a group with no name is `unnamed`. A
+    group dictionary the catalog does not list goes by its name, or is `<name>_unlisted` where that
+    cannot stay. Every layer name the library gives, `layersOff` included, follows these rules; the
+    README's "Layers" has the whole of them.
+  - `PDF.read(contentsOf:pages:)` reads only the pages with those numbers and interprets no others.
+    Each is the `PDF.Page` a read of the whole document gives; they come in page order, a number
+    with no page is passed over, and the document's own facts are given whatever is asked for (an
+    empty set gives them alone).
+  - `PDF.read(data:maximumPages:)` and `PDF.read(data:pages:)` are the same reads of bytes in
+    memory, which are both interpreted and given to PDFKit, with no file opened for them. The
+    document differs from that of a file of those bytes only in `url`, which is
+    `PDF.Document.inMemoryURL`: not a file URL, and nothing loads from it. It keeps the bytes, which
+    is what recovering shape text renders.
   - `PDF.Page.kind` says whether a page is `vector`, `raster` (a scanned sheet), `mixed` or
-    `empty`, from the fraction of the page images cover (`imageCoverage`) and the number of
-    segments drawn.
+    `empty`, from the fraction of the page images cover (`imageCoverage`), whether `drawing()` would
+    have an entity, and the number of segments painted (fills included). A page whose images cover
+    a quarter of it or more and whose drawing would be empty is `raster`, so a `mixed` page always
+    has something drawn. A `raster` page's `drawing()` is not necessarily empty: it still holds its
+    text layer, if it has one, and strokes up to 199 segments; its images are left out, as on any
+    page (`skipped["IMAGE"]`). The thresholds are in the README's "What it does not read".
   - `PDF.Page.drawing()` turns a page into a `DXF.Drawing` in millimetres on the upright sheet:
     lines, polylines and one degree-3 spline per Bezier curve (so SwiftDXF's
     `Entity.fitted(tolerance:)` can fit arcs), and text. Each entity's identity names the page,
     the operator and any Form XObjects it came through, with the piece's place among those one
-    painted path became (`p1:op120:0`, via `Fm0#1`). Filled-only paths, images and text with no
-    characters are counted in `skipped` by layer.
+    painted path became (`p1:op120:0`, via `Fm0#1`). Filled-only paths, images, text with no
+    characters and a closed rectangular outline on the crop box's edge (a page border) are counted
+    in `skipped`, and by layer in `skippedByLayer` (an image has no layer and is filed under `0`).
+  - `PDF.Page.fittedDrawing(_:)` is `drawing()` with each run of Bezier curves, or of short
+    straight lines, that is really one circle or arc replaced by that circle or arc, with the
+    radius fitted over the whole run. It returns a `PDF.FittedDrawing`: the drawing, and one
+    `PDF.ArcFit` per circle or arc (shape, centre, radius, angles, the largest and RMS residual in
+    millimetres on the paper, what the run was made of, the operators that drew it, the stroke
+    width). The provenance is `FITTED` (`PDF.ArcFit.provenance`), and the entity's identity locator
+    ends in `:FITTED` (`p1:op120:0:FITTED`). `drawing()` itself is unchanged: curves are still
+    one spline each.
+    A run is taken only if one circle passes within `PDF.ArcFitting`'s tolerance of every vertex
+    and of points sampled along every curve (0.01 mm on the paper for a run with curves, or 0.0004
+    of the radius if that is larger; 0.003 mm for a run of chords only) and it sweeps at least 25
+    degrees if it is curves only (`minimumCurveSweepDeg`) and at least 45 if it has chords. A run
+    of both that stays under 45 gives up its chords and its curves are judged alone, so a short
+    stub beside an arc does not lose the arc. A run of chords also needs at least 8 of them, each subtending at most 24 degrees,
+    the largest no more than 1.5 times the smallest, and the polyline must not carry on in the
+    same curve past either end: that keeps ellipses, spirals and freehand curves from being cut
+    into arcs. Arcs that meet end to start on one circle, in one layer and colour, are joined
+    across subpaths and strokes and fitted again as one, because DraftingCAD through Quartz draws a
+    circle as two half circles in two strokes, with different pens.
   - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's
     dimensions from its loose pieces, without any flag in the file, and infers the scale from the
     values against the drawn lengths. It returns a `PDF.DimensionRecovery`: the sheet's scale
@@ -42,40 +81,64 @@ timestamp: 2026-11-23
     drawing. `PDF.DimensionOptions` takes the number convention (a Jw_cad PDF writes `1,829` for
     1829: `.commaSeparatesThousands`), a tolerance, a forced scale, the range of credible scales
     (default 10:1 to 1:300), whether arrowheads and views are used, and the gap that parts views.
-    Needs SwiftDXF 0.6.0 or later, which holds the rebuild itself
+    The rebuild itself is SwiftDXF's
     ([SwiftDXF#37](https://github.com/SecondMouseAU/SwiftDXF/issues/37)).
   - `PDF.Source` is where something came from: page, operator index, Form XObjects.
-  - The library builds for macOS 15, iOS 18, visionOS 1 and tvOS 18, as OCCTSwiftIO does. PDFKit is
-    not used on tvOS, so there a text run keeps the text this package's own decoding gave it (it
-    may have none, and `drawing()` then counts it in `skipped["TEXT"]`, or hold a guess or a U+FFFD
-    that PDFKit would have corrected).
-    `Scripts/build-without-pdfkit.sh` builds for tvOS with PDFKit rewritten out, which CI runs.
+  - The library builds for macOS 15, iOS 18 and visionOS 1, as OCCTSwiftIO does.
+    Vision (`ShapeText/`) is on all of them, behind `#if canImport(Vision)`; recovering text
+    throws `PDF.RecognitionError.unavailable` where there is none.
+  - `PDF.Document.recoveringShapeText(options:)` and `PDF.Page.recoveringShapeText(from:options:)`
+    (opt-in; the only place Vision is called) recover text a writer drew as shapes (filled outlines
+    or strokes), by OCR, where the result agrees with the geometry. They return the document with
+    the accepted text added to each page's `texts` as runs decoded `.ocr` (`TextDecoding.ocr`, with
+    the recogniser's `TextRun.confidence`; text read from the file has no confidence), and a
+    `ShapeTextReport` for each page: the clusters of shapes found, how many were accepted, and the
+    rest by rejection reason (`ShapeTextRejection`), with a `ShapeTextDecision` for each cluster.
+    `ShapeTextOptions` holds every tolerance. `drawing()` draws the OCR text with an identity ending
+    in `:ocr` and its place among the OCR text (`p1:op5:ocr0`); the filled shapes it came from stay in
+    `skipped["FILL"]` and the stroked ones (`TextRun.shapes` says which) are not drawn and are
+    counted in `skipped["OCR TEXT"]`, since they are the text now, and `fittedDrawing` looks for no
+    circle or arc in them. `PDF.read` and `drawing()` on a page not recovered are unchanged. A
+    document read from a file is rendered from that file, so it must still be there.
   - `PDF.readReference(at:)` (spike tooling, macOS only) reads the drawing to compare with from a
     DXF, or from a zip holding exactly one entry, a DXF, through `/usr/bin/unzip`.
   - `PDF.compare(_:with:tolerance:)` (spike tooling) places a reference drawing of the same sheet
     on the paper, by a similarity transform fitted robustly to the texts that occur once in each
     (the pair of anchors most others agree with) and refined on the geometry, and reports how much
     of each drawing lies within the tolerance of the other, with the reference's uncovered
-    geometry by layer and entity type. The result carries the fit (`scale`, `rotationDeg` and
-    `translation`), which `pdfprobe dimension-pairs` uses to place the reference's dimensions on the
-    paper.
-- **Dimension rebuild** (`Dimensions/`): `PageDimensions.swift` runs SwiftDXF's
-  `rebuildingDimensions(_:)` on a working drawing, once for the whole sheet (the scale and the
-  dimensions) and once with each view on a layer of its own (to say where a view disagrees).
-  Every entity is moved onto the sheet's or the view's layer first, since a PDF's layers say
-  nothing about scale and SwiftDXF looks for a dimension's pieces on the layer of its text. A scale
-  outside `scaleRange` is not used. `Arrowheads.swift` adds the tip of each arrowhead, a filled
-  triangle that is a path's only subpaths and is narrow like an arrow, as a point (SwiftDXF's mark
-  at the end of a dimension line), and only where no piece meets the line near the
-  tip: an arrowhead beside an extension line says nothing new, and extra marks gave the rebuild
-  more spans to explain a value by chance. `Views.swift` splits the drawing into views by 8-connected
-  cells of twice the median text height, so views are told apart by a gap of one to two cells.
-  `DimensionRecovery.swift` holds the public result and option types.
+    geometry by layer and entity type. The result's `placement` (`PDF.Placement`: scale, rotation,
+    translation) is where the reference lies on the paper.
+  - `PDF.compareArcs(_:with:placedBy:within:)` (spike tooling) matches a `FittedDrawing`'s circles
+    and arcs with the reference's, placed by that transform: each fit to the reference circle or
+    arc nearest in centre and radius within the bound (angles overlapping, for arcs), with the
+    radius, centre and endpoint errors; the circles centred on a reference `POINT` (Jw_cad prints
+    points as small circles); the fits with no reference circle or arc; the reference's that no
+    fit matched; and for each fit the fraction of its length within 0.1 mm of any reference
+    geometry.
+  - `PDF.missedArcs(on:comparison:reference:placedBy:join:)` and `PDF.fitContacts(_:on:join:)`
+    (spike tooling) say why a reference arc went unrecovered. A `PDF.MissedArc` has the arc's
+    radius and sweep, the fraction of it within 0.1 mm of the page's drawing (`support`), the
+    fraction of its sweep covered by pieces that lie on its circle (`covered`) with how many are
+    curves and how many straight segments, and the contacts (`PDF.EndContacts`: how many of its
+    two ends meet another piece within `join`, and how many of those leave in its own direction)
+    in the reference and on the page. `fitContacts` gives the same contacts for each fit.
+- **Read path**: `PDF.read` (`PDF+Read.swift`) opens a `CGPDFDocument` and runs each page through
+  the interpreter, which decodes text with the fonts as it goes, then through text pairing and text
+  assembly. `PDF.Page.drawing()` (`Page+Drawing.swift`) is the only place that converts to the output
+  model. Its `toPaper` is the one coordinate transform (crop box to origin, the page's `/Rotate`,
+  points to millimetres), and text rotation is corrected for the page rotation there too.
 - **Interpreter** (`Interpreter/PageInterpreter.swift`): runs a page's content stream through
   `CGPDFScanner`, keeping the graphics state stack, the current path, the text state, marked
   content (`BDC /OC` and a Form XObject's `/OC` become layers) and Form XObjects (followed with
   their matrix and resources, at most 16 deep, never into themselves). Colours are read in device,
-  calibrated, ICC-based and Separation spaces; others draw black.
+  calibrated, ICC-based and Separation spaces; others draw black. It emits paths, text runs and
+  images in page coordinates (points, y up), and is single-use and not thread-safe: one instance per
+  page.
+- **Layer names** (`LayerNames.swift`): every read, of a file or of bytes and whichever pages it
+  asks for, names the catalog's groups before any page, keyed by the address CoreGraphics gives each
+  group's object (its public API exposes no object numbers, and gives one address for every
+  reference to an object). The pages' interpreters ask it for the layer of each group they meet, and
+  nothing in it changes after the list is named. A group's `/Name` is not its layer.
 - **Fonts** (`Fonts/`): how a font's bytes split into codes (one byte, two, Shift-JIS lead bytes,
   or the code space of a CMap), each character's advance (`Widths`, `W`, `DW`), and decoding:
   `ToUnicode` (a code it does not cover takes the font's own character when that is known, and
@@ -90,26 +153,107 @@ timestamp: 2026-11-23
   read as a space where the font has shown its CIDs are Unicode (at least two resolve, and every one
   resolves to itself). A font that has a map keeps it, gaps included; CFF programs (`FontFile3`) and
   other encodings are not read this way.
-- **Text pairing** (`TextPairing.swift`, `TextPairing+PDFKit.swift`): on every platform but tvOS
-  (the asking is behind `#if canImport(PDFKit) && !os(tvOS)`), asks PDFKit for each run's characters
-  (inside its box for a run along or across the page, from its first character to its end for an
-  inclined one), as a check on this reader's decoding and as its fallback where this reader has no
-  characters. For a run along or across the page, PDFKit's characters also replace guessed ASCII
+- **Text pairing** (`TextPairing.swift`, `TextPairing+PDFKit.swift`): asks PDFKit for each run's
+  characters (inside its box for a run along or across the page, from its first character to its end
+  for an inclined one), as a check on this reader's decoding and as its fallback where this reader
+  has no characters. For a run along or across the page, PDFKit's characters also replace guessed ASCII
   they contradict and a reading with U+FFFD; an inclined run's axis-aligned box can take in its
   neighbours, so there they never replace this reader's own reading and fill in only when they
   number its codes.
+- **Shape text** (`ShapeText/`): text drawn as shapes, recovered by OCR. A seam of four steps, each
+  its own file, so the rules can be tested without Vision:
+  1. **Find** (`ShapeTextPieces.swift`, `ShapeTextRegions.swift`): the small painted subpaths of a
+     page (at most 64 page units), grouped into glyphs (the hole of an `O` joins its outline), into
+     blobs by nearness, and each blob into lines along the direction (the page's x axis, its y axis
+     or the blob's principal axis) that gives the longest lines. A line is a `ShapeTextRegion`: its
+     ink box measured along its reading direction, with the baseline where most glyphs stand. A line
+     already under a text run of about its size (`TextCoverage.swift`, a grid of points tested
+     against the run's own box, so a run across the page covers only what it crosses) is skipped, or
+     recognised for comparison.
+  2. **Render** (`ShapeTextRenderer.swift`): the page rendered by CoreGraphics (`CGPDFPage`) in
+     tiles at the scale that makes a line a wanted number of pixels high, and each line cut out
+     upright with a margin; a line is read at each of `ShapeTextOptions.readingPixels` (40, 64
+     and 96).
+  3. **Recognise** (`TextRecogniser.swift`, `TextRecogniser+Vision.swift`): a protocol, with
+     `VNRecognizeTextRequest` (accurate, no language correction) behind `#if canImport(Vision)`, one
+     request in flight in the process at a time (parallel requests deadlock inside Vision). A
+     reading that fails by direction is tried the other way round.
+  4. **Validate** (`ShapeTextValidator.swift`): the recognised line is accepted only if its
+     confidence, characters (a letter or digit, no replacement character, nothing outside the
+     Unicode blocks a drawing's text is in, no Latin and Cyrillic in one word), box (intersection over union with the shapes' box), direction (within 8 degrees),
+     height (0.6 to 1.8 of the shapes'), count (a third, or a sixth for strokes, to 1.3 of the glyph pieces and one more) and length per
+     character (0.2 to 1.8 of its height) fit the shapes, and every reading gives the same
+     characters.
+
+  The accepted text is placed by the shapes, not by the recogniser's box.
+
+  Its tests draw text as outlines themselves (`OutlineText`, CoreText glyph paths as path
+  operators), so nothing depends on the corpus. `InkRecogniser` reads the ink in a crop and says
+  what a test tells it, so the geometry round the recogniser is tested on every platform. The
+  Vision tests are gated on `VisionAvailability.reads` (Vision asked alone, on text drawn as text)
+  and assert agreement rules on those fixtures, never strings from the corpus: Vision's output
+  differs by OS version. The first Vision call after a boot can take tens of seconds.
 - **Text assembly** (`TextAssembly.swift`): joins runs that continue one another along a baseline,
   since some writers show one character per operation.
+- **Arc recovery** (`Arcs/`): `CircleFit` (a least-squares circle, Kasa then Gauss-Newton on the
+  geometric distance, so the radius is not biased), `ArcRecovery` (from the left of each subpath,
+  the longest run of segments one circle fits, grown while it stays feasible), `ArcJoining` (arcs
+  that meet on one circle, fitted again over all their points), `Page+ArcPlan` (what the page's
+  paths hold, across subpaths and strokes, before anything is put in the drawing) and
+  `ArcComparison`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
+  unrecovered, and what the page draws along them and at their ends). `Page+Drawing.swift` puts the plan in the
+  drawing. An arc of Bezier curves only is taken from `minimumCurveSweepDeg` (25 degrees), where
+  one of chords, or of chords and curves, needs `minimumSweepDeg` (45); the first is never larger
+  than the second.
+- **Dimension rebuild** (`Dimensions/`): `PageDimensions.swift` runs SwiftDXF's
+  `rebuildingDimensions(_:)` on a working drawing, once for the whole sheet (the scale and the
+  dimensions) and once with each view on a layer of its own (to say where a view disagrees).
+  Every entity is moved onto the sheet's or the view's layer first, since a PDF's layers say
+  nothing about scale and SwiftDXF looks for a dimension's pieces on the layer of its text. A scale
+  outside `scaleRange` is not used. `Arrowheads.swift` adds the tip of each arrowhead, a filled
+  triangle that is a path's only subpaths and is narrow like an arrow, as a point (SwiftDXF's mark
+  at the end of a dimension line), and only where no piece meets the line near the
+  tip: an arrowhead beside an extension line says nothing new, and extra marks gave the rebuild
+  more spans to explain a value by chance. `Views.swift` splits the drawing into views by 8-connected
+  cells of twice the median text height, so views are told apart by a gap of one to two cells.
+  `DimensionRecovery.swift` holds the public result and option types.
+
+  It is the one inference built on `drawing()`, and it is opt-in. The rebuild itself is SwiftDXF's
+  (`DXF.Drawing.rebuildingDimensions`, shared with Jw_cad exports, so a rebuilt dimension is marked
+  by `Dimension.rebuilt` and not by a convention of this package). Do not widen what is applied
+  without the corpus numbers (`pdfprobe dimension-pairs`): on the TECS sheets a scale taken from a
+  view's own few values was wrong more often than right, and so was every scale above 1:300.
+  `SegmentIndex` (comparison support) is also used here, to ask whether a piece passes near an
+  arrowhead. In the tests `DimensionSheet` (`DimensionFixtures.swift`) draws dimensions on a
+  hand-built PDF in millimetres on the paper, appending a statement at a time since one long literal
+  can fail to type-check on the CI's older Swift.
 - **Comparison support** (`Comparison+Sampling.swift`, `Similarity.swift`, `SegmentIndex.swift`):
   drawings as straight segments sampled at a fixed step, the similarity fit (least squares, and
   robust with a fixed-seed sampler so results repeat), and a grid index for nearest-segment queries.
+  Spike tooling, not part of the reader: `pdfprobe` and the corpus tests are its callers.
 - **`pdfprobe`** (executable): `pdfprobe [--detail] <file-or-folder>...` reports what each PDF is
-  made of; `pdfprobe compare <pdf> <dxf-or-zip>` and `pdfprobe pairs <folder>` compare PDFs with
+  made of; `pdfprobe arcs [--detail] <file-or-folder>...` counts the circles and arcs recovered
+  per producer (`--tolerance`, `--line-tolerance`, `--relative`, `--min-sweep`,
+  `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`, `--min-radius` and
+  `--max-radius` set the options);
+  `pdfprobe arc-pairs [--detail] [--bound <mm>] [--table <file>] <folder>` compares them with the
+  circles and arcs of each PDF's DXF or JWW by coordinates
+  (`PDFPROBE_PLACEMENTS=<file>` keeps the placements between runs); `pdfprobe arc-misses
+  [--bound <mm>] [--misses <file>] [--fits <file>] <folder>` writes a row for each reference arc
+  no fit matched, and for each fit, with what the page has along and at the ends of it (it takes
+  the options of `arcs`, uses the placements `arc-pairs` kept and makes the missing ones, and
+  `--look <pdf> --refs <n,...>` prints the geometry round chosen arcs instead);
+  `pdfprobe digest` prints a
+  hash of each page's `drawing()`, to show that a change left it alone;
+  `pdfprobe compare <pdf> <dxf-or-zip>` and `pdfprobe pairs <folder>` compare PDFs with
   the DXFs of the same drawings, or with their JWWs where the DXF is missing (read through
   SwiftJWW at full size, without Jw_cad's auxiliary lines and colours, number 9);
   `--exclude-layer <name>` leaves a DXF layer out, and `pairs` ends with the figures the experiment
   page reports; `pdfprobe debug-text <pdf> <text>` shows where
-  this reader and PDFKit each put a text. `pdfprobe dimensions [--detail] [--numbers
+  this reader and PDFKit each put a text; `pdfprobe ocr [--compare] [--detail] [--pages N]
+  <file-or-folder>...` recovers text drawn as shapes and reports each page's clusters found,
+  accepted and rejected (with why), and with `--compare` checks the accepted text against the text
+  the page already has there, by string and by position. `pdfprobe dimensions [--detail] [--numbers
   thousands|decimal|plain] [--scale N] [--scale-range LOW HIGH] [--tolerance MM] [--no-views]
   [--view-gap MM] [--no-arrowheads] <file-or-folder>...` reports the dimensions, the scale and the evidence of each
   PDF's first page; `pdfprobe dimension-pairs <folder>` rebuilds the dimensions of each PDF and of

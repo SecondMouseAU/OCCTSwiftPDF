@@ -13,11 +13,26 @@ transforms, text placement, marked content), the package's own font decoding for
 PDFKit as a cross-check on that decoding and a fallback where it has no characters. No third-party
 PDF library is linked.
 
-It builds for macOS, iOS, visionOS and tvOS, as OCCTSwiftIO does. PDFKit is not used on tvOS (older
-SDKs lack it, and guarding by platform keeps the result the same whichever Xcode builds it), so
-there the cross-check is left out and each text run keeps what the package's own decoding read,
-which for a font with no usable encoding can be missing or a guess. The comparison tooling
+It builds for macOS, iOS and visionOS, as OCCTSwiftIO does. The comparison tooling
 (`PDF.readReference`) and `pdfprobe` are macOS only.
+
+## Dependencies
+
+The two version requirements are set so that a package which also depends on OCCTSwiftIO 2.5.0 can
+resolve both. Both are `from:` requirements on a tag, which allow any later version below the next
+major and are not capped at the minor:
+
+- **SwiftDXF** `from: "0.7.0"` (below 1.0.0), which OCCTSwiftIO 2.5.0 requires. So a fresh resolve
+  takes every later 0.y. A SwiftDXF minor can add `DXF.Entity` cases (0.6.0 added
+  `.tolerance`, `.solid`, `.wipeout` and `.face3D`), and the `default` arms in this package's
+  comparison code pass over such a case without saying so. The code that reads a PDF does not
+  switch over `DXF.Entity`.
+- **SwiftJWW** `from: "2.2.0"` (below 3.0.0), for `pdfprobe` only, which OCCTSwiftIO 2.5.0
+  requires. 2.0.0 was a
+  major release for two source breaks (`JWW.RecoveredDimension.elementIndices` is get-only, and
+  `DXFWriter.Report.init` no longer takes `recoveredDimensionElements:`); `pdfprobe` uses neither: it
+  calls `JWW.read`, filters `elements` by their `attributes`, and calls `DXFWriter.output` with
+  `DXFWriter.Options` and reads its `text`.
 
 ## Status
 
@@ -27,14 +42,55 @@ PDFs that CAD programs produce, or whether PDFium is needed. The results are in
 
 What it does: interprets each page (paths, transforms, Form XObjects, layers, clipping), decodes
 text with its own font decoding and checks it against PDFKit, joins text shown a character at a
-time into lines, says whether each page is vector, raster or mixed, turns a page into a
-`DXF.Drawing` in millimetres with an identity on every entity, and, on request, rebuilds the
-page's dimensions from its loose pieces and infers the scale from the values against the drawn
-lengths, with the evidence ([`okf/experiments/dimensions-and-scale.md`](okf/experiments/dimensions-and-scale.md)).
+time into lines, says whether each page is vector, raster, mixed or empty, and turns a page into a
+`DXF.Drawing` in millimetres with an identity on every entity.
 
-Not built yet, on purpose: arc and circle recovery from curves and runs of short lines (so
-diameter and radius dimensions are not rebuilt from a PDF yet), reading text drawn as shapes, and
-the wiring into OCCTSwiftIO.
+Dimensions and scale are inferred on request: a page's dimensions are rebuilt from its loose
+pieces and the scale from the values against the drawn lengths, with the evidence (see below and
+[`okf/experiments/dimensions-and-scale.md`](okf/experiments/dimensions-and-scale.md)).
+
+Circles and arcs are recovered on request (`fittedDrawing()` below): `drawing()` leaves curves as
+splines.
+
+Opt-in, not part of a plain read: text drawn as shapes (filled outlines or strokes, so there is no
+text to read) can be recovered by OCR with Apple Vision, accepted only where the result agrees with
+the measured geometry and marked as OCR (see below).
+
+Not built yet: diameter and radius dimensions (the rebuild works on `drawing()`, where circles are
+still splines), and the wiring into OCCTSwiftIO.
+
+## What it does not read
+
+A scanned or bitmap PDF. It holds a picture of a drawing, and nothing in a picture is read: each
+placed image is counted in `drawing().skipped["IMAGE"]` and is not drawn, and recognising lines or
+text from pixels is not done. What else is in the page's content stream is read as on any page, so
+a scan with an invisible OCR text layer gives text entities, as far as its fonts can be decoded
+(text with no characters is counted in `skipped["TEXT"]`), and strokes drawn over it give lines.
+PDF annotations (`/Annots`, such as markup added in a viewer) are not read. An empty drawing is
+therefore not what marks a scan. `PDF.Page.kind` classifies a page from `imageCoverage`, whether
+`drawing()` would have an entity, and the number of segments painted:
+
+- `.raster`: images cover at least a quarter of the page and nothing is drawn (each painted path is
+  a fill or the page border, and no text has characters), or images cover at least half of it and
+  fewer than 200 segments are painted.
+- `.mixed`: images cover at least a quarter of the page, something is drawn, and either images cover
+  under half of it or 200 or more segments are painted: a drawing beside a bitmap, or one of 200 or
+  more segments over a full-page bitmap. A `.mixed` page's drawing always has an entity.
+- `.vector`: images cover under a quarter of the page, and a path or text is on it.
+- `.empty`: images cover under a quarter of the page, and no path or text is on it.
+
+A line or a Bezier curve is one segment and a rectangle is four. Every painted path counts towards
+the 200, a fill or the frame on the page edge as much as a stroke, though neither is drawn: a few
+strokes and many fills over a full-page bitmap are `.mixed`. `imageCoverage` is approximate: it
+adds up the bounding rectangles of the images clipped to the crop box, so overlapping images count
+twice and a clip path is ignored. A caller that has to refuse a scan should test `imageCoverage` (a
+half is a figure to start from), and not
+`kind == .raster` alone or whether the drawing has entities: an OCR text layer gives a scan
+entities, and a scan with something drawn and 200 or more segments painted over it is `.mixed`.
+
+On any page, filled-only paths (arrowheads, text drawn as filled outlines), images, text with no
+characters and a closed rectangular outline on the crop box's edge (a page border) are not drawn
+either. `drawing().skipped` counts them under `FILL`, `IMAGE`, `TEXT` and `PAGE BORDER`.
 
 ## Use
 
@@ -42,10 +98,29 @@ the wiring into OCCTSwiftIO.
 import OCCTSwiftPDF
 
 let document = try PDF.read(contentsOf: url)
-for page in document.pages where page.kind == .vector {
+for page in document.pages where page.kind == .vector {   // see "What it does not read"
     let drawing = page.drawing()   // DXF.Drawing, millimetres on the sheet
 }
+
+// A run of curves, or of short lines, that is one circle or arc becomes that circle or arc, with
+// the radius fitted over the whole run and the residual reported, tagged FITTED.
+let fitted = page.fittedDrawing()
+for fit in fitted.fits { print(fit.shape, fit.radius, fit.maxResidual) }
+
+// Only when asked: text a writer drew as shapes, recovered by OCR where it agrees with the shapes.
+let recovery = try document.recoveringShapeText()
+let report = recovery.reports[1]            // regions found, accepted, rejected and why
+let text = recovery.document.pages[0].texts // the accepted runs have decoding == .ocr and a confidence
 ```
+
+`PDF.read` and `drawing()` never call Vision. Recovery renders the page, finds lines of small
+filled or stroked shapes, recognises each, and keeps the result only if its position, direction and
+height agree with the shapes and its characters are plausible for their number. Accepted text is
+`.ocr` (never read from the file), and a wrong string is worse than none, so everything else is
+counted in the report with its reason. It is slow (about a minute for a thousand clusters, three
+readings each) and synchronous: call it off the main thread. OCR can still confuse look-alike characters that the
+geometry cannot tell apart (`/` read as `V`, `&` as a dot); `okf/experiments/option-1-spike.md` has the
+measured rate.
 
 Dimensions and scale are an inference, so they are a separate, opt-in call. The page's drawing stays
 at the paper's size; the scale is a fact the caller reads and applies:
@@ -63,6 +138,58 @@ for view in recovery.views {      // pieces that lie together, apart from the ot
 let withDimensions = recovery.applied(to: page.drawing())
 ```
 
+`PDF.read` reads every page, or the first `maximumPages`. To read pages by number and interpret no
+others, give `pages:`; to read bytes already in memory, give `data:`:
+
+```swift
+let data = try Data(contentsOf: url)                // the bytes to hash, say
+let document = try PDF.read(data: data, pages: [3]) // or PDF.read(contentsOf: url, pages: [3])
+let third = document.pages.first                    // nil if the document has no page 3
+print(document.pageCount, document.layers, document.layersOff)   // the document's own, whatever was read
+```
+
+- A page read by number is the same `PDF.Page` as in a read of the whole document. The pages come in
+  page order, a number the document has no page for is passed over, and an empty set reads the
+  document's own facts alone.
+- A read from `Data` opens no file for the bytes, so what is hashed is what is interpreted and
+  checked against PDFKit. (A memory-mapped `Data` can show later writes to its file, so read the
+  file without mapping where that has to hold.) The `PDF.Document` is the one a file of those bytes
+  gives, except `url`: no file was read, so it is `PDF.Document.inMemoryURL`, which is not a file URL
+  and loads nothing. Assign `url` if you know where the bytes came from. The document keeps the
+  bytes, which is what `recoveringShapeText` renders; for a file it renders the file at `url`.
+
+## Layers
+
+Content in no optional content group is on layer `0`, and each group the file declares
+(`/OCProperties /OCGs`) is a layer of its own. A group's layer is its name in the file, unless that
+name is already in use. Then the group is numbered, so that groups the file keeps apart stay apart:
+
+- Names are compared as a DXF compares them: without regard to case, or to spaces, line breaks and
+  control characters at their ends. `0` is always in use, so a group named `0` is `0_2`.
+- The first group listed with a name keeps it; the next is `<name>_2`, then `_3`, passing over any
+  number that makes another group's own name.
+- A numbered name drops the spaces, line breaks and control characters at its ends, has `_` for
+  each other character a DXF layer name cannot hold (`` < > / \ " : ; ? * | , = ` `` and control
+  characters), and is cut to 255 characters. A name that needs no number is kept as the file writes
+  it, whatever it holds.
+- A group with a blank name, or none, is `unnamed`, or `unnamed_2` and so on.
+
+`drawing()`, `fittedDrawing()`, `PDF.Path.layer`, `PDF.TextRun.layer`, `PDF.Page.layers`,
+`Document.layers` and `Document.layersOff` all use these names. A declared group's name comes from
+the catalog's list alone, so it is the same on every page, from one read to the next, whichever
+pages are read, and from a file or from its bytes. A program that saves the file again can reorder
+the list, and so move a number from one group to another.
+
+A membership dictionary puts content on the layer of its first group. A group dictionary that the
+list does not hold, or one written into the content stream, is outside the PDF specification and
+goes by its name alone: it shares the layer of the first listed group of that name, if there is one.
+Otherwise its layer is its name, or `<name>_unlisted` where the name is blank, is in use by a
+declared group's layer or by `0`, or has `_unlisted` in it. `<name>` is cleaned as in a numbered
+name, so a blank one gives `_unlisted`, and where a declared group's layer already has the result it
+is `<name>_unlisted_2` and so on. That follows from the name and the declared groups only, so it too
+is the same whichever pages are read. Two such names share a marked layer only if they clean to the
+same text; two that a DXF would take as one, such as `dim` and `DIM`, can be two layers.
+
 ## Command line
 
 ```bash
@@ -70,21 +197,38 @@ swift run pdfprobe [--detail] <file-or-folder>...   # what each PDF is made of
 swift run pdfprobe compare <pdf> <dxf-or-zip>         # a PDF against the DXF of the same drawing
 swift run pdfprobe pairs <folder>                     # every <name>.pdf beside <name>_dxf.zip, or _jww.zip
 swift run pdfprobe debug-text <pdf> <text>            # where this reader and PDFKit put a text
+swift run pdfprobe arcs [--detail] <file-or-folder>... # circles and arcs recovered, by producer
+swift run pdfprobe arc-pairs [--detail] <folder>      # the same against each PDF's DXF, by coordinates
+swift run pdfprobe arc-misses [--bound <mm>] [--misses <f>] [--fits <f>] <folder>
+                                                      # which reference arcs went unrecovered, and why
+swift run pdfprobe arc-misses --look <pdf> --refs <n,...> <folder>  # the geometry round those arcs
+Scripts/arc-misses-summary.py misses <tsv> [<tsv>]    # the tables of arc-misses --misses, summed
+Scripts/arc-misses-summary.py bands <tsv>             # fits by sweep: how many a reference arc confirms
+swift run pdfprobe digest <file-or-folder>...         # a hash of each page's drawing(), to compare runs
+swift run pdfprobe ocr [--compare] [--detail] [--pages N] <pdf>...   # text drawn as shapes, by OCR
 swift run pdfprobe dimensions [flags] <file-or-folder>...   # dimensions, scale and evidence of each PDF
 swift run pdfprobe dimension-pairs [flags] <folder>   # the same, against the DXF or JWW beside each PDF
 ```
 
+`arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`,
+`--relative`, `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
+`--max-ratio`, `--min-radius` and `--max-radius`; `arc-pairs` also `--bound <mm>` (how near a
+reference circle must be, on the paper, to match) and `--table <file>` (one row per fit), and
+`PDFPROBE_PLACEMENTS=<file>` keeps the reference placements between runs.
+
 `dimensions` and `dimension-pairs` take `--detail`, `--numbers thousands|decimal|plain`, `--scale N`,
-`--scale-range LOW HIGH`, `--tolerance MM`, `--view-gap MM`, `--no-views` and `--no-arrowheads`; they stop
-on a flag they do not understand. `compare`, `pairs` and `dimension-pairs` take `--exclude-layer <name>` (repeatable) to leave a DXF layer out, such as
-Jw_cad's auxiliary lines, which are never printed: the TECS figures in the experiment page come
-from `pdfprobe pairs --exclude-layer ADD_LINE <tecs-pairs folder>`. A zip must hold exactly one
+`--scale-range LOW HIGH`, `--tolerance MM`, `--view-gap MM`, `--no-views` and `--no-arrowheads`; they
+stop on a flag they do not understand.
+
+`compare`, `pairs` and `dimension-pairs` take `--exclude-layer <name>` (repeatable) to leave a DXF
+layer out, such as Jw_cad's auxiliary lines, which are never printed: the TECS figures in the
+experiment page come from `pdfprobe pairs --exclude-layer ADD_LINE <tecs-pairs folder>`. A zip must hold exactly one
 entry, a DXF or a JWW. A JWW (`<name>_jww.zip` or `.lzh`, used where the DXF is missing) is read by
 SwiftJWW at full size, without Jw_cad's auxiliary lines, which are never printed.
 
 ## License
 
 LGPL-2.1, like OCCTSwiftIO, which is meant to read PDFs through this package. The library links
-SwiftDXF (MIT) and Apple's system frameworks (CoreGraphics, PDFKit) and nothing else; the `pdfprobe`
+SwiftDXF (MIT) and Apple's system frameworks (CoreGraphics, PDFKit, Vision) and nothing else; the `pdfprobe`
 tool also links SwiftJWW (MIT). No third-party code is copied into it, and no third-party drawings
 are committed.

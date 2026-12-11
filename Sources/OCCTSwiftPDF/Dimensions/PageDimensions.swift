@@ -19,10 +19,10 @@ extension PDF.Page {
     /// line spans (where an extension line meets it, or an arrowhead is, if nothing else ends it:
     /// a filled triangle drawn with no stroke counts), and takes the scale that explains most of
     /// the values; see SwiftDXF's `rebuildingDimensions(_:)`, which does that. The circle or arc of
-    /// a diameter or radius is looked for too, but `drawing()` gives a PDF's curves as splines
-    /// until arc recovery lands, so none is rebuilt from a PDF yet. Every pair of pieces is looked
-    /// at on the whole sheet, whatever layers the file puts them on, and the scale is found for
-    /// the sheet.
+    /// a diameter or radius is looked for too, but `drawing()` gives a PDF's curves as splines, and
+    /// the circles and arcs of `fittedDrawing(_:)` are not fed to the rebuild, so none is rebuilt
+    /// from a PDF yet. Every pair of pieces is looked at on the whole sheet, whatever layers the
+    /// file puts them on, and the scale is found for the sheet.
     ///
     /// A PDF has no layer groups to say where a scale might change, so the page is also split into
     /// views, pieces that lie together apart from the others (`DimensionOptions.viewGap`), and each

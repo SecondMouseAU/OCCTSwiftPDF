@@ -28,8 +28,7 @@ spike today (Option 1 of the research: Apple's frameworks only); see
   may depend on them.
 - su-pdfimporter (MIT) may be read as a reference design. Credit any code that follows it.
 - The PDFs in the corpus are third-party drawings. They stay out of the repository and are read
-  from `PDF_CORPUS` (default `~/Projects/OCCTDesignLoop/drawingfiles`); tests that need them skip
-  where it is absent.
+  from the folder `PDF_CORPUS` names; tests that need them skip where it is unset.
 
 ## Build and test
 
@@ -41,85 +40,29 @@ swift test --filter InterpreterTests          # one suite
 swift test --filter TextTests/invisible       # one test: <Suite>/<function name>
 swift test list                               # identifiers, to build a --filter from
 swift run pdfprobe <file-or-folder>...
-xcodebuild build -scheme OCCTSwiftPDF-Package -destination 'generic/platform=tvOS'   # also iOS, visionOS
-Scripts/build-without-pdfkit.sh tvOS          # PDFKit rewritten out: catches a use outside a guard
+xcodebuild build -scheme OCCTSwiftPDF-Package -destination 'generic/platform=iOS'    # also visionOS
 swift-format lint --strict --recursive Sources Tests
 swiftlint lint --strict
 ```
 
 `--filter` matches the Swift function name (`invisible()`), not the `@Test("...")` display string.
-Where the corpus is present (it is on the maintainer's machine) the `CorpusTests` run as ordinary
-tests and fail like any other; they skip only where their files are absent. `pdfprobe` has more
-subcommands (`compare`, `pairs`, `debug-text`, `dimensions`, `dimension-pairs`); see the README.
+With `PDF_CORPUS` set to the corpus folder (the maintainer has one) the `CorpusTests` run as
+ordinary tests and fail like any other; they skip where their files are absent. `pdfprobe` has more
+subcommands (`compare`, `pairs`, `debug-text`, `arcs`, `arc-pairs`, `arc-misses`, `digest`, `ocr`,
+`dimensions`, `dimension-pairs`); see the README.
 
 ## Architecture
 
-One library target, `OCCTSwiftPDF`, which `@_exported import`s SwiftDXF so callers get `DXF.Drawing`
-without a second import. `pdfprobe` is a separate executable and the only target that links
-SwiftJWW. The package builds for the platforms OCCTSwiftIO does (macOS, iOS, visionOS, tvOS). PDFKit
-is not used on tvOS (older SDKs lack it, and an app built with a newer one might not launch on a
-tvOS without it), so every use of it is behind `#if canImport(PDFKit) && !os(tvOS)`, and on tvOS the
-text is the package's own decoding alone. `PDF.readReference` (`Process`, `unzip`) and `pdfprobe`
-are macOS only. A new `import PDFKit` or `Process` outside such a guard breaks the build on an SDK
-without it; `Scripts/build-without-pdfkit.sh` builds for tvOS with PDFKit rewritten out, which
-catches a use outside a guard even on an SDK that has the framework.
+`okf/components/index.md` describes the public surface, each stage of the read path and the spike
+tooling. A change to how the reader works is written there, not here.
 
-The read path is a pipeline, and the stages only make sense together:
-
-1. **`PDF.read(contentsOf:)`** (`PDF+Read.swift`) opens a `CGPDFDocument` (an empty password is
-   tried), and for each page runs the stages below, then collects document-level layers (optional
-   content groups) and the producer and creator strings.
-2. **`PageInterpreter`** (`Interpreter/`) drives `CGPDFScanner` over the content stream.
-   CoreGraphics only tokenises operators; this class keeps the graphics-state stack, current path,
-   text state, marked content (layers) and Form XObjects itself, and emits `PDF.Path`, `PDF.TextRun`
-   and `PDF.Image` values in page coordinates (points, y up). It is single-use and not thread-safe:
-   one instance per page.
-3. **Fonts** (`Fonts/`) are this package's own decoding, called from the interpreter as text is
-   shown: how a font's bytes split into codes, each code's advance, and code to Unicode (ToUnicode,
-   Shift-JIS `*-RKSJ-*`, Unicode CMaps, simple encodings with `Differences`). An `Identity` CID font
-   with no `ToUnicode` map is read last through its embedded TrueType `cmap` (`FontCharacters.swift`,
-   `embeddedFont`); a font that has a map keeps it. Each run records how it was decoded
-   (`TextDecoding`), including `asciiGuess` where a symbolic or embedded font gave nothing better.
-4. **`TextPairing`** asks PDFKit (where it exists) for the characters inside each run's box, as a
-   cross-check on the package's own decoding and as a fallback where it has none. PDFKit's
-   characters replace only guesses and U+FFFD, and for an inclined run they never replace a reading,
-   only fill a gap.
-5. **`TextAssembly`** joins runs that continue one another along a baseline, because some writers
-   (Jw_cad) show one character per `Tj`.
-
-`PDF.Page.drawing()` (`Page+Drawing.swift`) is the only place that converts to the output model.
-`toPaper` is the one coordinate transform (crop box to origin, the page's `/Rotate`, points to
-millimetres); text rotation is corrected for the page rotation there as well. Stroked paths become
-lines, polylines and one degree-3 spline per Bezier curve, so arc recovery is left to SwiftDXF's
-`Entity.fitted(tolerance:)`. Filled-only paths, images, text with no characters and a frame drawn
-on the page edge are not drawn but counted in `skipped` by layer. Every entity gets a
-`DXF.Identity` whose locator is `p<page>:op<operatorIndex>[:<piece>]` and whose `via` lists the
-Form XObjects it came through.
-
-`PDF.Page.recoveringDimensions(_:)` (`Dimensions/`) is the one inference built on `drawing()`, and it
-is opt-in: `drawing()` stays as it is, at the paper's size. The rebuild itself is SwiftDXF's
-(`DXF.Drawing.rebuildingDimensions`, shared with Jw_cad exports, so a rebuilt dimension is marked by
-`Dimension.rebuilt` and not by a convention of this package); this package adds a working drawing
-(arrowhead tips as points, every entity on one layer for the sheet or one per view), a range of
-credible scales, and the view evidence. Do not widen what it applies without the corpus
-numbers (`pdfprobe dimension-pairs`): on the TECS sheets a scale taken from a view's own few values
-was wrong more often than right, and so was every scale above 1:300.
-
-The comparison code (`Comparison*.swift`, `Similarity.swift`, `SegmentIndex.swift`,
-`Reference.swift`) is spike tooling, not part of the reader (`SegmentIndex` is also used by the
-dimension rebuild, to ask whether a piece passes near an arrowhead). It reads the DXF (or a zip holding one,
-through `/usr/bin/unzip`) of the same drawing, fits a similarity transform from the texts that occur
-once in each drawing (robust, with a fixed-seed sampler so results repeat, then refined on the
-geometry), and reports how much of each drawing lies within a tolerance of the other. `pdfprobe` and
-the corpus tests are its callers.
+One rule to hold while editing: `Process` is macOS only, so a use of it sits behind `#if os(macOS)`.
 
 ## Testing notes
 
 - `Tests/.../MiniPDF.swift` writes a PDF by hand from a content stream, resources and extra objects,
   so a test controls every operator. Use it for new interpreter and text tests rather than a corpus
-  file. `DimensionSheet` (`DimensionFixtures.swift`) draws dimensions on it in millimetres on the
-  paper (a dimension line, extension lines or arrowheads, the value), built by appending a statement
-  at a time since one long literal can fail to type-check on the CI's older Swift.
+  file.
 - The test target builds for macOS only: the corpus tests call the macOS-only
   `PDF.readReference`, and `TextTests` uses PDFKit directly. CI builds the library for the
   other platforms; it does not run tests there.
@@ -145,4 +88,4 @@ the corpus tests are its callers.
 - Analytic, not pixels: correctness is shown against the paired DXF or JWW of the same drawing,
   by coordinates, never by comparing pictures.
 - CI runs on GitHub's hosted `macos-15` runners, which are free for this public repo. `tests.yml`
-  also builds the package for iOS, tvOS and visionOS.
+  also builds the package for iOS and visionOS.

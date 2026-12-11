@@ -22,8 +22,7 @@ timestamp: 2026-11-23
 
 ## Research behind the design (2026-11-18)
 
-A deep-research pass and a probe of real drawing PDFs, run from OCCTDesignLoop. The points that
-shaped this package:
+A deep-research pass and a probe of real drawing PDFs. The points that shaped this package:
 
 - **Licences.** Poppler and Xpdf are GPL and MuPDF is AGPL, so none may be linked. PDFium is
   BSD-3/Apache-2.0 and stays in reserve as Option 2; `bblanchon/pdfium-binaries` (MIT) ships
@@ -56,7 +55,7 @@ What eight real drawing PDFs contained (probed with `CGPDFScanner`):
 
 ## The corpus
 
-`PDF_CORPUS`, default `~/Projects/OCCTDesignLoop/drawingfiles` (not in any repository):
+The folder `PDF_CORPUS` names (not in any repository; the corpus tests skip when it is unset):
 
 - `PDFs/`: the McMaster PDFs, the Fowler set, the UK railway sheets and the eight probed files.
 - `tecs-pairs/`: the TECS drawings (from the TECS CAD site, `http://tecs.g2.xrea.com/`, whose
