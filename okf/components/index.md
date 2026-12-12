@@ -66,6 +66,23 @@ timestamp: 2026-12-11
     into arcs. Arcs that meet end to start on one circle, in one layer and colour, are joined
     across subpaths and strokes and fitted again as one, because DraftingCAD through Quartz draws a
     circle as two half circles in two strokes, with different pens.
+  - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's
+    dimensions from its loose pieces, without any flag in the file, and infers the scale from the
+    values against the drawn lengths. It returns a `PDF.DimensionRecovery`: the sheet's scale
+    (`sheet`, `scale`: the real value per millimetre on the paper, `80` for 1:80) with how many
+    values support it and how many do not; the dimensions, each a SwiftDXF `DXF.Dimension` with its
+    `rebuilt` set (the mark that says it was recovered, not stored: the pieces it was built from and
+    the scale it was explained at); and per view (`views`, a `PDF.DimensionView`) the supporting and
+    contradicting counts, each value text no dimension explains as a warning with its reason, and,
+    where the view's own values strongly favour another scale, an `alternative` with the
+    dimensions that scale would give. Nothing is scaled and nothing that the evidence does not
+    settle is applied: the caller reads `scale` and the evidence, then multiplies. `rebuild` gives
+    the result as SwiftDXF's `DimensionRebuild`, and `applied(to:)` adds the dimensions to a
+    drawing. `PDF.DimensionOptions` takes the number convention (a Jw_cad PDF writes `1,829` for
+    1829: `.commaSeparatesThousands`), a tolerance, a forced scale, the range of credible scales
+    (default 10:1 to 1:300), whether arrowheads and views are used, and the gap that parts views.
+    The rebuild itself is SwiftDXF's
+    ([SwiftDXF#37](https://github.com/SecondMouseAU/SwiftDXF/issues/37)).
   - `PDF.Source` is where something came from: page, operator index, Form XObjects.
   - The library builds for macOS 15, iOS 18 and visionOS 1, as OCCTSwiftIO does.
     Vision (`ShapeText/`) is on all of them, behind `#if canImport(Vision)`; recovering text
@@ -202,6 +219,28 @@ timestamp: 2026-12-11
   drawing. An arc of Bezier curves only is taken from `minimumCurveSweepDeg` (25 degrees), where
   one of chords, or of chords and curves, needs `minimumSweepDeg` (45); the first is never larger
   than the second.
+- **Dimension rebuild** (`Dimensions/`): `PageDimensions.swift` runs SwiftDXF's
+  `rebuildingDimensions(_:)` on a working drawing, once for the whole sheet (the scale and the
+  dimensions) and once with each view on a layer of its own (to say where a view disagrees).
+  Every entity is moved onto the sheet's or the view's layer first, since a PDF's layers say
+  nothing about scale and SwiftDXF looks for a dimension's pieces on the layer of its text. A scale
+  outside `scaleRange` is not used. `Arrowheads.swift` adds the tip of each arrowhead, a filled
+  triangle that is a path's only subpaths and is narrow like an arrow, as a point (SwiftDXF's mark
+  at the end of a dimension line), and only where no piece meets the line near the
+  tip: an arrowhead beside an extension line says nothing new, and extra marks gave the rebuild
+  more spans to explain a value by chance. `Views.swift` splits the drawing into views by 8-connected
+  cells of twice the median text height, so views are told apart by a gap of one to two cells.
+  `DimensionRecovery.swift` holds the public result and option types.
+
+  It is the one inference built on `drawing()`, and it is opt-in. The rebuild itself is SwiftDXF's
+  (`DXF.Drawing.rebuildingDimensions`, shared with Jw_cad exports, so a rebuilt dimension is marked
+  by `Dimension.rebuilt` and not by a convention of this package). Do not widen what is applied
+  without the corpus numbers (`pdfprobe dimension-pairs`): on the TECS sheets a scale taken from a
+  view's own few values was wrong more often than right, and so was every scale above 1:300.
+  `SegmentIndex` (comparison support) is also used here, to ask whether a piece passes near an
+  arrowhead. In the tests `DimensionSheet` (`DimensionFixtures.swift`) draws dimensions on a
+  hand-built PDF in millimetres on the paper, appending a statement at a time since one long literal
+  can fail to type-check on the CI's older Swift.
 - **Comparison support** (`Comparison+Sampling.swift`, `Similarity.swift`, `SegmentIndex.swift`):
   drawings as straight segments sampled at a fixed step, the similarity fit (least squares, and
   robust with a fixed-seed sampler so results repeat), and a grid index for nearest-segment queries.
@@ -228,4 +267,10 @@ timestamp: 2026-12-11
   this reader and PDFKit each put a text; `pdfprobe ocr [--compare] [--detail] [--pages N]
   <file-or-folder>...` recovers text drawn as shapes and reports each page's clusters found,
   accepted and rejected (with why), and with `--compare` checks the accepted text against the text
-  the page already has there, by string and by position.
+  the page already has there, by string and by position. `pdfprobe dimensions [--detail] [--numbers
+  thousands|decimal|plain] [--scale N] [--scale-range LOW HIGH] [--tolerance MM] [--no-views]
+  [--view-gap MM] [--no-arrowheads] <file-or-folder>...` reports the dimensions, the scale and the evidence of each
+  PDF's first page; `pdfprobe dimension-pairs <folder>` rebuilds the dimensions of each PDF and of
+  the DXF (or JWW) beside it and compares them by text and by the place of both ends, and the scale
+  with the one the geometry fit found
+  ([the experiment](../experiments/dimensions-and-scale.md)).

@@ -6,7 +6,7 @@ Reads **vector PDF drawings** into `DXF.Drawing`, the drawing model of
 [SwiftDXF](https://github.com/SecondMouseAU/SwiftDXF), the same model that DXF, DWG
 ([SwiftDWG](https://github.com/SecondMouseAU/SwiftDWG)) and JWW
 ([SwiftJWW](https://github.com/SecondMouseAU/SwiftJWW)) drawings are read into. OCCTSwiftIO's
-`DrawingLoader` is meant to read PDFs through it, as it reads the other formats.
+`DrawingLoader` reads PDFs through it (2.6.0 and later), as it reads the other formats.
 
 It uses Apple's frameworks only: CoreGraphics' PDF scanner for the drawing operations (paths,
 transforms, text placement, marked content), the package's own font decoding for the text, and
@@ -18,18 +18,18 @@ It builds for macOS, iOS and visionOS, as OCCTSwiftIO does. The comparison tooli
 
 ## Dependencies
 
-The two version requirements are set so that a package which also depends on OCCTSwiftIO 2.5.0 can
+The two version requirements are set so that a package which also depends on OCCTSwiftIO 2.6.0 can
 resolve both. Both are `from:` requirements on a tag, which allow any later version below the next
 major and are not capped at the minor:
 
-- **SwiftDXF** `from: "0.7.0"` (below 1.0.0), which OCCTSwiftIO 2.5.0 requires. So a fresh resolve
-  takes every later 0.y. A SwiftDXF minor can add `DXF.Entity` cases (0.6.0 added
-  `.tolerance`, `.solid`, `.wipeout` and `.face3D`), and the `default` arms in this package's
-  comparison code pass over such a case without saying so. The code that reads a PDF does not
-  switch over `DXF.Entity`.
-- **SwiftJWW** `from: "2.2.0"` (below 3.0.0), for `pdfprobe` only, which OCCTSwiftIO 2.5.0
-  requires. 2.0.0 was a
-  major release for two source breaks (`JWW.RecoveredDimension.elementIndices` is get-only, and
+- **SwiftDXF** `from: "0.7.1"` (below 1.0.0). OCCTSwiftIO 2.6.0 requires 0.7.0, which admits it.
+  From 0.7.1 a rebuilt linear dimension's `defPoint2` and `defPoint3` are out along its extension
+  lines, not on the dimension line. A fresh resolve takes every later 0.y. A SwiftDXF minor can add
+  `DXF.Entity` cases (0.6.0 added `.tolerance`, `.solid`, `.wipeout` and `.face3D`), and the
+  `default` arms in this package's comparison code pass over such a case without saying so. The code
+  that reads a PDF does not switch over `DXF.Entity`.
+- **SwiftJWW** `from: "2.2.0"` (below 3.0.0), for `pdfprobe` only, which OCCTSwiftIO 2.6.0
+  requires. 2.0.0 was a major release for two source breaks (`JWW.RecoveredDimension.elementIndices` is get-only, and
   `DXFWriter.Report.init` no longer takes `recoveredDimensionElements:`); `pdfprobe` uses neither: it
   calls `JWW.read`, filters `elements` by their `attributes`, and calls `DXFWriter.output` with
   `DXFWriter.Options` and reads its `text`.
@@ -45,6 +45,10 @@ text with its own font decoding and checks it against PDFKit, joins text shown a
 time into lines, says whether each page is vector, raster, mixed or empty, and turns a page into a
 `DXF.Drawing` in millimetres with an identity on every entity.
 
+Dimensions and scale are inferred on request: a page's dimensions are rebuilt from its loose
+pieces and the scale from the values against the drawn lengths, with the evidence (see below and
+[`okf/experiments/dimensions-and-scale.md`](okf/experiments/dimensions-and-scale.md)).
+
 Circles and arcs are recovered on request (`fittedDrawing()` below): `drawing()` leaves curves as
 splines.
 
@@ -52,7 +56,9 @@ Opt-in, not part of a plain read: text drawn as shapes (filled outlines or strok
 text to read) can be recovered by OCR with Apple Vision, accepted only where the result agrees with
 the measured geometry and marked as OCR (see below).
 
-Not built yet, on purpose: dimension rebuilding, scale inference, and the wiring into OCCTSwiftIO.
+Not built yet: diameter and radius dimensions (the rebuild works on `drawing()`, where circles are
+still splines). OCCTSwiftIO's `DrawingLoader` reads a page with `drawing()`, so it offers neither
+the OCR text nor the rebuilt dimensions.
 
 ## What it does not read
 
@@ -122,6 +128,22 @@ points steeply down the page, is refused when every letter and digit of it could
 from that side (`666` and `999`): nothing is given, whichever of the two the page holds. The angle
 given for an inclined line can be some 20 degrees out.
 
+Dimensions and scale are an inference, so they are a separate, opt-in call. The page's drawing stays
+at the paper's size; the scale is a fact the caller reads and applies:
+
+```swift
+let recovery = page.recoveringDimensions(
+    PDF.DimensionOptions(numbers: .commaSeparatesThousands))   // a Jw_cad PDF writes 1,829 for 1829
+recovery.scale                    // 80 for a sheet at 1:80, or nil: no credible scale
+recovery.sheet?.supporting        // the values that scale explains, and sheet?.contradicting
+for view in recovery.views {      // pieces that lie together, apart from the others
+    view.dimensions               // DXF.Dimension, each with `rebuilt` set (recovered, not stored)
+    view.warnings                 // each value no dimension explains, with the reason
+    view.alternative              // another scale the view's own values favour, not applied
+}
+let withDimensions = recovery.applied(to: page.drawing())
+```
+
 `PDF.read` reads every page, or the first `maximumPages`. To read pages by number and interpret no
 others, give `pages:`; to read bytes already in memory, give `data:`:
 
@@ -190,6 +212,8 @@ Scripts/arc-misses-summary.py misses <tsv> [<tsv>]    # the tables of arc-misses
 Scripts/arc-misses-summary.py bands <tsv>             # fits by sweep: how many a reference arc confirms
 swift run pdfprobe digest <file-or-folder>...         # a hash of each page's drawing(), to compare runs
 swift run pdfprobe ocr [--compare] [--detail] [--pages N] <pdf>...   # text drawn as shapes, by OCR
+swift run pdfprobe dimensions [flags] <file-or-folder>...   # dimensions, scale and evidence of each PDF
+swift run pdfprobe dimension-pairs [flags] <folder>   # the same, against the DXF or JWW beside each PDF
 ```
 
 `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`,
@@ -198,9 +222,13 @@ swift run pdfprobe ocr [--compare] [--detail] [--pages N] <pdf>...   # text draw
 reference circle must be, on the paper, to match) and `--table <file>` (one row per fit), and
 `PDFPROBE_PLACEMENTS=<file>` keeps the reference placements between runs.
 
-`compare` and `pairs` take `--exclude-layer <name>` (repeatable) to leave a DXF layer out, such as
-Jw_cad's auxiliary lines, which are never printed: the TECS figures in the experiment page come
-from `pdfprobe pairs --exclude-layer ADD_LINE <tecs-pairs folder>`. A zip must hold exactly one
+`dimensions` and `dimension-pairs` take `--detail`, `--numbers thousands|decimal|plain`, `--scale N`,
+`--scale-range LOW HIGH`, `--tolerance MM`, `--view-gap MM`, `--no-views` and `--no-arrowheads`; they
+stop on a flag they do not understand.
+
+`compare`, `pairs` and `dimension-pairs` take `--exclude-layer <name>` (repeatable) to leave a DXF
+layer out, such as Jw_cad's auxiliary lines, which are never printed: the TECS figures in the
+experiment page come from `pdfprobe pairs --exclude-layer ADD_LINE <tecs-pairs folder>`. A zip must hold exactly one
 entry, a DXF or a JWW. A JWW (`<name>_jww.zip` or `.lzh`, used where the DXF is missing) is read by
 SwiftJWW at full size, without Jw_cad's auxiliary lines, which are never printed.
 

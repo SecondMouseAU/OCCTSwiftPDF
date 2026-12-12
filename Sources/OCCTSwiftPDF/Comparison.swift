@@ -46,6 +46,16 @@ extension PDF {
         /// The PDF drawing's samples farther than `tolerance` from the reference's geometry, by
         /// layer and entity type (`"0 SPLINE"`), to tell what the reference does not have.
         public var pdfUncovered: [String: Int]
+
+        /// ``translationX`` and ``translationY`` as a point.
+        public var translation: DXF.Point2 { DXF.Point2(translationX, translationY) }
+
+        /// A reference point on the paper: `point` through the fit (scale, rotation, translation).
+        public func place(_ point: DXF.Point2) -> DXF.Point2 {
+            Similarity(
+                scale: scale, rotation: rotationDeg * .pi / 180, tx: translationX, ty: translationY
+            ).apply(point)
+        }
     }
 
     /// Compare `drawing` (from a PDF page, in paper millimetres) with `reference` (the same sheet

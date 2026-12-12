@@ -21,6 +21,8 @@
 //   pdfprobe ocr [--compare] [--detail] [--pages N] <file-or-folder>...
 //                                               text drawn as shapes, recovered by OCR where it
 //                                               agrees with the geometry (ShapeTextProbe.swift)
+//   pdfprobe dimensions <file-or-folder>...     the dimensions, scale and evidence of each PDF
+//   pdfprobe dimension-pairs <folder>           the same, against the DXF or JWW beside each PDF
 //
 // `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`, `--relative`,
 // `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
@@ -328,6 +330,10 @@ import Foundation
     }
 
     switch arguments.first {
+    case "dimensions" where arguments.count >= 2:
+        dimensionsCommand(Array(arguments.dropFirst()))
+    case "dimension-pairs" where arguments.count >= 2:
+        dimensionPairsCommand(Array(arguments.dropFirst()), excluded: excludedLayers)
     case "ocr":
         ShapeTextProbe.run(Array(arguments.dropFirst()), files: pdfs(in:))
     case "arcs" where arguments.count >= 2:
@@ -466,15 +472,16 @@ import Foundation
     default:
         let detail = arguments.contains("--detail")
         let paths = arguments.filter { $0 != "--detail" }
-        guard !paths.isEmpty else {
+        guard !paths.isEmpty, !["dimensions", "dimension-pairs"].contains(arguments.first) else {
             print(
                 "usage: pdfprobe [--detail] <file-or-folder>... | compare <pdf> <dxf-or-zip> | "
                     + "pairs <folder> | digest <file-or-folder>... | "
                     + "arcs [--detail] <file-or-folder>... | arc-pairs [--detail] <folder> | "
                     + "arc-misses <folder> | debug-text <pdf> <text> | "
-                    + "ocr [--compare] [--detail] [--pages N] <file-or-folder>...; "
-                    + "--exclude-layer <name> for compare, pairs, arc-pairs and "
-                    + "arc-misses"
+                    + "ocr [--compare] [--detail] [--pages N] <file-or-folder>... | "
+                    + "dimensions [flags] <file-or-folder>... | dimension-pairs [flags] <folder>; "
+                    + "--exclude-layer <name> for compare, pairs, arc-pairs, arc-misses and "
+                    + "dimension-pairs"
             )
             exit(2)
         }

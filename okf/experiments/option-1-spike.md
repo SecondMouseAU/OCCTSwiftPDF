@@ -491,10 +491,15 @@ binary for nothing the corpus needs.
    are taken from 25 degrees and chords from 45. Still open: arcs of curves under 25 degrees,
    chords the rules reject, a radius uncertainty for short arcs (the fit's residual does not show
    how rough it is), flattened circles with a reference to check against, ellipses.
-3. Dimension rebuilding without Jw_cad's flags (shared with OCCTSwiftIO#72): value text first, then
-   the dimension line, arrowheads (filled-only paths, kept now as `skipped["FILL"]`) and extension
-   lines.
-4. Scale inference from values against drawn lengths, per view.
+3. Done, see [dimensions and scale](dimensions-and-scale.md): dimension rebuilding without Jw_cad's
+   flags (shared with OCCTSwiftIO#72), as `PDF.Page.recoveringDimensions(_:)` on SwiftDXF's
+   `rebuildingDimensions`: value text first, then the dimension line, the extension lines and the
+   arrowheads (filled-only paths, still `skipped["FILL"]` in `drawing()`). Diameters and radii are
+   not rebuilt yet: the rebuild runs on `drawing()`, where circles are splines, and item 2's are
+   not fed to it.
+4. Done, on the same page: the scale from the values against the drawn lengths, with the evidence
+   (values that support it, values that do not, each unexplained value as a warning, and per view
+   what the view's own values favour, reported and not applied).
 5. Wire into OCCTSwiftIO's `DrawingLoader` as `.pdf`. This package is public and LGPL-2.1 like
    OCCTSwiftIO, and builds for macOS, iOS and visionOS (the comparison's `unzip` reader is macOS
    only).
