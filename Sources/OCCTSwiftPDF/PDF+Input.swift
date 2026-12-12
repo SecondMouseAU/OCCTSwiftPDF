@@ -14,6 +14,14 @@ extension PDF {
         case file(URL)
         case data(Data)
 
+        /// The bytes, where this input is bytes and not a file.
+        var data: Data? {
+            switch self {
+            case .file: nil
+            case .data(let data): data
+            }
+        }
+
         /// What ``PDF/Document/url`` is for a document read from this input.
         var url: URL {
             switch self {

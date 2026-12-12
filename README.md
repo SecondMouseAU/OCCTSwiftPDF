@@ -46,8 +46,13 @@ time into lines, says whether each page is vector, raster, mixed or empty, and t
 `DXF.Drawing` in millimetres with an identity on every entity.
 
 Circles and arcs are recovered on request (`fittedDrawing()` below): `drawing()` leaves curves as
-splines. Not built yet, on purpose: dimension rebuilding, scale inference, reading text drawn as
-shapes, and the wiring into OCCTSwiftIO.
+splines.
+
+Opt-in, not part of a plain read: text drawn as shapes (filled outlines or strokes, so there is no
+text to read) can be recovered by OCR with Apple Vision, accepted only where the result agrees with
+the measured geometry and marked as OCR (see below).
+
+Not built yet, on purpose: dimension rebuilding, scale inference, and the wiring into OCCTSwiftIO.
 
 ## What it does not read
 
@@ -96,7 +101,26 @@ for page in document.pages where page.kind == .vector {   // see "What it does n
 // the radius fitted over the whole run and the residual reported, tagged FITTED.
 let fitted = page.fittedDrawing()
 for fit in fitted.fits { print(fit.shape, fit.radius, fit.maxResidual) }
+
+// Only when asked: text a writer drew as shapes, recovered by OCR where it agrees with the shapes.
+let recovery = try document.recoveringShapeText()
+let report = recovery.reports[1]            // regions found, accepted, rejected and why
+let text = recovery.document.pages[0].texts // the accepted runs have decoding == .ocr and a confidence
 ```
+
+`PDF.read` and `drawing()` never call Vision. Recovery renders the page, finds lines of small filled
+or stroked shapes, recognises each, and keeps the result only if its position, direction and height
+agree with the shapes and its characters are plausible for their number. Accepted text is `.ocr`
+(never read from the file), and a wrong string is worse than none, so everything else is counted in
+the report with its reason. It is slow (about a minute for a thousand clusters, three readings each)
+and synchronous: call it off the main thread. OCR can still confuse look-alike characters that the
+geometry cannot tell apart (`/` read as `V`, `&` as a dot, `±` as `+`, which changes what a
+tolerance means); `okf/experiments/option-1-spike.md` has the measured rate. A line is taken to read
+left to right or upward on the page as shown, so text that runs the other way can be read upside
+down (`86` as `98`). Text that is read only once turned the other way round, or on a line that
+points steeply down the page, is refused when every letter and digit of it could be a look-alike
+from that side (`666` and `999`): nothing is given, whichever of the two the page holds. The angle
+given for an inclined line can be some 20 degrees out.
 
 `PDF.read` reads every page, or the first `maximumPages`. To read pages by number and interpret no
 others, give `pages:`; to read bytes already in memory, give `data:`:
@@ -115,7 +139,8 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   checked against PDFKit. (A memory-mapped `Data` can show later writes to its file, so read the
   file without mapping where that has to hold.) The `PDF.Document` is the one a file of those bytes
   gives, except `url`: no file was read, so it is `PDF.Document.inMemoryURL`, which is not a file URL
-  and loads nothing. Assign `url` if you know where the bytes came from.
+  and loads nothing. Assign `url` if you know where the bytes came from. The document keeps the
+  bytes, which is what `recoveringShapeText` renders; for a file it renders the file at `url`.
 
 ## Layers
 
@@ -164,6 +189,7 @@ swift run pdfprobe arc-misses --look <pdf> --refs <n,...> <folder>  # the geomet
 Scripts/arc-misses-summary.py misses <tsv> [<tsv>]    # the tables of arc-misses --misses, summed
 Scripts/arc-misses-summary.py bands <tsv>             # fits by sweep: how many a reference arc confirms
 swift run pdfprobe digest <file-or-folder>...         # a hash of each page's drawing(), to compare runs
+swift run pdfprobe ocr [--compare] [--detail] [--pages N] <pdf>...   # text drawn as shapes, by OCR
 ```
 
 `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`,
@@ -181,6 +207,6 @@ SwiftJWW at full size, without Jw_cad's auxiliary lines, which are never printed
 ## License
 
 LGPL-2.1, like OCCTSwiftIO, which is meant to read PDFs through this package. The library links
-SwiftDXF (MIT) and Apple's system frameworks (CoreGraphics, PDFKit) and nothing else; the `pdfprobe`
+SwiftDXF (MIT) and Apple's system frameworks (CoreGraphics, PDFKit, Vision) and nothing else; the `pdfprobe`
 tool also links SwiftJWW (MIT). No third-party code is copied into it, and no third-party drawings
 are committed.

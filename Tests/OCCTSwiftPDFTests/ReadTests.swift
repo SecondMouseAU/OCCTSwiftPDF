@@ -81,18 +81,20 @@ struct ReadTests {
         return out
     }
 
-    /// A document without its pages and URL: what it says about the file as a whole.
+    /// A document without its pages and where it was read from: what it says about the file as a
+    /// whole.
     static func facts(_ document: PDF.Document) -> String {
         var copy = document
         copy.pages = []
-        copy.url = PDF.Document.inMemoryURL
-        return everything(copy)
+        return apartFromSource(copy)
     }
 
-    /// A document without its URL.
-    static func apartFromURL(_ document: PDF.Document) -> String {
+    /// A document without where it was read from: its URL, and the bytes kept for a read of
+    /// `Data`.
+    static func apartFromSource(_ document: PDF.Document) -> String {
         var copy = document
         copy.url = PDF.Document.inMemoryURL
+        copy.data = nil
         return everything(copy)
     }
 
@@ -191,7 +193,7 @@ struct ReadTests {
             let fromData = try PDF.read(data: data, maximumPages: maximum)
             #expect(fromFile.pages.map(\.number) == numbers)
             #expect(fromFile.pageCount == 4)
-            #expect(Self.apartFromURL(fromData) == Self.apartFromURL(fromFile))
+            #expect(Self.apartFromSource(fromData) == Self.apartFromSource(fromFile))
         }
     }
 
@@ -209,7 +211,9 @@ struct ReadTests {
             #expect(!fromFile.pages.isEmpty)
             #expect(fromFile.url == url)
             #expect(fromData.url == PDF.Document.inMemoryURL)
-            #expect(Self.apartFromURL(fromData) == Self.apartFromURL(fromFile))
+            // The bytes are kept for a read of `Data`, and only for that.
+            #expect(fromData.data == (try Data(contentsOf: url)) && fromFile.data == nil)
+            #expect(Self.apartFromSource(fromData) == Self.apartFromSource(fromFile))
             // Not only alike: PDFKit did read the data.
             #expect(fromData.pages.first?.texts.first?.pdfKitText != nil)
         }
@@ -223,7 +227,7 @@ struct ReadTests {
         let fromFile = try PDF.read(.file(url), .first(nil), crossCheck: false)
         let fromData = try PDF.read(.data(data), .first(nil), crossCheck: false)
         #expect(fromData.pages.allSatisfy { $0.texts.allSatisfy { $0.pdfKitText == nil } })
-        #expect(Self.apartFromURL(fromData) == Self.apartFromURL(fromFile))
+        #expect(Self.apartFromSource(fromData) == Self.apartFromSource(fromFile))
         for page in fromData.pages {
             let alone = try PDF.read(.data(data), .only([page.number]), crossCheck: false)
             #expect(alone.pages.map(Self.everything) == [Self.everything(page)])
@@ -240,8 +244,8 @@ struct ReadTests {
         #expect(slice.startIndex != 0)
         #expect(try PDF.read(data: longer).pageCount != 4)
         #expect(
-            Self.everything(try PDF.read(data: slice))
-                == Self.everything(try PDF.read(data: data)))
+            Self.apartFromSource(try PDF.read(data: slice))
+                == Self.apartFromSource(try PDF.read(data: data)))
     }
 
     @Test("the first pages are counted off, not listed, whatever count a file states")

@@ -18,6 +18,9 @@
 //                                               or the geometry round the arcs numbered
 //   pdfprobe digest <file-or-folder>...         a hash of each page's `drawing()`, to see that a
 //                                               change to the reader left it alone
+//   pdfprobe ocr [--compare] [--detail] [--pages N] <file-or-folder>...
+//                                               text drawn as shapes, recovered by OCR where it
+//                                               agrees with the geometry (ShapeTextProbe.swift)
 //
 // `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`, `--relative`,
 // `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
@@ -325,6 +328,8 @@ import Foundation
     }
 
     switch arguments.first {
+    case "ocr":
+        ShapeTextProbe.run(Array(arguments.dropFirst()), files: pdfs(in:))
     case "arcs" where arguments.count >= 2:
         var (options, rest) = arcOptions(Array(arguments.dropFirst()))
         let detail = rest.contains("--detail")
@@ -466,7 +471,8 @@ import Foundation
                 "usage: pdfprobe [--detail] <file-or-folder>... | compare <pdf> <dxf-or-zip> | "
                     + "pairs <folder> | digest <file-or-folder>... | "
                     + "arcs [--detail] <file-or-folder>... | arc-pairs [--detail] <folder> | "
-                    + "arc-misses <folder> | debug-text <pdf> <text>; "
+                    + "arc-misses <folder> | debug-text <pdf> <text> | "
+                    + "ocr [--compare] [--detail] [--pages N] <file-or-folder>...; "
                     + "--exclude-layer <name> for compare, pairs, arc-pairs and "
                     + "arc-misses"
             )

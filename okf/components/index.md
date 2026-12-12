@@ -31,7 +31,8 @@ timestamp: 2026-12-11
   - `PDF.read(data:maximumPages:)` and `PDF.read(data:pages:)` are the same reads of bytes in
     memory, which are both interpreted and given to PDFKit, with no file opened for them. The
     document differs from that of a file of those bytes only in `url`, which is
-    `PDF.Document.inMemoryURL`: not a file URL, and nothing loads from it.
+    `PDF.Document.inMemoryURL`: not a file URL, and nothing loads from it. It keeps the bytes, which
+    is what recovering shape text renders.
   - `PDF.Page.kind` says whether a page is `vector`, `raster` (a scanned sheet), `mixed` or
     `empty`, from the fraction of the page images cover (`imageCoverage`), whether `drawing()` would
     have an entity, and the number of segments painted (fills included). A page whose images cover
@@ -67,6 +68,21 @@ timestamp: 2026-12-11
     circle as two half circles in two strokes, with different pens.
   - `PDF.Source` is where something came from: page, operator index, Form XObjects.
   - The library builds for macOS 15, iOS 18 and visionOS 1, as OCCTSwiftIO does.
+    Vision (`ShapeText/`) is on all of them, behind `#if canImport(Vision)`; recovering text
+    throws `PDF.RecognitionError.unavailable` where there is none.
+  - `PDF.Document.recoveringShapeText(options:)` and `PDF.Page.recoveringShapeText(from:options:)`
+    (opt-in; the only place Vision is called) recover text a writer drew as shapes (filled outlines
+    or strokes), by OCR, where the result agrees with the geometry. They return the document with
+    the accepted text added to each page's `texts` as runs decoded `.ocr` (`TextDecoding.ocr`, with
+    the recogniser's `TextRun.confidence`; text read from the file has no confidence), and a
+    `ShapeTextReport` for each page: the clusters of shapes found, how many were accepted, and the
+    rest by rejection reason (`ShapeTextRejection`), with a `ShapeTextDecision` for each cluster.
+    `ShapeTextOptions` holds every tolerance. `drawing()` draws the OCR text with an identity ending
+    in `:ocr` and its place among the OCR text (`p1:op5:ocr0`); the filled shapes it came from stay in
+    `skipped["FILL"]` and the stroked ones (`TextRun.shapes` says which) are not drawn and are
+    counted in `skipped["OCR TEXT"]`, since they are the text now, and `fittedDrawing` looks for no
+    circle or arc in them. `PDF.read` and `drawing()` on a page not recovered are unchanged. A
+    document read from a file is rendered from that file, so it must still be there.
   - `PDF.readReference(at:)` (spike tooling, macOS only) reads the drawing to compare with from a
     DXF, or from a zip holding exactly one entry, a DXF, through `/usr/bin/unzip`.
   - `PDF.compare(_:with:tolerance:)` (spike tooling) places a reference drawing of the same sheet
@@ -127,6 +143,53 @@ timestamp: 2026-12-11
   they contradict and a reading with U+FFFD; an inclined run's axis-aligned box can take in its
   neighbours, so there they never replace this reader's own reading and fill in only when they
   number its codes.
+- **Shape text** (`ShapeText/`): text drawn as shapes, recovered by OCR. A seam of four steps, each
+  its own file, so the rules can be tested without Vision:
+  1. **Find** (`ShapeTextPieces.swift`, `ShapeTextRegions.swift`): the small painted subpaths of a
+     page (at most 64 page units), grouped into glyphs (the hole of an `O` joins its outline), into
+     blobs by nearness, and each blob into lines along the direction (the page's x axis, its y axis
+     or the blob's principal axis) that gives the longest lines. A line is a `ShapeTextRegion`: its
+     ink box measured along its reading direction, with the baseline where most glyphs stand. A line
+     already under a text run of about its size (`TextCoverage.swift`, a grid of points tested
+     against the run's own box, so a run across the page covers only what it crosses) is skipped, or
+     recognised for comparison. Shapes on a layer that is off are not looked at (they are not
+     rendered), and a frame or balloon round a line (a stroked shape that goes all the way round and
+     whose box holds two of its glyphs side by side, or an upright rectangle that holds one) is not
+     part of it, so it stays in the drawing. A rectangle filled and stroked takes no holes, so that
+     the text on a label's box is not joined to it. A frame drawn as separate strokes, or not closed,
+     is not recognised as one.
+  2. **Render** (`ShapeTextRenderer.swift`): the page rendered by CoreGraphics (`CGPDFPage`) in
+     tiles at the scale that makes a line a wanted number of pixels high, and each line cut out
+     upright with a margin; a line is read at each of `ShapeTextOptions.readingPixels` (40, 64
+     and 96).
+  3. **Recognise** (`TextRecogniser.swift`, `TextRecogniser+Vision.swift`): a protocol, with
+     `VNRecognizeTextRequest` (accurate, no language correction) behind `#if canImport(Vision)`, one
+     request in flight in the process at a time (parallel requests deadlock inside Vision). A line
+     is read first the way the page as shown reads, left to right or upward; a reading that fails by
+     direction, or of a line up or down the page, is tried the other way round. Which way a line
+     runs cannot be told from its shapes, so text that runs against that convention (right to left,
+     or downward, as shown) can be read upside down, and where the upside-down reading also passes
+     (`86` and `98`) it is accepted wrong. What is read only the other way round is refused where
+     every character of it could be a look-alike from that side
+     (`ShapeTextValidator.halfTurnLookalikes`): Vision can take `666` the right way up for `999`
+     upside down, with full confidence. The same holds on a line within 30 degrees of straight down,
+     where a small error in the angle has turned an upward line over. Only letters and digits are
+     evidence of which way up: `#`, `±` and `>` read as something from either side.
+  4. **Validate** (`ShapeTextValidator.swift`): the recognised line is accepted only if its
+     confidence, characters (a letter or digit, no replacement character, nothing outside the
+     Unicode blocks a drawing's text is in, no Latin and Cyrillic in one word), box (intersection over union with the shapes' box), direction (within 8 degrees),
+     height (0.6 to 1.8 of the shapes'), count (a third, or a sixth for strokes, to 1.3 of the glyph pieces and one more) and length per
+     character (0.2 to 1.8 of its height) fit the shapes, and every reading gives the same
+     characters.
+
+  The accepted text is placed by the shapes, not by the recogniser's box.
+
+  Its tests draw text as outlines themselves (`OutlineText`, CoreText glyph paths as path
+  operators), so nothing depends on the corpus. `InkRecogniser` reads the ink in a crop and says
+  what a test tells it, so the geometry round the recogniser is tested on every platform. The
+  Vision tests are gated on `VisionAvailability.reads` (Vision asked alone, on text drawn as text)
+  and assert agreement rules on those fixtures, never strings from the corpus: Vision's output
+  differs by OS version. The first Vision call after a boot can take tens of seconds.
 - **Text assembly** (`TextAssembly.swift`): joins runs that continue one another along a baseline,
   since some writers show one character per operation.
 - **Arc recovery** (`Arcs/`): `CircleFit` (a least-squares circle, Kasa then Gauss-Newton on the
@@ -162,4 +225,7 @@ timestamp: 2026-12-11
   SwiftJWW at full size, without Jw_cad's auxiliary lines and colours, number 9);
   `--exclude-layer <name>` leaves a DXF layer out, and `pairs` ends with the figures the experiment
   page reports; `pdfprobe debug-text <pdf> <text>` shows where
-  this reader and PDFKit each put a text.
+  this reader and PDFKit each put a text; `pdfprobe ocr [--compare] [--detail] [--pages N]
+  <file-or-folder>...` recovers text drawn as shapes and reports each page's clusters found,
+  accepted and rejected (with why), and with `--compare` checks the accepted text against the text
+  the page already has there, by string and by position.

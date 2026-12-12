@@ -54,10 +54,12 @@ extension PDF.Page {
         var candidates: [Candidate] = []
         // The elements of each subpath that has a candidate, by path and subpath.
         var searched: [SIMD2<Int>: [ArcElement]] = [:]
+        // Shapes that are text recovered by OCR are not in the drawing, so no arc is in them.
+        let text = ocrShapes
         for (pathIndex, path) in paths.enumerated() where path.paint != .fill {
             let style = "\(path.layer ?? "0")|\(Self.aci(path.strokeColour))"
             for (subpathIndex, subpath) in path.subpaths.enumerated()
-            where !isPageBorder(subpath) {
+            where !isPageBorder(subpath) && text[pathIndex]?.contains(subpathIndex) != true {
                 var elements: [ArcElement] = []
                 var from = paper(subpath.start)
                 for segment in subpath.segments {

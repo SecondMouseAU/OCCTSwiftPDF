@@ -3,9 +3,10 @@ import PackageDescription
 
 let package = Package(
     name: "OCCTSwiftPDF",
-    // The platforms OCCTSwiftIO builds for. CoreGraphics' PDF scanner and PDFKit are on all of
-    // them. The comparison's reference reader runs `/usr/bin/unzip` and `pdfprobe` is a
-    // command-line tool, so both are macOS only.
+    // The platforms OCCTSwiftIO builds for. CoreGraphics' PDF scanner, PDFKit and Vision (text
+    // recognised from text drawn as shapes, only when asked) are on all of them; Vision is behind
+    // `#if canImport(Vision)` so a toolchain without it still builds. The comparison's reference
+    // reader runs `/usr/bin/unzip` and `pdfprobe` is a command-line tool, so both are macOS only.
     platforms: [.iOS(.v18), .macOS(.v15), .visionOS(.v1)],
     products: [
         .library(name: "OCCTSwiftPDF", targets: ["OCCTSwiftPDF"]),

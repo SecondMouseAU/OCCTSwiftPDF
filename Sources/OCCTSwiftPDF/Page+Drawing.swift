@@ -40,6 +40,14 @@ extension PDF.Page {
     /// characters and a frame drawn on the page's own edge (`PAGE BORDER`) are counted in
     /// `skipped` by layer, not drawn. Content in no optional content group is on layer `0`, and
     /// each group is on a layer of its own, named as ``PDF/Document/layers`` says.
+    ///
+    /// Text recovered from shapes by OCR (``PDF/TextDecoding/ocr``, only on a page from
+    /// ``PDF/Document/recoveringShapeText(options:)``) is drawn like any other, and its entity's
+    /// identity ends in `:ocr` and its place among the OCR text (`p1:op5:ocr0`), so a consumer can
+    /// tell it from text read from the file (the number depends on which text was accepted, so it
+    /// is not stable across recognisers). The filled shapes the text came from are still counted
+    /// in `skipped["FILL"]`; the stroked ones are not drawn either, since they are the text now,
+    /// and are counted in `skipped["OCR TEXT"]`.
     public func drawing() -> DXF.Drawing {
         build(fitting: nil).drawing
     }
@@ -87,19 +95,25 @@ extension PDF.Page {
             return DXF.Point(q.x, q.y)
         }
         // One painted path can become several entities, so each gets the path's source and its
-        // place among them: `p1:op5:0`, `p1:op5:1`. A text is `p1:op7`.
+        // place among them: `p1:op5:0`, `p1:op5:1`. A text is `p1:op7`. Text recovered by OCR is
+        // `p1:op5:ocr0`: the first shape it was drawn with, and its place among the OCR text.
         func add(
-            _ entity: DXF.Entity, _ source: PDF.Source, piece: Int? = nil, fitted: Bool = false
+            _ entity: DXF.Entity, _ source: PDF.Source, piece: Int? = nil, fitted: Bool = false,
+            recovered: Int? = nil
         ) {
             entities.append(entity)
             let locator =
                 "p\(source.page):op\(source.operatorIndex)" + (piece.map { ":\($0)" } ?? "")
+                + (recovered.map { ":ocr\($0)" } ?? "")
                 + (fitted ? ":\(PDF.ArcFit.provenance)" : "")
             identities.append(
                 DXF.Identity(
                     locator: locator, via: source.forms,
                     blocks: source.forms.map { String($0.split(separator: "#").first ?? "") }))
         }
+
+        // The subpaths of shapes that text recovered by OCR was drawn with: they are the text now.
+        let consumed = ocrShapes
 
         // What is left out below is restated in `hasDrawnContent`, which `kind` goes by.
         for (pathIndex, path) in paths.enumerated() {
@@ -115,6 +129,19 @@ extension PDF.Page {
                 piece += 1
             }
             for (subpathIndex, subpath) in path.subpaths.enumerated() {
+                // A subpath that is OCR text is converted like any other and then taken out
+                // again, so the pieces after it in its path keep the numbers they have on a page
+                // that was not recovered, whatever the recogniser accepted.
+                let mark = (entities.count, identities.count, counts)
+                let isText = consumed[pathIndex]?.contains(subpathIndex) == true
+                defer {
+                    if isText {
+                        entities.removeSubrange(mark.0...)
+                        identities.removeSubrange(mark.1...)
+                        counts = mark.2
+                        skip("OCR TEXT", layer)
+                    }
+                }
                 if isPageBorder(subpath) {
                     skip("PAGE BORDER", layer)
                     continue
@@ -185,6 +212,7 @@ extension PDF.Page {
         }
 
         let paperRotation = Double(rotation)
+        var recoveredCount = 0
         for text in texts {
             let layer = layerName(text.layer)
             guard let string = text.text, !string.isEmpty else {
@@ -196,7 +224,8 @@ extension PDF.Page {
                     at: point(text.origin), height: text.height * 25.4 / 72,
                     rotationDeg: Self.normalised(text.rotationDeg - paperRotation), string: string,
                     layer: layer, color: 7),
-                text.source)
+                text.source, recovered: text.decoding == .ocr ? recoveredCount : nil)
+            if text.decoding == .ocr { recoveredCount += 1 }
             counts.text += 1
         }
         for _ in images { skip("IMAGE", layerName(nil)) }
@@ -211,6 +240,16 @@ extension PDF.Page {
         return PDF.FittedDrawing(
             drawing: drawing, fits: fits, curvesReplaced: curvesReplaced,
             linesReplaced: linesReplaced)
+    }
+
+    /// The subpaths that text recovered by OCR was drawn with, by path: ``drawing()`` leaves them
+    /// out, and no circle or arc is looked for in them.
+    var ocrShapes: [Int: Set<Int>] {
+        var shapes: [Int: Set<Int>] = [:]
+        for text in texts where text.decoding == .ocr {
+            for shape in text.shapes { shapes[shape.path, default: []].insert(shape.subpath) }
+        }
+        return shapes
     }
 
     /// A closed run of straight segments whose corners are the page's corners, within one point:
