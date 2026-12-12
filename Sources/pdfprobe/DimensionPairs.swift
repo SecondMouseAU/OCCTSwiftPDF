@@ -18,8 +18,20 @@ import Foundation
     func ends(_ dimension: DXF.Dimension) -> (DXF.Point2, DXF.Point2)? {
         switch dimension.kind {
         case .linear, .aligned:
+            // A definition point may stand out along its extension line, as far as that line was
+            // found, which need not be as far in both drawings. What is compared is its foot on the
+            // dimension line: the line through `defPoint`, along `rotation` (in degrees) or, for an
+            // aligned dimension, parallel to the two points.
             guard let a = dimension.defPoint2, let b = dimension.defPoint3 else { return nil }
-            return (DXF.Point2(a.x, a.y), DXF.Point2(b.x, b.y))
+            var angle = (dimension.rotation ?? 0) * .pi / 180
+            if case .aligned = dimension.kind { angle = atan2(b.y - a.y, b.x - a.x) }
+            let (dx, dy) = (cos(angle), sin(angle))
+            let origin = dimension.defPoint
+            func foot(_ x: Double, _ y: Double) -> DXF.Point2 {
+                let along = (x - origin.x) * dx + (y - origin.y) * dy
+                return DXF.Point2(origin.x + along * dx, origin.y + along * dy)
+            }
+            return (foot(a.x, a.y), foot(b.x, b.y))
         default:
             guard let b = dimension.defPoint4 else { return nil }
             return (DXF.Point2(dimension.defPoint.x, dimension.defPoint.y), DXF.Point2(b.x, b.y))

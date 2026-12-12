@@ -17,10 +17,10 @@ library.
 ## Role in the ecosystem
 
 - **Cluster:** kernel
-- **Depends on:** SwiftDXF 0.7.0 up to but not including 1.0.0 (the drawing model, and the
+- **Depends on:** SwiftDXF 0.7.1 up to but not including 1.0.0 (the drawing model, and the
   dimension rebuild); SwiftJWW 2.2.0 up
-  to but not including 3.0.0, for the `pdfprobe` tool only (both floors are what OCCTSwiftIO 2.5.0
-  requires)
+  to but not including 3.0.0, for the `pdfprobe` tool only (OCCTSwiftIO 2.6.0 requires
+  SwiftDXF 0.7.0 and SwiftJWW 2.2.0 or later)
 - **Feeds products:** PDF import for OCCTSwiftIO's `DrawingLoader`, and through it the Drawings
   Toolbox. Phase 4 of the ecosystem plan `okf/plans/drawings-toolbox.md`.
 - **Visibility:** public, LGPL-2.1 (as OCCTSwiftIO).
