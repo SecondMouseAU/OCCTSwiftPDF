@@ -88,6 +88,23 @@ extension PDF {
         /// without this it stays a line and the arc ends a chord early. Runs held to
         /// ``lineTolerance`` alone leave an odd chord out, as they always did.
         public var gridAbsorbEndChords: Bool
+        /// The standard deviation of one coordinate of the file on the paper, in millimetres, or
+        /// `nil` (the default) to leave the radius's uncertainty unread.
+        ///
+        /// A writer that rounds coordinates to a grid of `g` leaves `g / sqrt(12)`: Acrobat
+        /// PDFWriter rounds to 0.1 point (0.0102 mm on the paper) and Acrobat Distiller to 1/1200
+        /// inch (0.0061 mm). With a value, each ``ArcFit`` has a ``ArcFit/radiusSigma``. It
+        /// changes nothing else: the same arcs are found. A chain's circle test (see
+        /// ``splineChains``) uses it too, or 0.0005 where it is `nil`.
+        public var coordinateNoise: Double?
+        /// Whether a chain of two or more Bezier curves that no circle or arc took is one spline
+        /// instead of one for each curve.
+        ///
+        /// Off by default, so each curve is a spline of its own as ``Page/drawing()`` has it. The
+        /// spline is the curves exactly (no fit, no tolerance). A chain that is replaced is one
+        /// entity tagged `FITTED`, and ``FittedDrawing/chains`` says whether the test of a circle
+        /// takes it for one.
+        public var splineChains: Bool
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,
@@ -98,7 +115,8 @@ extension PDF {
             gridLineTolerance: Double = 1, gridLineMinimumStep: Double = 0.04,
             gridLineMaximumStep: Double = 0.09, gridMinimumRadius: Double = 10,
             gridMinimumChord: Double = 1.5, gridMaximumChord: Double = 3,
-            gridAbsorbEndChords: Bool = true
+            gridAbsorbEndChords: Bool = true,
+            coordinateNoise: Double? = nil, splineChains: Bool = false
         ) {
             self.tolerance = tolerance
             self.relativeTolerance = relativeTolerance
@@ -117,6 +135,8 @@ extension PDF {
             self.gridMinimumChord = gridMinimumChord
             self.gridMaximumChord = gridMaximumChord
             self.gridAbsorbEndChords = gridAbsorbEndChords
+            self.coordinateNoise = coordinateNoise
+            self.splineChains = splineChains
         }
 
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or
@@ -188,6 +208,14 @@ extension PDF {
         /// Coordinates written to three decimals or more give a step of a thousandth of a point,
         /// which is none.
         public var gridStep: Double = 0
+        /// The standard error of ``radius``, in millimetres on the paper, from the noise of the
+        /// coordinates (``ArcFitting/coordinateNoise``) and where the run's vertices lie round the
+        /// circle; `nil` where no noise was given.
+        ///
+        /// A short arc leaves the radius loose however exactly it was drawn: this says by how
+        /// much. It counts the vertices of the run, not the points sampled along its curves,
+        /// which are not measurements of their own.
+        public var radiusSigma: Double?
 
         /// The point of the circle at `degrees` counterclockwise from the x axis, in millimetres
         /// on the paper.
@@ -214,6 +242,9 @@ extension PDF {
         public var curvesReplaced: Int
         /// The number of straight segments the recovered circles and arcs replaced.
         public var linesReplaced: Int
+        /// The chains of curves taken as one spline each, in the order of their entities; empty
+        /// unless ``ArcFitting/splineChains``.
+        public var chains: [CurveChain] = []
 
         /// The fit behind the entity at `index`, or `nil` when that entity was drawn as it is.
         public func fit(atEntity index: Int) -> ArcFit? {

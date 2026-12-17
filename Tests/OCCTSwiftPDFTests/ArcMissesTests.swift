@@ -130,6 +130,48 @@ struct ArcMissesTests {
         #expect(miss.pdfContacts.tangent == 2)
     }
 
+    @Test("a run of chords with a repeated vertex is read without it, and still has its stats")
+    func runWithRepeatedVertex() throws {
+        // Ten chords over 20 degrees: under the 45 degrees a run of chords needs, so no fit
+        // stands for the reference arc. One vertex is drawn twice, which is a step of no length.
+        let chords = ArcShapes.flattened(
+            centre: Self.centre, radius: Self.radius, from: 10, sweep: 20, segments: 10)
+        var elements = chords
+        elements.insert(.line(chords[4].end, chords[4].end), at: 5)
+        let page = try FittedDrawingTests.page(FittedDrawingTests.operators(elements) + " S")
+        let reference = Self.reference(
+            from: 10, sweep: 20, startHeading: Self.backward(10), endHeading: Self.forward(30))
+        let found = Self.missed(page, reference)
+        try #require(found.count == 1)
+        let miss = found[0]
+        // The run counts the repeat as a segment on the circle; its stats do not.
+        #expect(miss.longestRun == 11)
+        let run = try #require(miss.run)
+        #expect(run.segments == 10 && run.coincident == 1)
+        #expect(run.stepRatio < 1.001 && run.maxResidual < 1e-4)
+        #expect(abs(run.maxStepDeg - 2) < 0.01)
+        #expect(abs(run.radiusError) < 1e-4)
+        #expect(run.radiusSigma > 0 && run.radiusSigma.isFinite)
+    }
+
+    @Test("a run of fewer than eight distinct chords has no stats")
+    func shortRunHasNone() throws {
+        // Seven chords on the circle with two vertices repeated: nine segments in the run, but
+        // seven distinct chords.
+        let chords = ArcShapes.flattened(
+            centre: Self.centre, radius: Self.radius, from: 10, sweep: 20, segments: 7)
+        var elements = chords
+        elements.insert(.line(chords[3].end, chords[3].end), at: 4)
+        elements.insert(.line(chords[1].end, chords[1].end), at: 2)
+        let page = try FittedDrawingTests.page(FittedDrawingTests.operators(elements) + " S")
+        let reference = Self.reference(
+            from: 10, sweep: 20, startHeading: Self.backward(10), endHeading: Self.forward(30))
+        let found = Self.missed(page, reference)
+        try #require(found.count == 1)
+        #expect(found[0].longestRun == 9)
+        #expect(found[0].run == nil)
+    }
+
     @Test("the chords of the arc itself are not its neighbours")
     func sameCircle() throws {
         let chords = ArcShapes.flattened(

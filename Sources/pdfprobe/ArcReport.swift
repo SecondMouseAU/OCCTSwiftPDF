@@ -11,9 +11,11 @@
 
     /// The arc recovery options from `--tolerance`, `--relative`, `--line-tolerance`,
     /// `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`,
-    /// `--min-radius` and `--max-radius`, and what is left of the arguments.
+    /// `--min-radius`, `--max-radius`, `--noise <mm|producer>` and `--spline-chains`, and what is
+    /// left of the arguments.
     ///
-    /// A flag whose value is not a number ends the run with a message.
+    /// `--noise producer` takes the noise from each file's producer (see ``resolved``). A flag
+    /// whose value is not a number ends the run with a message.
     func arcOptions(_ raw: [String]) -> (options: PDF.ArcFitting, rest: [String]) {
         var options = PDF.ArcFitting()
         var rest = raw
@@ -49,7 +51,29 @@
         if let value = take("--grid-chord") { options.gridMinimumChord = value }
         if let value = take("--grid-max-chord") { options.gridMaximumChord = value }
         if let value = take("--grid-end-chords") { options.gridAbsorbEndChords = value != 0 }
+        if let at = rest.firstIndex(of: "--noise"), at + 1 < rest.count, rest[at + 1] == "producer"
+        {
+            rest.removeSubrange(at...(at + 1))
+            options.coordinateNoise = perProducerNoise
+        }
+        if let value = take("--noise") { options.coordinateNoise = value }
+        if let at = rest.firstIndex(of: "--spline-chains") {
+            rest.remove(at: at)
+            options.splineChains = true
+        }
         return (options, rest)
+    }
+
+    /// The `coordinateNoise` that stands for "the producer's": it is no noise, so `resolved`
+    /// replaces it.
+    let perProducerNoise = 0.0
+
+    /// The options as given, or with the noise of the producer's grid for `--noise producer`.
+    func resolved(_ options: PDF.ArcFitting, producer: String) -> PDF.ArcFitting {
+        guard options.coordinateNoise == perProducerNoise else { return options }
+        var out = options
+        out.coordinateNoise = coordinateNoise(producer)
+        return out
     }
 
     /// What recovery found in one file.
@@ -58,6 +82,7 @@
         var producer: String
         var pages: Int
         var fits: [PDF.ArcFit] = []
+        var chains: [PDF.CurveChain] = []
         var curvesReplaced = 0
         var linesReplaced = 0
         /// The default drawing's curve and polyline-vertex counts, to show what the fits came from.
@@ -121,8 +146,9 @@
             name: url.lastPathComponent, producer: producerName(document),
             pages: document.pages.count)
         for page in document.pages {
-            let fitted = page.fittedDrawing(options)
+            let fitted = page.fittedDrawing(resolved(options, producer: result.producer))
             result.fits += fitted.fits
+            result.chains += fitted.chains
             result.curvesReplaced += fitted.curvesReplaced
             result.linesReplaced += fitted.linesReplaced
             result.splines += fitted.drawing.counts.spline
@@ -183,6 +209,18 @@
                         format: " residual median %.4f max %.4f mm", middle, residuals.last ?? 0)
                     + ", joinable pairs \(files.reduce(0) { $0 + $1.joinable })")
         }
+        let chains = results.flatMap(\.chains)
+        if !chains.isEmpty {
+            let before = chains.reduce(0) { $0 + 3 * $1.curves + 1 }
+            let after = chains.reduce(0) { $0 + $1.controlPoints }
+            let circular = chains.filter { $0.isCircular == true }.count
+            let notCircular = chains.filter { $0.isCircular == false }.count
+            print(
+                "spline chains: \(chains.count), replacing \(chains.reduce(0) { $0 + $1.curves })"
+                    + " curves; control points \(before) before, \(after) after; the test takes"
+                    + " \(circular) for a circle, \(notCircular) not, \(chains.count - circular - notCircular)"
+                    + " too short to test")
+        }
         let all = results.flatMap(\.fits)
         print(
             "total: \(results.count) files, \(results.filter { !$0.fits.isEmpty }.count) with fits, "
@@ -222,6 +260,7 @@
                 let head =
                     "file\tproducer\tmatched\tshape\tinput\tsegments\tsweep\tradius"
                     + "\tmax\trms\tstepRatio\tradiusError\tcentreError\tendpointError\tscale\tsupport\tmarker"
+                    + "\tradiusSigma"
                 try? ([head] + rows).joined(separator: "\n").write(
                     toFile: table, atomically: true, encoding: .utf8)
             }
@@ -241,7 +280,7 @@
             if !excluded.isEmpty {
                 reference.entities.removeAll { excluded.contains(PDF.describe(layerOf: $0)) }
             }
-            let fitted = page.fittedDrawing(options)
+            let fitted = page.fittedDrawing(resolved(options, producer: producerName(document)))
             let key = PlacementCache.key(
                 folder: folder, file: file, paired: paired, excluded: excluded)
             guard let placement = cache.placement(key, page: page, reference: reference) else {
@@ -279,6 +318,7 @@
                         match?.endpointError.map { "\($0)" } ?? "", "\(placement.scale)",
                         "\(comparison.support[position])",
                         comparison.pointMarkers.contains(position) ? "1" : "0",
+                        fit.radiusSigma.map { "\($0)" } ?? "",
                     ]
                     rows.append(fields.joined(separator: "\t"))
                 }

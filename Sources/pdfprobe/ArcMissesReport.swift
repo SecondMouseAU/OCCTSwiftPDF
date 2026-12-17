@@ -21,7 +21,8 @@
     ) -> Bool {
         var missRows: [String] = [
             "file\tproducer\tscale\tref\tshape\tradius\tsweep\trefMet\trefTan\tpdfMet\tpdfTan"
-                + "\tsupport\tcovered\tcurves\tlines\twidest\trun\tlayer\tshadowed"
+                + "\tsupport\tcovered\tcurves\tlines\twidest\trun\tlayer\tshadowed\trunMax\trunRms"
+                + "\trunStep\trunMaxStep\trunRadErr\trunChi\trunVar\trunRadSigma\tnoise\trunDup"
         ]
         var fitRows: [String] = [
             "file\tproducer\tscale\tmatched\tshape\tinput\tsegments\tsweep\tradius\tmax\trms"
@@ -63,9 +64,12 @@
             let scale = String(format: "%.6f", placement.scale)
             var rounds: [Int: PDF.ReferenceRound] = [:]
             for round in comparison.unmatchedReference { rounds[round.index] = round }
+            let noise = coordinateNoise(producer)
             for miss in PDF.missedArcs(
-                on: page, comparison: comparison, reference: reference, placedBy: placement)
+                on: page, comparison: comparison, reference: reference, placedBy: placement,
+                noise: noise)
             {
+                let run = miss.run
                 let fields: [String] = [
                     file, producer, scale, "\(miss.reference)", miss.isCircle ? "circle" : "arc",
                     String(format: "%.4f", miss.radius), String(format: "%.2f", miss.sweepDeg),
@@ -75,6 +79,15 @@
                     "\(miss.curves)", "\(miss.lines)", String(format: "%.2f", miss.widestPiece),
                     "\(miss.longestRun)", PDF.describe(layerOf: reference.entities[miss.reference]),
                     "\(rounds[miss.reference].map { shadowingFits($0, fitted.fits, bound) } ?? 0)",
+                    run.map { String(format: "%.5f", $0.maxResidual) } ?? "",
+                    run.map { String(format: "%.5f", $0.rmsResidual) } ?? "",
+                    run.map { String(format: "%.3f", $0.stepRatio) } ?? "",
+                    run.map { String(format: "%.2f", $0.maxStepDeg) } ?? "",
+                    run.map { String(format: "%.4f", $0.radiusError) } ?? "",
+                    run.map { String(format: "%.2f", $0.chiSquare) } ?? "",
+                    run.map { String(format: "%.4f", $0.curvatureVariation) } ?? "",
+                    run.map { String(format: "%.5f", $0.radiusSigma) } ?? "",
+                    String(format: "%.5f", noise), run.map { "\($0.coincident)" } ?? "",
                 ]
                 missRows.append(fields.joined(separator: "\t"))
             }
@@ -143,6 +156,17 @@
             count += 1
         }
         return count
+    }
+
+    /// The standard deviation of a coordinate the producer's grid leaves, in millimetres on the
+    /// paper: Acrobat PDFWriter rounds to 0.1 point and Distiller to 1/1200 inch, and a grid of `g`
+    /// leaves `g / sqrt(12)`; any other writer is taken to be exact to a few microns.
+    func coordinateNoise(_ producer: String) -> Double {
+        switch producer {
+        case "Acrobat PDFWriter": 0.0353 / 12.0.squareRoot()
+        case "Acrobat Distiller": 0.0212 / 12.0.squareRoot()
+        default: 0.0005
+        }
     }
 
     /// What the page's drawing has along the circle or arc `round`: each piece with a vertex

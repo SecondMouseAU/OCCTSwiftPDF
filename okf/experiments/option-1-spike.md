@@ -541,6 +541,191 @@ measured on 2026-11-25 and not repeated since:
 | Chords under 45 degrees (tolerance 0.05, ratio 3) | confirmed 17 percent at 8 to 12 degrees, 35 at 12 to 15, 47 at 15 to 20, 59 at 20 to 25, 58 at 25 to 30, 38 at 30 to 35, 34 at 35 to 45 |
 | Curves only, by sweep | 35 percent at 8 to 12, 51 at 12 to 15, 70 at 15 to 20, 91 at 20 to 25, 96 at 25 and above |
 
+### Curves: a B-spline fit and a test of a circle (spike, 2026-12-17)
+
+The question was whether there is a better method than fitting arcs: fit a B-spline to a stroked
+chain by sampling, tell a true circular arc from a curve that is not one, and say how well the
+radius is known. The code is `Sources/OCCTSwiftPDF/Curves/` and `pdfprobe curve-study`,
+`curve-census` and the run columns of `arc-misses`; `Scripts/curve-summary.py study|runs|fits`
+makes the tables below. It was started on 2026-11-26 on the branch under PR #11 and brought up to
+`main` (dimensions, OCR text, tvOS dropped) on 2026-12-17; every figure here is measured on that
+pipeline, with the placements `arc-pairs` finds, over the 326 TECS pairs (`--exclude-layer
+ADD_LINE`) and the 47 files of `PDFs/`.
+
+What the spike holds:
+
+- `CircleTest` fits the best circle to the points of a chain and regresses what is left over, as a
+  function of arc length, on 1, t, t^2, t^3 and t^4. The cubic and quartic terms are what a circle
+  cannot have: they are read as a chi square (two degrees of freedom, 9.21 the 1 percent point) and
+  as the largest change of curvature along the chain as a fraction of the circle's. A chain is taken
+  for a circle if the terms are not significant or the curvature varies by under 5 percent (the
+  second covers a chain so well measured that a tiny real change is significant). It also gives the
+  radius's standard error from the noise of the coordinates and where the vertices lie round the
+  circle (`RadiusUncertainty`: the inverse of J^T J for the geometric fit).
+- `BSplineFit` is a least-squares clamped cubic B-spline through ordered points, parameters
+  corrected to the nearest point of the spline, a knot added where it is farthest off.
+- `CurveStudy` draws arcs of ellipses of known shape the way a writer does (Bezier curves, or
+  chords every 6 degrees), rounds every point to a writer's grid and runs the fit and the test over
+  placements, beside the existing recovery with its floors lowered to 10 degrees.
+- A defect, fixed on 2026-12-17: a vertex a writer repeats makes a step of no length (no sweep, a
+  zero chord-length parameter) and counts as a measurement twice. `DistinctPoints` takes it out
+  before `BSplineFit`, `CircleTest` and the run stats read a chain.
+
+**The corpus has no non-circles to score.** `pdfprobe curve-census` over the 456 PDFs of
+`tecs-pairs/` that have a paired DXF or JWW (the 326 the arc figures use are those whose reference
+the placement finds): 82,766 circles, 356,352 arcs, 70 elliptical entities (23 ellipses and 47
+elliptical arcs, all from Acrobat PDFWriter and Distiller, none within 2 percent of round), and no
+splines. As on 2026-11-26. Recall on curves that are not circles can only be measured on the
+synthetic study.
+
+**The 865 rows with no stats were runs with a repeated vertex, and they are the harder ones.** Of
+the 10,164 reference arcs the page draws as 8 or more chords in one piece on the circle, above the
+noise floor, 867 had no stats before the fix (865 on 2026-11-26) and 77 have none after it (70 are
+runs of 8 chords and 6 of 9 that have too few once the repeats are out, and one, in `2120.pdf`, 24
+chords over 16 degrees, was not looked into). The 789 rows the fix reads are not like the rest:
+
+| | before the fix | no repeated vertex | repeated vertex taken out | all measured |
+|---|---|---|---|---|
+| rows | 9,297 (9,301 on 2026-11-26) | 9,298 | 789 | 10,087 |
+| residual over 0.003 mm (the gate of a run of chords) | 100% | 100% | 100% | 100% |
+| step ratio over 1.5 | 99.8% (99.9) | 99.8% | 92.3% | 99.2% |
+| taken for a circle by the test | 99.0% (99.0) | 99.0% | 62.2% | 96.1% |
+| `|radius error|` over sigma, sigma 0.03 mm and over: median, p99 | 0.44, 2.46 | 0.44, 2.46 | 1.22, 7.38 | 0.47, 3.76 |
+
+So the findings of 2026-11-26 hold on the rows they were made on, to the digit, and do not hold on
+the rows the defect hid: there, the test takes 62 percent, and the radius's sigma is too small
+(median error 1.2 sigma, where a right sigma gives 0.67). Those runs are shorter in chord
+(the longest chord is 6.6 grid steps, median, against 10.6; 15 chords against 23) and 659 of the
+789 are Acrobat PDFWriter's, so the rounding of a vertex may depend on its neighbours' more than
+independent noise does. That is a reading, not something measured. Every one of the
+10,087 trips a gate of the existing recovery (residual over 0.003 mm on all; step ratio over 1.5 on
+99.2 percent; none passes all three), as before. By sigma, over all measured, |error| over sigma:
+sigma under 0.003 mm median 4.5 (404 rows), 0.003 to 0.01 median 1.5, 0.01 to 0.03 median 0.58,
+0.03 to 0.1 median 0.55, 0.1 and over median 0.43: below 0.01 mm the reference's own floor (about
+0.017 mm, as before) dominates, and the figure does not say how good the sigma is there.
+
+**The synthetic study** (`pdfprobe curve-study`, seed 7, 540 cells of 48 placements: radii 5, 20
+and 80 mm, sweeps 20 to 300 degrees, aspect 1 to 0.6, grids 0, 0.0212 and 0.0353 mm). Share of
+placements taken for a circle, test / existing recovery, at Acrobat Distiller's grid (0.0212 mm; the
+other grid is in the table `Scripts/curve-summary.py study` prints), radii pooled. The test needs 8
+distinct points, so a run of 4 or 5 chords (20 and 30 degrees) has none:
+
+Drawn as curves:
+
+| sweep (degrees) | circle | aspect 0.95 | 0.90 | 0.80 | 0.60 |
+|---|---|---|---|---|---|
+| 20 | 100 / 100 | 100 / 100 | 100 / 100 | 85 / 100 | 76 / 90 |
+| 30 | 100 / 100 | 99 / 100 | 75 / 100 | 63 / 81 | 48 / 57 |
+| 45 | 100 / 100 | 77 / 97 | 44 / 57 | 37 / 44 | 17 / 26 |
+| 90 | 100 / 100 | 11 / 12 | 6 / 6 | 0 / 3 | 0 / 0 |
+| 180 | 100 / 97 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 300 | 100 / 93 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+Drawn as chords every 6 degrees:
+
+| sweep (degrees) | circle | aspect 0.95 | 0.90 | 0.80 | 0.60 |
+|---|---|---|---|---|---|
+| 45 | 99 / 0 | 71 / 0 | 48 / 1 | 28 / 0 | 15 / 0 |
+| 90 | 99 / 0 | 12 / 0 | 5 / 0 | 1 / 0 | 0 / 0 |
+| 180 | 100 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 300 | 100 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+- On curves the test and the existing recovery agree on circles (100 percent) and the test is
+  stricter on ellipses (aspect 0.9 over 45 degrees: 44 against 57 percent). A short arc of an ellipse
+  within about 10 percent of round cannot be told from a circle at this grid, by either; the
+  radius's sigma is what says so (at 5 mm, 7 percent of the radius at 20 degrees and 0.3 percent at
+  90). From 90 degrees on, an ellipse of aspect 0.8 or less is taken by under 3 percent, by either.
+- On chords the existing recovery takes no circle of 45 degrees or more on a grid (its 0.003 mm
+  tolerance is under the grid's rounding: 0 percent of 6-degree chord circles at 0.0212 mm), and
+  the test takes 99 to 100 percent of them. That is the gain, and the cost is the false accepts at
+  short sweeps above: 48 percent of aspect 0.9 at 45 degrees, 12 at 90.
+- With no grid (noise 0.0005 mm) fewer ellipses pass for circles: aspect 0.95 at 45 degrees 33
+  percent, at 90 none. How far a circle is told from an ellipse is set by the writer's noise.
+- Radius sigma, error over sigma for circles (aspect 1) at 0.0212 mm, by radius 5, 20 and 80 mm,
+  median/p90 (a right sigma: 0.67/1.64). Chords: 0.34 to 1.13 median, 1.0 to 2.0 p90 over every
+  sweep and radius. Curves of 20 to 90 degrees (one curve, so sigma is from all its sampled points):
+  0.13 to 0.81 median, 0.87 to 2.3 p90. Curves from 180 degrees (two or more, sigma from the
+  vertices): 0.31 to 2.0 median, 1.1 to 2.7 p90, worst at the largest radius where the Bezier
+  circle's own error (2.7e-4 of the radius per 90 degrees) is more than the noise. So the sigma is
+  calibrated for chords and for curves up to a floor, and it is the study's, with the noise put in.
+
+**A sampled B-spline does not beat the curves it samples.** For an ellipse of aspect 0.8 and 20 mm
+radius drawn as exact curves (grid 0, tolerance 0.002 mm), the fit has 4, 4, 5, 7, 12 and 20
+control points for 20, 30, 45, 90, 180 and 300 degrees, where the curves as drawn have 4, 4, 4, 4, 7
+and 13. A chain of four exact curves of an ellipse (a = 90, b = 54 points) needs 22 control points
+to stay within 0.008 mm of its samples, against 13 as drawn. At the grid's noise (tolerance 4
+sigma, 0.024 mm) it has fewer (4, 4, 4, 5, 7, 9), at the cost of a median error of 0.011 to 0.021 mm
+from 90 degrees on. So a sampled fit smooths where the tolerance lets it and does not compress exact
+curves; for chains of Bezier curves the spline that is exactly the curves exists without sampling
+(`BezierChain`: a double knot where two meet with one tangent, a triple knot at a corner), with
+`3k + 1` control points, one fewer for each smooth joint (ten for an ellipse of four curves).
+The sampled fit is for what has no curves to start from, a polyline that a writer flattened.
+
+**The prototype** (opt-in on `PDF.ArcFitting`; defaults leave every output as it was):
+
+- `coordinateNoise: Double?` (default `nil`): the standard deviation of a coordinate on the paper.
+  With a value, each `PDF.ArcFit` has `radiusSigma`, the standard error of its radius from the
+  noise and the run's vertices (not the points sampled along a curve; `nil` for a run with under
+  three vertices, which is one curve). It changes no entity.
+- `splineChains: Bool` (default `false`): each chain of two or more Bezier curves that no circle or
+  arc took, in one subpath, is one spline (`BezierChain`), tagged `FITTED`, and listed in
+  `FittedDrawing.chains` (`PDF.CurveChain`) with its circle test.
+- `pdfprobe arcs` and `arc-pairs` take `--noise <mm|producer>` and `--spline-chains`.
+
+Measured on it: with the options off, the fits table of `arc-misses` over the 326 pairs (248,028
+fits), `arcs` over `PDFs/` and `digest` are identical to the build before the prototype. With
+`--spline-chains` over `PDFs/`: 1,943 chains of 7,266 curves, so 7,266 splines become 1,943 (the
+splines left in the drawing go from 8,690 to 3,367), control points 23,741 to 23,154, and the same
+3,284 circles and 12,889 arcs. The test takes 75 chains for a circle that arc recovery left, 1,808
+not, and cannot run on 60 (no circle fits them). Its chi square and sigma are not calibrated
+for a chain: the samples along a Bezier are not independent measurements.
+
+`radiusSigma` against the reference (`arc-pairs --noise producer --table`, 158,245 matched fits
+with one; there is no fit from chords in TECS): from curves, Acrobat Distiller 25 to 90 degrees,
+|error| over sigma has median 0.09 to 0.37 (sigma is large: one or two curves have two or three
+vertices, and the control points are information the vertices leave out); 90 to 180 degrees 0.88
+(p90 2.7); 180 degrees and over 1.7 (3.3), and for circles drawn as curves and chords together 5.1
+(its sigma is 0.003 mm, under the reference's floor). Acrobat PDFWriter's circles have a median
+error of 0.049 mm and a sigma of 0.005 mm, since its circles are 0.03 to 0.05 mm smaller than the
+CAD's (see above), which no noise model of the file can know. MicroArts, whose coordinates are
+exact: 0.07 to 0.17. Ghostscript and PDF-XChange, taken as exact, have a median of 22 and 7.5: their
+grids are not known. So the sigma is right where the noise is right and the reference can
+resolve it, and says nothing about a writer's systematic error.
+
+**Proposal for wiring it into `fittedDrawing()`** (nothing here is decided):
+
+1. `radiusSigma` on `ArcFit` (done in the prototype). Make the noise come from the file: a table
+   by producer for the writers with a known grid (the two Acrobat ones), or the grid read off the
+   content stream's own coordinates, so the caller need not supply it.
+2. One SPLINE per chain that is not a circle (done for chains of curves). For a chain of chords
+   that is not a circle, use `BSplineFit` with tolerance of 4 sigma and a corner test (a turn over a
+   limit between two chords is a corner and ends the chain), which the prototype does not do.
+3. Take a chain for a circle by `CircleTest` where the legacy gates reject it (all 10,087 above-floor
+   runs of 8 or more chords trip them, and 96.1 percent pass the test), with the radius's sigma
+   attached and a floor under which it does not decide (a sweep, or sigma over the radius: at 5
+   mm, 7 percent of the radius at 20 degrees and 0.3 percent at 90).
+4. Where it goes: `ArcFitting` (two properties, done), `ArcFit` (one, done), `Page+ArcPlan`
+   (about ten lines to compute the sigma, done), `Page+Drawing.build` (the chain, done), and for
+   item 3 the accept step of `ArcRecovery` and `ArcJoining`, which the prototype does not touch
+   (another branch works there).
+
+Open choices for the user:
+
+- Whether the test replaces the gates for chords, or sits beside them. It takes the 99 percent of
+  the circles the gates reject on a grid, and 48 percent of aspect 0.9 at 45 degrees, 12 at 90.
+- Where the noise comes from: the caller, a table by producer, or read from the file. A wrong
+  producer's noise gave a median of 7 to 22 sigma.
+- Whether to give a single curve a sigma: from all its samples the study found it calibrated up to
+  90 degrees (median 0.13 to 0.81), but the samples are not independent.
+- A floor under the sigma for a Bezier's own error at large radii, and for the repeated-vertex runs,
+  where it was too small (1.22 median).
+- Chains of chords as splines: a corner rule, and a tolerance.
+- A chain the test takes for a circle (75 of 1,943 on `PDFs/`): an arc, or a spline with a verdict.
+- The API: two properties (as here), or one option that holds the noise and what to do.
+- On by default, and the digests to show it.
+- A corpus with real ellipses and splines to score recall on non-circles; TECS has 70 ellipses and
+  no splines, so none of the recall figures here is on a real writer's non-circle.
+
 ### Known limits of the spike reader
 
 - Clipping paths and a form's bounding box are not applied, so geometry a printer would clip away
@@ -606,8 +791,9 @@ binary for nothing the corpus needs.
    are taken from 25 degrees and chords from 45; chords rounded to a coarse grid by the writer are
    taken at one grid step (2026-12-18, see Arcs). Still open: arcs of curves under 25 degrees,
    chords under 45 degrees (4,555 references of Acrobat PDFWriter's above the noise floor; a floor
-   of 30 gains 1,225 references for 127 unmatched fits), a radius uncertainty for short arcs (the
-   fit's residual does not show how rough it is), ellipses.
+   of 30 gains 1,225 references for 127 unmatched fits), flattened circles with a reference to
+   check against, ellipses. A radius uncertainty for short arcs and one spline for a chain of
+   curves are prototyped, opt-in (see "Curves" above); not decided.
 3. Done, see [dimensions and scale](dimensions-and-scale.md): dimension rebuilding without Jw_cad's
    flags (shared with OCCTSwiftIO#72), as `PDF.Page.recoveringDimensions(_:)` on SwiftDXF's
    `rebuildingDimensions`: value text first, then the dimension line, the extension lines and the
