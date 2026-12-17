@@ -208,7 +208,8 @@ swift run pdfprobe arc-pairs [--detail] <folder>      # the same against each PD
 swift run pdfprobe arc-misses [--bound <mm>] [--misses <f>] [--fits <f>] <folder>
                                                       # which reference arcs went unrecovered, and why
 swift run pdfprobe arc-misses --look <pdf> --refs <n,...> <folder>  # the geometry round those arcs
-Scripts/arc-misses-summary.py misses <tsv> [<tsv>]    # the tables of arc-misses --misses, summed
+Scripts/arc-misses-summary.py misses <tsv> [<tsv>]    # the tables of arc-misses --misses, summed, and without
+                                                      # the misses a fit already covers (the `shadowed` column)
 Scripts/arc-misses-summary.py bands <tsv>             # fits by sweep: how many a reference arc confirms
 swift run pdfprobe digest <file-or-folder>...         # a hash of each page's drawing(), to compare runs
 swift run pdfprobe ocr [--compare] [--detail] [--pages N] <pdf>...   # text drawn as shapes, by OCR

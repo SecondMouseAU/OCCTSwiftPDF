@@ -256,7 +256,11 @@ timestamp: 2026-12-11
   [--bound <mm>] [--misses <file>] [--fits <file>] <folder>` writes a row for each reference arc
   no fit matched, and for each fit, with what the page has along and at the ends of it (it takes
   the options of `arcs`, uses the placements `arc-pairs` kept and makes the missing ones, and
-  `--look <pdf> --refs <n,...>` prints the geometry round chosen arcs instead);
+  `--look <pdf> --refs <n,...>` prints the geometry round chosen arcs instead). A miss row has a
+  `shadowed` column: how many fits lie on that reference arc (centre and radius within the bound,
+  angles overlapping) but were matched to a nearer reference arc, as happens where a reference is
+  drawn twice or arcs are concentric; `Scripts/arc-misses-summary.py misses` gives the table
+  without them;
   `pdfprobe digest` prints a
   hash of each page's `drawing()`, to show that a change left it alone;
   `pdfprobe compare <pdf> <dxf-or-zip>` and `pdfprobe pairs <folder>` compare PDFs with

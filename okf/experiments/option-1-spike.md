@@ -414,6 +414,29 @@ percent of the radius. What it showed:
   are curves and chords; and 11,423 are arcs the page draws as part of longer pieces or off the
   circle (not looked into).
 
+**Some of those misses are the matching, not the reader (2026-12-18).** `compareArcs` gives each
+fit to the one nearest reference arc, so a reference drawn twice, or concentric ones, leave all but
+one of them unmatched though the page has them and a fit lies on each. `arc-misses` now counts, for
+each unmatched reference arc, the fits that meet the match (centre and radius within the bound,
+angles overlapping) and were taken by a nearer one (the `shadowed` column of `--misses`; the
+`misses` summary gives the table without them). Of the 134,018, 14,578 are shadowed (6,845 of the
+61,426 above the noise floor), and the table without them is:
+
+| What the page has along the arc | after, not shadowed | above the noise floor |
+|---|---|---|
+| nothing | 19,818 | 11,387 |
+| curves that lie on the circle | 15,105 | 14,669 |
+| 8 or more chords in one piece that lie on it | 12,611 | 10,129 |
+| chords that lie on it, no 8 in one piece | 22,374 | 7,026 |
+| curves and chords | 1,081 | 1,058 |
+| geometry along it, not wholly on the circle | 48,451 | 10,312 |
+| total | 119,440 | 54,581 |
+
+Of the curves above the floor, 632 sweep 25 degrees or more (the 3,576 above were mostly shadowed,
+and 14,037 are under 25 degrees, which the floor leaves alone), and of the curves and chords only
+10 do: the rest of that row is under 15 degrees. So the rows with something to gain are the chords,
+the 8 or more in one piece and the part of the last row that is chords the writer rounded.
+
 What was tried and set aside, against the reference by the same matching (bound 0.5 mm), measured
 on 2026-11-25 and not repeated since:
 
