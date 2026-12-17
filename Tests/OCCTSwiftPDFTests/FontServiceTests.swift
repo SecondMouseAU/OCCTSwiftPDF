@@ -9,8 +9,8 @@ import Testing
 /// CoreGraphics then asks the system font service for a substitute, and a pool whose every thread
 /// is in such a call, in a process the service has not yet answered, never gets its replies (see
 /// ``FontServiceGate``). That is the state of a run that is only this suite, so
-/// `swift test --filter FontServiceTests` is the run that shows a regression; in a full run an
-/// earlier test may already have had the service answer.
+/// `swift test --filter FontServiceTests` is the run that shows a regression, and CI makes it as a
+/// step of its own; in a full run an earlier test may already have had the service answer.
 @Suite("Font service")
 struct FontServiceTests {
     /// A PDF that shows "ABC" in an embedded TrueType font CoreGraphics rejects.
@@ -72,7 +72,8 @@ struct FontServiceTests {
         #expect(drawn == Self.blocks)
     }
 
-    // A hang here does not fail: it is the pool that the time limit would need that is stuck.
+    // A hang here does not fail, because a time limit needs the pool that is stuck. CI's step for
+    // this suite has a timeout, and a local run needs `timeout 60 swift test --filter ...`.
     @Test("a read from every thread of the Swift concurrency pool finishes")
     func readsOnTaskPool() async {
         let data = Self.rejectedFont()

@@ -40,6 +40,14 @@ jobs:
       - name: swift build
         run: swift build
 
+      # A run that is only the font service suite starts with `fontd` not yet asked anything, the
+      # state `FontServiceGate` guards against; in the full run below an earlier test may already
+      # have had it answer. Its tests that fill a thread pool do not fail on a hang, so the step's
+      # own timeout is what turns a hang into a red job.
+      - name: swift test (font service, alone)
+        run: swift test --filter FontServiceTests
+        timeout-minutes: 5
+
       - name: swift test
         run: swift test
 
