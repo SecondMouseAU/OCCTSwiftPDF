@@ -249,6 +249,10 @@ extension PDF {
         public var shadings: Int
         /// The layers (optional content groups) used on the page, in order of first use.
         public var layers: [String]
+        /// The producer the document names (what wrote the PDF), as ``Document/producer`` has it.
+        ///
+        /// It says which grid a writer rounds coordinates to where a path is too short to show it.
+        public var producer: String?
 
         /// The fraction of the page's area covered by images, from 0 to 1.
         public var imageCoverage: Double {

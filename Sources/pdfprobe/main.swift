@@ -425,8 +425,12 @@ import Foundation
         if !done { exit(1) }
     case "curve-study":
         curveStudy(output: arguments.count > 1 ? arguments[1] : nil)
+    case "ellipse-study":
+        ellipseStudy(output: arguments.count > 1 ? arguments[1] : nil)
     case "curve-census" where arguments.count == 2:
         curveCensus(URL(fileURLWithPath: arguments[1]), excluded: excludedLayers)
+    case "ellipse-census" where arguments.count == 2:
+        ellipseCensus(URL(fileURLWithPath: arguments[1]), excluded: excludedLayers)
     case "digest" where arguments.count >= 2:
         for url in pdfs(in: Array(arguments.dropFirst())) { digest(url) }
     case "debug-text" where arguments.count == 3:

@@ -11,11 +11,10 @@
 
     /// The arc recovery options from `--tolerance`, `--relative`, `--line-tolerance`,
     /// `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`,
-    /// `--min-radius`, `--max-radius`, `--noise <mm|producer>` and `--spline-chains`, and what is
-    /// left of the arguments.
+    /// `--min-radius`, `--max-radius`, the grid flags, `--noise <mm|producer>`, `--corner`,
+    /// `--no-spline-chains` and `--no-chain-circles`, and what is left of the arguments.
     ///
-    /// `--noise producer` takes the noise from each file's producer (see ``resolved``). A flag
-    /// whose value is not a number ends the run with a message.
+    /// A flag whose value is not a number ends the run with a message.
     func arcOptions(_ raw: [String]) -> (options: PDF.ArcFitting, rest: [String]) {
         var options = PDF.ArcFitting()
         var rest = raw
@@ -51,29 +50,28 @@
         if let value = take("--grid-chord") { options.gridMinimumChord = value }
         if let value = take("--grid-max-chord") { options.gridMaximumChord = value }
         if let value = take("--grid-end-chords") { options.gridAbsorbEndChords = value != 0 }
+        // `--noise producer` was the opt-in before the library read the file's own noise: it is
+        // what no value gives now.
         if let at = rest.firstIndex(of: "--noise"), at + 1 < rest.count, rest[at + 1] == "producer"
         {
             rest.removeSubrange(at...(at + 1))
-            options.coordinateNoise = perProducerNoise
+            options.coordinateNoise = nil
         }
         if let value = take("--noise") { options.coordinateNoise = value }
+        if let value = take("--corner") { options.cornerDeg = value }
         if let at = rest.firstIndex(of: "--spline-chains") {
             rest.remove(at: at)
             options.splineChains = true
         }
+        if let at = rest.firstIndex(of: "--no-spline-chains") {
+            rest.remove(at: at)
+            options.splineChains = false
+        }
+        if let at = rest.firstIndex(of: "--no-chain-circles") {
+            rest.remove(at: at)
+            options.chainCircles = false
+        }
         return (options, rest)
-    }
-
-    /// The `coordinateNoise` that stands for "the producer's": it is no noise, so `resolved`
-    /// replaces it.
-    let perProducerNoise = 0.0
-
-    /// The options as given, or with the noise of the producer's grid for `--noise producer`.
-    func resolved(_ options: PDF.ArcFitting, producer: String) -> PDF.ArcFitting {
-        guard options.coordinateNoise == perProducerNoise else { return options }
-        var out = options
-        out.coordinateNoise = coordinateNoise(producer)
-        return out
     }
 
     /// What recovery found in one file.
@@ -146,7 +144,7 @@
             name: url.lastPathComponent, producer: producerName(document),
             pages: document.pages.count)
         for page in document.pages {
-            let fitted = page.fittedDrawing(resolved(options, producer: result.producer))
+            let fitted = page.fittedDrawing(options)
             result.fits += fitted.fits
             result.chains += fitted.chains
             result.curvesReplaced += fitted.curvesReplaced
@@ -260,7 +258,7 @@
                 let head =
                     "file\tproducer\tmatched\tshape\tinput\tsegments\tsweep\tradius"
                     + "\tmax\trms\tstepRatio\tradiusError\tcentreError\tendpointError\tscale\tsupport\tmarker"
-                    + "\tradiusSigma"
+                    + "\tradiusSigma\tdecided\tgrid"
                 try? ([head] + rows).joined(separator: "\n").write(
                     toFile: table, atomically: true, encoding: .utf8)
             }
@@ -280,7 +278,7 @@
             if !excluded.isEmpty {
                 reference.entities.removeAll { excluded.contains(PDF.describe(layerOf: $0)) }
             }
-            let fitted = page.fittedDrawing(resolved(options, producer: producerName(document)))
+            let fitted = page.fittedDrawing(options)
             let key = PlacementCache.key(
                 folder: folder, file: file, paired: paired, excluded: excluded)
             guard let placement = cache.placement(key, page: page, reference: reference) else {
@@ -318,7 +316,8 @@
                         match?.endpointError.map { "\($0)" } ?? "", "\(placement.scale)",
                         "\(comparison.support[position])",
                         comparison.pointMarkers.contains(position) ? "1" : "0",
-                        fit.radiusSigma.map { "\($0)" } ?? "",
+                        fit.radiusSigma.map { "\($0)" } ?? "", fit.decidedBy.rawValue,
+                        "\(fit.gridStep)",
                     ]
                     rows.append(fields.joined(separator: "\t"))
                 }

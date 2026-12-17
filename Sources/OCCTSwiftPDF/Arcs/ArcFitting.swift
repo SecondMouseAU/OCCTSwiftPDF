@@ -89,22 +89,55 @@ extension PDF {
         /// ``lineTolerance`` alone leave an odd chord out, as they always did.
         public var gridAbsorbEndChords: Bool
         /// The standard deviation of one coordinate of the file on the paper, in millimetres, or
-        /// `nil` (the default) to leave the radius's uncertainty unread.
+        /// `nil` (the default) to take it from the file.
         ///
-        /// A writer that rounds coordinates to a grid of `g` leaves `g / sqrt(12)`: Acrobat
-        /// PDFWriter rounds to 0.1 point (0.0102 mm on the paper) and Acrobat Distiller to 1/1200
-        /// inch (0.0061 mm). With a value, each ``ArcFit`` has a ``ArcFit/radiusSigma``. It
-        /// changes nothing else: the same arcs are found. A chain's circle test (see
-        /// ``splineChains``) uses it too, or 0.0005 where it is `nil`.
+        /// It sets how far a chain of curves may lie from a circle and how well a radius is known
+        /// (``ArcFit/radiusSigma``). A writer that rounds coordinates to a grid of `g` leaves
+        /// `g / sqrt(12)`. Where this is `nil` the grid is read from the file: the one the
+        /// subpath's own coordinates lie on, else the one most of the page's subpaths lie on, else
+        /// the producer's (Acrobat PDFWriter rounds to 0.1 point, 0.0102 mm on the paper, and
+        /// Acrobat Distiller to 1/1200 inch, 0.0061 mm), else 0.0005 mm, which a writer that keeps
+        /// six decimals still leaves. A value here replaces all of that.
         public var coordinateNoise: Double?
         /// Whether a chain of two or more Bezier curves that no circle or arc took is one spline
-        /// instead of one for each curve.
+        /// instead of one for each curve (the default).
         ///
-        /// Off by default, so each curve is a spline of its own as ``Page/drawing()`` has it. The
-        /// spline is the curves exactly (no fit, no tolerance). A chain that is replaced is one
-        /// entity tagged `FITTED`, and ``FittedDrawing/chains`` says whether the test of a circle
-        /// takes it for one.
+        /// The spline is the curves (no fit, no sampling): a double knot where two meet with one
+        /// tangent, where a joint is smooth to within the writer's rounding the handles either side
+        /// are first set along one direction. A joint that turns more than ``cornerDeg``, or more
+        /// than the rounding explains, is a corner and ends the chain. A chain that is replaced is
+        /// one entity tagged `FITTED`, and ``FittedDrawing/chains`` says whether the test of a
+        /// circle takes it for one.
         public var splineChains: Bool
+        /// Whether a chain of curves that the calibrated test takes for one circle or arc is
+        /// one (the default), though arc recovery's tolerance did not.
+        ///
+        /// The test (``CircleTest``) reads the cubic and quartic terms of the chain's departure
+        /// from its best circle against the file's noise; the chain must also lie within
+        /// ``tolerance`` (or the relative one, or three and a half sigma, whichever is most) of the
+        /// circle, sweep ``minimumCurveSweepDeg`` and go one way round. Such a fit has
+        /// ``ArcFit/decidedBy`` `.test`.
+        public var chainCircles: Bool
+        /// The largest turn, in degrees, that two curves may make where they meet and still be one
+        /// chain, whatever the rounding of the file allows.
+        public var cornerDeg: Double
+        /// Whether a smooth stretch of curves or of short lines that is an ellipse or an elliptical
+        /// arc is one (the default), as a DXF `ELLIPSE`, and not a spline or chords.
+        ///
+        /// See ``EllipseFit`` for what is asked of it. A circle is never an ellipse: the stretch
+        /// must be beyond what the file's noise leaves a circle, and its axes at most
+        /// ``maximumEllipseRatio`` apart.
+        public var ellipses: Bool
+        /// The smallest ratio of the minor axis to the major of an ellipse that is taken.
+        public var minimumEllipseRatio: Double
+        /// The largest ratio of the minor axis to the major of an ellipse that is taken: a
+        /// rounder one is a circle, or nothing the file's noise says apart from one.
+        public var maximumEllipseRatio: Double
+        /// The least a chord run's ellipse must improve on its best circle, as a chi square over
+        /// the file's noise: 25 is about one in a million where it is a circle.
+        public var ellipseImprovement: Double
+        /// The fewest points a stretch has for an ellipse to be fitted.
+        public var minimumEllipsePoints: Int
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,
@@ -116,7 +149,10 @@ extension PDF {
             gridLineMaximumStep: Double = 0.09, gridMinimumRadius: Double = 10,
             gridMinimumChord: Double = 1.5, gridMaximumChord: Double = 3,
             gridAbsorbEndChords: Bool = true,
-            coordinateNoise: Double? = nil, splineChains: Bool = false
+            coordinateNoise: Double? = nil, splineChains: Bool = true, chainCircles: Bool = true,
+            cornerDeg: Double = 10, ellipses: Bool = true, minimumEllipseRatio: Double = 0.25,
+            maximumEllipseRatio: Double = 0.97, ellipseImprovement: Double = 25,
+            minimumEllipsePoints: Int = 12
         ) {
             self.tolerance = tolerance
             self.relativeTolerance = relativeTolerance
@@ -137,6 +173,13 @@ extension PDF {
             self.gridAbsorbEndChords = gridAbsorbEndChords
             self.coordinateNoise = coordinateNoise
             self.splineChains = splineChains
+            self.chainCircles = chainCircles
+            self.cornerDeg = cornerDeg
+            self.ellipses = ellipses
+            self.minimumEllipseRatio = minimumEllipseRatio
+            self.maximumEllipseRatio = maximumEllipseRatio
+            self.ellipseImprovement = ellipseImprovement
+            self.minimumEllipsePoints = minimumEllipsePoints
         }
 
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or
@@ -209,13 +252,24 @@ extension PDF {
         /// which is none.
         public var gridStep: Double = 0
         /// The standard error of ``radius``, in millimetres on the paper, from the noise of the
-        /// coordinates (``ArcFitting/coordinateNoise``) and where the run's vertices lie round the
-        /// circle; `nil` where no noise was given.
+        /// coordinates (``ArcFitting/coordinateNoise``, or the file's) and where the run's vertices
+        /// lie round the circle; `nil` where the run has too few vertices to say.
         ///
         /// A short arc leaves the radius loose however exactly it was drawn: this says by how
         /// much. It counts the vertices of the run, not the points sampled along its curves,
         /// which are not measurements of their own.
         public var radiusSigma: Double?
+        /// What decided that the run is a circle or arc.
+        public var decidedBy: Decision = .gates
+
+        /// What decided that a run is one circle or arc.
+        public enum Decision: String, Sendable {
+            /// One circle passes within the tolerances of ``PDF/ArcFitting`` of the run.
+            case gates
+            /// The calibrated test took a chain of curves for a circle where the tolerances did
+            /// not (``PDF/ArcFitting/chainCircles``).
+            case test
+        }
 
         /// The point of the circle at `degrees` counterclockwise from the x axis, in millimetres
         /// on the paper.
@@ -245,6 +299,8 @@ extension PDF {
         /// The chains of curves taken as one spline each, in the order of their entities; empty
         /// unless ``ArcFitting/splineChains``.
         public var chains: [CurveChain] = []
+        /// One per ellipse or elliptical arc recovered, in the order of their entities.
+        public var ellipses: [EllipseFit] = []
 
         /// The fit behind the entity at `index`, or `nil` when that entity was drawn as it is.
         public func fit(atEntity index: Int) -> ArcFit? {
@@ -256,6 +312,11 @@ extension PDF {
                 if fits[middle].entityIndex < index { low = middle + 1 } else { high = middle }
             }
             return low < fits.count && fits[low].entityIndex == index ? fits[low] : nil
+        }
+
+        /// The ellipse behind the entity at `index`, or `nil` when that entity is not one.
+        public func ellipse(atEntity index: Int) -> EllipseFit? {
+            ellipses.first { $0.entityIndex == index }
         }
     }
 }

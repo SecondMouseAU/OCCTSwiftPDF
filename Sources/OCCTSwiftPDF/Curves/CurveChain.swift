@@ -6,15 +6,17 @@
 import Foundation
 
 extension PDF {
-    /// A chain of two or more Bezier curves that no circle or arc took, drawn as one spline, with
-    /// what the test of a circle makes of it.
+    /// A chain of two or more Bezier curves that no circle, arc or ellipse took, drawn as one
+    /// spline, with what the test of a circle makes of it.
     ///
-    /// The spline is the curves exactly, with a double knot at each joint where the two have the
-    /// same tangent. The test reads the cubic and quartic terms of the chain's departure from its
-    /// best circle, over points sampled along it: whether they are significant, and how much the
-    /// curvature changes along it. The noise it assumes is ``ArcFitting/coordinateNoise``, and the
-    /// sampled points are not independent measurements, so ``chiSquare`` and ``radiusSigma`` are
-    /// not calibrated for a chain as they are for the vertices of a run of chords.
+    /// The spline is the curves, with a double knot at each joint where the two have the same
+    /// tangent: where a writer's rounding left a joint a little off, the handles either side are
+    /// set along one direction first (``adjustment``). The test reads the cubic and quartic terms
+    /// of the chain's departure from its best circle, over points sampled along it: whether they
+    /// are significant, and how much the curvature changes along it. The noise it assumes is
+    /// ``ArcFitting/coordinateNoise``, or the file's (see ``NoiseSource``), and the sampled points
+    /// are not independent measurements, so ``chiSquare`` and ``radiusSigma`` are not calibrated
+    /// for a chain as they are for the vertices of a run of chords.
     public struct CurveChain: Sendable, Equatable {
         /// The index of the spline in the drawing's `entities`.
         public var entityIndex: Int
@@ -25,6 +27,13 @@ extension PDF {
         public var controlPoints: Int
         /// The operators that drew the curves, in order, each once.
         public var sources: [Source]
+        /// The farthest a control point of the curves moved to make a joint exactly smooth, in
+        /// millimetres on the paper; 0 where every joint was.
+        ///
+        /// A joint is made smooth only where the writer's rounding of its coordinates (the grid
+        /// found in the file, or the producer's) explains the turn, so this is at most about the
+        /// rounding.
+        public var adjustment: Double = 0
         /// Whether the chain is one circle, by the test; `nil` where there were too few points
         /// to run it.
         public var isCircular: Bool?

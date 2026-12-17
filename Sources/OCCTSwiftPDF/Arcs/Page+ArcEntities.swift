@@ -30,6 +30,7 @@ extension PDF.Page {
             startDeg: arc.isCircle ? 0 : span.start, endDeg: arc.isCircle ? 360 : span.end,
             maxResidual: arc.maxResidual, rmsResidual: arc.rmsResidual, stepRatio: arc.stepRatio,
             segments: placed.segments, sources: placed.sources, lineWidth: placed.lineWidth,
-            gridStep: arc.grid, radiusSigma: placed.radiusSigma)
+            gridStep: arc.grid, radiusSigma: placed.radiusSigma,
+            decidedBy: placed.byTest ? .test : .gates)
     }
 }

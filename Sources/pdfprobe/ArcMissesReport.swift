@@ -64,7 +64,7 @@
             let scale = String(format: "%.6f", placement.scale)
             var rounds: [Int: PDF.ReferenceRound] = [:]
             for round in comparison.unmatchedReference { rounds[round.index] = round }
-            let noise = coordinateNoise(producer)
+            let noise = options.coordinateNoise ?? coordinateNoise(producer)
             for miss in PDF.missedArcs(
                 on: page, comparison: comparison, reference: reference, placedBy: placement,
                 noise: noise)

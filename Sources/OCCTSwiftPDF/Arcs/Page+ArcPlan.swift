@@ -18,14 +18,66 @@ extension PDF.Page {
             var lineWidth: Double
             /// The segments (lines and curves) it replaces.
             var segments: Int
-            /// The standard error of the radius, where the options give the noise.
+            /// The standard error of the radius.
             var radiusSigma: Double?
+            /// Whether the calibrated test took it, not the tolerances.
+            var byTest = false
         }
 
         var arcs: [Placed] = []
         /// For each path, each subpath and each segment of it: the arc that takes the segment, or
         /// `-1`.
         var owner: [[[Int32]]] = []
+
+        /// Adds an arc that takes the segments `range` of a subpath.
+        mutating func add(_ placed: Placed, path: Int, subpath: Int, range: Range<Int>) {
+            let id = Int32(arcs.count)
+            arcs.append(placed)
+            for index in range { owner[path][subpath][index] = id }
+        }
+    }
+
+    /// The step of the grid each subpath's coordinates lie on, in millimetres on the paper, by
+    /// path and subpath: 0 for a subpath with too few points to show one.
+    func subpathGrids() -> [[Double]] {
+        let transform = toPaper
+        // Millimetres on the paper to a page unit: the grid of a subpath is found in the latter.
+        let scale = (transform.a * transform.a + transform.b * transform.b).squareRoot()
+        return paths.map { path in path.subpaths.map { CoordinateGrid.step(of: $0) * scale } }
+    }
+
+    /// The subpaths of the page that recovery looks in, by path and subpath: those of a stroked
+    /// path that are not the page's border and not a shape that text recovered by OCR was drawn
+    /// with.
+    func searchedSubpaths() -> [[Bool]] {
+        let text = ocrShapes
+        return paths.enumerated().map { pathIndex, path in
+            path.subpaths.enumerated().map { subpathIndex, subpath in
+                path.paint != .fill && !isPageBorder(subpath)
+                    && text[pathIndex]?.contains(subpathIndex) != true
+            }
+        }
+    }
+
+    /// The segments of `subpath` in millimetres on the paper.
+    func elements(of subpath: PDF.Subpath) -> [ArcElement] {
+        let transform = toPaper
+        func paper(_ p: CGPoint) -> SIMD2<Double> {
+            let q = p.applying(transform)
+            return SIMD2(q.x, q.y)
+        }
+        var elements: [ArcElement] = []
+        var from = paper(subpath.start)
+        for segment in subpath.segments {
+            switch segment {
+            case .line(let to):
+                elements.append(.line(from, paper(to)))
+            case .curve(let c1, let c2, let to):
+                elements.append(.curve(from, paper(c1), paper(c2), paper(to)))
+            }
+            from = elements[elements.count - 1].end
+        }
+        return elements
     }
 
     /// The circles and arcs of this page's stroked paths.
@@ -35,7 +87,10 @@ extension PDF.Page {
     /// that still sweeps less than the general minimum gives up its chords, and its curves are
     /// searched again on their own; then arcs with curves that sweep less than their minimum are
     /// dropped.
-    func arcPlan(_ options: PDF.ArcFitting) -> ArcPlan {
+    func arcPlan(
+        _ options: PDF.ArcFitting, grids: [[Double]], searched searchedSubpaths: [[Bool]],
+        noise: CoordinateNoise
+    ) -> ArcPlan {
         struct Candidate {
             var arc: RecoveredArc
             var path: Int
@@ -46,44 +101,25 @@ extension PDF.Page {
             var arc: RecoveredArc
             var members: [Int]
         }
-        let transform = toPaper
-        // Millimetres on the paper to a page unit: the grid of a subpath is found in the latter.
-        let scale = (transform.a * transform.a + transform.b * transform.b).squareRoot()
-        func paper(_ p: CGPoint) -> SIMD2<Double> {
-            let q = p.applying(transform)
-            return SIMD2(q.x, q.y)
-        }
         // Pieces of a circle can each be short; the minimum applies to the whole.
         let curveSweepDeg = min(options.curveFloorDeg, 10)
         var candidates: [Candidate] = []
         // The elements of each subpath that has a candidate, by path and subpath.
         var searched: [SIMD2<Int>: [ArcElement]] = [:]
-        var grids: [SIMD2<Int>: Double] = [:]
-        // Shapes that are text recovered by OCR are not in the drawing, so no arc is in them.
-        let text = ocrShapes
+        var gridOf: [SIMD2<Int>: Double] = [:]
         for (pathIndex, path) in paths.enumerated() where path.paint != .fill {
             let style = "\(path.layer ?? "0")|\(Self.aci(path.strokeColour))"
             for (subpathIndex, subpath) in path.subpaths.enumerated()
-            where !isPageBorder(subpath) && text[pathIndex]?.contains(subpathIndex) != true {
-                var elements: [ArcElement] = []
-                var from = paper(subpath.start)
-                for segment in subpath.segments {
-                    switch segment {
-                    case .line(let to):
-                        elements.append(.line(from, paper(to)))
-                    case .curve(let c1, let c2, let to):
-                        elements.append(.curve(from, paper(c1), paper(c2), paper(to)))
-                    }
-                    from = elements[elements.count - 1].end
-                }
-                let grid = CoordinateGrid.step(of: subpath) * scale
+            where searchedSubpaths[pathIndex][subpathIndex] {
+                let elements = self.elements(of: subpath)
+                let grid = grids[pathIndex][subpathIndex]
                 for arc in ArcRecovery.recover(
                     elements, options, curveSweepDeg: curveSweepDeg, grid: grid)
                 {
                     candidates.append(
                         Candidate(arc: arc, path: pathIndex, subpath: subpathIndex, style: style))
                     searched[SIMD2(pathIndex, subpathIndex)] = elements
-                    grids[SIMD2(pathIndex, subpathIndex)] = grid
+                    gridOf[SIMD2(pathIndex, subpathIndex)] = grid
                 }
             }
         }
@@ -132,7 +168,7 @@ extension PDF.Page {
             return stretches.flatMap { stretch in
                 ArcRecovery.recover(
                     Array(elements[stretch]), options, curveSweepDeg: curveSweepDeg,
-                    grid: grids[SIMD2(candidate.path, candidate.subpath)] ?? 0
+                    grid: gridOf[SIMD2(candidate.path, candidate.subpath)] ?? 0
                 ).map {
                     var found = candidate
                     found.arc = $0
@@ -189,12 +225,10 @@ extension PDF.Page {
             let width = firstDrawn.map { paths[candidates[$0].path].lineWidth } ?? 0
             // The vertices of the run are the measurements; the points sampled along a curve are
             // not.
-            let sigma = options.coordinateNoise.flatMap { noise in
-                RadiusUncertainty.of(
-                    run.arc.circle,
-                    points: DistinctPoints.of(run.members.flatMap { vertices(of: candidates[$0]) })
-                        .points, sigma: noise)?.radius
-            }
+            let sigma = RadiusUncertainty.of(
+                run.arc.circle,
+                points: DistinctPoints.of(run.members.flatMap { vertices(of: candidates[$0]) })
+                    .points, sigma: noise.sigma(grid: run.arc.grid).value)?.radius
             plan.arcs.append(
                 ArcPlan.Placed(
                     arc: run.arc, sources: sources, lineWidth: width * 25.4 / 72,

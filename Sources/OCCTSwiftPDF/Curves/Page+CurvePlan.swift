@@ -1,0 +1,197 @@
+// Page+CurvePlan.swift
+// OCCTSwiftPDF
+//
+// What the page's curves are, beyond the circles and arcs the tolerances of arc recovery found,
+// planned before anything is put in the drawing, as the arcs are. Chords and curves that run
+// smoothly are tried as an ellipse; what is left is tried as a circle or arc (the calibrated test,
+// which takes what the tolerances rounded away), and a chain of curves that is none of these is
+// one spline. A corner ends a stretch.
+
+import Foundation
+
+extension PDF.Page {
+    /// An ellipse or elliptical arc that replaces a stretch of segments.
+    struct EllipsePlaced {
+        var range: Range<Int>
+        var found: StretchEllipse
+        var input: PDF.ArcFit.Input
+        var source: PDF.Source
+        var lineWidth: Double
+    }
+
+    /// One spline that replaces a stretch of segments.
+    struct SplinePlaced {
+        /// The segments of the subpath it replaces.
+        var range: Range<Int>
+        var spline: BSpline2D
+        var report: PDF.CurveChain
+    }
+
+    /// What replaces a stretch of segments.
+    enum CurveItem {
+        case ellipse(EllipsePlaced)
+        case spline(SplinePlaced)
+
+        var range: Range<Int> {
+            switch self {
+            case .ellipse(let placed): placed.range
+            case .spline(let placed): placed.range
+            }
+        }
+    }
+
+    /// The ellipses and splines that replace stretches of the page's segments.
+    struct CurvePlan {
+        /// For each path and subpath: what starts at each segment index.
+        var items: [[[Int: CurveItem]]] = []
+    }
+
+    /// The noise model of this page's coordinates: the caller's value, else the grid the
+    /// subpaths lie on, else the producer's.
+    func coordinateNoise(
+        _ options: PDF.ArcFitting, grids: [[Double]], searched: [[Bool]]
+    ) -> CoordinateNoise {
+        var shown: [Double] = []
+        for (pathIndex, row) in grids.enumerated() {
+            for (subpathIndex, grid) in row.enumerated()
+            where grid > 0 && searched[pathIndex][subpathIndex] {
+                shown.append(grid)
+            }
+        }
+        return CoordinateNoise(override: options.coordinateNoise, grids: shown, producer: producer)
+    }
+
+    /// One subpath being planned.
+    private struct SubpathWork {
+        var path: PDF.Path
+        var pathIndex: Int
+        var subpathIndex: Int
+        var elements: [ArcElement]
+        var grid: Double
+        var sigma: Double
+    }
+
+    /// The ellipses, the circles and arcs (added to `arcs`) and the splines in the subpaths
+    /// `arcs` left.
+    func curvePlan(
+        _ options: PDF.ArcFitting, arcs: inout ArcPlan, grids: [[Double]], searched: [[Bool]],
+        noise: CoordinateNoise
+    ) -> CurvePlan {
+        var plan = CurvePlan()
+        plan.items = paths.map { path in path.subpaths.map { _ in [:] } }
+        guard options.splineChains || options.chainCircles || options.ellipses else { return plan }
+        for (pathIndex, path) in paths.enumerated() where path.paint != .fill {
+            for (subpathIndex, subpath) in path.subpaths.enumerated()
+            where searched[pathIndex][subpathIndex] {
+                let grid = grids[pathIndex][subpathIndex]
+                let work = SubpathWork(
+                    path: path, pathIndex: pathIndex, subpathIndex: subpathIndex,
+                    elements: elements(of: subpath), grid: grid,
+                    sigma: noise.sigma(grid: grid).value)
+                if options.ellipses { planEllipses(work, options, arcs, &plan) }
+                if options.chainCircles { planChordCircles(work, options, &arcs, plan) }
+                planCurves(work, options, &arcs, &plan)
+            }
+        }
+        return plan
+    }
+
+    /// What is still unclaimed in a subpath: an arc's id or the largest number for what an
+    /// ellipse took.
+    private func owners(_ work: SubpathWork, _ arcs: ArcPlan, _ plan: CurvePlan) -> [Int32] {
+        var owners = arcs.owner[work.pathIndex][work.subpathIndex]
+        for item in plan.items[work.pathIndex][work.subpathIndex].values {
+            for index in item.range { owners[index] = .max }
+        }
+        return owners
+    }
+
+    private func planEllipses(
+        _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: ArcPlan, _ plan: inout CurvePlan
+    ) {
+        let free = arcs.owner[work.pathIndex][work.subpathIndex]
+        for run in CurveRuns.smooth(work.elements, owners: free, grid: work.grid, options) {
+            let stretch = Array(work.elements[run.range])
+            let points: [SIMD2<Double>]
+            if run.kind == .curves {
+                points = CurveClassifier.samples(stretch).points
+            } else {
+                points = [stretch[0].start] + stretch.map(\.end)
+            }
+            guard
+                let found = EllipseTest.run(
+                    points: points, curves: run.kind == .curves, sigma: work.sigma, options)
+            else { continue }
+            plan.items[work.pathIndex][work.subpathIndex][run.range.lowerBound] = .ellipse(
+                EllipsePlaced(
+                    range: run.range, found: found,
+                    input: run.kind == .curves ? .curves : .lines, source: work.path.source,
+                    lineWidth: work.path.lineWidth * 25.4 / 72))
+        }
+    }
+
+    private func planChordCircles(
+        _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: inout ArcPlan, _ plan: CurvePlan
+    ) {
+        for run in CurveRuns.chords(
+            work.elements, owners: owners(work, arcs, plan), minimum: options.minimumLineSegments)
+        {
+            for found in CurveClassifier.chordCircles(
+                work.elements, range: run.range, sigma: work.sigma, grid: work.grid, options)
+            {
+                place(found, work, &arcs)
+            }
+        }
+    }
+
+    /// Takes a circle or arc the test found.
+    private func place(_ found: CurveCircle, _ work: SubpathWork, _ arcs: inout ArcPlan) {
+        let range = found.arc.range
+        let vertices = DistinctPoints.of(
+            [work.elements[range.lowerBound].start] + range.map { work.elements[$0].end }
+        ).points
+        let radiusSigma = RadiusUncertainty.of(
+            found.arc.circle, points: vertices, sigma: work.sigma)?.radius
+        arcs.add(
+            ArcPlan.Placed(
+                arc: found.arc, sources: [work.path.source],
+                lineWidth: work.path.lineWidth * 25.4 / 72, segments: range.count,
+                radiusSigma: radiusSigma, byTest: true),
+            path: work.pathIndex, subpath: work.subpathIndex, range: range)
+    }
+
+    private func planCurves(
+        _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: inout ArcPlan,
+        _ plan: inout CurvePlan
+    ) {
+        guard work.elements.contains(where: \.isCurve) else { return }
+        let runs = CurveRuns.curves(
+            work.elements, owners: owners(work, arcs, plan), grid: work.grid, options)
+        for run in runs {
+            if options.chainCircles,
+                let found = CurveClassifier.circle(
+                    work.elements, range: run.range, sigma: work.sigma, grid: work.grid, options)
+            {
+                place(found, work, &arcs)
+                continue
+            }
+            guard options.splineChains,
+                let found = CurveClassifier.spline(
+                    work.elements, range: run.range, sigma: work.sigma, grid: work.grid, options)
+            else { continue }
+            var report = PDF.CurveChain(
+                entityIndex: 0, curves: found.curves,
+                controlPoints: found.spline.control.count, sources: [work.path.source],
+                adjustment: found.adjustment)
+            if let test = found.test {
+                report.isCircular = test.isCircular
+                report.radius = test.circle.radius
+                report.radiusSigma = test.radiusSigma
+                report.curvatureVariation = test.curvatureVariation
+                report.chiSquare = test.chiSquare
+            }
+            plan.items[work.pathIndex][work.subpathIndex][run.range.lowerBound] = .spline(
+                SplinePlaced(range: run.range, spline: found.spline, report: report))
+        }
+    }
+}

@@ -68,13 +68,25 @@ extension PDF.Page {
 
     private func build(fitting: PDF.ArcFitting?) -> PDF.FittedDrawing {
         let transform = toPaper
-        // The circles and arcs to put in place of curves and lines, where they were drawn.
-        let plan = fitting.map { arcPlan($0) }
+        // The circles and arcs, and the splines, to put in place of curves and lines, where they
+        // were drawn.
+        var plan: ArcPlan?
+        var curvePlan = CurvePlan()
+        if let fitting {
+            let grids = subpathGrids()
+            let searched = searchedSubpaths()
+            let noise = coordinateNoise(fitting, grids: grids, searched: searched)
+            var arcs = arcPlan(fitting, grids: grids, searched: searched, noise: noise)
+            curvePlan = self.curvePlan(
+                fitting, arcs: &arcs, grids: grids, searched: searched, noise: noise)
+            plan = arcs
+        }
         var fits: [PDF.ArcFit] = []
         var emitted = Set<Int32>()
         var curvesReplaced = 0
         var linesReplaced = 0
         var chains: [PDF.CurveChain] = []
+        var ellipses: [PDF.EllipseFit] = []
         var entities: [DXF.Entity] = []
         var identities: [DXF.Identity] = []
         var counts = DXF.Drawing.Counts()
@@ -191,21 +203,15 @@ extension PDF.Page {
                         index = end
                         continue
                     }
-                    switch segments[index] {
-                    case .line(let to):
-                        run.append(point(to))
-                    case .curve(let c1, let c2, let to):
-                        hasCurve = true
+                    if !curvePlan.items.isEmpty,
+                        let item = curvePlan.items[pathIndex][subpathIndex][index]
+                    {
                         flush(closed: false)
-                        if let fitting, fitting.splineChains,
-                            let chain = splineChain(
-                                segments, from: index, start: previous,
-                                owners: plan?.owner[pathIndex][subpathIndex], fitting)
-                        {
+                        hasCurve = true
+                        switch item {
+                        case .spline(let chain):
                             var report = chain.report
                             report.entityIndex = entities.count
-                            report.sources = [path.source]
-                            chains.append(report)
                             addPiece(
                                 .spline(
                                     DXF.Spline(
@@ -214,12 +220,35 @@ extension PDF.Page {
                                             DXF.Point($0.x, $0.y)
                                         }, knots: chain.spline.knots, layer: layer,
                                         color: colour)), fitted: true)
+                            chains.append(report)
                             counts.spline += 1
-                            previous = segments[index + chain.curves - 1].end
-                            run = [point(previous)]
-                            index += chain.curves
-                            continue
+                        case .ellipse(let placed):
+                            let fit = Self.ellipseFit(of: placed, entityIndex: entities.count)
+                            addPiece(
+                                .ellipse(
+                                    center: fit.center, majorAxis: fit.majorAxis,
+                                    ratio: fit.ratio, startParam: fit.startParameter,
+                                    endParam: fit.endParameter, layer: layer, color: colour),
+                                fitted: true)
+                            ellipses.append(fit)
+                            counts.ellipse += 1
+                            if placed.input == .curves {
+                                curvesReplaced += placed.range.count
+                            } else {
+                                linesReplaced += placed.range.count
+                            }
                         }
+                        previous = segments[item.range.upperBound - 1].end
+                        run = [point(previous)]
+                        index = item.range.upperBound
+                        continue
+                    }
+                    switch segments[index] {
+                    case .line(let to):
+                        run.append(point(to))
+                    case .curve(let c1, let c2, let to):
+                        hasCurve = true
+                        flush(closed: false)
                         let spline = DXF.Spline(
                             degree: 3, flags: 8,
                             controlPoints: [point(previous), point(c1), point(c2), point(to)],
@@ -263,7 +292,7 @@ extension PDF.Page {
         drawing.identities = identities
         return PDF.FittedDrawing(
             drawing: drawing, fits: fits, curvesReplaced: curvesReplaced,
-            linesReplaced: linesReplaced, chains: chains)
+            linesReplaced: linesReplaced, chains: chains, ellipses: ellipses)
     }
 
     /// The subpaths that text recovered by OCR was drawn with, by path: ``drawing()`` leaves them

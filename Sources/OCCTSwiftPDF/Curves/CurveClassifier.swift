@@ -1,0 +1,154 @@
+// CurveClassifier.swift
+// OCCTSwiftPDF
+//
+// What a stretch of Bezier curves is that no arc recovery took, tried in order: one circle or arc
+// (the calibrated test of `CircleTest`, with the radius's standard error), and otherwise one
+// spline that is the curves exactly. A stretch of one curve is left as the curve it is unless it is
+// a circle.
+
+import Foundation
+
+/// A circle or arc that a chain of curves is.
+struct CurveCircle: Sendable {
+    var arc: RecoveredArc
+    var test: CircleTest
+}
+
+/// A spline that a chain of curves is.
+struct CurveSpline: Sendable {
+    var spline: BSpline2D
+    /// The curves it replaces.
+    var curves: Int
+    /// The farthest a control point moved to make each joint exactly smooth, in millimetres on
+    /// the paper: at most what the writer's rounding moved them.
+    var adjustment: Double
+    /// What the test of a circle makes of the chain, where it could run.
+    var test: CircleTest?
+}
+
+enum CurveClassifier {
+    /// The points a stretch of curves is tested on (its vertices and eight samples along each
+    /// curve), and each one's distance along the stretch.
+    static func samples(_ curves: [ArcElement]) -> (points: [SIMD2<Double>], positions: [Double]) {
+        var points = [curves[0].start]
+        for curve in curves { points += curve.samples }
+        var positions = [0.0]
+        for (a, b) in zip(points, points.dropFirst()) {
+            let d = b - a
+            positions.append(positions[positions.count - 1] + (d.x * d.x + d.y * d.y).squareRoot())
+        }
+        return (points, positions)
+    }
+
+    /// The circle or arc the curves in `range` of `elements` are, if the test takes them for one.
+    ///
+    /// It needs the curves' points to be taken for a circle by the test at noise `sigma`, to lie
+    /// within the legacy tolerance or 3.5 sigma of it where that is more, to go one way round and
+    /// not more than once, and to sweep at least the floor for curves.
+    static func circle(
+        _ elements: [ArcElement], range: Range<Int>, sigma: Double, grid: Double,
+        _ options: PDF.ArcFitting
+    ) -> CurveCircle? {
+        let curves = Array(elements[range])
+        let (points, positions) = samples(curves)
+        guard
+            let test = CircleTest.run(
+                points: points, positions: positions, length: positions[positions.count - 1],
+                sigma: sigma),
+            test.isCircular, test.circle.radius >= options.minimumRadius,
+            test.circle.radius <= options.maximumRadius
+        else { return nil }
+        let tolerance = max(
+            options.tolerance, options.relativeTolerance * test.circle.radius, 3.5 * sigma)
+        guard test.maxResidual <= tolerance else { return nil }
+        let kept = DistinctPoints.indices(points).map { points[$0] }
+        let (total, steps) = ArcRecovery.walk(kept, about: test.circle)
+        let direction: Double = total >= 0 ? 1 : -1
+        let backwards = ArcRecovery.backwardsBound(tolerance: tolerance, radius: test.circle.radius)
+        guard !steps.contains(where: { $0 * direction < -backwards }),
+            abs(total) <= 2 * .pi + ArcRecovery.overdraw,
+            abs(total) >= options.curveFloorDeg * .pi / 180 - 1e-9
+        else { return nil }
+        // The sweep of each curve, to say how evenly the chain is cut.
+        var sweeps: [Double] = []
+        var cursor = 0
+        for curve in curves {
+            let count = curve.samples.count
+            sweeps.append(abs(steps[cursor..<min(cursor + count, steps.count)].reduce(0, +)))
+            cursor += count
+        }
+        let largest = sweeps.max() ?? 0
+        let smallest = sweeps.filter { $0 > 1e-12 }.min() ?? 0
+        let closes = ArcRecovery.closed(
+            first: kept[0], last: kept[kept.count - 1], sweep: total, tolerance)
+        let arc = RecoveredArc(
+            range: range, circle: test.circle,
+            startAngle: atan2(
+                kept[0].y - test.circle.centre.y, kept[0].x - test.circle.centre.x),
+            sweep: total, isCircle: closes, maxResidual: test.maxResidual,
+            rmsResidual: test.rmsResidual, curves: curves.count, lines: 0,
+            stepRatio: smallest > 1e-12 ? largest / smallest : .infinity, points: points,
+            chordMiddles: [], grid: grid)
+        return CurveCircle(arc: arc, test: test)
+    }
+
+    /// The spline that is the curves in `range` of `elements` exactly, with each joint the grid's
+    /// rounding left a little off made smooth, or `nil` for fewer than two curves.
+    static func spline(
+        _ elements: [ArcElement], range: Range<Int>, sigma: Double, grid: Double,
+        _ options: PDF.ArcFitting
+    ) -> CurveSpline? {
+        guard range.count >= 2 else { return nil }
+        let curves = Array(elements[range])
+        let healed = CurveJoints.healed(
+            curves, grid: grid, limit: options.cornerDeg * .pi / 180)
+        guard let spline = BezierChain.spline(healed.curves) else { return nil }
+        let (points, positions) = samples(curves)
+        let test = CircleTest.run(
+            points: points, positions: positions, length: positions[positions.count - 1],
+            sigma: sigma)
+        return CurveSpline(
+            spline: spline, curves: curves.count, adjustment: healed.moved, test: test)
+    }
+
+    /// The circles and arcs in the run of straight segments `range` of `elements` that the test
+    /// takes for circles, where the tolerances of arc recovery did not.
+    ///
+    /// The search is arc recovery's, from the left, for the longest run one circle fits, with its
+    /// tolerance widened to 3.5 sigma (the writer's rounding) and its limit on the unevenness of
+    /// the chords taken off; each run it finds is then held to the test, which reads what the
+    /// circle leaves over against the noise and does not mind the chords' unevenness. The chords
+    /// must still go one way round, sweep at least ``PDF/ArcFitting/minimumSweepDeg`` and not
+    /// carry on past the run in the same curve.
+    static func chordCircles(
+        _ elements: [ArcElement], range: Range<Int>, sigma: Double, grid: Double,
+        _ options: PDF.ArcFitting
+    ) -> [CurveCircle] {
+        var wide = options
+        wide.lineTolerance = max(options.lineTolerance, 3.5 * sigma)
+        wide.maximumStepRatio = .infinity
+        wide.gridLineTolerance = 0
+        wide.gridAbsorbEndChords = false
+        let base = range.lowerBound
+        var found: [CurveCircle] = []
+        for arc in ArcRecovery.recover(Array(elements[range]), wide, grid: 0) {
+            var placed = arc
+            placed.range = (arc.range.lowerBound + base)..<(arc.range.upperBound + base)
+            placed.grid = grid
+            var positions = [0.0]
+            for (a, b) in zip(arc.points, arc.points.dropFirst()) {
+                let d = b - a
+                positions.append(
+                    positions[positions.count - 1] + (d.x * d.x + d.y * d.y).squareRoot())
+            }
+            guard
+                let test = CircleTest.run(
+                    points: arc.points, positions: positions,
+                    length: positions[positions.count - 1], sigma: sigma),
+                test.isCircular
+            else { continue }
+            found.append(CurveCircle(arc: placed, test: test))
+        }
+        return found
+    }
+}
