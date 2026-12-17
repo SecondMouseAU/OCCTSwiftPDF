@@ -42,6 +42,12 @@
         if let value = take("--max-ratio") { options.maximumStepRatio = value }
         if let value = take("--min-radius") { options.minimumRadius = value }
         if let value = take("--max-radius") { options.maximumRadius = value }
+        if let value = take("--grid-line-tolerance") { options.gridLineTolerance = value }
+        if let value = take("--grid-min-step") { options.gridLineMinimumStep = value }
+        if let value = take("--grid-max-step") { options.gridLineMaximumStep = value }
+        if let value = take("--grid-radius") { options.gridMinimumRadius = value }
+        if let value = take("--grid-chord") { options.gridMinimumChord = value }
+        if let value = take("--grid-max-chord") { options.gridMaximumChord = value }
         return (options, rest)
     }
 
@@ -145,10 +151,11 @@
         print(
             String(
                 format:
-                    "    %@ r %.4f at (%.3f, %.3f) from %.2f to %.2f  max %.5f rms %.5f  %@ x%d  %@",
+                    "    %@ r %.4f at (%.3f, %.3f) from %.2f to %.2f  max %.5f rms %.5f  %@ x%d"
+                    + "  grid %.4f  %@",
                 fit.shape.rawValue, fit.radius, fit.center.x, fit.center.y, fit.startDeg,
                 fit.endDeg, fit.maxResidual, fit.rmsResidual, fit.input.rawValue, fit.segments,
-                fit.sources.map(\.description).joined(separator: ",")))
+                fit.gridStep, fit.sources.map(\.description).joined(separator: ",")))
     }
 
     /// The per-producer table: files, files with a fit, circles and arcs by input, and the

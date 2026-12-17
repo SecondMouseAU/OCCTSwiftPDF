@@ -25,7 +25,7 @@
         ]
         var fitRows: [String] = [
             "file\tproducer\tscale\tmatched\tshape\tinput\tsegments\tsweep\tradius\tmax\trms"
-                + "\tstepRatio\tsupport\tpdfMet\tpdfTan"
+                + "\tstepRatio\tsupport\tpdfMet\tpdfTan\tgrid"
         ]
         var cache = PlacementCache()
         defer { cache.save() }
@@ -92,6 +92,7 @@
                     String(format: "%.5f", fit.rmsResidual), String(format: "%.3f", fit.stepRatio),
                     String(format: "%.3f", comparison.support[position]),
                     "\(contacts[position].met)", "\(contacts[position].tangent)",
+                    String(format: "%.4f", fit.gridStep),
                 ]
                 fitRows.append(fields.joined(separator: "\t"))
             }

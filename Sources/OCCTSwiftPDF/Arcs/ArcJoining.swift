@@ -33,7 +33,8 @@ enum ArcJoining {
             arc.sweep >= 0 ? arc.points[arc.points.count - 1] : arc.points[0]
         }
         func tolerance(_ arc: RecoveredArc) -> Double {
-            ArcRecovery.tolerance(curves: arc.curves, radius: arc.circle.radius, options)
+            ArcRecovery.tolerance(
+                curves: arc.curves, radius: arc.circle.radius, grid: arc.grid, options)
         }
         // Start points by key and cell, so each end looks only at the starts near it: a cell is
         // wider than the slack of any arc, and the ends look in the cells round their own.
@@ -118,7 +119,9 @@ enum ArcJoining {
         else { return nil }
         let curves = arcs.reduce(0) { $0 + $1.curves }
         let lines = arcs.reduce(0) { $0 + $1.lines }
-        let tolerance = ArcRecovery.tolerance(curves: curves, radius: circle.radius, options)
+        let grid = arcs.map(\.grid).max() ?? 0
+        let tolerance = ArcRecovery.tolerance(
+            curves: curves, radius: circle.radius, grid: grid, options)
         let middles = arcs.flatMap(\.chordMiddles)
         let (worst, squares) = ArcRecovery.residuals(of: points, and: middles, about: circle)
         guard worst <= tolerance else { return nil }
@@ -131,11 +134,17 @@ enum ArcJoining {
         var stepRatio = arcs.map(\.stepRatio).max() ?? 1
         if curves == 0 {
             let sizes = steps.map { abs($0) }.filter { $0 > 1e-12 }
+            let moved =
+                2
+                * ArcRecovery.noise(
+                    grid: grid, radius: circle.radius, curves: curves, options) / circle.radius
             guard let largest = sizes.max(), let smallest = sizes.min(),
-                largest <= options.maximumLineStepDeg * .pi / 180 + 1e-9
+                largest <= options.maximumLineStepDeg * .pi / 180 + moved + 1e-9
             else { return nil }
             stepRatio = largest / smallest
-            guard stepRatio <= options.maximumStepRatio else { return nil }
+            let limit = ArcRecovery.stepRatioLimit(
+                grid: grid, radius: circle.radius, lines: lines, sweep: total, options)
+            guard stepRatio <= limit else { return nil }
         }
         let closes = ArcRecovery.closed(
             first: points[0], last: points[points.count - 1], sweep: total, tolerance)
@@ -144,6 +153,6 @@ enum ArcJoining {
             startAngle: atan2(points[0].y - circle.centre.y, points[0].x - circle.centre.x),
             sweep: total, isCircle: closes, maxResidual: worst,
             rmsResidual: (squares / Double(points.count)).squareRoot(), curves: curves,
-            lines: lines, stepRatio: stepRatio, points: points, chordMiddles: middles)
+            lines: lines, stepRatio: stepRatio, points: points, chordMiddles: middles, grid: grid)
     }
 }

@@ -66,6 +66,17 @@ timestamp: 2026-12-11
     into arcs. Arcs that meet end to start on one circle, in one layer and colour, are joined
     across subpaths and strokes and fitted again as one, because DraftingCAD through Quartz draws a
     circle as two half circles in two strokes, with different pens.
+    A run of chords gets a larger tolerance where the writer rounded its coordinates to a coarse
+    grid: Acrobat PDFWriter flattens a circle to chords at the device resolution, so every vertex
+    is off the circle by up to 0.71 of a step, which is more than 0.003 mm where the step is 0.042
+    mm (600 dpi) or 0.085 mm (300 dpi, Jw_cad). The step is found from the subpath's own
+    coordinates (`CoordinateGrid`; `PDF.ArcFit.gridStep`), and where it is between
+    `gridLineMinimumStep` and `gridLineMaximumStep` (0.04 to 0.09 mm, the two measured), the
+    circle has a radius of `gridMinimumRadius` steps (10) or more, and the chords average between
+    `gridMinimumChord` and `gridMaximumChord` steps (1.5 to 3, what a driver draws), the run is
+    held to `gridLineTolerance` steps (1) instead, and its step ratio limit allows for what two
+    points that far off the circle make of a chord. `gridLineTolerance = 0` turns it off. A run
+    that passes at 0.003 mm is judged as before.
   - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's
     dimensions from its loose pieces, without any flag in the file, and infers the scale from the
     values against the drawn lengths. It returns a `PDF.DimensionRecovery`: the sheet's scale
@@ -212,7 +223,9 @@ timestamp: 2026-12-11
 - **Arc recovery** (`Arcs/`): `CircleFit` (a least-squares circle, Kasa then Gauss-Newton on the
   geometric distance, so the radius is not biased), `ArcRecovery` (from the left of each subpath,
   the longest run of segments one circle fits, grown while it stays feasible), `ArcJoining` (arcs
-  that meet on one circle, fitted again over all their points), `Page+ArcPlan` (what the page's
+  that meet on one circle, fitted again over all their points), `CoordinateGrid` (the step of the
+  grid a subpath's coordinates lie on, the greatest common divisor of their differences in
+  thousandths of a point), `Page+ArcPlan` (what the page's
   paths hold, across subpaths and strokes, before anything is put in the drawing) and
   `ArcComparison`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
   unrecovered, and what the page draws along them and at their ends). `Page+Drawing.swift` puts the plan in the
@@ -248,15 +261,18 @@ timestamp: 2026-12-11
 - **`pdfprobe`** (executable): `pdfprobe [--detail] <file-or-folder>...` reports what each PDF is
   made of; `pdfprobe arcs [--detail] <file-or-folder>...` counts the circles and arcs recovered
   per producer (`--tolerance`, `--line-tolerance`, `--relative`, `--min-sweep`,
-  `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`, `--min-radius` and
-  `--max-radius` set the options);
+  `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`, `--min-radius`,
+  `--max-radius`, `--grid-line-tolerance`, `--grid-min-step`, `--grid-max-step`, `--grid-radius`,
+  `--grid-chord` and `--grid-max-chord` set the options; `--detail` prints each fit with its grid
+  step);
   `pdfprobe arc-pairs [--detail] [--bound <mm>] [--table <file>] <folder>` compares them with the
   circles and arcs of each PDF's DXF or JWW by coordinates
   (`PDFPROBE_PLACEMENTS=<file>` keeps the placements between runs); `pdfprobe arc-misses
   [--bound <mm>] [--misses <file>] [--fits <file>] <folder>` writes a row for each reference arc
   no fit matched, and for each fit, with what the page has along and at the ends of it (it takes
   the options of `arcs`, uses the placements `arc-pairs` kept and makes the missing ones, and
-  `--look <pdf> --refs <n,...>` prints the geometry round chosen arcs instead). A miss row has a
+  `--look <pdf> --refs <n,...>` prints the geometry round chosen arcs instead; a fit row has the
+  `grid` step of its subpath). A miss row has a
   `shadowed` column: how many fits lie on that reference arc (centre and radius within the bound,
   angles overlapping) but were matched to a nearer reference arc, as happens where a reference is
   drawn twice or arcs are concentric; `Scripts/arc-misses-summary.py misses` gives the table

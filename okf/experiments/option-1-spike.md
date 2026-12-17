@@ -285,27 +285,44 @@ subpaths and strokes and fitted again. The numbers came from the corpus, not fro
 - Unit tests on hand-built runs: polygons of 3 to 14 sides, ellipses (five axis ratios, three
   chord counts), a spiral, a parabola, an S-curve and an eccentric Bezier arc are not taken; a
   rounded rectangle is four lines and four arcs of the corner radius, never one circle.
+- Chords a printer driver flattened at device resolution (2026-12-18). Acrobat PDFWriter cuts a
+  circle into chords of 1.5 to 3 steps of its coordinate grid and rounds every vertex to the grid:
+  0.12 point (600 dpi, 0.042 mm on the paper), or 0.24 point (300 dpi, 0.085 mm) for Jw_cad's
+  PDFs. A vertex is then off its circle by up to 0.71 of a step, which is 0.03 to 0.06 mm against
+  the 0.003 mm that chords are held to, and that is why 2120 had none of its arcs recovered. The
+  step is the greatest common divisor of a subpath's coordinate differences in thousandths of a
+  point (`CoordinateGrid`, `ArcFit.gridStep`). Where it is 0.04 to 0.09 mm, the radius is at least
+  10 steps and the mean chord 1.5 to 3 steps, a run of chords is held to one step instead of
+  0.003 mm, and the limit on its step ratio allows for what two vertices that far off the circle
+  make of a chord (`ArcFitting.gridLineTolerance` and the four options after it; 0 is off). The
+  new fits have chords of 1.5 to 2.7 steps (median 2.0) and a worst residual of 0.37 to 0.52 of a
+  step in the deciles. The limits are measured, not guessed: allowing Distiller's grid (1/1200
+  inch, 0.021 mm, which draws arcs as curves, so its chords are a CAD's own polylines) gave 1,591
+  unmatched new fits for 68 matched; a grid of 0.1 point (0.035 mm, SOLIDWORKS and macOS) has no
+  reference in the corpus and cut the Acme thread of a McMaster nut, a spiral of chords, into two
+  arcs (`ArcCorpusTests.threadIsNotArcs` found it); and allowing chords of one step added 52
+  references and 27 unmatched fits.
 
-**Recovered, over the corpus** (`pdfprobe arcs`; 589 of the 590 PDFs open, 430 have at least one
-circle or arc; 69,254 circles and 231,312 arcs, 206,091 before the curve floor was lowered to
-25 degrees; measured 2026-12-11):
+**Recovered, over the corpus** (`pdfprobe arcs`; 589 of the 590 PDFs open, 435 have at least one
+circle or arc; 69,777 circles and 245,202 arcs, 231,312 before the grid allowance for chords
+(2026-12-18) and 206,091 before the curve floor was lowered to 25 degrees; measured 2026-12-18):
 
 | Producer | files (with fits) | circles | arcs | from curves / lines / mixed | median residual (mm) |
 |---|---|---|---|---|---|
 | Acrobat Distiller | 314 (177) | 49892 | 160503 | 167164 / 0 / 43231 | 0.0020 |
-| Acrobat PDFWriter | 175 (169) | 5367 | 22897 | 22896 / 1 / 5367 | 0.0028 |
+| Acrobat PDFWriter | 175 (174) | 5890 | 36241 | 22896 / 13868 / 5367 | 0.0028 |
 | Adobe PDF Library | 7 (4) | 2046 | 12580 | 14213 / 0 / 413 | 0.0040 |
 | Aspose.PDF for .NET | 1 (1) | 1 | 0 | 0 / 1 / 0 | 0.0002 |
 | GPL Ghostscript | 2 (2) | 0 | 624 | 564 / 0 / 60 | 0.0036 |
 | JUST PDF | 2 (2) | 1910 | 4284 | 5797 / 0 / 397 | 0.0026 |
 | MicroArts PDF Exchange Project | 35 (35) | 6844 | 21948 | 28792 / 0 / 0 | 0.0001 |
-| Microsoft: Print To PDF | 1 (1) | 12 | 138 | 150 / 0 / 0 | 0.0037 |
+| Microsoft: Print To PDF | 1 (1) | 12 | 142 | 150 / 4 / 0 | 0.0039 |
 | Microsoft PowerPoint | 3 (3) | 146 | 823 | 941 / 0 / 28 | 0.0034 |
-| Nitro Pro | 1 (1) | 0 | 6 | 6 / 0 / 0 | 0.0049 |
+| Nitro Pro | 1 (1) | 0 | 445 | 6 / 439 / 0 | 0.0296 |
 | ODA PDF Export | 1 (1) | 3 | 4 | 7 / 0 / 0 | 0.0018 |
 | Online2PDF.com | 1 (1) | 0 | 4 | 4 / 0 / 0 | 0.0012 |
 | PDF-XChange Viewer [Version: | 1 (1) | 0 | 319 | 281 / 0 / 38 | 0.0031 |
-| iText | 3 (3) | 1691 | 5287 | 0 / 6978 / 0 | 0.0002 |
+| iText | 3 (3) | 1691 | 5390 | 0 / 7081 / 0 | 0.0002 |
 | macOS Version | 1 (1) | 27 | 58 | 0 / 85 / 0 | 0.0002 |
 | Quartz PDFContext (macOS) | 27 (27) | 1311 | 1660 | 2883 / 0 / 88 | 0.0003 |
 | pdfplot12.hdi | 1 (1) | 4 | 177 | 181 / 0 / 0 | 0.0001 |
@@ -318,11 +335,17 @@ segments together, usually a circle's curves and its closing line.
 circle or arc within 0.15 mm of the fit's centre and radius on the paper, angles overlapping; a
 bound given as 0.5 mm below is `arc-pairs`' default):
 
-- 248,028 fits (228,665 before the curve floor was lowered to 25 degrees): 230,192 (92.8 percent;
-  94.4 before) match a reference circle or arc, 7,831 are circles centred on a reference `POINT`
-  (Jw_cad prints each point as a small circle: `Igata` has 161 `POINT`s and 161 such circles, of
-  the same 3 mm radius), 10,005 (4.0 percent; 2.2 before) are neither, and 1,449 of those (0.6
-  percent of all) have under a tenth of their length within 0.1 mm of any reference geometry.
+- 256,282 fits (248,028 before the grid allowance for chords of 2026-12-18, 228,665 before the
+  curve floor was lowered to 25 degrees): 238,096 (92.9 percent; 92.8 and 94.4 before) match a
+  reference circle or arc, 7,831 are circles centred on a reference `POINT` (Jw_cad prints each
+  point as a small circle: `Igata` has 161 `POINT`s and 161 such circles, of the same 3 mm
+  radius), 10,355 (4.0 percent; 4.0 and 2.2 before) are neither, and 1,531 of those (0.6 percent
+  of all; 1,453 before, counted from the table `--table` writes, by its `support` under 0.1) have
+  under a tenth of their length within 0.1 mm of any reference geometry. The grid allowance's
+  8,254 new fits were all Acrobat PDFWriter chords, and 8,097 of them match a reference (98.1
+  percent, as for arcs of curves of 45 degrees and more); the 157 that do not are in `dd20-1`
+  (86, a sheet that is another version of its reference), `h15b` (31), `2120` (19) and `h15a`
+  (9), and 114 of them have under half their length near any reference geometry.
   Nine files hold 90 percent of the 1,449 (`ec33`, `ec34`, `dt71`, `dd20-1`, `tr4000`, `tr1`,
   `to20000r`, `tm16000`, `to20000s`); `ec33`, `ec34` and `dd20-1` are in the pairs listed above as
   holding other versions or extents of the sheet, and the rest have not been looked into. The
@@ -343,18 +366,21 @@ bound given as 0.5 mm below is `arc-pairs`' default):
   MicroArts arcs are exact at any sweep (0.001 mm at 25 to 45). The fit's own residual does not
   show it (median 0.0008 mm): the points lie on a slightly wrong circle, which a short arc cannot
   say apart. Acrobat
-  PDFWriter median 3.5: its circles are 0.03 to 0.05 mm smaller on the paper than the CAD's,
-  whatever the fit, so what the file draws is not what the CAD drew. Fitting does not beat the
-  writer; it stops adding error to it.
-- Not recovered: 138,912 of the 364,776 reference circles and arcs have no fit within 0.15 mm
-  (152,351 before the curve floor was lowered); within 0.5 mm, the bound the next section uses,
-  134,018 (150,833 before). The 2120 (Jw_cad through Acrobat
-  PDFWriter 3.0J) has none of its 1,909 reference circles and arcs recovered: its arcs are runs of
-  3 to 10 chords whose vertices lie 0.03 mm off the circle, the writer's 0.1 point grid, on
-  circles of 0.2 to 0.5 mm radius on the paper, so no circle fits them within the tolerance. No
-  flattened circle was found in any TECS pair, so how well chords
-  are recovered is measured only by unit tests and by the corpus's exact flatteners (iText: 1,691
-  circles, 5,287 arcs), which have no reference.
+  PDFWriter median 3.5 before the chords and 3.1 after: its circles are 0.03 to 0.05 mm smaller on
+  the paper than the CAD's, whatever the fit, so what the file draws is not what the CAD drew
+  (the new chord fits have a median radius error of 0.021 mm on the paper, 90th percentile 0.057,
+  centre error 0.029 and 0.071). Fitting does not beat the writer; it stops adding error to it.
+- Not recovered: 131,084 of the 364,776 reference circles and arcs have no fit within 0.15 mm
+  (138,912 before the grid allowance, 152,351 before the curve floor was lowered); within 0.5 mm,
+  the bound the next section uses, 126,031 (134,018 and 150,833 before). The 2120 (Jw_cad through
+  Acrobat PDFWriter 3.0J) had none of its 1,909 reference circles and arcs recovered (its fits
+  were 42 circles on reference points); now 297 of its 358 fits match and 1,626 are still not
+  recovered: its arcs are runs of 3 to 10 chords on a grid of 0.24 point (0.085 mm, not the 0.1
+  point it was first taken for), on circles of 0.2 to 0.5 mm radius on the paper, which is under
+  the 10 steps the allowance needs, so no circle fits them within the tolerance. Chords are
+  measured against references now (8,097 new matches), where before they were measured only by
+  unit tests and by the corpus's exact flatteners (iText: 1,691 circles, 5,390 arcs), which have
+  no reference.
 - Joining matters for DraftingCAD through Quartz (the Fowler sheets), which draws each circle as
   two half circles in two strokes with different pens. Over the 47 files of `PDFs/` the circles
   went from 3,203 (runs inside one subpath only) to 3,284 with joining and the rule that a circle
@@ -368,12 +394,15 @@ that is nearly round is cut into circular arcs where it is round to the toleranc
 degrees or more (a 150 by 140 ellipse of twelve curves gives several arcs of different radii, each
 within the tolerance of the curve, where the 45 degree floor gave fewer; three to one gives none);
 a circle drawn as
-two strokes of different layers or colours is not joined; a flattened arc with an odd chord at an
-end is taken without that chord, which stays a line; a run that starts with many chords and goes
-on to curves, or a circle of curves and finely flattened chords, is missed or cut at the chords; a
-very large radius drawn with coarse rounding (over the 2 m limit, or too flat for a few points to
-say) is not taken; tolerances were set on
-TECS and `PDFs/` and are options (`PDF.ArcFitting`), not measured on other writers.
+two strokes of different layers or colours is not joined (the corpus has none: a join that ignored
+layer and colour changed nothing over 589 files, so the key stays); a flattened arc with an odd
+chord at an end is taken without that chord, which stays a line; a run that starts with many
+chords and goes on to curves, or a circle of curves and finely flattened chords, is missed or cut
+at the chords (1,058 misses above the noise floor, 10 of them of 25 degrees or more, so no rule is
+worth it); a very large radius drawn with coarse rounding is not taken (no unrecovered reference
+has a radius over 1,000 mm on the paper, and `--max-radius 20000` gains 12 references and loses 1);
+tolerances were set on TECS and `PDFs/` and are options (`PDF.ArcFitting`), not measured on other
+writers. What the grid allowance leaves of the chords the rules rejected is in the next section.
 
 ### Arcs not recovered, remeasured
 
@@ -397,7 +426,9 @@ floor was lowered, and 134,018 after (remeasured 2026-12-11; "before" is the sam
 The noise floor is a paper radius of 20 steps of the writer's coordinate grid: 0.71 mm for Acrobat
 PDFWriter, whose grid step is 0.035 mm (it rounds to 0.1 point), and 0.42 mm for Distiller (step
 0.021 mm); MicroArts and the other writers are taken to have none. At the floor one grid step is 5
-percent of the radius. What it showed:
+percent of the radius. (2026-12-18: the grids found in the PDFWriter files are 0.042 and 0.085 mm,
+not 0.035, so the floor is 0.85 and 1.7 mm for them; the script keeps its constants so that the
+tables stay comparable.) What it showed:
 
 - Under 45 degrees is 41 percent of the 150,833 (62,245), not four in five.
 - More than half are below the noise floor (72,592 of the 134,018 after). The arcs Acrobat PDFWriter missed
@@ -437,8 +468,52 @@ and 14,037 are under 25 degrees, which the floor leaves alone), and of the curve
 10 do: the rest of that row is under 15 degrees. So the rows with something to gain are the chords,
 the 8 or more in one piece and the part of the last row that is chords the writer rounded.
 
+**The open gaps, ranked and closed where the corpus paid (2026-12-18).** The gaps the Not done list
+named, by the reference arcs each accounts for (326 pairs, above the noise floor, not shadowed,
+54,581 in all):
+
+| Gap | Reference arcs | What was done |
+|---|---|---|
+| Chords the rules reject | 10,129 with 8 or more chords in one piece on the circle (4,392 of 45 degrees or more), and part of the 10,312 not wholly on it | The grid allowance above: 7,987 more references recovered, none lost |
+| A run of chords then curves | 1,058, 10 of 25 degrees or more, 750 under 15 | Nothing: below the floors, not the rule |
+| A circle of two layers or colours | 0 (a join keyed on nothing changed no fit in 589 files) | Nothing to join |
+| An odd chord at an end | 0 missed (the arc is found, a chord short) | Accuracy of the ends only, see below |
+| A very large radius | 0 over 1,000 mm; 6 between 500 and 1,000 | Nothing: `--max-radius 20000` gains 12, loses 1 |
+
+The grid allowance took 7,987 references that no fit matched (the chords class 12,912 to 7,924
+before the noise floor), all but 630 of the 4,392 of 45 degrees or more, and added 8,254 fits, 98.1
+percent of them matched (all Acrobat PDFWriter; the grids found were 0.042 mm for 6,674 of them and
+0.085 mm for 1,580). What is left of the 5,331 above the floor with 8 or more chords in one piece:
+4,920 are PDFWriter's, 4,555 of them under 45 degrees (2,529 under 25), and 411 Distiller's. The
+sweep floor for chords stays at 45 degrees: `--min-sweep 30` on top gains 1,225 references and
+1,464 fits, 127 of them unmatched (8.7 percent, against 1.9 for the allowance itself), and changes
+Distiller's mixed arcs.
+
 What was tried and set aside, against the reference by the same matching (bound 0.5 mm), measured
-on 2026-11-25 and not repeated since:
+on 2026-12-17 and 18 over the 326 pairs; the fits are new fits against the 248,028 before:
+
+| Trial | Result |
+|---|---|
+| Chord tolerance 0.006 mm | no reference gained, 353 new fits, all unmatched |
+| Chord tolerance 0.02 mm | 39 references, 986 new fits, 941 unmatched |
+| Step ratio 3 | no change; with tolerance 0.02: 714 references, 4,385 new fits, 3,464 unmatched |
+| Chord tolerance 0.06 mm and step ratio 5 | 3,545 references, 6,854 new fits, 2,849 unmatched |
+| Tolerance 0.02 and 0.03 mm for curves | 1,053 and 1,478 references lost (arcs merged), 197 and 215 gained |
+| The grid allowance for curves | 35 references gained, 65 lost |
+| The grid allowance for chords at Distiller's grid (0.021 mm) | 1,591 unmatched new fits against 68 matched |
+| Grid tolerance 0.7 steps, radius 20 steps | 1,433 references, 53 unmatched new fits |
+| Grid tolerance 1.0, radius 10 (taken) | 7,987 references, 157 unmatched of 8,254 new fits |
+| Grid tolerance 1.2, radius 10; 0.9, radius 6 | 8,248 and 8,318 references, 158 and 179 unmatched: the gain flattens near 1.0 |
+| Chords of one step allowed | 52 references more, 27 more unmatched fits |
+| Joining arcs of different layer or colour | no change |
+| `--min-sweep 30` on top of the allowance | 1,225 references more, 127 more unmatched fits |
+
+Global loosening fails on precision because what it admits is mostly the locally round pieces of
+polylines (small radii, Distiller's own polylines); knowing the grid is what separates a writer's
+rounding from them.
+
+What was tried and set aside earlier, against the reference by the same matching (bound 0.5 mm),
+measured on 2026-11-25 and not repeated since:
 
 | Rule | Result |
 |---|---|
@@ -511,9 +586,11 @@ binary for nothing the corpus needs.
 1. Done: the ODA text is recovered from the embedded font's `cmap` (`TextDecoding.embeddedFont`).
 2. Done: arc and circle recovery from curves and from runs of short lines, tagged `FITTED` with
    the residual, radius fitted over the whole run (`PDF.Page.fittedDrawing()`, see Arcs). Curves
-   are taken from 25 degrees and chords from 45. Still open: arcs of curves under 25 degrees,
-   chords the rules reject, a radius uncertainty for short arcs (the fit's residual does not show
-   how rough it is), flattened circles with a reference to check against, ellipses.
+   are taken from 25 degrees and chords from 45; chords rounded to a coarse grid by the writer are
+   taken at one grid step (2026-12-18, see Arcs). Still open: arcs of curves under 25 degrees,
+   chords under 45 degrees (4,555 references of Acrobat PDFWriter's above the noise floor; a floor
+   of 30 gains 1,225 references for 127 unmatched fits), a radius uncertainty for short arcs (the
+   fit's residual does not show how rough it is), ellipses.
 3. Done, see [dimensions and scale](dimensions-and-scale.md): dimension rebuilding without Jw_cad's
    flags (shared with OCCTSwiftIO#72), as `PDF.Page.recoveringDimensions(_:)` on SwiftDXF's
    `rebuildingDimensions`: value text first, then the dimension line, the extension lines and the

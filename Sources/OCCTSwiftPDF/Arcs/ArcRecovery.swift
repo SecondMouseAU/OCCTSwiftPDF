@@ -109,6 +109,8 @@ struct RecoveredArc: Equatable, Sendable {
     /// also pass within the tolerance of: a chord there is claimed to lie on the circle, where a
     /// run of chords only is a polygon on it.
     var chordMiddles: [SIMD2<Double>] = []
+    /// The step of the grid the run's coordinates lie on, in millimetres on the paper, or 0.
+    var grid = 0.0
 
     /// The angles of the first and last points, in degrees from 0 to 360.
     var firstDeg: Double { Self.degrees(startAngle) }
@@ -144,11 +146,39 @@ enum ArcRecovery {
     /// The tolerance a run is held to: that of chords for a run of chords only, and the larger of
     /// the absolute and the relative one for a run with curves.
     static func tolerance(
-        curves: Int, radius: Double, _ options: PDF.ArcFitting
+        curves: Int, radius: Double, grid: Double = 0, _ options: PDF.ArcFitting
     ) -> Double {
-        curves == 0
+        let base =
+            curves == 0
             ? options.lineTolerance
             : max(options.tolerance, options.relativeTolerance * radius)
+        return max(base, noise(grid: grid, radius: radius, curves: curves, options))
+    }
+
+    /// The farthest a point of a run of chords may lie off the circle for the grid its coordinates
+    /// were rounded to, or 0 where the grid is not one that matters, or the circle is too small
+    /// for it.
+    static func noise(
+        grid: Double, radius: Double, curves: Int, _ options: PDF.ArcFitting
+    ) -> Double {
+        guard curves == 0, options.gridLineTolerance > 0, grid > 0,
+            grid >= options.gridLineMinimumStep, grid <= options.gridLineMaximumStep,
+            radius >= options.gridMinimumRadius * grid
+        else { return 0 }
+        return options.gridLineTolerance * grid
+    }
+
+    /// The largest step ratio a run of `lines` chords sweeping `sweep` radians on a circle may
+    /// have: the options', or where the grid moves the chords by more than that, what two points
+    /// that far off the circle make of a chord.
+    static func stepRatioLimit(
+        grid: Double, radius: Double, lines: Int, sweep: Double, _ options: PDF.ArcFitting
+    ) -> Double {
+        let off = noise(grid: grid, radius: radius, curves: 0, options)
+        guard off > 0, lines > 0 else { return options.maximumStepRatio }
+        let chord = 2 * radius * sin(abs(sweep) / Double(lines) / 2)
+        guard chord > 2 * off else { return .infinity }
+        return max(options.maximumStepRatio, (chord + 2 * off) / (chord - 2 * off))
     }
 
     /// The largest distance of `points` and `extra` from the circle, and the sum of squares of the
@@ -185,7 +215,8 @@ enum ArcRecovery {
     /// circle drawn in pieces is found from pieces that are each short.
     static func recover(
         _ elements: [ArcElement], _ options: PDF.ArcFitting, curveSweepDeg: Double? = nil,
-        count: SearchCount? = nil, maximumRun: Int = ArcRecovery.defaultMaximumRun
+        grid: Double = 0, count: SearchCount? = nil,
+        maximumRun: Int = ArcRecovery.defaultMaximumRun
     ) -> [RecoveredArc] {
         let curveCount = elements.filter(\.isCurve).count
         guard elements.count >= 1, curveCount > 0 || elements.count >= options.minimumLineSegments
@@ -199,7 +230,7 @@ enum ArcRecovery {
         while first < elements.count {
             let (best, skip, reach) = longest(
                 from: first, elements, samples, options, curveSweepDeg: curveSweepDeg,
-                count: count, maximumRun: maximumRun, hint: hint)
+                grid: grid, count: count, maximumRun: maximumRun, hint: hint)
             if let best {
                 found.append(best)
                 first = best.range.upperBound
@@ -221,8 +252,8 @@ enum ArcRecovery {
     /// elements tried, and no arc, is stepped over whole.
     private static func longest(
         from first: Int, _ elements: [ArcElement], _ samples: [[SIMD2<Double>]],
-        _ options: PDF.ArcFitting, curveSweepDeg: Double?, count: SearchCount?, maximumRun: Int,
-        hint: Int
+        _ options: PDF.ArcFitting, curveSweepDeg: Double?, grid: Double, count: SearchCount?,
+        maximumRun: Int, hint: Int
     ) -> (RecoveredArc?, skip: Int, reach: Int) {
         let limit = min(elements.count, first + maximumRun)
         // A run of straight segments is tested from the fewest an arc may have: a few points of a
@@ -244,7 +275,7 @@ enum ArcRecovery {
         var bad: Int?
         func probe(_ length: Int) -> Bool {
             count?.fits += 1
-            switch evaluate(elements, samples, first..<(first + length), options) {
+            switch evaluate(elements, samples, first..<(first + length), grid, options) {
             case .infeasible:
                 return false
             case .provisional:
@@ -331,7 +362,22 @@ enum ArcRecovery {
             // A flattened circle is cut into equal steps; the chords of a freehand or elliptical
             // curve are not.
             if arc.lines < options.minimumLineSegments { return .tooShort }
-            if arc.stepRatio > options.maximumStepRatio { return .uneven }
+            // Where the grid is what lets the run through, its chords must be what a driver at
+            // device resolution draws: longer than the grid moves them, and not a CAD's own.
+            if arc.maxResidual > options.lineTolerance,
+                noise(grid: arc.grid, radius: arc.circle.radius, curves: 0, options) > 0
+            {
+                let chord = 2 * arc.circle.radius * sin(abs(arc.sweep) / Double(arc.lines) / 2)
+                if chord < options.gridMinimumChord * arc.grid
+                    || chord > options.gridMaximumChord * arc.grid
+                {
+                    return .tooShort
+                }
+            }
+            let limit = stepRatioLimit(
+                grid: arc.grid, radius: arc.circle.radius, lines: arc.lines, sweep: arc.sweep,
+                options)
+            if arc.stepRatio > limit { return .uneven }
         }
         return .taken
     }
@@ -366,7 +412,7 @@ enum ArcRecovery {
 
     private static func evaluate(
         _ elements: [ArcElement], _ samples: [[SIMD2<Double>]], _ range: Range<Int>,
-        _ options: PDF.ArcFitting
+        _ grid: Double, _ options: PDF.ArcFitting
     ) -> Evaluation {
         var points = [elements[range.lowerBound].start]
         var curves = 0
@@ -379,7 +425,8 @@ enum ArcRecovery {
         guard let circle = Circle.fitting(points),
             circle.radius >= options.minimumRadius, circle.radius <= options.maximumRadius
         else { return .infeasible }
-        let tolerance = Self.tolerance(curves: curves, radius: circle.radius, options)
+        let tolerance = Self.tolerance(
+            curves: curves, radius: circle.radius, grid: grid, options)
         // A chord in a run with curves is claimed to be on the circle, so its middle is checked.
         var chordMiddles: [SIMD2<Double>] = []
         if curves > 0 {
@@ -400,7 +447,11 @@ enum ArcRecovery {
         // A straight segment is one step (the first delta is the start's own), a curve's samples
         // are several.
         var cursor = 0
-        let maximumStep = options.maximumLineStepDeg * .pi / 180
+        // Rounding to the grid moves a chord's end, and so the angle it subtends.
+        let maximumStep =
+            options.maximumLineStepDeg * .pi / 180
+            + 2 * noise(grid: grid, radius: circle.radius, curves: curves, options)
+            / circle.radius
         var largest = 0.0
         var smallest = Double.infinity
         for index in range {
@@ -425,7 +476,7 @@ enum ArcRecovery {
                 isCircle: closes, maxResidual: worst,
                 rmsResidual: (squares / Double(points.count)).squareRoot(), curves: curves,
                 lines: lines, stepRatio: smallest > 1e-12 ? largest / smallest : .infinity,
-                points: points, chordMiddles: chordMiddles))
+                points: points, chordMiddles: chordMiddles, grid: grid))
     }
 
     /// The angular steps between consecutive points about the circle's centre, each in

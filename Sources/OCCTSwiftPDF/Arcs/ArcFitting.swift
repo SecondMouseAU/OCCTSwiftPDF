@@ -44,13 +44,52 @@ extension PDF {
         public var minimumRadius: Double
         /// The largest radius accepted, in millimetres on the paper.
         public var maximumRadius: Double
+        /// How far a point of a run of chords may lie from the circle, as a multiple of the step of
+        /// the grid the writer rounded the subpath's coordinates to, where that is more than
+        /// ``lineTolerance``; 0 for ``lineTolerance`` alone.
+        ///
+        /// A printer driver that draws a circle as chords at its device resolution leaves every
+        /// vertex off the circle by up to 0.71 of a step, which is more than ``lineTolerance`` where
+        /// the step is 0.12 point or more. The grid is found from the subpath's own
+        /// coordinates (``ArcFit/gridStep``).
+        public var gridLineTolerance: Double
+        /// The finest grid step, in millimetres on the paper, that ``gridLineTolerance`` is applied
+        /// to.
+        ///
+        /// A finer grid is a writer that keeps arcs as curves (Distiller's 1/1200 inch is 0.021
+        /// mm), so the chords it draws are a CAD's own polylines. The default, with
+        /// ``gridLineMaximumStep``, is the two grids measured against references: 1/600 inch
+        /// (0.042 mm) and 1/300 inch (0.085 mm). A grid of 0.1 point (0.035 mm), which SOLIDWORKS
+        /// and macOS write, has no reference and cuts a thread of chords into arcs, so it is left
+        /// out.
+        public var gridLineMinimumStep: Double
+        /// The coarsest grid step that ``gridLineTolerance`` is applied to, in millimetres on the
+        /// paper.
+        public var gridLineMaximumStep: Double
+        /// The smallest radius, in steps of that grid, at which ``gridLineTolerance`` is applied.
+        public var gridMinimumRadius: Double
+        /// The shortest mean chord, in steps of that grid, of a run that needs
+        /// ``gridLineTolerance``.
+        ///
+        /// Chords of about two steps are what a driver at device resolution draws; finer chords say
+        /// nothing about a circle.
+        public var gridMinimumChord: Double
+        /// The longest mean chord, in steps of that grid, of a run that needs
+        /// ``gridLineTolerance``.
+        ///
+        /// A driver at device resolution draws chords of one and a half to three steps. Longer
+        /// ones are a CAD's own polyline, which this was not measured on.
+        public var gridMaximumChord: Double
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,
             lineTolerance: Double = 0.003, minimumSweepDeg: Double = 45,
             minimumCurveSweepDeg: Double = 25, maximumLineStepDeg: Double = 24,
             minimumLineSegments: Int = 8, maximumStepRatio: Double = 1.5,
-            minimumRadius: Double = 0.05, maximumRadius: Double = 2_000
+            minimumRadius: Double = 0.05, maximumRadius: Double = 2_000,
+            gridLineTolerance: Double = 1, gridLineMinimumStep: Double = 0.04,
+            gridLineMaximumStep: Double = 0.09, gridMinimumRadius: Double = 10,
+            gridMinimumChord: Double = 1.5, gridMaximumChord: Double = 3
         ) {
             self.tolerance = tolerance
             self.relativeTolerance = relativeTolerance
@@ -62,6 +101,12 @@ extension PDF {
             self.maximumStepRatio = maximumStepRatio
             self.minimumRadius = minimumRadius
             self.maximumRadius = maximumRadius
+            self.gridLineTolerance = gridLineTolerance
+            self.gridLineMinimumStep = gridLineMinimumStep
+            self.gridLineMaximumStep = gridLineMaximumStep
+            self.gridMinimumRadius = gridMinimumRadius
+            self.gridMinimumChord = gridMinimumChord
+            self.gridMaximumChord = gridMaximumChord
         }
 
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or
@@ -125,6 +170,14 @@ extension PDF {
         /// The width the path was stroked with, in millimetres on the paper: that of the stroke drawn
         /// first, where a circle was drawn in several.
         public var lineWidth: Double
+        /// The step of the grid the coordinates of the subpath the run is in lie on, in millimetres
+        /// on the paper, or 0 for a subpath of fewer than 8 points.
+        ///
+        /// A writer's rounding, which ``PDF/ArcFitting/gridLineTolerance`` allows for between
+        /// ``PDF/ArcFitting/gridLineMinimumStep`` and ``PDF/ArcFitting/gridLineMaximumStep``.
+        /// Coordinates written to three decimals or more give a step of a thousandth of a point,
+        /// which is none.
+        public var gridStep: Double = 0
 
         /// The point of the circle at `degrees` counterclockwise from the x axis, in millimetres
         /// on the paper.

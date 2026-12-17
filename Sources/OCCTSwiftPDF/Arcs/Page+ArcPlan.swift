@@ -45,6 +45,8 @@ extension PDF.Page {
             var members: [Int]
         }
         let transform = toPaper
+        // Millimetres on the paper to a page unit: the grid of a subpath is found in the latter.
+        let scale = (transform.a * transform.a + transform.b * transform.b).squareRoot()
         func paper(_ p: CGPoint) -> SIMD2<Double> {
             let q = p.applying(transform)
             return SIMD2(q.x, q.y)
@@ -54,6 +56,7 @@ extension PDF.Page {
         var candidates: [Candidate] = []
         // The elements of each subpath that has a candidate, by path and subpath.
         var searched: [SIMD2<Int>: [ArcElement]] = [:]
+        var grids: [SIMD2<Int>: Double] = [:]
         // Shapes that are text recovered by OCR are not in the drawing, so no arc is in them.
         let text = ocrShapes
         for (pathIndex, path) in paths.enumerated() where path.paint != .fill {
@@ -71,10 +74,14 @@ extension PDF.Page {
                     }
                     from = elements[elements.count - 1].end
                 }
-                for arc in ArcRecovery.recover(elements, options, curveSweepDeg: curveSweepDeg) {
+                let grid = CoordinateGrid.step(of: subpath) * scale
+                for arc in ArcRecovery.recover(
+                    elements, options, curveSweepDeg: curveSweepDeg, grid: grid)
+                {
                     candidates.append(
                         Candidate(arc: arc, path: pathIndex, subpath: subpathIndex, style: style))
                     searched[SIMD2(pathIndex, subpathIndex)] = elements
+                    grids[SIMD2(pathIndex, subpathIndex)] = grid
                 }
             }
         }
@@ -107,7 +114,8 @@ extension PDF.Page {
             }
             return stretches.flatMap { stretch in
                 ArcRecovery.recover(
-                    Array(elements[stretch]), options, curveSweepDeg: curveSweepDeg
+                    Array(elements[stretch]), options, curveSweepDeg: curveSweepDeg,
+                    grid: grids[SIMD2(candidate.path, candidate.subpath)] ?? 0
                 ).map {
                     var found = candidate
                     found.arc = $0

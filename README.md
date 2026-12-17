@@ -219,7 +219,9 @@ swift run pdfprobe dimension-pairs [flags] <folder>   # the same, against the DX
 
 `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`,
 `--relative`, `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
-`--max-ratio`, `--min-radius` and `--max-radius`; `arc-pairs` also `--bound <mm>` (how near a
+`--max-ratio`, `--min-radius`, `--max-radius`, `--grid-line-tolerance`, `--grid-min-step`,
+`--grid-max-step`, `--grid-radius`, `--grid-chord` and `--grid-max-chord` (the allowance for a
+writer's coordinate grid, `--grid-line-tolerance 0` is off); `arc-pairs` also `--bound <mm>` (how near a
 reference circle must be, on the paper, to match) and `--table <file>` (one row per fit), and
 `PDFPROBE_PLACEMENTS=<file>` keeps the reference placements between runs.
 
