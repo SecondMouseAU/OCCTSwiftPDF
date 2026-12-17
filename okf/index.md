@@ -4,21 +4,25 @@ title: OCCTSwiftPDF
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [pdf, vector, 2d, import, drawing, swift]
 description: Reader for vector PDF drawings into the SwiftDXF drawing model, on Apple's frameworks only. A spike today.
-timestamp: 2026-11-18
+timestamp: 2026-12-11
 ---
 
 # OCCTSwiftPDF
 
 A reader for **vector PDF drawings**, returning the `DXF.Drawing` model of SwiftDXF so that a
 drawing is read the same way whatever its format. It is built on Apple's CoreGraphics PDF scanner
-and PDFKit, with no third-party PDF library.
+and PDFKit (and, opt-in, Vision, to read text a writer drew as shapes), with no third-party PDF
+library.
 
 ## Role in the ecosystem
 
 - **Cluster:** kernel
-- **Depends on:** SwiftDXF (the drawing model); SwiftJWW for the `pdfprobe` tool only
+- **Depends on:** SwiftDXF 0.7.1 up to but not including 1.0.0 (the drawing model, and the
+  dimension rebuild); SwiftJWW 2.2.0 up
+  to but not including 3.0.0, for the `pdfprobe` tool only (OCCTSwiftIO 2.6.0 requires
+  SwiftDXF 0.7.0 and SwiftJWW 2.2.0 or later)
 - **Feeds products:** PDF import for OCCTSwiftIO's `DrawingLoader`, and through it the Drawings
-  Toolbox (OCCTDesignLoop). Phase 4 of the ecosystem plan `okf/plans/drawings-toolbox.md`.
+  Toolbox. Phase 4 of the ecosystem plan `okf/plans/drawings-toolbox.md`.
 - **Visibility:** public, LGPL-2.1 (as OCCTSwiftIO).
 
 ## Components
@@ -33,6 +37,7 @@ the corpus results are checked against.
 ## Experiments
 
 - [Option 1 spike: Apple's frameworks only](experiments/option-1-spike.md)
+- [Dimensions and scale from a PDF page](experiments/dimensions-and-scale.md)
 
 ## Policies
 

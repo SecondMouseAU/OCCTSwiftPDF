@@ -37,6 +37,15 @@ enum PDFObjects {
         return value
     }
 
+    /// The dictionaries in the array at `key`, in order; entries of other types are passed over.
+    static func dictionaries(_ dict: CGPDFDictionaryRef, _ key: String) -> [CGPDFDictionaryRef] {
+        guard let array = array(dict, key) else { return [] }
+        return (0..<CGPDFArrayGetCount(array)).compactMap { index in
+            var value: CGPDFDictionaryRef?
+            return CGPDFArrayGetDictionary(array, index, &value) ? value : nil
+        }
+    }
+
     static func stream(_ dict: CGPDFDictionaryRef, _ key: String) -> CGPDFStreamRef? {
         var value: CGPDFStreamRef?
         guard CGPDFDictionaryGetStream(dict, key, &value) else { return nil }

@@ -6,8 +6,8 @@ import Testing
 
 /// Circles and arcs recovered from real drawings in the corpus, which is not in the repository.
 ///
-/// The corpus is `PDF_CORPUS`, or `~/Projects/OCCTDesignLoop/drawingfiles` when that is unset.
-/// Each test is skipped where its files are absent, as in CI.
+/// The corpus is the folder `PDF_CORPUS` names. Each test is skipped where its files are absent,
+/// and so when `PDF_CORPUS` is unset, as in CI.
 @Suite("Arc corpus")
 struct ArcCorpusTests {
     @Test(

@@ -5,24 +5,23 @@ import Testing
 
 /// Real drawings from the corpus, which is not in the repository.
 ///
-/// The corpus is `PDF_CORPUS`, or `~/Projects/OCCTDesignLoop/drawingfiles` when that is unset.
-/// Each test is skipped where its files are absent, as in CI, and fails like any test where they
-/// are present.
+/// The corpus is the folder `PDF_CORPUS` names. Each test is skipped where its files are absent,
+/// and so when `PDF_CORPUS` is unset, as in CI; it fails like any test where they are present.
 @Suite("Corpus")
 struct CorpusTests {
-    static let corpus: URL = {
-        if let path = ProcessInfo.processInfo.environment["PDF_CORPUS"] {
-            return URL(fileURLWithPath: path)
-        }
-        return URL(
-            fileURLWithPath: NSString(string: "~/Projects/OCCTDesignLoop/drawingfiles")
-                .expandingTildeInPath)
-    }()
+    /// The folder `PDF_CORPUS` names, or `nil` when it is unset or empty.
+    static let corpus: URL? = ProcessInfo.processInfo.environment["PDF_CORPUS"]
+        .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
 
-    static func file(_ path: String) -> URL { corpus.appendingPathComponent(path) }
+    /// The file at `path` in the corpus.
+    ///
+    /// With no corpus it is a path that never exists.
+    static func file(_ path: String) -> URL {
+        (corpus ?? URL(fileURLWithPath: "/dev/null")).appendingPathComponent(path)
+    }
 
     static func exists(_ path: String) -> Bool {
-        FileManager.default.fileExists(atPath: file(path).path)
+        corpus != nil && FileManager.default.fileExists(atPath: file(path).path)
     }
 
     /// The DXF of the 2120 made from its JWW, kept beside the JWW outside the corpus.

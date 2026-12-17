@@ -181,6 +181,44 @@ struct ArcMissesTests {
         #expect(abs(found[0].widestPiece - 90) < 1)
     }
 
+    @Test("two diameters, whose ends are on a reference circle, are not on the circle")
+    func diameters() throws {
+        func end(_ degrees: Double) -> P { ArcShapes.point(Self.centre, Self.radius, degrees) }
+        let content =
+            FittedDrawingTests.operators([.line(end(0), end(180))]) + " S "
+            + FittedDrawingTests.operators([.line(end(90), end(270))]) + " S"
+        let page = try FittedDrawingTests.page(content)
+        func mm(_ p: P) -> DXF.Point { DXF.Point(p.x * Self.millimetres, p.y * Self.millimetres) }
+        let reference = DXF.Drawing(entities: [
+            .circle(
+                center: mm(Self.centre), radius: Self.radius * Self.millimetres, layer: "0",
+                color: 7)
+        ])
+        let found = Self.missed(page, reference)
+        try #require(found.count == 1)
+        #expect(found[0].lines == 0 && found[0].covered == 0)
+        #expect(found[0].widestPiece == 0 && found[0].longestRun == 0)
+    }
+
+    @Test("a circle the page draws with a few coarse chords is covered by them")
+    func coarseChords() throws {
+        // Eight chords of 45 degrees, as a writer draws a very small circle: more than a fit
+        // takes, and still chords of the circle.
+        let octagon = ArcShapes.flattened(centre: Self.centre, radius: Self.radius, segments: 8)
+        let page = try FittedDrawingTests.page(FittedDrawingTests.operators(octagon) + " h S")
+        func mm(_ p: P) -> DXF.Point { DXF.Point(p.x * Self.millimetres, p.y * Self.millimetres) }
+        let circle = PDF.ReferenceRound(
+            index: 0, center: mm(Self.centre), radius: Self.radius * Self.millimetres, spanDeg: nil)
+        let comparison = PDF.ArcComparison(
+            matches: [], pointMarkers: [], unmatchedFits: [], referenceCount: 1, support: [],
+            unmatchedReference: [circle], bound: 0.5)
+        let found = PDF.missedArcs(
+            on: page, comparison: comparison, reference: DXF.Drawing(), placedBy: Self.placement)
+        try #require(found.count == 1)
+        #expect(found[0].lines == 8 && found[0].covered > 0.99)
+        #expect(abs(found[0].widestPiece - 45) < 1)
+    }
+
     @Test("an arc across 0 degrees that the page draws as a short curve is covered")
     func wrappedCover() throws {
         // 20 degrees is under the curve floor, so the arc is missed, and it spans 350 to 10.

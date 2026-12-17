@@ -221,8 +221,11 @@ extension PDF {
                 usable.append(
                     abs(d - radius) <= onTolerance && (isCircle || offset <= sweepDeg + 1))
             }
-            // Each segment lies on the circle when both ends do and, for a straight one, its
-            // middle is where a chord of that sweep puts it.
+            // Each segment lies on the circle when both ends do and, for a straight one, it
+            // subtends no more than a quarter turn: a longer line with its ends on the circle,
+            // such as a diameter, is not a chord of it. The limit is far above the 24 degrees a
+            // fit allows, since a writer draws a very small circle with few chords.
+            let widestChord = 90.0
             var onSegment: [Bool] = []
             var sweeps: [Double] = []
             var places: [(from: Double, span: Double)] = []
@@ -231,13 +234,7 @@ extension PDF {
                 if delta > 180 { delta -= 360 }
                 if delta < -180 { delta += 360 }
                 var on = usable[i] && usable[i + 1]
-                if on && !piece.isCurve {
-                    let a = piece.points[i]
-                    let b = piece.points[i + 1]
-                    let mid = DXF.Point2((a.x + b.x) / 2, (a.y + b.y) / 2)
-                    let expected: Double = radius * cos(abs(delta) * Double.pi / 360)
-                    on = abs(mid.distance(to: centre) - expected) <= onTolerance
-                }
+                if on && !piece.isCurve { on = abs(delta) <= widestChord + 1e-9 }
                 onSegment.append(on)
                 sweeps.append(abs(delta))
                 places.append((delta >= 0 ? offsets[i] : offsets[i + 1], abs(delta)))
@@ -291,7 +288,8 @@ extension PDF {
     /// `comparison` says which they are. `join` is how near another piece's end must be to count as
     /// meeting the arc's end. A piece is counted along an arc where its vertices are within 0.05 mm
     /// (0.0004 of the radius, where that is more) of the circle and inside the span; a whole
-    /// circle's span is the circle.
+    /// circle's span is the circle. A straight segment is counted only where it subtends no more
+    /// than 90 degrees.
     public static func missedArcs(
         on page: Page, comparison: ArcComparison, reference: DXF.Drawing,
         placedBy location: Placement, join: Double = 0.2, noise: Double = 0.0005

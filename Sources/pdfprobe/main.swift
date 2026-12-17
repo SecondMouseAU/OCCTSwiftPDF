@@ -18,6 +18,11 @@
 //                                               or the geometry round the arcs numbered
 //   pdfprobe digest <file-or-folder>...         a hash of each page's `drawing()`, to see that a
 //                                               change to the reader left it alone
+//   pdfprobe ocr [--compare] [--detail] [--pages N] <file-or-folder>...
+//                                               text drawn as shapes, recovered by OCR where it
+//                                               agrees with the geometry (ShapeTextProbe.swift)
+//   pdfprobe dimensions <file-or-folder>...     the dimensions, scale and evidence of each PDF
+//   pdfprobe dimension-pairs <folder>           the same, against the DXF or JWW beside each PDF
 //
 // `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`, `--relative`,
 // `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
@@ -325,6 +330,12 @@ import Foundation
     }
 
     switch arguments.first {
+    case "dimensions" where arguments.count >= 2:
+        dimensionsCommand(Array(arguments.dropFirst()))
+    case "dimension-pairs" where arguments.count >= 2:
+        dimensionPairsCommand(Array(arguments.dropFirst()), excluded: excludedLayers)
+    case "ocr":
+        ShapeTextProbe.run(Array(arguments.dropFirst()), files: pdfs(in:))
     case "arcs" where arguments.count >= 2:
         var (options, rest) = arcOptions(Array(arguments.dropFirst()))
         let detail = rest.contains("--detail")
@@ -376,12 +387,22 @@ import Foundation
         var misses: String?
         var fits: String?
         func take(_ flag: String) -> String? {
-            guard let at = rest.firstIndex(of: flag), at + 1 < rest.count else { return nil }
+            guard let at = rest.firstIndex(of: flag) else { return nil }
+            guard at + 1 < rest.count else {
+                print("\(flag) needs a value")
+                exit(2)
+            }
             let value = rest[at + 1]
             rest.removeSubrange(at...(at + 1))
             return value
         }
-        if let value = take("--bound"), let number = Double(value) { bound = number }
+        if let value = take("--bound") {
+            guard let number = Double(value) else {
+                print("--bound needs a number")
+                exit(2)
+            }
+            bound = number
+        }
         misses = take("--misses")
         fits = take("--fits")
         var look: (file: String, refs: Set<Int>)?
@@ -398,9 +419,10 @@ import Foundation
             print("arc-misses needs a folder")
             exit(2)
         }
-        arcMisses(
+        let done = arcMisses(
             URL(fileURLWithPath: folder), options, excluded: excludedLayers, bound: bound,
             missesPath: misses, fitsPath: fits, look: look)
+        if !done { exit(1) }
     case "curve-study":
         curveStudy(output: arguments.count > 1 ? arguments[1] : nil)
     case "curve-census" where arguments.count == 2:
@@ -454,14 +476,16 @@ import Foundation
     default:
         let detail = arguments.contains("--detail")
         let paths = arguments.filter { $0 != "--detail" }
-        guard !paths.isEmpty else {
+        guard !paths.isEmpty, !["dimensions", "dimension-pairs"].contains(arguments.first) else {
             print(
                 "usage: pdfprobe [--detail] <file-or-folder>... | compare <pdf> <dxf-or-zip> | "
                     + "pairs <folder> | digest <file-or-folder>... | "
                     + "arcs [--detail] <file-or-folder>... | arc-pairs [--detail] <folder> | "
-                    + "arc-misses <folder> | debug-text <pdf> <text>; "
-                    + "--exclude-layer <name> for compare, pairs, arc-pairs and "
-                    + "arc-misses"
+                    + "arc-misses <folder> | debug-text <pdf> <text> | "
+                    + "ocr [--compare] [--detail] [--pages N] <file-or-folder>... | "
+                    + "dimensions [flags] <file-or-folder>... | dimension-pairs [flags] <folder>; "
+                    + "--exclude-layer <name> for compare, pairs, arc-pairs, arc-misses and "
+                    + "dimension-pairs"
             )
             exit(2)
         }

@@ -60,12 +60,14 @@ final class PageInterpreter {
     /// those of any Form XObjects it is inside.
     private var enclosingStreams: [CGPDFContentStreamRef] = []
     private var fonts: [Int: Font] = [:]
+    private let layerNames: LayerNames
     private let table: CGPDFOperatorTableRef
 
     static let maximumFormDepth = 16
 
-    init(pageNumber: Int) {
+    init(pageNumber: Int, layerNames: LayerNames) {
         self.pageNumber = pageNumber
+        self.layerNames = layerNames
         table = Self.makeTable()
     }
 
@@ -519,32 +521,35 @@ final class PageInterpreter {
     private func layerName(_ object: CGPDFObjectRef, stream: CGPDFContentStreamRef) -> String? {
         var dict: CGPDFDictionaryRef?
         var name: UnsafePointer<CChar>?
+        var isInline = false
         if CGPDFObjectGetValue(object, .name, &name), let name,
             let resource = resource("Properties", name, in: stream)
         {
             _ = CGPDFObjectGetValue(resource, .dictionary, &dict)
         } else {
-            _ = CGPDFObjectGetValue(object, .dictionary, &dict)
+            isInline = CGPDFObjectGetValue(object, .dictionary, &dict)
         }
         guard let dict else { return nil }
-        return Self.optionalContentName(dict)
+        return optionalContentLayer(dict, isInline: isInline)
     }
 
-    /// The name of an optional content group, or of the first group a membership dictionary uses.
-    static func optionalContentName(_ dict: CGPDFDictionaryRef) -> String? {
+    /// The layer of an optional content group, or of the first group a membership dictionary uses.
+    private func optionalContentLayer(
+        _ dict: CGPDFDictionaryRef, isInline: Bool = false
+    ) -> String? {
+        var group = dict
         if PDFObjects.name(dict, "Type") == "OCMD" {
-            if let group = PDFObjects.dictionary(dict, "OCGs") {
-                return PDFObjects.text(group, "Name")
-            }
-            if let groups = PDFObjects.array(dict, "OCGs") {
+            if let only = PDFObjects.dictionary(dict, "OCGs") {
+                group = only
+            } else {
                 var first: CGPDFDictionaryRef?
-                if CGPDFArrayGetDictionary(groups, 0, &first), let first {
-                    return PDFObjects.text(first, "Name")
-                }
+                guard let groups = PDFObjects.array(dict, "OCGs"),
+                    CGPDFArrayGetDictionary(groups, 0, &first), let first
+                else { return nil }
+                group = first
             }
-            return nil
         }
-        return PDFObjects.text(dict, "Name")
+        return layerNames.layer(of: group, isInline: isInline)
     }
 
     // MARK: XObjects
@@ -599,7 +604,7 @@ final class PageInterpreter {
         }
         // A form can belong to a layer itself, through its `/OC` entry.
         var formLayer: String?
-        if let oc = PDFObjects.dictionary(dict, "OC") { formLayer = Self.optionalContentName(oc) }
+        if let oc = PDFObjects.dictionary(dict, "OC") { formLayer = optionalContentLayer(oc) }
         layerStack.append(formLayer)
         layerFloor = layerStack.count
         formStack.append("\(name)#\(formCounts[name] ?? 1)")
