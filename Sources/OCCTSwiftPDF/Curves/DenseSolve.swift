@@ -1,8 +1,8 @@
 // DenseSolve.swift
 // OCCTSwiftPDF
 //
-// Small dense linear algebra for the curve fits: a symmetric positive definite solve and an inverse,
-// on row-major arrays. The systems are a few tens of unknowns at most.
+// Small dense linear algebra for the curve fits: a symmetric positive definite solve and an
+// inverse, on row-major arrays. The systems are a few tens of unknowns at most.
 
 import Foundation
 

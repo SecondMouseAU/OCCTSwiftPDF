@@ -22,7 +22,7 @@
         var missRows: [String] = [
             "file\tproducer\tscale\tref\tshape\tradius\tsweep\trefMet\trefTan\tpdfMet\tpdfTan"
                 + "\tsupport\tcovered\tcurves\tlines\twidest\trun\tlayer\trunMax\trunRms"
-                + "\trunStep\trunMaxStep\trunRadErr\trunChi\trunVar\trunRadSigma\tnoise"
+                + "\trunStep\trunMaxStep\trunRadErr\trunChi\trunVar\trunRadSigma\tnoise\trunDup"
         ]
         var fitRows: [String] = [
             "file\tproducer\tscale\tmatched\tshape\tinput\tsegments\tsweep\tradius\tmax\trms"
@@ -84,7 +84,7 @@
                     run.map { String(format: "%.2f", $0.chiSquare) } ?? "",
                     run.map { String(format: "%.4f", $0.curvatureVariation) } ?? "",
                     run.map { String(format: "%.5f", $0.radiusSigma) } ?? "",
-                    String(format: "%.5f", noise),
+                    String(format: "%.5f", noise), run.map { "\($0.coincident)" } ?? "",
                 ]
                 missRows.append(fields.joined(separator: "\t"))
             }

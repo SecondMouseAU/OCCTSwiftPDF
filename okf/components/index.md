@@ -66,6 +66,17 @@ timestamp: 2026-12-11
     into arcs. Arcs that meet end to start on one circle, in one layer and colour, are joined
     across subpaths and strokes and fitted again as one, because DraftingCAD through Quartz draws a
     circle as two half circles in two strokes, with different pens.
+
+    Two readings of curves are opt-in on `PDF.ArcFitting` and change nothing while off (the
+    default): `coordinateNoise` (the standard deviation of one coordinate on the paper, `nil`
+    for none) gives each `PDF.ArcFit` a `radiusSigma`, the standard error of its radius from
+    that noise and where the run's vertices lie round the circle, and changes no entity;
+    `splineChains` draws each chain of two or more Bezier curves that no arc took as one
+    spline (exactly the curves, a double knot where two meet with one tangent), tagged
+    `FITTED`, and lists it in `FittedDrawing.chains` (`PDF.CurveChain`: curves replaced,
+    control points, and whether the circle test takes it for a circle, with its radius, sigma,
+    chi square and change of curvature). These are a prototype of the curve spike: see
+    [the experiment](../experiments/option-1-spike.md), "Curves".
   - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's
     dimensions from its loose pieces, without any flag in the file, and infers the scale from the
     values against the drawn lengths. It returns a `PDF.DimensionRecovery`: the sheet's scale
@@ -219,6 +230,18 @@ timestamp: 2026-12-11
   drawing. An arc of Bezier curves only is taken from `minimumCurveSweepDeg` (25 degrees), where
   one of chords, or of chords and curves, needs `minimumSweepDeg` (45); the first is never larger
   than the second.
+- **Curves** (`Curves/`, the curve spike): `BSpline2D` (a clamped cubic B-spline: points,
+  derivatives, curvature, arc length), `BSplineFit` (a least-squares spline through ordered
+  points by sampling, knots added where it is farthest off; the study uses it), `CircleTest`
+  (the best circle through points, the cubic and quartic terms of what is left as chi square and as
+  a change of curvature, and the radius's sigma), `RadiusUncertainty` (the covariance of the
+  circle fit), `DistinctPoints` (a vertex that repeats the one before is taken out, before a fit
+  or a test reads the chain), `BezierChain` (a chain of Bezier curves as one exact B-spline),
+  `Page+SplineChains` and `CurveChain` (the opt-in chains of `fittedDrawing`), and `CurveStudy`
+  (circle against ellipse, drawn as curves or as chords, on a writer's grid). `ArcMisses`
+  reads each missed run of chords through `CircleTest` (`MissedArc.run`). The tools: `pdfprobe
+  curve-study`, `pdfprobe curve-census`, and the run columns of `arc-misses`;
+  `Scripts/curve-summary.py` makes the tables.
 - **Dimension rebuild** (`Dimensions/`): `PageDimensions.swift` runs SwiftDXF's
   `rebuildingDimensions(_:)` on a working drawing, once for the whole sheet (the scale and the
   dimensions) and once with each view on a layer of its own (to say where a view disagrees).
@@ -257,6 +280,11 @@ timestamp: 2026-12-11
   no fit matched, and for each fit, with what the page has along and at the ends of it (it takes
   the options of `arcs`, uses the placements `arc-pairs` kept and makes the missing ones, and
   `--look <pdf> --refs <n,...>` prints the geometry round chosen arcs instead);
+  `pdfprobe curve-study [<file>]` writes the synthetic study of how far a circle is told from an
+  ellipse (a row for each shape, sweep and grid); `pdfprobe curve-census <folder>` counts the
+  circles, arcs, ellipses and splines the references hold, by producer; `arcs` and `arc-pairs`
+  also take `--noise <mm|producer>` and `--spline-chains` (`arc-pairs --table` then has the
+  `radiusSigma` of each fit);
   `pdfprobe digest` prints a
   hash of each page's `drawing()`, to show that a change left it alone;
   `pdfprobe compare <pdf> <dxf-or-zip>` and `pdfprobe pairs <folder>` compare PDFs with

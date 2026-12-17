@@ -1,19 +1,25 @@
 // BSplineFit.swift
 // OCCTSwiftPDF
 //
-// A least-squares cubic B-spline through ordered points, found by sampling: the points are given
-// chord-length parameters, the spline is fitted with its ends held on the first and last point, the
-// parameters are corrected to the nearest point of the spline, and a knot is added where the
-// spline is farthest from the points until it is within the tolerance everywhere.
+// A least-squares cubic B-spline through ordered points, found by sampling: the points (a repeated
+// vertex counted once) are given chord-length parameters, the spline is fitted with its ends held
+// on the first and last point, the parameters are corrected to the nearest point of the spline,
+// and a knot is added where the spline is farthest from the points until it is within the
+// tolerance everywhere.
+//
+// It is the spike's own fit, used by `CurveStudy`. A chain of exact Bezier curves is not run
+// through it: it needs more control points than the curves have (`BezierChain` is exact).
 
 import Foundation
 
 enum BSplineFit {
     struct Result: Sendable {
         var spline: BSpline2D
-        /// The parameter of each point, corrected to its nearest point on the spline.
+        /// The points fitted: those given, less any that repeat the one before.
+        var points: [SIMD2<Double>]
+        /// The parameter of each of ``points``, corrected to its nearest point on the spline.
         var parameters: [Double]
-        /// The distance of each point from the spline.
+        /// The distance of each of ``points`` from the spline.
         var errors: [Double]
         var maxError: Double
         var rmsError: Double
@@ -21,13 +27,18 @@ enum BSplineFit {
 
     /// The spline through `points` that stays within `tolerance` of every one of them, with as few
     /// control points as the knot search finds, at most `maximumControlPoints`; `nil` if there are
-    /// fewer than four points or they do not span a length.
+    /// fewer than four distinct points or they do not span a length.
+    ///
+    /// A point within ``DistinctPoints/coincidence`` of the one before it is left out, so a
+    /// repeated vertex neither makes a step of no length nor counts twice; ``Result/points`` are
+    /// the ones kept.
     ///
     /// When the cap stops the search the best spline so far is returned, and its `maxError` says
     /// that it did not reach the tolerance.
     static func fit(
-        _ points: [SIMD2<Double>], tolerance: Double, maximumControlPoints: Int = 48
+        _ given: [SIMD2<Double>], tolerance: Double, maximumControlPoints: Int = 48
     ) -> Result? {
+        let points = DistinctPoints.of(given).points
         guard points.count >= 4, let first = points.first, let last = points.last else {
             return nil
         }
@@ -49,7 +60,8 @@ enum BSplineFit {
                 let projected = project(points, onto: spline, from: parameters)
                 parameters = projected.parameters
                 result = Result(
-                    spline: spline, parameters: parameters, errors: projected.errors,
+                    spline: spline, points: points, parameters: parameters,
+                    errors: projected.errors,
                     maxError: projected.errors.max() ?? 0,
                     rmsError: (projected.errors.reduce(0) { $0 + $1 * $1 }
                         / Double(points.count)).squareRoot())
@@ -111,7 +123,7 @@ enum BSplineFit {
                 }
             }
         }
-        // A span with little data leaves the system nearly singular: a small ridge keeps it solvable.
+        // A span with little data leaves the system nearly singular: a small ridge solves it.
         var trace = 0.0
         for i in 0..<m { trace += a[i * m + i] }
         for i in 0..<m { a[i * m + i] += 1e-10 * trace / Double(m) }

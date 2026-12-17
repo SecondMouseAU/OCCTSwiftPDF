@@ -74,6 +74,7 @@ extension PDF.Page {
         var emitted = Set<Int32>()
         var curvesReplaced = 0
         var linesReplaced = 0
+        var chains: [PDF.CurveChain] = []
         var entities: [DXF.Entity] = []
         var identities: [DXF.Identity] = []
         var counts = DXF.Drawing.Counts()
@@ -196,6 +197,29 @@ extension PDF.Page {
                     case .curve(let c1, let c2, let to):
                         hasCurve = true
                         flush(closed: false)
+                        if let fitting, fitting.splineChains,
+                            let chain = splineChain(
+                                segments, from: index, start: previous,
+                                owners: plan?.owner[pathIndex][subpathIndex], fitting)
+                        {
+                            var report = chain.report
+                            report.entityIndex = entities.count
+                            report.sources = [path.source]
+                            chains.append(report)
+                            addPiece(
+                                .spline(
+                                    DXF.Spline(
+                                        degree: 3, flags: 8,
+                                        controlPoints: chain.spline.control.map {
+                                            DXF.Point($0.x, $0.y)
+                                        }, knots: chain.spline.knots, layer: layer,
+                                        color: colour)), fitted: true)
+                            counts.spline += 1
+                            previous = segments[index + chain.curves - 1].end
+                            run = [point(previous)]
+                            index += chain.curves
+                            continue
+                        }
                         let spline = DXF.Spline(
                             degree: 3, flags: 8,
                             controlPoints: [point(previous), point(c1), point(c2), point(to)],
@@ -239,7 +263,7 @@ extension PDF.Page {
         drawing.identities = identities
         return PDF.FittedDrawing(
             drawing: drawing, fits: fits, curvesReplaced: curvesReplaced,
-            linesReplaced: linesReplaced)
+            linesReplaced: linesReplaced, chains: chains)
     }
 
     /// The subpaths that text recovered by OCR was drawn with, by path: ``drawing()`` leaves them

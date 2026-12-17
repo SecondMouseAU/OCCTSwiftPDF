@@ -63,6 +63,16 @@ extension PDF {
             /// The median largest distance of a point from the circle, over the trials the test
             /// accepted, in millimetres.
             public var medianAcceptedDeviation: Double
+            /// The median of the fitted radius's error over the test's sigma, in absolute value.
+            ///
+            /// The sigma is from all the points sampled. A sigma that is right gives about 0.67
+            /// here and 1.64 at the 90th percentile. Read for a circle (aspect 1) only.
+            public var medianRadiusZ: Double
+            public var p90RadiusZ: Double
+            /// The same over the sigma the vertices alone give, which is what an arc's
+            /// ``PDF/ArcFit/radiusSigma`` counts.
+            public var medianVertexRadiusZ: Double
+            public var p90VertexRadiusZ: Double
         }
 
         /// The study over the shapes and grids given.
@@ -90,10 +100,12 @@ extension PDF {
             return cells
         }
 
-        private static func median(_ values: [Double]) -> Double {
+        private static func median(_ values: [Double]) -> Double { percentile(values, 0.5) }
+
+        private static func percentile(_ values: [Double], _ p: Double) -> Double {
             guard !values.isEmpty else { return .nan }
             let sorted = values.sorted()
-            return sorted[sorted.count / 2]
+            return sorted[min(sorted.count - 1, Int(p * Double(sorted.count)))]
         }
 
         private static func cell(
@@ -112,6 +124,8 @@ extension PDF {
             var accepted = 0
             var legacyHits = 0
             var deviations: [Double] = []
+            var zs: [Double] = []
+            var vertexZs: [Double] = []
             let legacy = PDF.ArcFitting(
                 minimumSweepDeg: 10, minimumCurveSweepDeg: 10, minimumLineSegments: 4)
             for trial in 0..<trials {
@@ -125,12 +139,14 @@ extension PDF {
                 var points: [SIMD2<Double>] = [elements[0].start]
                 for element in elements { points += element.samples }
                 let recovered = ArcRecovery.recover(elements, legacy)
-                if recovered.count == 1, recovered[0].range.count == elements.count { legacyHits += 1 }
+                if recovered.count == 1, recovered[0].range.count == elements.count {
+                    legacyHits += 1
+                }
                 guard let fit = BSplineFit.fit(points, tolerance: tolerance) else { continue }
                 let lengths = fit.spline.arcLengths(at: fit.parameters)
                 guard
                     let test = CircleTest.run(
-                        points: points, positions: lengths.lengths, length: lengths.total,
+                        points: fit.points, positions: lengths.lengths, length: lengths.total,
                         sigma: sigma)
                 else { continue }
                 variations.append(test.curvatureVariation)
@@ -138,10 +154,15 @@ extension PDF {
                 radiusSigmas.append(test.radiusSigma / test.circle.radius)
                 controls.append(Double(fit.spline.control.count))
                 splineErrors.append(fit.maxError)
-                if test.chiSquare < 9.21 { insignificant += 1 }
-                if test.chiSquare < 9.21 || test.curvatureVariation < 0.05 {
+                if test.chiSquare < CircleTest.chiSquareLimit { insignificant += 1 }
+                if test.isCircular {
                     accepted += 1
                     deviations.append(test.maxResidual)
+                }
+                zs.append(abs(test.circle.radius - radius) / test.radiusSigma)
+                let vertices = DistinctPoints.of([elements[0].start] + elements.map(\.end)).points
+                if let spread = RadiusUncertainty.of(test.circle, points: vertices, sigma: sigma) {
+                    vertexZs.append(abs(test.circle.radius - radius) / spread.radius)
                 }
             }
             let tested = Double(chis.count)
@@ -154,7 +175,9 @@ extension PDF {
                 medianRadiusSigma: median(radiusSigmas), medianControlPoints: median(controls),
                 medianSplineError: median(splineErrors),
                 legacyAccepted: Double(legacyHits) / Double(trials),
-                medianAcceptedDeviation: median(deviations))
+                medianAcceptedDeviation: median(deviations), medianRadiusZ: median(zs),
+                p90RadiusZ: percentile(zs, 0.9), medianVertexRadiusZ: median(vertexZs),
+                p90VertexRadiusZ: percentile(vertexZs, 0.9))
         }
 
         /// What a writer puts in the file for an arc of the ellipse: chords, or Bezier curves,

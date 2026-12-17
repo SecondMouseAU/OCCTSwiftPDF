@@ -46,7 +46,10 @@ extension PDF {
     /// reference: the circle fitted through its vertices, the values the gates of arc recovery
     /// look at, and what the circle test makes of it.
     public struct RunStats: Sendable {
+        /// The segments of the run, not counting a repeated vertex as one.
         public var segments: Int
+        /// The vertices left out for repeating the one before.
+        public var coincident: Int
         /// The largest distance of a vertex from the circle fitted through the run.
         public var maxResidual: Double
         public var rmsResidual: Double
@@ -345,12 +348,15 @@ extension PDF {
     }
 
     /// The measures of a run of vertices of chords, or `nil` for fewer than eight segments.
+    ///
+    /// A vertex that repeats the one before it makes a step of no length: it is left out, and the
+    /// segments are counted without it, so a run is read as the chords it really has.
     private static func runStats(
         _ vertices: [DXF.Point2], referenceRadius: Double, noise: Double
     ) -> RunStats? {
         guard vertices.count >= 9 else { return nil }
-        let points = vertices.map { SIMD2<Double>($0.x, $0.y) }
-        guard let circle = Circle.fitting(points) else { return nil }
+        let (points, coincident) = DistinctPoints.of(vertices.map { SIMD2<Double>($0.x, $0.y) })
+        guard points.count >= 9, let circle = Circle.fitting(points) else { return nil }
         var worst = 0.0
         var squares = 0.0
         for p in points {
@@ -385,7 +391,7 @@ extension PDF {
             radiusSigma = test.radiusSigma
         }
         return RunStats(
-            segments: steps.count, maxResidual: worst,
+            segments: steps.count, coincident: coincident, maxResidual: worst,
             rmsResidual: (squares / Double(points.count)).squareRoot(),
             stepRatio: widest / narrowest, maxStepDeg: widest * 180 / .pi,
             radiusError: circle.radius - referenceRadius, chiSquare: chi,

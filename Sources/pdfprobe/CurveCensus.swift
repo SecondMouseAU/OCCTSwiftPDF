@@ -45,7 +45,9 @@
                 case .ellipse(_, _, let ratio, let a, let b, _, _):
                     // A ratio of 1 is a circle; a ratio within 2% is one a fit may take for it.
                     if ratio > 0.98 { counts.nearRound += 1 }
-                    if abs((b - a) - 2 * Double.pi) < 1e-6 { counts.ellipses += 1 } else {
+                    if abs((b - a) - 2 * Double.pi) < 1e-6 {
+                        counts.ellipses += 1
+                    } else {
                         counts.ellipseArcs += 1
                     }
                 case .spline(let spline):

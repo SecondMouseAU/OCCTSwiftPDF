@@ -108,6 +108,12 @@ for page in document.pages where page.kind == .vector {   // see "What it does n
 let fitted = page.fittedDrawing()
 for fit in fitted.fits { print(fit.shape, fit.radius, fit.maxResidual) }
 
+// Opt in (prototype) to each radius's uncertainty, and to one spline for each chain of curves that
+// is not a circle or arc. Left off, the drawing is exactly the one above.
+let reading = page.fittedDrawing(PDF.ArcFitting(coordinateNoise: 0.01, splineChains: true))
+for fit in reading.fits { print(fit.radius, fit.radiusSigma as Any) }
+for chain in reading.chains { print(chain.curves, chain.controlPoints, chain.isCircular as Any) }
+
 // Only when asked: text a writer drew as shapes, recovered by OCR where it agrees with the shapes.
 let recovery = try document.recoveringShapeText()
 let report = recovery.reports[1]            // regions found, accepted, rejected and why
@@ -210,6 +216,9 @@ swift run pdfprobe arc-misses [--bound <mm>] [--misses <f>] [--fits <f>] <folder
 swift run pdfprobe arc-misses --look <pdf> --refs <n,...> <folder>  # the geometry round those arcs
 Scripts/arc-misses-summary.py misses <tsv> [<tsv>]    # the tables of arc-misses --misses, summed
 Scripts/arc-misses-summary.py bands <tsv>             # fits by sweep: how many a reference arc confirms
+swift run pdfprobe curve-study [<file>]               # the synthetic study: a circle against an ellipse
+swift run pdfprobe curve-census <folder>              # the curves the references hold, by producer
+Scripts/curve-summary.py study|runs|fits <tsv>        # the tables of the curve spike
 swift run pdfprobe digest <file-or-folder>...         # a hash of each page's drawing(), to compare runs
 swift run pdfprobe ocr [--compare] [--detail] [--pages N] <pdf>...   # text drawn as shapes, by OCR
 swift run pdfprobe dimensions [flags] <file-or-folder>...   # dimensions, scale and evidence of each PDF
@@ -218,9 +227,12 @@ swift run pdfprobe dimension-pairs [flags] <folder>   # the same, against the DX
 
 `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`,
 `--relative`, `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
-`--max-ratio`, `--min-radius` and `--max-radius`; `arc-pairs` also `--bound <mm>` (how near a
-reference circle must be, on the paper, to match) and `--table <file>` (one row per fit), and
-`PDFPROBE_PLACEMENTS=<file>` keeps the reference placements between runs.
+`--max-ratio`, `--min-radius` and `--max-radius`, and the opt-in readings of curves as
+`--noise <mm|producer>` and `--spline-chains` (`producer` takes the noise from each file's writer:
+Acrobat PDFWriter and Distiller have a coordinate grid, any other is taken as exact); `arc-pairs`
+also `--bound <mm>` (how near a reference circle must be, on the paper, to match) and `--table
+<file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference placements between
+runs.
 
 `dimensions` and `dimension-pairs` take `--detail`, `--numbers thousands|decimal|plain`, `--scale N`,
 `--scale-range LOW HIGH`, `--tolerance MM`, `--view-gap MM`, `--no-views` and `--no-arrowheads`; they

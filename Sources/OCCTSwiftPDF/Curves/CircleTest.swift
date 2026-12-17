@@ -30,21 +30,46 @@ struct CircleTest: Sendable {
     var radiusSigma: Double
     /// The standard error of the centre's distance from where it was fitted.
     var centreSigma: Double
+    /// The number of distinct points the test ran on.
     var points: Int
+    /// The number of points left out for repeating the one before.
+    var coincident: Int
 
     /// The sweep of the curve about the circle's centre, in radians.
     var sweep: Double { length / circle.radius }
 
+    /// The 1 per cent point of chi square with two degrees of freedom.
+    static let chiSquareLimit = 9.21
+    /// The change of curvature, as a fraction of the circle's, under which a chain is taken for
+    /// a circle even where the cubic and quartic terms are significant.
+    static let variationLimit = 0.05
+
+    /// Whether the chain is taken for one circle: its cubic and quartic terms are not
+    /// significant, or the curvature varies by less than ``variationLimit``.
+    ///
+    /// The second covers a chain so well measured that a real but tiny change of curvature is
+    /// significant.
+    var isCircular: Bool {
+        chiSquare < Self.chiSquareLimit || curvatureVariation < Self.variationLimit
+    }
+
     /// Tests that the points, at arc lengths `positions` (increasing, the last being `length`)
     /// along a curve, lie on one circle, given noise of `sigma` in each coordinate.
     ///
-    /// Returns `nil` when there are fewer than eight points, or no circle fits them.
+    /// A point within ``DistinctPoints/coincidence`` of the one before it is left out: a vertex
+    /// the writer repeated is one measurement, and counted twice it would make the radius look
+    /// better known than it is.
+    ///
+    /// Returns `nil` when there are fewer than eight distinct points, or no circle fits them.
     static func run(
-        points: [SIMD2<Double>], positions: [Double], length: Double, sigma: Double
+        points given: [SIMD2<Double>], positions givenPositions: [Double], length: Double,
+        sigma: Double
     ) -> CircleTest? {
-        guard points.count >= 8, points.count == positions.count, length > 0, sigma > 0,
-            let circle = Circle.fitting(points)
-        else { return nil }
+        guard given.count == givenPositions.count, length > 0, sigma > 0 else { return nil }
+        let kept = DistinctPoints.indices(given)
+        let points = kept.map { given[$0] }
+        let positions = kept.map { givenPositions[$0] }
+        guard points.count >= 8, let circle = Circle.fitting(points) else { return nil }
         let n = points.count
         let residuals = points.map { circle.deviation(of: $0) }
         var worst = 0.0
@@ -102,27 +127,14 @@ struct CircleTest: Sendable {
             }
         }
 
-        // The circle's covariance: the inverse of J^T J for rows (-ux, -uy, -1).
-        var jtj = [Double](repeating: 0, count: 9)
-        for p in points {
-            let d = p - circle.centre
-            let distance = (d.x * d.x + d.y * d.y).squareRoot()
-            guard distance > 1e-300 else { continue }
-            let row = [-d.x / distance, -d.y / distance, -1.0]
-            for i in 0..<3 {
-                for j in 0..<3 { jtj[i * 3 + j] += row[i] * row[j] }
-            }
-        }
-        var radiusSigma = Double.infinity
-        var centreSigma = Double.infinity
-        if let covariance = DenseSolve.inverse(jtj, count: 3) {
-            radiusSigma = sigma * covariance[8].squareRoot()
-            centreSigma = sigma * (covariance[0] + covariance[4]).squareRoot()
-        }
+        // The circle's covariance, from where the points lie round it.
+        let spread = RadiusUncertainty.of(circle, points: points, sigma: sigma)
+        let radiusSigma = spread?.radius ?? .infinity
+        let centreSigma = spread?.centre ?? .infinity
         return CircleTest(
             circle: circle, length: length, maxResidual: worst,
             rmsResidual: (squares / Double(n)).squareRoot(), curvatureVariation: variation,
             curvatureVariationSigma: variationSigma, chiSquare: chi, radiusSigma: radiusSigma,
-            centreSigma: centreSigma, points: n)
+            centreSigma: centreSigma, points: n, coincident: given.count - n)
     }
 }

@@ -18,6 +18,8 @@ extension PDF.Page {
             var lineWidth: Double
             /// The segments (lines and curves) it replaces.
             var segments: Int
+            /// The standard error of the radius, where the options give the noise.
+            var radiusSigma: Double?
         }
 
         var arcs: [Placed] = []
@@ -94,6 +96,21 @@ extension PDF.Page {
             }
             return runs
         }
+        // The ends of the segments a candidate replaces, each vertex once.
+        func vertices(of candidate: Candidate) -> [SIMD2<Double>] {
+            let elements = searched[SIMD2(candidate.path, candidate.subpath)] ?? []
+            guard let first = candidate.arc.range.first else { return [] }
+            var points = DistinctPoints.of(
+                [elements[first].start] + candidate.arc.range.map { elements[$0].end }
+            ).points
+            // A circle that closes on itself has its first vertex last as well.
+            if candidate.arc.isCircle, let first = points.first, let last = points.last,
+                points.count > 1, hypot(last.x - first.x, last.y - first.y) <= 1e-7
+            {
+                points.removeLast()
+            }
+            return points
+        }
         // The arcs of each unbroken stretch of curves in a candidate, its chords left out.
         func curvesAlone(_ candidate: Candidate) -> [Candidate] {
             let elements = searched[SIMD2(candidate.path, candidate.subpath)] ?? []
@@ -162,10 +179,18 @@ extension PDF.Page {
                     < (candidates[$1].path, candidates[$1].subpath)
             }
             let width = firstDrawn.map { paths[candidates[$0].path].lineWidth } ?? 0
+            // The vertices of the run are the measurements; the points sampled along a curve are
+            // not.
+            let sigma = options.coordinateNoise.flatMap { noise in
+                RadiusUncertainty.of(
+                    run.arc.circle,
+                    points: DistinctPoints.of(run.members.flatMap { vertices(of: candidates[$0]) })
+                        .points, sigma: noise)?.radius
+            }
             plan.arcs.append(
                 ArcPlan.Placed(
                     arc: run.arc, sources: sources, lineWidth: width * 25.4 / 72,
-                    segments: segments))
+                    segments: segments, radiusSigma: sigma))
         }
         return plan
     }
