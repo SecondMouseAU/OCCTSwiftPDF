@@ -401,6 +401,10 @@ import Foundation
         arcMisses(
             URL(fileURLWithPath: folder), options, excluded: excludedLayers, bound: bound,
             missesPath: misses, fitsPath: fits, look: look)
+    case "curve-study":
+        curveStudy(output: arguments.count > 1 ? arguments[1] : nil)
+    case "curve-census" where arguments.count == 2:
+        curveCensus(URL(fileURLWithPath: arguments[1]), excluded: excludedLayers)
     case "digest" where arguments.count >= 2:
         for url in pdfs(in: Array(arguments.dropFirst())) { digest(url) }
     case "debug-text" where arguments.count == 3:

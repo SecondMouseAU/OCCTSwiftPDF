@@ -37,6 +37,31 @@ extension PDF {
         public var widestPiece: Double
         /// The most straight segments in a row, in one piece, that lie on the circle.
         public var longestRun: Int
+        /// How that run of segments stands against the gates of arc recovery and against the
+        /// circle test, or `nil` when it has fewer than eight segments.
+        public var run: RunStats?
+    }
+
+    /// A run of straight segments on a missed arc's circle, measured on its own, without the
+    /// reference: the circle fitted through its vertices, the values the gates of arc recovery
+    /// look at, and what the circle test makes of it.
+    public struct RunStats: Sendable {
+        public var segments: Int
+        /// The largest distance of a vertex from the circle fitted through the run.
+        public var maxResidual: Double
+        public var rmsResidual: Double
+        /// The largest sweep of one segment over the smallest.
+        public var stepRatio: Double
+        /// The largest sweep of one segment, in degrees.
+        public var maxStepDeg: Double
+        /// The fitted radius less the reference's.
+        public var radiusError: Double
+        /// The significance of the cubic and quartic terms (two degrees of freedom).
+        public var chiSquare: Double
+        /// The largest change of curvature along the run as a fraction of the circle's.
+        public var curvatureVariation: Double
+        /// The standard error of the fitted radius, from the noise given.
+        public var radiusSigma: Double
     }
 
     /// A piece of the PDF's drawing, flattened, with its box.
@@ -165,7 +190,10 @@ extension PDF {
     private static func onCircle(
         _ pieces: [FlatPiece], _ candidates: Set<Int>, centre: DXF.Point2, radius: Double,
         startDeg: Double, sweepDeg: Double, isCircle: Bool
-    ) -> (covered: Double, curves: Int, lines: Int, widest: Double, longestRun: Int) {
+    ) -> (
+        covered: Double, curves: Int, lines: Int, widest: Double, longestRun: Int,
+        runPoints: [DXF.Point2]
+    ) {
         let box = arcBox(centre: centre, radius: radius, startDeg: startDeg, sweepDeg: sweepDeg)
         // As far off the circle as a fit allows (0.0004 of the radius, where that is more).
         let onTolerance: Double = max(0.05, 0.0004 * radius)
@@ -174,6 +202,7 @@ extension PDF {
         var lines = 0
         var widest = 0.0
         var longestRun = 0
+        var runPoints: [DXF.Point2] = []
         for position in candidates {
             let piece = pieces[position]
             let margin: Double = onTolerance + 0.2
@@ -225,9 +254,12 @@ extension PDF {
                     lines += 1
                     widest = max(widest, sweeps[i])
                 }
-                for on in onSegment {
+                for (i, on) in onSegment.enumerated() {
                     run = on ? run + 1 : 0
-                    longestRun = max(longestRun, run)
+                    if run > longestRun {
+                        longestRun = run
+                        runPoints = Array(piece.points[(i + 1 - run)...(i + 1)])
+                    }
                 }
             }
             for (i, on) in onSegment.enumerated() where on {
@@ -251,7 +283,7 @@ extension PDF {
             if e > from { covered += e - from }
             reach = max(reach, e)
         }
-        return (min(1, covered / sweepDeg), curves, lines, widest, longestRun)
+        return (min(1, covered / sweepDeg), curves, lines, widest, longestRun, runPoints)
     }
 
     /// The reference's circles and arcs that no fit matched, looked at against the page's drawing.
@@ -262,7 +294,7 @@ extension PDF {
     /// circle's span is the circle.
     public static func missedArcs(
         on page: Page, comparison: ArcComparison, reference: DXF.Drawing,
-        placedBy location: Placement, join: Double = 0.2
+        placedBy location: Placement, join: Double = 0.2, noise: Double = 0.0005
     ) -> [MissedArc] {
         let placement = Similarity(
             scale: location.scale, rotation: location.rotationDeg * .pi / 180,
@@ -308,8 +340,57 @@ extension PDF {
                     reference: round.index, isCircle: isCircle, radius: radius, sweepDeg: sweepDeg,
                     referenceContacts: refContacts, pdfContacts: pdfContacts, support: support,
                     covered: along.covered, curves: along.curves, lines: along.lines,
-                    widestPiece: along.widest, longestRun: along.longestRun))
+                    widestPiece: along.widest, longestRun: along.longestRun,
+                    run: runStats(along.runPoints, referenceRadius: radius, noise: noise)))
         }
         return missed
+    }
+
+    /// The measures of a run of vertices of chords, or `nil` for fewer than eight segments.
+    private static func runStats(
+        _ vertices: [DXF.Point2], referenceRadius: Double, noise: Double
+    ) -> RunStats? {
+        guard vertices.count >= 9 else { return nil }
+        let points = vertices.map { SIMD2<Double>($0.x, $0.y) }
+        guard let circle = Circle.fitting(points) else { return nil }
+        var worst = 0.0
+        var squares = 0.0
+        for p in points {
+            let d = abs(circle.deviation(of: p))
+            worst = max(worst, d)
+            squares += d * d
+        }
+        // The sweep of each chord about the fitted centre.
+        var steps: [Double] = []
+        var positions: [Double] = [0]
+        for i in 1..<points.count {
+            let a = points[i - 1] - circle.centre
+            let b = points[i] - circle.centre
+            let angle = abs(atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y))
+            steps.append(angle)
+            let chord = points[i] - points[i - 1]
+            positions.append(
+                positions[i - 1] + (chord.x * chord.x + chord.y * chord.y).squareRoot())
+        }
+        guard let widest = steps.max(), let narrowest = steps.min(), narrowest > 0 else {
+            return nil
+        }
+        var chi = Double.nan
+        var variation = Double.nan
+        var radiusSigma = Double.nan
+        if let test = CircleTest.run(
+            points: points, positions: positions, length: positions[positions.count - 1],
+            sigma: noise)
+        {
+            chi = test.chiSquare
+            variation = test.curvatureVariation
+            radiusSigma = test.radiusSigma
+        }
+        return RunStats(
+            segments: steps.count, maxResidual: worst,
+            rmsResidual: (squares / Double(points.count)).squareRoot(),
+            stepRatio: widest / narrowest, maxStepDeg: widest * 180 / .pi,
+            radiusError: circle.radius - referenceRadius, chiSquare: chi,
+            curvatureVariation: variation, radiusSigma: radiusSigma)
     }
 }
