@@ -396,7 +396,8 @@ within the tolerance of the curve, where the 45 degree floor gave fewer; three t
 a circle drawn as
 two strokes of different layers or colours is not joined (the corpus has none: a join that ignored
 layer and colour changed nothing over 589 files, so the key stays); a flattened arc with an odd
-chord at an end is taken without that chord, which stays a line; a run that starts with many
+chord at an end is taken without that chord, which stays a line (not for a run the grid
+allowance took, see the next section); a run that starts with many
 chords and goes on to curves, or a circle of curves and finely flattened chords, is missed or cut
 at the chords (1,058 misses above the noise floor, 10 of them of 25 degrees or more, so no rule is
 worth it); a very large radius drawn with coarse rounding is not taken (no unrecovered reference
@@ -477,7 +478,7 @@ named, by the reference arcs each accounts for (326 pairs, above the noise floor
 | Chords the rules reject | 10,129 with 8 or more chords in one piece on the circle (4,392 of 45 degrees or more), and part of the 10,312 not wholly on it | The grid allowance above: 7,987 more references recovered, none lost |
 | A run of chords then curves | 1,058, 10 of 25 degrees or more, 750 under 15 | Nothing: below the floors, not the rule |
 | A circle of two layers or colours | 0 (a join keyed on nothing changed no fit in 589 files) | Nothing to join |
-| An odd chord at an end | 0 missed (the arc is found, a chord short) | Accuracy of the ends only, see below |
+| An odd chord at an end | 0 missed (the arc is found, a chord short) | Taken in for runs held to the grid, which improves the ends |
 | A very large radius | 0 over 1,000 mm; 6 between 500 and 1,000 | Nothing: `--max-radius 20000` gains 12, loses 1 |
 
 The grid allowance took 7,987 references that no fit matched (the chords class 12,912 to 7,924
@@ -488,6 +489,22 @@ percent of them matched (all Acrobat PDFWriter; the grids found were 0.042 mm fo
 sweep floor for chords stays at 45 degrees: `--min-sweep 30` on top gains 1,225 references and
 1,464 fits, 127 of them unmatched (8.7 percent, against 1.9 for the allowance itself), and changes
 Distiller's mixed arcs.
+
+The odd chord at an end changes no match, since the arc was already found. A run held to the grid
+tolerance now takes in the shorter chord next to either end (`gridAbsorbEndChords`) when it is no
+longer than the run's longest, no other arc took it, it runs the same way round, and the radius
+moves by no more than a step. Over the 326 pairs 1,334 of the 31,004 PDFWriter fits end one or two
+chords later (1,253 by one, 81 by two); of those, 1,179 end more than 0.005 mm nearer the
+reference arc's end and 12 farther, and for the 7,740 matched new chord arcs the end error falls
+from a median of 0.049 mm to 0.045, a 90th percentile of 0.196 to 0.105, and a mean of 0.187 to
+0.151 (paper; `pdfprobe arc-pairs --table`, `endpointError`). Radius and centre error do not move
+(median and 90th percentile 0.0133 and 0.0525, 0.0196 and 0.0622 mm), and no fit gains or loses a
+match. Applied to every run of chords, with no grid, it touched iText's exact flatteners as well
+(one sheet went from 13 to 47 joinable pairs and 32 more arcs) and has no reference there, so it is
+limited to the runs the grid let through. Over the whole corpus the arcs are 245,203 and 245,202
+before and after, and the joinable pairs (arcs that meet on one circle and are not joined)
+698 and 800: the 102 are halves of circles in PDFWriter files whose ends now meet and whose joined
+run is not taken (not looked into).
 
 What was tried and set aside, against the reference by the same matching (bound 0.5 mm), measured
 on 2026-12-17 and 18 over the 326 pairs; the fits are new fits against the 248,028 before:

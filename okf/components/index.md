@@ -76,7 +76,11 @@ timestamp: 2026-12-11
     `gridMinimumChord` and `gridMaximumChord` steps (1.5 to 3, what a driver draws), the run is
     held to `gridLineTolerance` steps (1) instead, and its step ratio limit allows for what two
     points that far off the circle make of a chord. `gridLineTolerance = 0` turns it off. A run
-    that passes at 0.003 mm is judged as before.
+    that passes at 0.003 mm is judged as before. A run held to the grid also takes in a chord
+    next to either end that is no longer than its longest, no other arc took, keeps it going the
+    same way round, and moves the radius by no more than a step (`ArcEndChords`,
+    `gridAbsorbEndChords`): the driver's last chord is shorter, and the rounding can push it past
+    the step ratio, which would leave the arc a chord short.
   - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's
     dimensions from its loose pieces, without any flag in the file, and infers the scale from the
     values against the drawn lengths. It returns a `PDF.DimensionRecovery`: the sheet's scale
@@ -225,7 +229,8 @@ timestamp: 2026-12-11
   the longest run of segments one circle fits, grown while it stays feasible), `ArcJoining` (arcs
   that meet on one circle, fitted again over all their points), `CoordinateGrid` (the step of the
   grid a subpath's coordinates lie on, the greatest common divisor of their differences in
-  thousandths of a point), `Page+ArcPlan` (what the page's
+  thousandths of a point), `ArcEndChords` (the chord a driver leaves at the end of a flattened
+  arc, taken into it), `Page+ArcPlan` (what the page's
   paths hold, across subpaths and strokes, before anything is put in the drawing) and
   `ArcComparison`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
   unrecovered, and what the page draws along them and at their ends). `Page+Drawing.swift` puts the plan in the
@@ -263,7 +268,7 @@ timestamp: 2026-12-11
   per producer (`--tolerance`, `--line-tolerance`, `--relative`, `--min-sweep`,
   `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`, `--min-radius`,
   `--max-radius`, `--grid-line-tolerance`, `--grid-min-step`, `--grid-max-step`, `--grid-radius`,
-  `--grid-chord` and `--grid-max-chord` set the options; `--detail` prints each fit with its grid
+  `--grid-chord`, `--grid-max-chord` and `--grid-end-chords 0|1` set the options; `--detail` prints each fit with its grid
   step);
   `pdfprobe arc-pairs [--detail] [--bound <mm>] [--table <file>] <folder>` compares them with the
   circles and arcs of each PDF's DXF or JWW by coordinates

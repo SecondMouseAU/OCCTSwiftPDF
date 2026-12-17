@@ -218,6 +218,59 @@ struct ArcGridTests {
         #expect(ArcRecovery.recover(polygon, PDF.ArcFitting(), grid: Self.step).isEmpty)
     }
 
+    // MARK: The chord left at the end
+
+    /// Chords at `angles` (degrees) about `centre`, every vertex rounded to `grid`.
+    static func chords(through angles: [Double], radius: Double, grid: Double) -> [ArcElement] {
+        let points = angles.map { angle -> P in
+            let p = ArcShapes.point(centre, radius, angle)
+            return P((p.x / grid).rounded() * grid, (p.y / grid).rounded() * grid)
+        }
+        return (1..<points.count).map { .line(points[$0 - 1], points[$0]) }
+    }
+
+    /// 33 chords of 2.8 steps at a radius of 3 mm, from angle 0, and a last one of a tenth of
+    /// that, which the writer's rounding leaves as an odd chord.
+    static func anglesWithOddEnd() -> [Double] {
+        let each = 2.8 * step / 3 * 180 / .pi
+        var angles = (0...33).map { each * Double($0) }
+        angles.append(angles[33] + each * 0.1)
+        return angles
+    }
+
+    @Test("a short odd chord at either end of an arc of such chords is a part of the arc")
+    func endChord() throws {
+        let angles = Self.anglesWithOddEnd()
+        var off = PDF.ArcFitting()
+        off.gridAbsorbEndChords = false
+        // At the end of the run.
+        let atEnd = Self.chords(through: angles, radius: 3, grid: Self.step)
+        let arc = try #require(ArcRecovery.recover(atEnd, PDF.ArcFitting(), grid: Self.step).first)
+        #expect(arc.range == 0..<34)
+        let without = try #require(ArcRecovery.recover(atEnd, off, grid: Self.step).first)
+        #expect(without.range == 0..<33)
+        // The arc now ends where the polyline does, and its radius is not moved by more than a step.
+        #expect(abs(arc.circle.radius - without.circle.radius) <= Self.step)
+        // At the start of a run that goes the other way round.
+        let atStart = Self.chords(through: angles.reversed(), radius: 3, grid: Self.step)
+        #expect(
+            ArcRecovery.recover(atStart, PDF.ArcFitting(), grid: Self.step).first?.range == 0..<34)
+        #expect(ArcRecovery.recover(atStart, off, grid: Self.step).first?.range == 1..<34)
+    }
+
+    @Test("an arc held to 0.003 mm, no grid, leaves an odd chord out as it always did")
+    func endChordWithoutGrid() throws {
+        let exact = ArcShapes.flattened(
+            centre: Self.centre, radius: 4, from: 30, sweep: 120, segments: 50)
+        let last = exact[exact.count - 1].end
+        let angle = 150 * Double.pi / 180 + 0.02
+        let extra = ArcElement.line(
+            last, P(Self.centre.x + 4 * cos(angle), Self.centre.y + 4 * sin(angle)))
+        let arc = try #require(
+            ArcRecovery.recover(exact + [extra], PDF.ArcFitting(), grid: 0).first)
+        #expect(arc.range == 0..<50)
+    }
+
     // MARK: Joined and on a page
 
     @Test("two half circles of such chords are joined into one circle")

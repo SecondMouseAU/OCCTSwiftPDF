@@ -48,6 +48,7 @@
         if let value = take("--grid-radius") { options.gridMinimumRadius = value }
         if let value = take("--grid-chord") { options.gridMinimumChord = value }
         if let value = take("--grid-max-chord") { options.gridMaximumChord = value }
+        if let value = take("--grid-end-chords") { options.gridAbsorbEndChords = value != 0 }
         return (options, rest)
     }
 

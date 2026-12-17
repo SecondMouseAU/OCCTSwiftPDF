@@ -198,7 +198,7 @@ enum ArcRecovery {
     }
 
     /// How one stretch of elements fared against the circle fitted over it.
-    private enum Evaluation {
+    enum Evaluation {
         /// Too little to fit yet: a single straight segment.
         case provisional
         /// No acceptable circle, so no longer stretch will do either.
@@ -239,6 +239,9 @@ enum ArcRecovery {
                 first += skip
                 hint = skip == 1 ? reach : 0
             }
+        }
+        if options.gridAbsorbEndChords && grid > 0 {
+            return absorbingEndChords(found, elements, samples, options, grid: grid)
         }
         return found
     }
@@ -410,7 +413,7 @@ enum ArcRecovery {
         return false
     }
 
-    private static func evaluate(
+    static func evaluate(
         _ elements: [ArcElement], _ samples: [[SIMD2<Double>]], _ range: Range<Int>,
         _ grid: Double, _ options: PDF.ArcFitting
     ) -> Evaluation {

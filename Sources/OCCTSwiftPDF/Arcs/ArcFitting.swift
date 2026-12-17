@@ -80,6 +80,14 @@ extension PDF {
         /// A driver at device resolution draws chords of one and a half to three steps. Longer
         /// ones are a CAD's own polyline, which this was not measured on.
         public var gridMaximumChord: Double
+        /// Whether a run taken under ``gridLineTolerance`` takes in a shorter chord at either end
+        /// that lies on its circle too.
+        ///
+        /// A driver at device resolution cuts a circle into equal chords and leaves a shorter one
+        /// at the arc's end, which the rounding can push past the step ratio or the tolerance, so
+        /// without this it stays a line and the arc ends a chord early. Runs held to
+        /// ``lineTolerance`` alone leave an odd chord out, as they always did.
+        public var gridAbsorbEndChords: Bool
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,
@@ -89,7 +97,8 @@ extension PDF {
             minimumRadius: Double = 0.05, maximumRadius: Double = 2_000,
             gridLineTolerance: Double = 1, gridLineMinimumStep: Double = 0.04,
             gridLineMaximumStep: Double = 0.09, gridMinimumRadius: Double = 10,
-            gridMinimumChord: Double = 1.5, gridMaximumChord: Double = 3
+            gridMinimumChord: Double = 1.5, gridMaximumChord: Double = 3,
+            gridAbsorbEndChords: Bool = true
         ) {
             self.tolerance = tolerance
             self.relativeTolerance = relativeTolerance
@@ -107,6 +116,7 @@ extension PDF {
             self.gridMinimumRadius = gridMinimumRadius
             self.gridMinimumChord = gridMinimumChord
             self.gridMaximumChord = gridMaximumChord
+            self.gridAbsorbEndChords = gridAbsorbEndChords
         }
 
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or
