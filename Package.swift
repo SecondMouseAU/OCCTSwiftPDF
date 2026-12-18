@@ -33,9 +33,17 @@ let package = Package(
         .target(
             name: "OCCTSwiftPDF",
             dependencies: [.product(name: "SwiftDXF", package: "SwiftDXF")]),
+        // The scoring behind `pdfprobe typed`: how well a recovered drawing matches the typed
+        // geometry of the DXF the PDF was written from. Not a product, so it adds nothing to the
+        // package's public surface; it is a target of its own so the tests can reach it.
+        .target(
+            name: "TypedScoring",
+            dependencies: [.product(name: "SwiftDXF", package: "SwiftDXF")]),
         .executableTarget(
             name: "pdfprobe",
-            dependencies: ["OCCTSwiftPDF", .product(name: "SwiftJWW", package: "SwiftJWW")]),
-        .testTarget(name: "OCCTSwiftPDFTests", dependencies: ["OCCTSwiftPDF"]),
+            dependencies: [
+                "OCCTSwiftPDF", "TypedScoring", .product(name: "SwiftJWW", package: "SwiftJWW"),
+            ]),
+        .testTarget(name: "OCCTSwiftPDFTests", dependencies: ["OCCTSwiftPDF", "TypedScoring"]),
     ]
 )

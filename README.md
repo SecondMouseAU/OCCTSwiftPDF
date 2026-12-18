@@ -238,6 +238,7 @@ swift run pdfprobe digest <file-or-folder>...         # a hash of each page's dr
 swift run pdfprobe ocr [--compare] [--detail] [--pages N] <pdf>...   # text drawn as shapes, by OCR
 swift run pdfprobe dimensions [flags] <file-or-folder>...   # dimensions, scale and evidence of each PDF
 swift run pdfprobe dimension-pairs [flags] <folder>   # the same, against the DXF or JWW beside each PDF
+swift run -c release pdfprobe typed [--tsv <dir>] <folder>   # kinds of fittedDrawing() against synthetic pairs
 ```
 
 `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`,
@@ -251,6 +252,13 @@ other is taken as exact), `--corner <deg>`, and `--no-spline-chains`, `--no-chai
 `--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near a reference circle must be, on the paper, to
 match) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
 placements between runs.
+
+`typed` walks a folder of synthetic pairs (each a folder with a `manifest.json`, `drawing.pdf` and
+`drawing.dxf`) and reports, by truth kind and producer, how much of each length
+comes back as the same kind, another, or not at all, how much recovered length is false, and how far
+the conics are off. It moves the page by the manifest's transform and fits nothing. It also takes
+`--jobs N`, `--producer`, `--solid`, `--sheet` and `--no-sensitivity`; `--tsv <dir>` writes a row per
+truth entity, conic and fit. The results are in `okf/experiments/typed-pairs.md`.
 
 `dimensions` and `dimension-pairs` take `--detail`, `--numbers thousands|decimal|plain`, `--scale N`,
 `--scale-range LOW HIGH`, `--tolerance MM`, `--view-gap MM`, `--no-views` and `--no-arrowheads`; they

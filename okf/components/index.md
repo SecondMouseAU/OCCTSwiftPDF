@@ -322,6 +322,14 @@ timestamp: 2026-12-11
   drawings as straight segments sampled at a fixed step, the similarity fit (least squares, and
   robust with a fixed-seed sampler so results repeat), and a grid index for nearest-segment queries.
   Spike tooling, not part of the reader: `pdfprobe` and the corpus tests are its callers.
+- **Typed comparison** (`Sources/TypedScoring/`, a target that depends on SwiftDXF only and is not a
+  product): scores a recovered `DXF.Drawing` against a typed DXF by coverage of length.
+  `TruthDrawing` (which of the DXF is view geometry, from the pair's `PairManifest`, and which
+  splines lie on a circle or, by `EllipseThrough`, an ellipse), `RecoveredCurve` (the recovered
+  curves moved by the stated `SheetTransform`), `PairScorer` (recall by truth kind, precision by
+  recovered kind, conic parameters, splines, corners), `ProducerTolerance` and
+  `DeviationHistogram`. Its caller is `pdfprobe typed`; `TypedScoringTests` holds the hand-built
+  cases ([the experiment](../experiments/typed-pairs.md)).
 - **`pdfprobe`** (executable): `pdfprobe [--detail] <file-or-folder>...` reports what each PDF is
   made of; `pdfprobe arcs [--detail] <file-or-folder>...` counts the circles and arcs recovered
   per producer (`--tolerance`, `--line-tolerance`, `--relative`, `--min-sweep`,
@@ -329,6 +337,7 @@ timestamp: 2026-12-11
   `--max-radius`, `--grid-line-tolerance`, `--grid-min-step`, `--grid-max-step`, `--grid-radius`,
   `--grid-chord`, `--grid-max-chord` and `--grid-end-chords 0|1` set the options; `--detail` prints each fit with its grid
   step);
+  `pdfprobe typed [--tsv <dir>] <folder>` scores `fittedDrawing` against synthetic pairs by kind;
   `pdfprobe arc-pairs [--detail] [--bound <mm>] [--table <file>] <folder>` compares them with the
   circles and arcs of each PDF's DXF or JWW by coordinates
   (`PDFPROBE_PLACEMENTS=<file>` keeps the placements between runs); `pdfprobe arc-misses
