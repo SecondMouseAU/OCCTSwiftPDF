@@ -90,6 +90,7 @@ extension PDF.Page {
                     sigma: noise.sigma(grid: grid).value)
                 if options.ellipses { planEllipses(work, options, &arcs, &plan) }
                 if options.chainCircles { planChordCircles(work, options, &arcs, plan) }
+                if options.smoothChords { planChordSplines(work, options, arcs, &plan) }
                 planCurves(work, options, &arcs, &plan)
             }
         }
@@ -113,7 +114,10 @@ extension PDF.Page {
         // The arcs the tolerances took out of an ellipse do not end it: the stretch is read whole,
         // and an ellipse that is found takes the arcs inside it, provided each lies wholly in it.
         let none = [Int32](repeating: -1, count: work.elements.count)
-        for run in CurveRuns.smooth(work.elements, owners: none, grid: work.grid, options) {
+        for run in CurveRuns.smooth(
+            work.elements, owners: none, grid: work.grid,
+            chordStepDeg: options.maximumLineStepDeg, options)
+        {
             let stretch = Array(work.elements[run.range])
             let points: [SIMD2<Double>]
             if run.kind == .curves {
@@ -155,6 +159,28 @@ extension PDF.Page {
             {
                 place(found, work, &arcs)
             }
+        }
+    }
+
+    private func planChordSplines(
+        _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: ArcPlan, _ plan: inout CurvePlan
+    ) {
+        let taken = owners(work, arcs, plan)
+        for run in CurveRuns.smooth(
+            work.elements, owners: taken, grid: work.grid, chordStepDeg: options.cornerDeg,
+            windowSigma: work.sigma * EllipseTest.chordNoiseFactor, options)
+        where run.kind == .chords {
+            guard
+                let found = CurveClassifier.chordSpline(
+                    work.elements, range: run.range, sigma: work.sigma, options)
+            else { continue }
+            var report = PDF.CurveChain(
+                entityIndex: 0, curves: found.chords, controlPoints: found.spline.control.count,
+                sources: [work.path.source])
+            report.input = .lines
+            report.maxError = found.maxError
+            plan.items[work.pathIndex][work.subpathIndex][run.range.lowerBound] = .spline(
+                SplinePlaced(range: run.range, spline: found.spline, report: report))
         }
     }
 

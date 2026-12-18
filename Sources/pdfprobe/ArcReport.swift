@@ -12,7 +12,8 @@
     /// The arc recovery options from `--tolerance`, `--relative`, `--line-tolerance`,
     /// `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`,
     /// `--min-radius`, `--max-radius`, the grid flags, `--noise <mm|producer>`, `--corner`,
-    /// `--no-spline-chains` and `--no-chain-circles`, and what is left of the arguments.
+    /// `--no-spline-chains`, `--no-chain-circles`, `--no-ellipses` and `--no-smooth-chords`, and
+    /// what is left of the arguments.
     ///
     /// A flag whose value is not a number ends the run with a message.
     func arcOptions(_ raw: [String]) -> (options: PDF.ArcFitting, rest: [String]) {
@@ -67,6 +68,14 @@
             rest.remove(at: at)
             options.splineChains = false
         }
+        if let at = rest.firstIndex(of: "--no-ellipses") {
+            rest.remove(at: at)
+            options.ellipses = false
+        }
+        if let at = rest.firstIndex(of: "--no-smooth-chords") {
+            rest.remove(at: at)
+            options.smoothChords = false
+        }
         if let at = rest.firstIndex(of: "--no-chain-circles") {
             rest.remove(at: at)
             options.chainCircles = false
@@ -81,6 +90,7 @@
         var pages: Int
         var fits: [PDF.ArcFit] = []
         var chains: [PDF.CurveChain] = []
+        var ellipses: [PDF.EllipseFit] = []
         var curvesReplaced = 0
         var linesReplaced = 0
         /// The default drawing's curve and polyline-vertex counts, to show what the fits came from.
@@ -147,6 +157,7 @@
             let fitted = page.fittedDrawing(options)
             result.fits += fitted.fits
             result.chains += fitted.chains
+            result.ellipses += fitted.ellipses
             result.curvesReplaced += fitted.curvesReplaced
             result.linesReplaced += fitted.linesReplaced
             result.splines += fitted.drawing.counts.spline
@@ -207,7 +218,8 @@
                         format: " residual median %.4f max %.4f mm", middle, residuals.last ?? 0)
                     + ", joinable pairs \(files.reduce(0) { $0 + $1.joinable })")
         }
-        let chains = results.flatMap(\.chains)
+        let allChains = results.flatMap(\.chains)
+        let chains = allChains.filter { $0.input == .curves }
         if !chains.isEmpty {
             let before = chains.reduce(0) { $0 + 3 * $1.curves + 1 }
             let after = chains.reduce(0) { $0 + $1.controlPoints }
@@ -216,8 +228,28 @@
             print(
                 "spline chains: \(chains.count), replacing \(chains.reduce(0) { $0 + $1.curves })"
                     + " curves; control points \(before) before, \(after) after; the test takes"
-                    + " \(circular) for a circle, \(notCircular) not, \(chains.count - circular - notCircular)"
-                    + " too short to test")
+                    + " \(circular) for a circle, \(notCircular) not, "
+                    + "\(chains.count - circular - notCircular) too short to test; "
+                    + "joints moved by the rounding in \(chains.filter { $0.adjustment > 0 }.count)"
+            )
+        }
+        let smoothed = allChains.filter { $0.input == .lines }
+        if !smoothed.isEmpty {
+            let worst = smoothed.map(\.maxError).max() ?? 0
+            print(
+                "smoothed chord runs: \(smoothed.count) splines, replacing "
+                    + "\(smoothed.reduce(0) { $0 + $1.curves }) chords with "
+                    + "\(smoothed.reduce(0) { $0 + $1.controlPoints }) control points; "
+                    + String(format: "farthest from a vertex %.4f mm", worst))
+        }
+        let ellipses = results.flatMap(\.ellipses)
+        if !ellipses.isEmpty {
+            let whole = ellipses.filter { $0.shape == .ellipse }.count
+            let curves = ellipses.filter { $0.input == .curves }.count
+            print(
+                "ellipses: \(ellipses.count) (\(whole) whole, \(ellipses.count - whole) arcs), "
+                    + "from \(curves) chains of curves and \(ellipses.count - curves) runs of chords; "
+                    + "replacing \(ellipses.reduce(0) { $0 + $1.segments }) segments")
         }
         let all = results.flatMap(\.fits)
         print(

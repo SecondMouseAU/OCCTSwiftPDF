@@ -6,8 +6,8 @@
 import Foundation
 
 extension PDF {
-    /// A chain of two or more Bezier curves that no circle, arc or ellipse took, drawn as one
-    /// spline, with what the test of a circle makes of it.
+    /// A chain of two or more Bezier curves, or a run of many short chords, that no circle, arc
+    /// or ellipse took, drawn as one spline, with what the test of a circle makes of it.
     ///
     /// The spline is the curves, with a double knot at each joint where the two have the same
     /// tangent: where a writer's rounding left a joint a little off, the handles either side are
@@ -27,6 +27,13 @@ extension PDF {
         public var controlPoints: Int
         /// The operators that drew the curves, in order, each once.
         public var sources: [Source]
+        /// What the spline replaced: ``ArcFit/Input/curves`` for a chain of Bezier curves, which
+        /// the spline is exactly, or ``ArcFit/Input/lines`` for a run of chords (``curves`` is
+        /// then the number of chords), which it smooths.
+        public var input: ArcFit.Input = .curves
+        /// The farthest the spline is from a vertex of the chords it replaced, in millimetres on
+        /// the paper; 0 for curves.
+        public var maxError: Double = 0
         /// The farthest a control point of the curves moved to make a joint exactly smooth, in
         /// millimetres on the paper; 0 where every joint was.
         ///

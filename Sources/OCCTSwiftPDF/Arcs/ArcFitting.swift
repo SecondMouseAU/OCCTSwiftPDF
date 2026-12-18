@@ -138,6 +138,36 @@ extension PDF {
         public var ellipseImprovement: Double
         /// The fewest points a stretch has for an ellipse to be fitted.
         public var minimumEllipsePoints: Int
+        /// The least semi-minor axis an ellipse has, in units of 1.5 standard deviations of the
+        /// writer's noise.
+        ///
+        /// A small oval is told from a shape that is no ellipse (a superellipse of exponent 2.5,
+        /// say) by the noise alone: on the synthetic study such shapes were taken for ellipses
+        /// 62 per cent of the time under 25 units, 36 per cent from 50 to 100, 11 per cent from
+        /// 100 to 150 and 2 per cent from 150, where real ellipses were taken from 50 on. At the
+        /// default of 100 an ellipse needs a semi-minor axis of about 1.5 mm on the 0.0353 mm
+        /// grid of Acrobat PDFWriter and 0.9 mm on Distiller's.
+        public var minimumEllipseSize: Double
+        /// Whether a run of many short straight segments that is no circle, arc or ellipse and
+        /// runs smoothly is one spline, within ``smoothChordTolerance`` noise of its vertices
+        /// (the default), where a writer drew a smooth curve as chords.
+        ///
+        /// A run is cut at every turn over ``cornerDeg`` (and what the writer's rounding of the
+        /// vertices explains), must have ``minimumSmoothChords`` distinct vertices and turn by at
+        /// least ``minimumSmoothTurnDeg`` from end to end, and the spline, which needs at most a
+        /// third as many control points as there are vertices, must stay within
+        /// ``smoothChordTolerance`` noises of every vertex. A real polyline with corners stays
+        /// lines.
+        public var smoothChords: Bool
+        /// The fewest distinct vertices a run of chords has to become a spline.
+        public var minimumSmoothChords: Int
+        /// The least a run of chords turns, end to end, to become a spline, in degrees: a run that
+        /// is nearly straight stays a polyline.
+        public var minimumSmoothTurnDeg: Double
+        /// How far the spline of a run of chords may stay from the vertices, in standard
+        /// deviations of the writer's noise (read as an ellipse's chords are, at 1.5 times the
+        /// rounding).
+        public var smoothChordTolerance: Double
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,
@@ -152,7 +182,10 @@ extension PDF {
             coordinateNoise: Double? = nil, splineChains: Bool = true, chainCircles: Bool = true,
             cornerDeg: Double = 10, ellipses: Bool = true, minimumEllipseRatio: Double = 0.25,
             maximumEllipseRatio: Double = 0.97, ellipseImprovement: Double = 25,
-            minimumEllipsePoints: Int = 12
+            minimumEllipsePoints: Int = 12, minimumEllipseSize: Double = 100,
+            smoothChords: Bool = true,
+            minimumSmoothChords: Int = 24,
+            minimumSmoothTurnDeg: Double = 20, smoothChordTolerance: Double = 3
         ) {
             self.tolerance = tolerance
             self.relativeTolerance = relativeTolerance
@@ -180,6 +213,11 @@ extension PDF {
             self.maximumEllipseRatio = maximumEllipseRatio
             self.ellipseImprovement = ellipseImprovement
             self.minimumEllipsePoints = minimumEllipsePoints
+            self.minimumEllipseSize = minimumEllipseSize
+            self.smoothChords = smoothChords
+            self.minimumSmoothChords = minimumSmoothChords
+            self.minimumSmoothTurnDeg = minimumSmoothTurnDeg
+            self.smoothChordTolerance = smoothChordTolerance
         }
 
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or

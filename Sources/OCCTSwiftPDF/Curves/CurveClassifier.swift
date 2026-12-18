@@ -14,6 +14,15 @@ struct CurveCircle: Sendable {
     var test: CircleTest
 }
 
+/// A spline that a run of chords is smoothed to.
+struct ChordSpline: Sendable {
+    var spline: BSpline2D
+    /// The chords it replaces.
+    var chords: Int
+    /// The farthest it is from a vertex, in millimetres on the paper.
+    var maxError: Double
+}
+
 /// A spline that a chain of curves is.
 struct CurveSpline: Sendable {
     var spline: BSpline2D
@@ -160,5 +169,37 @@ enum CurveClassifier {
             found.append(CurveCircle(arc: placed, test: test))
         }
         return found
+    }
+
+    /// The spline a run of chords is smoothed to, if it may be.
+    ///
+    /// The run is smooth (the caller cut it at corners), has at least
+    /// ``PDF/ArcFitting/minimumSmoothChords`` distinct vertices and turns by at least
+    /// ``PDF/ArcFitting/minimumSmoothTurnDeg`` from its first eighth to its last. A cubic B-spline is
+    /// fitted to the vertices and kept where it needs at most a third as many control points as
+    /// there are vertices and stays within ``PDF/ArcFitting/smoothChordTolerance`` noises (1.5
+    /// times the rounding, as the ellipse test reads chords) of every one of them.
+    static func chordSpline(
+        _ elements: [ArcElement], range: Range<Int>, sigma: Double, _ options: PDF.ArcFitting
+    ) -> ChordSpline? {
+        let chords = Array(elements[range])
+        let points = DistinctPoints.of([chords[0].start] + chords.map(\.end)).points
+        guard points.count >= options.minimumSmoothChords, points.count >= 8 else { return nil }
+        let window = max(2, points.count / 8)
+        func heading(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double {
+            atan2(b.y - a.y, b.x - a.x)
+        }
+        var turn = abs(
+            heading(points[points.count - 1 - window], points[points.count - 1])
+                - heading(points[0], points[window]))
+        if turn > .pi { turn = 2 * .pi - turn }
+        guard turn >= options.minimumSmoothTurnDeg * .pi / 180 else { return nil }
+        let tolerance = options.smoothChordTolerance * EllipseTest.chordNoiseFactor * sigma
+        guard
+            let fit = BSplineFit.fit(
+                points, tolerance: tolerance, maximumControlPoints: points.count / 3),
+            fit.maxError <= tolerance, fit.spline.control.count * 3 <= points.count
+        else { return nil }
+        return ChordSpline(spline: fit.spline, chords: chords.count, maxError: fit.maxError)
     }
 }

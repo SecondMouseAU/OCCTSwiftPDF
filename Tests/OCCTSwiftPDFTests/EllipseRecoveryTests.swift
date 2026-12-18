@@ -148,10 +148,15 @@ struct EllipseRecoveryTests {
             ArcShapes.ellipseCurves(centre: Self.centre, a: 90, b: 54), off)
         #expect(curves.ellipses.isEmpty && curves.drawing.counts.ellipse == 0)
         #expect(curves.drawing.counts.spline == 1)
+        let elements = ArcShapes.ellipse(centre: Self.centre, a: 80, b: 40, segments: 96)
         let chords = try Self.fitted(
-            ArcShapes.ellipse(centre: Self.centre, a: 80, b: 40, segments: 96), off, close: true)
+            elements, PDF.ArcFitting(ellipses: false, smoothChords: false), close: true)
         #expect(chords.ellipses.isEmpty && chords.drawing.counts.ellipse == 0)
         #expect(chords.drawing.counts.polyline == 1)
+        // With the chords smoothed they are one spline instead.
+        let smooth = try Self.fitted(elements, off, close: true)
+        #expect(smooth.ellipses.isEmpty && smooth.drawing.counts.spline == 1)
+        #expect(smooth.chains.first?.input == .lines)
     }
 
     @Test("the writer's rounding does not make an ellipse of a circle, and an ellipse survives it")

@@ -425,6 +425,11 @@ import Foundation
         if !done { exit(1) }
     case "curve-study":
         curveStudy(output: arguments.count > 1 ? arguments[1] : nil)
+    case "smooth-census" where arguments.count >= 2:
+        let (options, rest) = arcOptions(Array(arguments.dropFirst()))
+        if let folder = rest.first {
+            smoothCensus(URL(fileURLWithPath: folder), excluded: excludedLayers, options: options)
+        }
     case "ellipse-study":
         ellipseStudy(output: arguments.count > 1 ? arguments[1] : nil)
     case "curve-census" where arguments.count == 2:
