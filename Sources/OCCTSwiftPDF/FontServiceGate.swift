@@ -18,7 +18,8 @@ import Foundation
 /// tasks asking at once and not with nine, and the Dispatch global queue (64 threads) stops with
 /// 64 blocks asking and not with 60. Nothing is wrong in `fontd` itself, which answers a new
 /// process at the time. So any caller that reads or renders PDFs from enough tasks or queues at
-/// once can meet it, not only this package's tests (where it stopped `swift test`).
+/// once can meet it, not only this package's tests (where it stopped `swift test`). Seen on
+/// macOS 27.3; the hosted macos-15 runner (15.8.3, 3 cores) did not stop with the lock removed.
 ///
 /// A first lookup alone before the rest is not a fix (one made on a worker thread, with the others
 /// held back until it returned, still stopped), so the lock is taken for every load. A read from

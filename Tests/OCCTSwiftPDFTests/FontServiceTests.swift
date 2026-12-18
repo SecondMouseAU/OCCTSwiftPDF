@@ -9,8 +9,10 @@ import Testing
 /// CoreGraphics then asks the system font service for a substitute, and a pool whose every thread
 /// is in such a call, in a process the service has not yet answered, never gets its replies (see
 /// ``FontServiceGate``). That is the state of a run that is only this suite, so
-/// `swift test --filter FontServiceTests` is the run that shows a regression, and CI makes it as a
-/// step of its own; in a full run an earlier test may already have had the service answer.
+/// `swift test --filter FontServiceTests` is the run that shows a regression; in a full run an
+/// earlier test may already have had the service answer. The stall was seen on macOS 27.3. On the
+/// hosted macos-15 runner these tests pass with the lock removed too, so there they guard against
+/// a stall the lock itself could cause, not against the one it prevents.
 @Suite("Font service")
 struct FontServiceTests {
     /// A PDF that shows "ABC" in an embedded TrueType font CoreGraphics rejects.
@@ -22,17 +24,29 @@ struct FontServiceTests {
     /// Dispatch's global queue stops at 64 threads, so this many blocks fill it.
     static let blocks = 128
 
-    /// How many of `blocks` blocks of `body` finish on the global queue within a minute.
-    static func finished(_ body: @escaping @Sendable () -> Bool) -> Int {
+    /// How many of `blocks` blocks of `body` finish on the global queue within half a minute.
+    ///
+    /// The test waits suspended, and a raw thread waits for the blocks. A test that waited on a
+    /// thread of Swift's pool would hold one of the few threads a small machine gives it, and
+    /// Dispatch hands the blocks no thread while those are all in waits of their own (as on a
+    /// three-core CI runner, where two such tests and a Vision test stalled the whole run for the
+    /// length of the wait). A raw thread is not one of them, and it gives up on a stuck queue.
+    static func finished(_ body: @escaping @Sendable () -> Bool) async -> Int {
         let group = DispatchGroup()
         let count = Counter()
+        let done = DispatchSemaphore(value: 0)
         for _ in 0..<blocks {
             DispatchQueue.global().async(group: group) {
                 if body() { count.add() }
             }
         }
-        _ = group.wait(timeout: .now() + 60)
-        return count.value
+        group.notify(queue: .global()) { done.signal() }
+        return await withCheckedContinuation { continuation in
+            Thread.detachNewThread {
+                _ = done.wait(timeout: .now() + 30)
+                continuation.resume(returning: count.value)
+            }
+        }
     }
 
     final class Counter: @unchecked Sendable {
@@ -51,18 +65,18 @@ struct FontServiceTests {
     }
 
     @Test("a read from every thread of Dispatch's global queue finishes")
-    func readsOnDispatchQueue() {
+    func readsOnDispatchQueue() async {
         let data = Self.rejectedFont()
-        let read = Self.finished {
+        let read = await Self.finished {
             (try? PDF.read(data: data).pages.first?.texts.first?.text) == "ABC"
         }
         #expect(read == Self.blocks)
     }
 
     @Test("a page drawn from every thread of Dispatch's global queue finishes")
-    func rendersOnDispatchQueue() {
+    func rendersOnDispatchQueue() async {
         let data = Self.rejectedFont()
-        let drawn = Self.finished {
+        let drawn = await Self.finished {
             guard let provider = CGDataProvider(data: data as CFData),
                 let page = CGPDFDocument(provider)?.page(at: 1)
             else { return false }

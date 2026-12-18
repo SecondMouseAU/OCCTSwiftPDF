@@ -42,8 +42,10 @@ jobs:
 
       # A run that is only the font service suite starts with `fontd` not yet asked anything, the
       # state `FontServiceGate` guards against; in the full run below an earlier test may already
-      # have had it answer. Its tests that fill a thread pool do not fail on a hang, so the step's
-      # own timeout is what turns a hang into a red job.
+      # have had it answer. The stall it prevents was seen on macOS 27.3 and does not happen on this
+      # runner's macOS 15 even with the lock removed, so this step guards against a stall the lock
+      # could cause on a small pool. Its tests that fill a thread pool do not fail on a hang, so
+      # the step's own timeout is what turns one into a red job.
       - name: swift test (font service, alone)
         run: swift test --filter FontServiceTests
         timeout-minutes: 5
