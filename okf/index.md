@@ -38,6 +38,7 @@ the corpus results are checked against.
 
 - [Option 1 spike: Apple's frameworks only](experiments/option-1-spike.md)
 - [Dimensions and scale from a PDF page](experiments/dimensions-and-scale.md)
+- [Typed recovery against synthetic pairs](experiments/typed-pairs.md)
 
 ## Policies
 
