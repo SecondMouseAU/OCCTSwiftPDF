@@ -111,19 +111,29 @@ enum CurveClassifier {
             spline: spline, curves: curves.count, adjustment: healed.moved, test: test)
     }
 
+    /// The grids, in millimetres, on which chords are taken for a circle by the test.
+    ///
+    /// They are those of a writer that rounds to a coarse grid (the Acrobat PDFWriter's, 0.042 and
+    /// 0.085 mm), where the rounding is most of what a chord run leaves over. On a finer grid (Distiller's 0.021 mm) the
+    /// test took chord runs the reference draws as something else more often than not (22 per cent
+    /// matched in the corpus), and it is not run there.
+    static let chordGrids = 0.04...0.09
+
     /// The circles and arcs in the run of straight segments `range` of `elements` that the test
     /// takes for circles, where the tolerances of arc recovery did not.
     ///
-    /// The search is arc recovery's, from the left, for the longest run one circle fits, with its
-    /// tolerance widened to 3.5 sigma (the writer's rounding) and its limit on the unevenness of
-    /// the chords taken off; each run it finds is then held to the test, which reads what the
-    /// circle leaves over against the noise and does not mind the chords' unevenness. The chords
-    /// must still go one way round, sweep at least ``PDF/ArcFitting/minimumSweepDeg`` and not
-    /// carry on past the run in the same curve.
+    /// Only on a coarse grid (``chordGrids``), and only where the chords are at least one grid
+    /// step long: shorter than that, what the rounding does to a vertex is as large as the chord
+    /// and nothing in the run tells a circle from a polyline (8 per cent matched). The search is
+    /// arc recovery's, from the left, for the longest run one circle fits, with its tolerance
+    /// widened to 3.5 sigma and its limit on the unevenness of the chords taken off; each run it
+    /// finds is then held to the test, which reads what the circle leaves over against the noise
+    /// and does not mind the chords' unevenness.
     static func chordCircles(
         _ elements: [ArcElement], range: Range<Int>, sigma: Double, grid: Double,
         _ options: PDF.ArcFitting
     ) -> [CurveCircle] {
+        guard chordGrids.contains(grid) else { return [] }
         var wide = options
         wide.lineTolerance = max(options.lineTolerance, 3.5 * sigma)
         wide.maximumStepRatio = .infinity
@@ -141,10 +151,10 @@ enum CurveClassifier {
                 positions.append(
                     positions[positions.count - 1] + (d.x * d.x + d.y * d.y).squareRoot())
             }
-            guard
+            let length = positions[positions.count - 1]
+            guard length / Double(positions.count - 1) >= grid,
                 let test = CircleTest.run(
-                    points: arc.points, positions: positions,
-                    length: positions[positions.count - 1], sigma: sigma),
+                    points: arc.points, positions: positions, length: length, sigma: sigma),
                 test.isCircular
             else { continue }
             found.append(CurveCircle(arc: placed, test: test))

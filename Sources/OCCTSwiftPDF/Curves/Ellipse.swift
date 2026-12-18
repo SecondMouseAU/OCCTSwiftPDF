@@ -79,9 +79,10 @@ struct Ellipse: Equatable, Sendable {
         return inside ? -distance : distance
     }
 
-    /// The first-order distance of `p` from the ellipse, positive outside: the implicit function
-    /// over the length of its gradient. It is the distance to the first order where `p` is near
-    /// the ellipse, and costs no iteration.
+    /// The first-order distance of `p` from the ellipse, positive outside.
+    ///
+    /// It is the implicit function over the length of its gradient: the distance to the first
+    /// order where `p` is near the ellipse, and it costs no iteration.
     func approximateDeviation(of p: SIMD2<Double>) -> Double {
         let q = local(p)
         let f = (q.x / major) * (q.x / major) + (q.y / minor) * (q.y / minor) - 1

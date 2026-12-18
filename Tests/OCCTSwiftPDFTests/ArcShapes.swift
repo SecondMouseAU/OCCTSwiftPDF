@@ -89,6 +89,26 @@ enum ArcShapes {
         return out
     }
 
+    /// A smooth curve that is no circle or ellipse: `count` Bezier curves along a sine wave of
+    /// `wavelength` and `amplitude`, from `origin`, each meeting the next with one tangent.
+    static func waveCurves(
+        origin: P, wavelength: Double, amplitude: Double, count: Int, wavesPerCurve: Double = 0.25
+    ) -> [ArcElement] {
+        let k = 2 * Double.pi / wavelength
+        let step = wavelength * wavesPerCurve
+        func at(_ x: Double) -> P { P(origin.x + x, origin.y + amplitude * sin(k * x)) }
+        func slope(_ x: Double) -> P { P(1, amplitude * k * cos(k * x)) }
+        var out: [ArcElement] = []
+        for index in 0..<count {
+            let x0 = Double(index) * step
+            let x1 = x0 + step
+            out.append(
+                .curve(
+                    at(x0), at(x0) + step / 3 * slope(x0), at(x1) - step / 3 * slope(x1), at(x1)))
+        }
+        return out
+    }
+
     /// A regular polygon with `sides` corners on a circle.
     static func polygon(centre: P, radius: Double, sides: Int) -> [ArcElement] {
         flattened(centre: centre, radius: radius, segments: sides)

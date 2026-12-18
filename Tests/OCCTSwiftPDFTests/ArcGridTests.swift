@@ -303,10 +303,17 @@ struct ArcGridTests {
         #expect(abs(fit.radius - 12 * 25.4 / 72) < 0.01)
         #expect(abs(fit.gridStep - Self.step) < 1e-9)
         #expect(fitted.drawing.counts.circle == 1 && fitted.linesReplaced > 0)
-        // With the allowance off the chords stay chords, and the grid is still reported.
-        var strict = PDF.ArcFitting()
+        // With the allowance and the circle test off the chords stay chords.
+        var strict = PDF.ArcFitting(chainCircles: false)
         strict.gridLineTolerance = 0
         #expect(page.fittedDrawing(strict).fits.isEmpty)
+        // With only the allowance off, the circle test takes them on this coarse grid, and says
+        // so.
+        var tested = PDF.ArcFitting()
+        tested.gridLineTolerance = 0
+        let byTest = try #require(page.fittedDrawing(tested).fits.first)
+        #expect(byTest.decidedBy == .test && byTest.shape == .circle)
+        #expect(fit.decidedBy == .gates)
         // `drawing()` never fits.
         #expect(page.drawing().counts.circle == 0)
     }
