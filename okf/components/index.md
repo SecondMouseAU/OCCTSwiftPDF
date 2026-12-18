@@ -47,10 +47,13 @@ timestamp: 2026-12-11
     painted path became (`p1:op120:0`, via `Fm0#1`). Filled-only paths, images, text with no
     characters and a closed rectangular outline on the crop box's edge (a page border) are counted
     in `skipped`, and by layer in `skippedByLayer` (an image has no layer and is filed under `0`).
-  - `PDF.Page.fittedDrawing(_:)` is `drawing()` with each run of Bezier curves, or of short
-    straight lines, that is really one circle or arc replaced by that circle or arc, with the
-    radius fitted over the whole run. It returns a `PDF.FittedDrawing`: the drawing, and one
-    `PDF.ArcFit` per circle or arc (shape, centre, radius, angles, the largest and RMS residual in
+  - `PDF.Page.fittedDrawing(_:)` is the typed read of a page, the one a reader that builds
+    geometry (OCCTSwiftIO's `DrawingLoader`) takes with the default options: it is `drawing()`
+    with each smooth stretch that is a circle, an arc, an ellipse or an elliptical arc, or a
+    smooth curve, replaced by that one entity: a circle or an arc, an `ELLIPSE`, or ONE spline
+    (the next paragraphs say how each is decided). It returns a `PDF.FittedDrawing`: the drawing,
+    `fits`, `chains` and `ellipses` (below), and the counts of curves and lines replaced. Each
+    `PDF.ArcFit` is one circle or arc (shape, centre, radius, angles, the largest and RMS residual in
     millimetres on the paper, what the run was made of, the operators that drew it, the stroke
     width). The provenance is `FITTED` (`PDF.ArcFit.provenance`), and the entity's identity locator
     ends in `:FITTED` (`p1:op120:0:FITTED`). `drawing()` itself is unchanged: curves are still
@@ -82,16 +85,38 @@ timestamp: 2026-12-11
     `gridAbsorbEndChords`): the driver's last chord is shorter, and the rounding can push it past
     the step ratio, which would leave the arc a chord short.
 
-    Two readings of curves are opt-in on `PDF.ArcFitting` and change nothing while off (the
-    default): `coordinateNoise` (the standard deviation of one coordinate on the paper, `nil`
-    for none) gives each `PDF.ArcFit` a `radiusSigma`, the standard error of its radius from
-    that noise and where the run's vertices lie round the circle, and changes no entity;
-    `splineChains` draws each chain of two or more Bezier curves that no arc took as one
-    spline (exactly the curves, a double knot where two meet with one tangent), tagged
-    `FITTED`, and lists it in `FittedDrawing.chains` (`PDF.CurveChain`: curves replaced,
-    control points, and whether the circle test takes it for a circle, with its radius, sigma,
-    chi square and change of curvature). These are a prototype of the curve spike: see
-    [the experiment](../experiments/option-1-spike.md), "Curves".
+    What the tolerances leave is typed by `Curves/Page+CurvePlan.swift`, in this order, each
+    switchable on `PDF.ArcFitting` and on by default. The noise of the file's coordinates comes
+    from `coordinateNoise` if the caller sets one (it wins), else from the grid the subpath
+    lies on (`CoordinateGrid`, sigma the step over the square root of 12), else the grid most
+    subpaths of the page share, else the producer's table (Acrobat PDFWriter 0.0353 mm, Distiller
+    0.0212 mm), else 0.0005 mm; `PDF.NoiseSource` names which. Every `PDF.ArcFit` has a
+    `radiusSigma` from it, and `decidedBy` (`.gates` for the tolerances above, `.test` for the
+    calibrated circle test below).
+    - `ellipses`: a stretch of curves, or of 12 or more chords, that runs smoothly (no turn over
+      `cornerDeg` between curves, or over `maximumLineStepDeg` between chords, with what the
+      rounding explains) is fitted by a direct least-squares ellipse (Halir and Flusser, then a
+      Levenberg-Marquardt step on the distance) and taken for an `ELLIPSE` (`PDF.EllipseFit` in
+      `FittedDrawing.ellipses`: centre, major axis, ratio, start and end parameter in radians,
+      counterclockwise from the major axis as a DXF has them) only if the ellipse leaves nothing the
+      noise does not (a chi square for chords, the tolerance for curves), the best circle leaves
+      much more (`ellipseImprovement`, 25), the ratio is between 0.25 and 0.97, the semi-minor axis
+      is at least `minimumEllipseSize` (100) units of 1.5 noises (smaller, an oval is not told from
+      a squarer shape), and it sweeps 100 degrees or closes. A circle is therefore never an
+      ellipse. The arcs the tolerances took out of the stretch are released if each lies in it.
+    - `chainCircles`: a run of chords on a coarse grid (0.04 to 0.09 mm), whose chords average at
+      least one step, or a chain of curves, that `CircleTest` takes for a circle at the file's
+      noise, becomes a circle or arc with `decidedBy == .test`.
+    - `splineChains`: each chain of two or more Bezier curves that no circle, arc or ellipse took,
+      cut where a joint turns by more than `cornerDeg` (10) plus what the rounding explains, is ONE
+      spline, exactly the curves (`BezierChain`: a double knot where two meet with one tangent;
+      where the joint is smooth to within the rounding the handles are first set along one
+      tangent, reported as `adjustment`). `FittedDrawing.chains` (`PDF.CurveChain`) lists it.
+    - `smoothChords`: a run of 24 or more distinct chord vertices that no arc or ellipse took,
+      without a corner (read over windows of ten grid steps) and turning 20 degrees or more, is
+      one spline within three noises of every vertex (`CurveChain.input == .lines`, `maxError`).
+    A real polyline with corners stays lines, and a single Bezier curve stays one spline.
+    See [the experiment](../experiments/option-1-spike.md), "Typed recovery".
   - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's
     dimensions from its loose pieces, without any flag in the file, and infers the scale from the
     values against the drawn lengths. It returns a `PDF.DimensionRecovery`: the sheet's scale
@@ -255,8 +280,11 @@ timestamp: 2026-12-11
   a change of curvature, and the radius's sigma), `RadiusUncertainty` (the covariance of the
   circle fit), `DistinctPoints` (a vertex that repeats the one before is taken out, before a fit
   or a test reads the chain), `BezierChain` (a chain of Bezier curves as one exact B-spline),
-  `Page+SplineChains` and `CurveChain` (the opt-in chains of `fittedDrawing`), and `CurveStudy`
-  (circle against ellipse, drawn as curves or as chords, on a writer's grid). `ArcMisses`
+  `Ellipse` and `EllipseFit` (the ellipse, and its direct fit), `EllipseTest`, `CoordinateNoise`,
+  `CurveJoints`, `CurveRuns` and `CurveClassifier` (the stretches to type, the corner rule and
+  the classification), `Page+CurvePlan` (the plan `fittedDrawing` follows), `CurveChain` and
+  `EllipseReport` (what it reports), `CurveStudy` and `EllipseStudy` (circle against ellipse, and
+  ellipse against shapes that are none, drawn as curves or as chords, on a writer's grid). `ArcMisses`
   reads each missed run of chords through `CircleTest` (`MissedArc.run`). The tools: `pdfprobe
   curve-study`, `pdfprobe curve-census`, and the run columns of `arc-misses`;
   `Scripts/curve-summary.py` makes the tables.
@@ -306,10 +334,15 @@ timestamp: 2026-12-11
   drawn twice or arcs are concentric; `Scripts/arc-misses-summary.py misses` gives the table
   without them;
     `pdfprobe curve-study [<file>]` writes the synthetic study of how far a circle is told from an
-  ellipse (a row for each shape, sweep and grid); `pdfprobe curve-census <folder>` counts the
-  circles, arcs, ellipses and splines the references hold, by producer; `arcs` and `arc-pairs`
-  also take `--noise <mm|producer>` and `--spline-chains` (`arc-pairs --table` then has the
-  `radiusSigma` of each fit);
+  ellipse (a row for each shape, sweep and grid); `pdfprobe ellipse-study [<file>]` the one of how
+  often an ellipse, a circle and a squarer shape are taken for an ellipse; `pdfprobe
+  curve-census <folder>` counts the circles, arcs, ellipses and splines the references hold, by
+  producer; `pdfprobe ellipse-census <folder>` lists the references' ellipses with whether
+  `fittedDrawing` found each, and every ellipse it found with what the reference has there;
+  `pdfprobe smooth-census <folder>` lists each smoothed chord run with what the reference has along
+  it and whether a corner; `arcs` and `arc-pairs` also take `--noise <mm|producer>`, `--corner`,
+  `--no-spline-chains`, `--no-chain-circles`, `--no-ellipses` and `--no-smooth-chords` (`arc-pairs
+  --table` then has the `radiusSigma`, `decided` and `grid` of each fit);
   `pdfprobe digest` prints a
   hash of each page's `drawing()`, to show that a change left it alone;
   `pdfprobe compare <pdf> <dxf-or-zip>` and `pdfprobe pairs <folder>` compare PDFs with

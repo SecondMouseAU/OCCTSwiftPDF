@@ -49,7 +49,8 @@ swiftlint lint --strict
 With `PDF_CORPUS` set to the corpus folder (the maintainer has one) the `CorpusTests` run as
 ordinary tests and fail like any other; they skip where their files are absent. `pdfprobe` has more
 subcommands (`compare`, `pairs`, `debug-text`, `arcs`, `arc-pairs`, `arc-misses`, `curve-study`,
-`curve-census`, `digest`, `ocr`, `dimensions`, `dimension-pairs`); see the README.
+`curve-census`, `ellipse-study`, `ellipse-census`, `smooth-census`, `digest`, `ocr`, `dimensions`,
+`dimension-pairs`); see the README.
 
 ## Architecture
 

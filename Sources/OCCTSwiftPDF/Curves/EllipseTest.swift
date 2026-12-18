@@ -64,7 +64,8 @@ enum EllipseTest {
         guard points.count >= options.minimumEllipsePoints,
             let circle = Circle.fitting(points), let ellipse = Ellipse.fitting(points),
             ellipse.major <= options.maximumRadius, ellipse.minor >= options.minimumRadius,
-            ellipse.minor >= options.minimumEllipseSize * 1.5 * measured,
+            ellipse.minor >= options.minimumEllipseSize * 1.5
+                * (curves ? max(measured, options.tolerance / 3.5) : measured),
             ellipse.ratio >= options.minimumEllipseRatio,
             ellipse.ratio <= options.maximumEllipseRatio
         else { return nil }

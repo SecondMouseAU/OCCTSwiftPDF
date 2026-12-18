@@ -103,16 +103,20 @@ for page in document.pages where page.kind == .vector {   // see "What it does n
     let drawing = page.drawing()   // DXF.Drawing, millimetres on the sheet
 }
 
-// A run of curves, or of short lines, that is one circle or arc becomes that circle or arc, with
-// the radius fitted over the whole run and the residual reported, tagged FITTED.
+// What a drawing is for a reader that builds geometry: each smooth stretch is typed as what it is.
+// A run of curves or of short lines that is one circle or arc becomes that circle or arc (radius
+// fitted over the whole run, residual and radius uncertainty reported); one that is an ellipse
+// or an elliptical arc becomes an ELLIPSE; a chain of Bezier curves, or a long smooth run of
+// chords, that is neither becomes ONE spline; the rest stays lines. Each is tagged FITTED.
+// `drawing()` above is the unrecovered read: a spline for each curve, lines for each chord.
 let fitted = page.fittedDrawing()
-for fit in fitted.fits { print(fit.shape, fit.radius, fit.maxResidual) }
+for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fit.decidedBy) }
+for ellipse in fitted.ellipses { print(ellipse.semiMajor, ellipse.ratio, ellipse.sweep) }
+for chain in fitted.chains { print(chain.input, chain.curves, chain.controlPoints) }
 
-// Opt in (prototype) to each radius's uncertainty, and to one spline for each chain of curves that
-// is not a circle or arc. Left off, the drawing is exactly the one above.
-let reading = page.fittedDrawing(PDF.ArcFitting(coordinateNoise: 0.01, splineChains: true))
-for fit in reading.fits { print(fit.radius, fit.radiusSigma as Any) }
-for chain in reading.chains { print(chain.curves, chain.controlPoints, chain.isCircular as Any) }
+// Each kind can be turned off, and the noise of the file's coordinates replaced.
+let arcsOnly = PDF.ArcFitting(
+    coordinateNoise: 0.01, splineChains: false, ellipses: false, smoothChords: false)
 
 // Only when asked: text a writer drew as shapes, recovered by OCR where it agrees with the shapes.
 let recovery = try document.recoveringShapeText()
@@ -218,7 +222,10 @@ Scripts/arc-misses-summary.py misses <tsv> [<tsv>]    # the tables of arc-misses
                                                       # the misses a fit already covers (the `shadowed` column)
 Scripts/arc-misses-summary.py bands <tsv>             # fits by sweep: how many a reference arc confirms
 swift run pdfprobe curve-study [<file>]               # the synthetic study: a circle against an ellipse
+swift run pdfprobe ellipse-study [<file>]             # how often an ellipse, a circle and a squarer shape are taken for one
 swift run pdfprobe curve-census <folder>              # the curves the references hold, by producer
+swift run pdfprobe ellipse-census <folder>            # the references' ellipses, and every ellipse recovered, against them
+swift run pdfprobe smooth-census <folder>             # each chord run made a spline, and whether the reference has a corner in it
 Scripts/curve-summary.py study|runs|fits <tsv>        # the tables of the curve spike
 swift run pdfprobe digest <file-or-folder>...         # a hash of each page's drawing(), to compare runs
 swift run pdfprobe ocr [--compare] [--detail] [--pages N] <pdf>...   # text drawn as shapes, by OCR
@@ -230,10 +237,11 @@ swift run pdfprobe dimension-pairs [flags] <folder>   # the same, against the DX
 `--relative`, `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
 `--max-ratio`, `--min-radius`, `--max-radius`, `--grid-line-tolerance`, `--grid-min-step`,
 `--grid-max-step`, `--grid-radius`, `--grid-chord`, `--grid-max-chord` and `--grid-end-chords 0|1`
-(the allowance for a writer's coordinate grid, `--grid-line-tolerance 0` is off), and the opt-in
-readings of curves as `--noise <mm|producer>` and `--spline-chains` (`producer` takes the noise
-from each file's writer: Acrobat PDFWriter and Distiller have a coordinate grid, any other is taken
-as exact); `arc-pairs` also `--bound <mm>` (how near a reference circle must be, on the paper, to
+(the allowance for a writer's coordinate grid, `--grid-line-tolerance 0` is off), and the
+typed readings of curves as `--noise <mm|producer>` (`producer` ignores the grid found in the file
+and takes the noise from the writer: Acrobat PDFWriter and Distiller have a coordinate grid, any
+other is taken as exact), `--corner <deg>`, and `--no-spline-chains`, `--no-chain-circles`,
+`--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near a reference circle must be, on the paper, to
 match) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
 placements between runs.
 

@@ -146,7 +146,9 @@ extension PDF {
         /// 62 per cent of the time under 25 units, 36 per cent from 50 to 100, 11 per cent from
         /// 100 to 150 and 2 per cent from 150, where real ellipses were taken from 50 on. At the
         /// default of 100 an ellipse needs a semi-minor axis of about 1.5 mm on the 0.0353 mm
-        /// grid of Acrobat PDFWriter and 0.9 mm on Distiller's.
+        /// grid of Acrobat PDFWriter and 0.9 mm on Distiller's. For curves the noise is the larger
+        /// of the file's and a 3.5th of ``tolerance``, so a writer with exact coordinates is read
+        /// at the tolerance (0.43 mm).
         public var minimumEllipseSize: Double
         /// Whether a run of many short straight segments that is no circle, arc or ellipse and
         /// runs smoothly is one spline, within ``smoothChordTolerance`` noise of its vertices
