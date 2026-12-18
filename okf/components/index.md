@@ -210,7 +210,15 @@ timestamp: 2026-12-11
   has no characters. For a run along or across the page, PDFKit's characters also replace guessed ASCII
   they contradict and a reading with U+FFFD; an inclined run's axis-aligned box can take in its
   neighbours, so there they never replace this reader's own reading and fill in only when they
-  number its codes.
+  number its codes. The pairing of a page holds `FontServiceGate` (`FontServiceGate.swift`), a
+  process-wide lock: PDFKit's first selection makes CoreGraphics load the page's fonts, and for a
+  font it rejects or the file does not embed it asks `fontd` for a substitute over a synchronous
+  XPC call. With every thread of a pool in such a call at once in a process `fontd` had not yet
+  answered, no reply arrived and the process sat at 0% CPU (issue 23; the Swift concurrency pool
+  stopped at ten tasks asking on a 10-core machine and not at nine, the Dispatch global queue at 64
+  blocks and not at 60). One asking at a time does not stop, and a single lookup first on a worker
+  thread did not prevent it, so the lock is held for every pairing. The page drawing of the shape
+  text renderer holds it too, for the same fonts.
 - **Shape text** (`ShapeText/`): text drawn as shapes, recovered by OCR. A seam of four steps, each
   its own file, so the rules can be tested without Vision:
   1. **Find** (`ShapeTextPieces.swift`, `ShapeTextRegions.swift`): the small painted subpaths of a

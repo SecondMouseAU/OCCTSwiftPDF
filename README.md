@@ -173,6 +173,13 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   gives, except `url`: no file was read, so it is `PDF.Document.inMemoryURL`, which is not a file URL
   and loads nothing. Assign `url` if you know where the bytes came from. The document keeps the
   bytes, which is what `recoveringShapeText` renders; for a file it renders the file at `url`.
+- A read, and the page drawing in `recoveringShapeText`, hold one process-wide lock
+  (`FontServiceGate`) while CoreGraphics loads a page's fonts, so reading from several tasks or
+  queues at once does not stop. For a font it cannot use, CoreGraphics asks the system font service
+  for a substitute, and with every thread of a pool asking at once in a fresh process the replies
+  never came (0% CPU, as `swift test` once did). Only the PDFKit step of a read queues; the
+  interpreter and the text assembly run side by side. CoreGraphics PDF drawing outside this
+  package, in the same process, is not covered by the lock.
 
 ## Layers
 
