@@ -384,15 +384,20 @@ struct FittedDrawingTests {
         }
     }
 
-    @Test("a nearly round ellipse of curves is cut into arcs that stay within the tolerance")
+    @Test("a nearly round ellipse of curves is one ellipse, or with ellipses off cut into arcs")
     func roundEllipse() throws {
         // A 150 by 140 ellipse in twelve curves is round enough, in pieces of 25 degrees or more,
-        // for circles to fit them: several arcs of different radii, not one circle. They stay on
-        // the curve, but their radii are not the ellipse's. With the curve floor at 45 degrees
+        // for circles to fit them within the tolerance: several arcs of different radii, not one
+        // circle. By default it is the ellipse it is. With ellipses off the arcs stay on the
+        // curve, but their radii are not the ellipse's, and with the curve floor at 45 degrees
         // there are fewer pieces.
         let content = Self.operators(Self.ellipse(150, 140, curves: 12)) + " S"
-        let fitted = try Self.page(content).fittedDrawing()
-        #expect(!fitted.fits.isEmpty)
+        let typed = try Self.page(content).fittedDrawing()
+        #expect(typed.fits.isEmpty && typed.ellipses.count == 1)
+        #expect(typed.drawing.counts.ellipse == 1 && typed.drawing.entities.count == 1)
+        let arcsOnly = PDF.ArcFitting(ellipses: false)
+        let fitted = try Self.page(content).fittedDrawing(arcsOnly)
+        #expect(!fitted.fits.isEmpty && fitted.ellipses.isEmpty)
         for fit in fitted.fits {
             #expect(fit.shape == .arc && fit.sweepDeg >= 25)
             // The fit passes within the tolerance of the curve it replaced.
@@ -400,7 +405,7 @@ struct FittedDrawingTests {
         }
         let radii = Set(fitted.fits.map { ($0.radius * 100).rounded() })
         #expect(radii.count > 1)
-        var old = PDF.ArcFitting()
+        var old = PDF.ArcFitting(ellipses: false)
         old.minimumCurveSweepDeg = 45
         let before = try Self.page(content).fittedDrawing(old)
         #expect(before.fits.count < fitted.fits.count)

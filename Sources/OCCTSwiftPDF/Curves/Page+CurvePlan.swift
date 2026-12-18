@@ -88,7 +88,7 @@ extension PDF.Page {
                     path: path, pathIndex: pathIndex, subpathIndex: subpathIndex,
                     elements: elements(of: subpath), grid: grid,
                     sigma: noise.sigma(grid: grid).value)
-                if options.ellipses { planEllipses(work, options, arcs, &plan) }
+                if options.ellipses { planEllipses(work, options, &arcs, &plan) }
                 if options.chainCircles { planChordCircles(work, options, &arcs, plan) }
                 planCurves(work, options, &arcs, &plan)
             }
@@ -107,10 +107,13 @@ extension PDF.Page {
     }
 
     private func planEllipses(
-        _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: ArcPlan, _ plan: inout CurvePlan
+        _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: inout ArcPlan,
+        _ plan: inout CurvePlan
     ) {
-        let free = arcs.owner[work.pathIndex][work.subpathIndex]
-        for run in CurveRuns.smooth(work.elements, owners: free, grid: work.grid, options) {
+        // The arcs the tolerances took out of an ellipse do not end it: the stretch is read whole,
+        // and an ellipse that is found takes the arcs inside it, provided each lies wholly in it.
+        let none = [Int32](repeating: -1, count: work.elements.count)
+        for run in CurveRuns.smooth(work.elements, owners: none, grid: work.grid, options) {
             let stretch = Array(work.elements[run.range])
             let points: [SIMD2<Double>]
             if run.kind == .curves {
@@ -122,6 +125,17 @@ extension PDF.Page {
                 let found = EllipseTest.run(
                     points: points, curves: run.kind == .curves, sigma: work.sigma, options)
             else { continue }
+            let taken = Set(arcs.owner[work.pathIndex][work.subpathIndex][run.range]).filter {
+                $0 >= 0
+            }
+            guard
+                taken.allSatisfy({
+                    arcs.arc(
+                        $0, liesWithin: run.range, path: work.pathIndex,
+                        subpath: work.subpathIndex)
+                })
+            else { continue }
+            arcs.release(range: run.range, path: work.pathIndex, subpath: work.subpathIndex)
             plan.items[work.pathIndex][work.subpathIndex][run.range.lowerBound] = .ellipse(
                 EllipsePlaced(
                     range: run.range, found: found,

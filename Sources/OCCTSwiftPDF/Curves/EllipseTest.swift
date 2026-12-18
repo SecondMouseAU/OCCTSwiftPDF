@@ -39,14 +39,27 @@ enum EllipseTest {
     /// (a whole ellipse is exempt).
     static let minimumSweep = 100 * Double.pi / 180
 
+    /// What a chord run's noise is taken to be over the grid's rounding, `grid / sqrt(12)`.
+    ///
+    /// Measured on the corpus's reference arcs, a fit's radius is off by 1.56 times the standard
+    /// error that rounding to a grid of 0.01 to 0.03 mm gives (median of the error over the
+    /// error, in the calibration of the circle test), and an ellipse of 140 distinct vertices on
+    /// Jw_cad's 0.085 mm grid leaves a chi square 1.64 times its degrees of freedom: the points
+    /// lie off the shape by more than rounding alone, from the writer's own flattening and
+    /// conversion. The ellipse test reads chord runs against this noise, which makes it take
+    /// less (the improvement over a circle is in units of it) and not more.
+    static let chordNoiseFactor = 1.5
+
     /// Tests the ellipse that the points of a stretch lie on.
     ///
     /// `points` are the stretch's vertices (and, for curves, samples along them), in the order
     /// drawn; `curves` says they were sampled from Bezier curves. `sigma` is the noise of a
     /// coordinate.
     static func run(
-        points given: [SIMD2<Double>], curves: Bool, sigma: Double, _ options: PDF.ArcFitting
+        points given: [SIMD2<Double>], curves: Bool, sigma measured: Double,
+        _ options: PDF.ArcFitting
     ) -> StretchEllipse? {
+        let sigma = curves ? measured : measured * chordNoiseFactor
         let points = DistinctPoints.of(given).points
         guard points.count >= options.minimumEllipsePoints,
             let circle = Circle.fitting(points), let ellipse = Ellipse.fitting(points),
