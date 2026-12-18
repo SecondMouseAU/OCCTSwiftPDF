@@ -68,9 +68,9 @@ struct TypedRecoveryTests {
         let chain = try #require(fitted.chains.first)
         #expect(chain.input == .lines && chain.curves == 90)
         #expect(chain.controlPoints * 3 <= 91)
-        // The exact noise of coordinates written with six decimals is the floor, and the
-        // tolerance is three times 1.5 of it.
-        #expect(chain.maxError <= 3 * 1.5 * CoordinateNoise.floor + 1e-9)
+        // Over its whole length it stands off the chords by no more than their sagitta: the chords
+        // of this wave stand under 0.05 mm off it.
+        #expect(chain.maxError < 0.05)
         // Each vertex is within that of the spline.
         let spline = try #require(SplineChainTests.splines(fitted.drawing).first)
         let flat = spline.flattened(tolerance: 0.0005).map { DXF.Point2($0.x, $0.y) }

@@ -31,8 +31,12 @@ extension PDF {
         /// the spline is exactly, or ``ArcFit/Input/lines`` for a run of chords (``curves`` is
         /// then the number of chords), which it smooths.
         public var input: ArcFit.Input = .curves
-        /// The farthest the spline is from a vertex of the chords it replaced, in millimetres on
-        /// the paper; 0 for curves.
+        /// For a run of chords, an upper bound, in millimetres on the paper, on how far the spline
+        /// is from the chords anywhere along it, and on how far a vertex is from the spline; 0 for
+        /// curves.
+        ///
+        /// Between two vertices the spline stands off the chord by about its sagitta, so this is
+        /// commonly larger than the tolerance the vertices are held to.
         public var maxError: Double = 0
         /// The farthest a control point of the curves moved to make a joint exactly smooth, in
         /// millimetres on the paper; 0 where every joint was.

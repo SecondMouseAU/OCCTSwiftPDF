@@ -114,7 +114,10 @@ timestamp: 2026-12-11
       tangent, reported as `adjustment`). `FittedDrawing.chains` (`PDF.CurveChain`) lists it.
     - `smoothChords`: a run of 24 or more distinct chord vertices that no arc or ellipse took,
       without a corner (read over windows of ten grid steps) and turning 20 degrees or more, is
-      one spline within three noises of every vertex (`CurveChain.input == .lines`, `maxError`).
+      one spline within three noises of every vertex (`CurveChain.input == .lines`), and nowhere
+      between them further off a chord than that and the chord's sagitta (`ChordStandOff`); a run
+      whose spline would swing further stays chords. `maxError` bounds its distance from the
+      chords over its whole length.
     A real polyline with corners stays lines, and a single Bezier curve stays one spline.
     See [the experiment](../experiments/option-1-spike.md), "Typed recovery".
   - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's

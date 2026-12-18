@@ -157,9 +157,10 @@ extension PDF {
         /// A run is cut at every turn over ``cornerDeg`` (and what the writer's rounding of the
         /// vertices explains), must have ``minimumSmoothChords`` distinct vertices and turn by at
         /// least ``minimumSmoothTurnDeg`` from end to end, and the spline, which needs at most a
-        /// third as many control points as there are vertices, must stay within
+        /// third as many control points as there are vertices, may stand off a chord between its
+        /// ends by no more than that and the chord's sagitta, and must stay within
         /// ``smoothChordTolerance`` noises of every vertex. A real polyline with corners stays
-        /// lines.
+        /// lines, and so does a run whose spline swings away from a chord between its ends.
         public var smoothChords: Bool
         /// The fewest distinct vertices a run of chords has to become a spline.
         public var minimumSmoothChords: Int

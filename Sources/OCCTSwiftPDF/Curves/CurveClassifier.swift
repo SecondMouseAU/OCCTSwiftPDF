@@ -19,7 +19,8 @@ struct ChordSpline: Sendable {
     var spline: BSpline2D
     /// The chords it replaces.
     var chords: Int
-    /// The farthest it is from a vertex, in millimetres on the paper.
+    /// The farthest it is from the chords over its whole length, or a vertex from it, in
+    /// millimetres on the paper: an upper bound.
     var maxError: Double
 }
 
@@ -177,8 +178,10 @@ enum CurveClassifier {
     /// ``PDF/ArcFitting/minimumSmoothChords`` distinct vertices and turns by at least
     /// ``PDF/ArcFitting/minimumSmoothTurnDeg`` from its first eighth to its last. A cubic B-spline is
     /// fitted to the vertices and kept where it needs at most a third as many control points as
-    /// there are vertices and stays within ``PDF/ArcFitting/smoothChordTolerance`` noises (1.5
-    /// times the rounding, as the ellipse test reads chords) of every one of them.
+    /// there are vertices, stays within ``PDF/ArcFitting/smoothChordTolerance`` noises (1.5
+    /// times the rounding, as the ellipse test reads chords) of every one of them, and nowhere
+    /// between them stands further off a chord than that and the chord's sagitta
+    /// (``ChordStandOff``).
     static func chordSpline(
         _ elements: [ArcElement], range: Range<Int>, sigma: Double, _ options: PDF.ArcFitting
     ) -> ChordSpline? {
@@ -192,7 +195,18 @@ enum CurveClassifier {
                 points, tolerance: tolerance, maximumControlPoints: points.count / 3),
             fit.maxError <= tolerance, fit.spline.control.count * 3 <= points.count
         else { return nil }
-        return ChordSpline(spline: fit.spline, chords: chords.count, maxError: fit.maxError)
+        // Within the tolerance at every vertex says nothing of what the spline does between two.
+        func standOff(_ allowances: [Double]) -> Double {
+            ChordStandOff.largest(
+                of: fit.spline, over: fit.points, at: fit.parameters, allowing: allowances,
+                resolution: max(tolerance / 10, 1e-4))
+        }
+        let sagittae = ChordStandOff.sagittae(
+            of: fit.points, turnLimit: options.cornerDeg * .pi / 180)
+        guard standOff(sagittae) <= tolerance else { return nil }
+        let off = standOff([Double](repeating: 0, count: sagittae.count))
+        return ChordSpline(
+            spline: fit.spline, chords: chords.count, maxError: max(off, fit.maxError))
     }
 
     /// How far the heading of `points` turns from the start to the end, in radians from 0 to

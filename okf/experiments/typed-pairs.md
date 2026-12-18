@@ -115,13 +115,39 @@ and LibreOffice) none is rounded off.
    cent (0.01) and 49 per cent (0.1), which was not looked into.
 4. **A smoothed spline that leaves its chords**, two pairs
    (`spline-edged-plate/third-std-dims/occtswift-0.01` and its first angle sheet): a spline made of
-   113 chords reports `maxError` 0.002 mm and passes 11.45 mm from the chord path between two
-   vertices. `BSplineFit` measures its error at the vertices only; that the long chords leave spans
-   free to swing is a guess. It is the one place here where recovery draws a curve away from
-   everything on the page.
+   113 chords reported `maxError` 0.002 mm and passed 11.45 mm from the chord path between two
+   vertices, because `BSplineFit` measures its error at the vertices only. Since fixed, see "A
+   spline between its vertices" below; the tables above are from before the fix.
 5. **LibreOffice's whole ellipses** arrive as splines, arcs, Beziers and elliptical arcs, none as an
    ellipse (958 mm). It splits each curve differently from the other writers; the cause was not
    traced.
+
+## A spline between its vertices
+
+A spline smoothed from chords is now also held between their ends (`ChordStandOff`): at every point
+it may stand off a chord by the vertex tolerance plus the chord's sagitta (a quarter of the chord's
+length times the turn at its ends), and a run whose fit goes further stays chords. `maxError` is an
+upper bound over the whole spline. Measured before and after:
+
+| | before | after |
+|---|---|---|
+| synthetic: recovered splines and Beziers straying over the tolerance, `occtswift-0.01` | 2 of 174, 483 mm | 0 of 172 |
+| synthetic: spline truth recovered as spline, `occtswift-0.01` | 48.3% | 45.6% |
+| synthetic: the same, all producers | 63.2% | 62.6% |
+| TECS: runs of chords smoothed (`smooth-census`) | 2,847 | 2,844 |
+| TECS: `arc-pairs` fits, matched, unmatched | 257,760, 246,231, 3,687 | the same |
+| PDFs folder: runs of chords smoothed | 1,091 | 1,091 |
+
+The other rows of the typed comparison moved only as chords took the place of the two splines, and
+`ellipse-census` did not change. Of the three TECS runs no longer smoothed, two had splines 1.56 and
+0.97 mm off their chords with a reported `maxError` of 0.012 and 0.025 mm, and one stood 0.038 mm off
+where 0.027 was the tolerance. The whole of a rejected run stays chords: splitting it and fitting
+each side was not tried, and would be what wins back the lost spline length.
+
+Arcs and ellipses from chords report the residual at the vertices, and stand off a chord between
+them by about its sagitta. None was found to do more than that: the farthest any point of one was
+from the operators that drew it was 0.19 mm on the synthetic pairs (`occtswift-0.1`, whose chords
+are that far from the truth) and 0.10 mm on the PDFs folder.
 
 ## The arc fits `arc-pairs` leaves unmatched
 

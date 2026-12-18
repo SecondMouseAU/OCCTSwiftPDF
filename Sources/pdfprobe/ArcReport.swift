@@ -240,7 +240,7 @@
                 "smoothed chord runs: \(smoothed.count) splines, replacing "
                     + "\(smoothed.reduce(0) { $0 + $1.curves }) chords with "
                     + "\(smoothed.reduce(0) { $0 + $1.controlPoints }) control points; "
-                    + String(format: "farthest from a vertex %.4f mm", worst))
+                    + String(format: "farthest off the chords %.4f mm", worst))
         }
         let ellipses = results.flatMap(\.ellipses)
         if !ellipses.isEmpty {

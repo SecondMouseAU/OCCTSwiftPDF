@@ -755,7 +755,9 @@ replacing 52,428 curves, control points 176,953 to 145,370. A run of 24 or more 
 vertices that no arc or ellipse took, with no corner (read over windows of ten grid steps, so
 the rounding cannot hide one), that turns 20 degrees or more from end to end, is one spline within
 three noises (of 1.5 times the rounding) of every vertex: 5,370 splines replacing 263,763 chords
-with 25,521 control points, the farthest 0.097 mm from a vertex. False smoothing, scored by
+with 25,521 control points, the farthest 0.097 mm from a vertex. (The bound at the vertices was
+later found to let a spline swing away between two of them; it is now also held between them, see
+[typed pairs](typed-pairs.md), "A spline between its vertices".) False smoothing, scored by
 `pdfprobe smooth-census` over the 326 TECS pairs (2,847 runs; 502 have reference line segments
 along them): a vertex of the reference that turns by over 25 degrees and over three times its
 neighbours' median turn lies inside 6 (0.21 per cent, all Distiller, none of 2,409 Acrobat

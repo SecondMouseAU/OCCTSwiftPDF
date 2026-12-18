@@ -44,6 +44,9 @@ extension PDF {
         public var endParameter: Double
         /// The largest distance of the stretch's points from the ellipse, in millimetres on the
         /// paper.
+        ///
+        /// For a run of chords the points are the vertices, and the ellipse stands off each chord
+        /// between them by about its sagitta, which this does not count.
         public var maxResidual: Double
         /// The root mean square of the same.
         public var rmsResidual: Double
