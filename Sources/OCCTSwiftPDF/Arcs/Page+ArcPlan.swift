@@ -29,20 +29,6 @@ extension PDF.Page {
         /// `-1`.
         var owner: [[[Int32]]] = []
 
-        /// Whether the arc `id` takes only segments of `range` in the subpath, and no other.
-        func arc(_ id: Int32, liesWithin range: Range<Int>, path: Int, subpath: Int) -> Bool {
-            for (pathIndex, subpaths) in owner.enumerated() {
-                for (subpathIndex, owners) in subpaths.enumerated() {
-                    for (index, value) in owners.enumerated() where value == id {
-                        if pathIndex != path || subpathIndex != subpath || !range.contains(index) {
-                            return false
-                        }
-                    }
-                }
-            }
-            return true
-        }
-
         /// Gives up the segments `range` of a subpath: the arcs that took them no longer do.
         mutating func release(range: Range<Int>, path: Int, subpath: Int) {
             for index in range { owner[path][subpath][index] = -1 }

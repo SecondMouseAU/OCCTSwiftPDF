@@ -129,16 +129,14 @@ extension PDF.Page {
                 let found = EllipseTest.run(
                     points: points, curves: run.kind == .curves, sigma: work.sigma, options)
             else { continue }
-            let taken = Set(arcs.owner[work.pathIndex][work.subpathIndex][run.range]).filter {
-                $0 >= 0
+            // An arc lies wholly in the stretch when it owns as many of its segments as it has.
+            var inside: [Int32: Int] = [:]
+            for id in arcs.owner[work.pathIndex][work.subpathIndex][run.range] where id >= 0 {
+                inside[id, default: 0] += 1
             }
-            guard
-                taken.allSatisfy({
-                    arcs.arc(
-                        $0, liesWithin: run.range, path: work.pathIndex,
-                        subpath: work.subpathIndex)
-                })
-            else { continue }
+            guard inside.allSatisfy({ arcs.arcs[Int($0.key)].segments == $0.value }) else {
+                continue
+            }
             arcs.release(range: run.range, path: work.pathIndex, subpath: work.subpathIndex)
             plan.items[work.pathIndex][work.subpathIndex][run.range.lowerBound] = .ellipse(
                 EllipsePlaced(

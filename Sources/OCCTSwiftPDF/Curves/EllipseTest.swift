@@ -68,6 +68,7 @@ enum EllipseTest {
             CurveClassifier.endToEndTurn(points) >= 25 * .pi / 180
                 || ArcRecovery.distance(points[0], points[points.count - 1])
                     <= 4 * ArcRecovery.distance(points[0], points[1]) + 2 * measured,
+            isNearAnEllipse(points, curves: curves, sigma: sigma, options),
             let circle = Circle.fitting(points), let ellipse = Ellipse.fitting(points),
             ellipse.major <= options.maximumRadius, ellipse.minor >= options.minimumRadius,
             ellipse.minor >= options.minimumEllipseSize * 1.5
@@ -140,6 +141,23 @@ enum EllipseTest {
             endParameter: closes ? 2 * .pi : normalised(end), isFull: closes, sweep: total,
             maxResidual: worst, rmsResidual: (squares / Double(n)).squareRoot(),
             improvement: improvement, chiSquare: chi, degreesOfFreedom: n - 5)
+    }
+
+    /// A screen before the refined fit: whether the direct fit, which costs a fraction of it,
+    /// leaves every point within four tolerances (to the first order). What is an ellipse within
+    /// the tolerance is within four of its direct fit, so this rejects only what is far from one.
+    private static func isNearAnEllipse(
+        _ points: [SIMD2<Double>], curves: Bool, sigma: Double, _ options: PDF.ArcFitting
+    ) -> Bool {
+        guard let rough = Ellipse.direct(points) else { return false }
+        let tolerance =
+            curves
+            ? max(options.tolerance, options.relativeTolerance * rough.major, 3.5 * sigma)
+            : max(options.lineTolerance, 3.5 * sigma)
+        for p in points where abs(rough.approximateDeviation(of: p)) > 4 * tolerance {
+            return false
+        }
+        return true
     }
 
     /// `angle` in radians from 0 up to two pi.
