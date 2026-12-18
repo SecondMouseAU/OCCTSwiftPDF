@@ -9,7 +9,14 @@ import PDFKit
 
 extension TextPairing {
     /// Pairs each run with the characters PDFKit finds for it.
+    ///
+    /// PDFKit lays the page out, and CoreGraphics loads its fonts, on the first selection, so the
+    /// whole pairing holds ``FontServiceGate``: from several threads at once it can stop.
     static func pair(_ runs: inout [PDF.TextRun], with page: PDFPage) {
+        FontServiceGate.exclusively { pair(&runs, withinGate: page) }
+    }
+
+    private static func pair(_ runs: inout [PDF.TextRun], withinGate page: PDFPage) {
         for index in runs.indices {
             let run = runs[index]
             guard run.width > 0, run.height > 0 else { continue }

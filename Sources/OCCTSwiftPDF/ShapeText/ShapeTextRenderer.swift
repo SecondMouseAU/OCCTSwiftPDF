@@ -169,7 +169,8 @@ enum ShapeTextRenderer {
         // crop box offset and no /Rotate.
         context.scaleBy(x: scale, y: scale)
         context.translateBy(x: -area.minX, y: -area.minY)
-        context.drawPDFPage(page)
+        // Drawing loads the page's fonts, which can stop from several threads at once.
+        FontServiceGate.exclusively { context.drawPDFPage(page) }
         guard let image = context.makeImage() else { return nil }
         return ShapeTextTile(
             image: image,
