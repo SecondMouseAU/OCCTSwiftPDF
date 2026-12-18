@@ -389,11 +389,11 @@ bound given as 0.5 mm below is `arc-pairs`' default):
   strokes of text drawn as shapes) have more than one neighbour, another layer or colour, or no
   circle that fits them all.
 
-Not done: elliptical arcs and ellipses are not recovered (they stay splines), though an ellipse
-that is nearly round is cut into circular arcs where it is round to the tolerance in pieces of 25
-degrees or more (a 150 by 140 ellipse of twelve curves gives several arcs of different radii, each
-within the tolerance of the curve, where the 45 degree floor gave fewer; three to one gives none);
-a circle drawn as
+Not done here: ellipses and elliptical arcs were not recovered when this was written (see "Typed
+recovery" below, which does), though an ellipse that is nearly round is cut into circular arcs where
+it is round to the tolerance in pieces of 25 degrees or more (a 150 by 140 ellipse of twelve curves
+gives several arcs of different radii, each within the tolerance of the curve, where the 45 degree
+floor gave fewer; three to one gives none); a circle drawn as
 two strokes of different layers or colours is not joined (the corpus has none: a join that ignored
 layer and colour changed nothing over 589 files, so the key stays); a flattened arc with an odd
 chord at an end is taken without that chord, which stays a line (not for a run the grid
@@ -726,6 +726,110 @@ Open choices for the user:
 - A corpus with real ellipses and splines to score recall on non-circles; TECS has 70 ellipses and
   no splines, so none of the recall figures here is on a real writer's non-circle.
 
+### Typed recovery by default (2026-12-18)
+
+`fittedDrawing()` with its default options now types what it recognises: a circle or arc as
+`CIRCLE`/`ARC`, an ellipse or elliptical arc as `ELLIPSE`, a smooth curve as ONE spline, the rest
+as lines. Before, a chain of Bezier curves was a spline each and a run of chords stayed chords
+unless one circle fitted it. The motive is OCCTSwiftIO, which turns the drawing into BRep edges
+one to one by entity type; conversion stays there, and this package still links only SwiftDXF and
+Apple's frameworks. `drawing()` is the unrecovered read and is unchanged: `pdfprobe digest` over
+the 589 files is byte for byte the one before (md5 936d3425...).
+
+**Order and noise.** After arc recovery (the tolerances above, unchanged), `Page+CurvePlan.swift`
+reads what is left, a stretch at a time, where a stretch is cut at every corner: two curves are
+one stretch where the turn at the joint is under 10 degrees (`cornerDeg`) and what the rounding of
+the coordinates explains (1.5 grid steps over each handle, in quadrature); two chords where the
+turn is under 24 degrees and the rounding. Order: ellipse, circle or arc by the calibrated test,
+one spline. The noise of a coordinate, `grid / sqrt(12)`, comes from the grid found in the
+subpath, else the grid most of the page's subpaths share, else the producer's table (Acrobat
+PDFWriter 0.0353 mm, Distiller 0.0212 mm), else 0.0005 mm. A grid finer than a few microns is an
+exact writer's. The brief put the caller's value last; it is first here (`coordinateNoise` wins
+when set) because a value set is a value meant.
+
+**Splines.** A chain of curves with every joint smooth is ONE spline, exactly the curves (a double
+knot at each joint), where the joint is smooth to within the rounding the handles are first set
+along the mean tangent (a control point moves by at most the rounding, reported as
+`CurveChain.adjustment`; 2,772 of 19,669 chains moved one). Over the 589 files: 19,669 chains
+replacing 52,428 curves, control points 176,953 to 145,370. A run of 24 or more distinct chord
+vertices that no arc or ellipse took, with no corner (read over windows of ten grid steps, so
+the rounding cannot hide one), that turns 20 degrees or more from end to end, is one spline within
+three noises (of 1.5 times the rounding) of every vertex: 5,370 splines replacing 263,763 chords
+with 25,521 control points, the farthest 0.097 mm from a vertex. False smoothing, scored by
+`pdfprobe smooth-census` over the 326 TECS pairs (2,847 runs; 502 have reference line segments
+along them): a vertex of the reference that turns by over 25 degrees and over three times its
+neighbours' median turn lies inside 6 (0.21 per cent, all Distiller, none of 2,409 Acrobat
+PDFWriter). The first version of the corner rule, which read a joint from its two chords, hid
+corners under the rounding allowance, which at grid-scale chords is over 25 degrees: it smoothed
+5,053 runs and 93 had a reference corner (1.84 per cent, Distiller 5 per cent); reading over
+windows removed the cause. It is on by default for that reason, and `smoothChords: false` turns
+it off.
+
+**Circles by the test.** A chain of curves that `CircleTest` takes for a circle, or a run of chords
+on a coarse grid (0.04 to 0.09 mm) whose chords average at least one step, becomes a circle or arc
+with `decidedBy == .test`; 1,931 fits over the pairs, 1,897 (98.2 per cent) matching a reference
+circle or arc (699 from curves, 687 matched; 1,232 from chords, 1,210). The chord route is limited
+to coarse grids on measurement: tried on every grid it made 3,276 fits of which 1,627 matched; by
+grid, 0.0212 mm (Distiller) 22 per cent, 0.042 mm 83, 0.085 mm 97; by chord over grid step, under
+1 step 8 per cent, from 1 step 97 to 100. Radii are reported with `radiusSigma` from the same
+noise, which is now always set.
+
+**Ellipses.** `EllipseFit` is a direct least-squares fit (Halir and Flusser) refined on the
+distance by Levenberg-Marquardt; `EllipseTest` takes a stretch for an ellipse only if (1) the fit
+leaves nothing the noise does not (chords: a chi square within three standard deviations of its
+degrees of freedom, and every vertex within 3.5 noises; curves: the arc recovery tolerance), (2)
+the best circle leaves a lot more (the improvement, in noises squared, is 25 or more, a two
+degree of freedom chi square of about one in a million; for curves the circle is over twice the
+tolerance off), (3) the ratio is between 0.25 and 0.97, (4) the stretch closes or sweeps 100
+degrees of the parameter in one direction, and (5) the semi-minor axis is at least
+`minimumEllipseSize` (100) units of 1.5 noises. A chord run's noise is read at 1.5 times its
+rounding: the corpus's reference arcs are off by 1.56 times the rounding's standard error at grids
+of 0.01 to 0.03 mm, and a 140 vertex ellipse on Jw_cad's 0.085 mm grid leaves a chi square 1.64
+times its degrees of freedom. The arcs the tolerances took out of an ellipse are released when each
+lies wholly inside it.
+
+The synthetic study (`pdfprobe ellipse-study`, chords on three grids, aspects 1 to 0.4): a circle
+(aspect 1) was taken in none of the cells (chords and curves, three grids, three radii, five
+sweeps, 48 placements each); ellipses of aspect 0.95 to 0.4 were taken from a 180 degree arc up at
+94 to 100 per cent, under 90 degrees at 0 to 3 per cent (the sweep rule); aspect 0.99 never, and
+aspect 0.97, at the edge of the limit, a quarter to a third. Fitted ratio and semi-major are within 0.2 per cent of the
+truth. The study of shapes that are no ellipse (superellipses of exponent 2.2, 2.5 and 3, chords on
+grids of 0.0212, 0.0353 and 0.0847 mm, semi-major 0.3 to 40 mm) is what set the size rule. By the
+semi-minor axis in units of 1.5 noises, a true ellipse is taken 64 per cent under 25 units, 91
+from 25, and every time from 50; shapes that are no ellipse are taken 62 per cent under 25 units,
+36 from 50, 11 from 100 and 2 from 150. At exponent 2.5 alone: 16 per cent from 50, none from 100.
+So below about 100 units an ellipse is a guess, and the prior (365,000 circles and arcs against
+70 elliptical entities in the references) says to leave it as what it is. 100 is the choice where
+the evidence does not settle one number: at 50 units recall is the same and false typing is three
+times as much; at 150 false typing falls from 11 to 2 per cent but real ellipses of 100 to 150
+units are given up.
+
+On the corpus: over the 589 files, 3,847 ellipses (785 whole, 3,062 arcs; 715 from chains of curves
+and 3,132 from runs of chords, replacing 87,362 segments). Against the 62 reference ellipses and
+elliptical arcs of the pairs (`pdfprobe ellipse-census`; the 70 of the curve census less those on
+layer ADD_LINE): none is found. Their semi-major axes are 0.1 to 2.6 mm on the paper (median about 0.5)
+and every one is drawn by Acrobat PDFWriter as chords at 0.035 to 0.085 mm, so each is under
+100 units (3.7 mm of semi-minor at 0.085 mm; 1.3 mm at 0.0353); the default says no to all of them, and before the
+size rule the census found one, dd50a (a 1.88 by 1.25 mm ellipse on the 0.085 mm grid), which at
+34 units is a guess the rule exists to refuse. Of the 232 ellipses recovered in the pairs, 0
+coincide with a reference ellipse; 214 lie on reference lines or polylines (the writers draw the
+same chords the DXF has), 4 on a reference circle or arc, 14 on neither. So recall against the
+corpus is 0 of 62 (all too small to tell from other ovals) and the precision of the recovered
+ellipses cannot be scored here: the corpus has no ellipse large enough to read. The synthetic
+study is the evidence that a large one is taken and a circle is not.
+
+**Against the circle recovery before it** (326 pairs, `arc-pairs`, same placements): fits 256,282
+to 257,760, matched 244,370 to 246,232, unmatched fits 4,072 to 3,688, reference circles and arcs
+with no fit 126,031 to 124,342; over the 589 files circles 69,777 to 70,199, arcs 245,202 to
+249,366, joinable pairs 800 to 861. The 1,931 fits by the test are the gain (1,897 matched); the
+unmatched fits fall (3,448 before curves were read at the tolerance for the size of an ellipse;
+the difference is arcs of small ellipses of curves, which the size rule leaves to arc recovery).
+
+**Left as it is, and why.** Arcs the test could take from chords on the finer grids (Distiller):
+22 per cent matched, left as a spline or chords. Elliptical arcs under 100 degrees, and ellipses
+under 100 units: left as splines or chords. A real polyline stays lines. `curve-census` counted 70
+reference ellipses; the writers draw them small.
+
 ### Known limits of the spike reader
 
 - Clipping paths and a form's bounding box are not applied, so geometry a printer would clip away
@@ -792,8 +896,10 @@ binary for nothing the corpus needs.
    taken at one grid step (2026-12-18, see Arcs). Still open: arcs of curves under 25 degrees,
    chords under 45 degrees (4,555 references of Acrobat PDFWriter's above the noise floor; a floor
    of 30 gains 1,225 references for 127 unmatched fits), flattened circles with a reference to
-   check against, ellipses. A radius uncertainty for short arcs and one spline for a chain of
-   curves are prototyped, opt-in (see "Curves" above); not decided.
+   check against. Ellipses, one spline for a chain of curves and for a smooth run of chords, the
+   circle test for what the tolerances leave and a radius uncertainty are on by default
+   (2026-12-18, see "Typed recovery by default"); still open: an ellipse large enough to score
+   against (the corpus has none over 2.6 mm), and elliptical arcs under 100 degrees.
 3. Done, see [dimensions and scale](dimensions-and-scale.md): dimension rebuilding without Jw_cad's
    flags (shared with OCCTSwiftIO#72), as `PDF.Page.recoveringDimensions(_:)` on SwiftDXF's
    `rebuildingDimensions`: value text first, then the dimension line, the extension lines and the

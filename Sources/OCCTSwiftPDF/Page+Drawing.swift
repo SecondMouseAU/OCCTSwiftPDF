@@ -32,8 +32,10 @@ extension PDF.Page {
     /// The page as a drawing in millimetres on the paper.
     ///
     /// Stroked paths become lines, polylines (runs of straight segments) and degree-3 splines
-    /// (one per Bezier curve), so SwiftDXF's `Entity.fitted(tolerance:)` can turn curves into arcs;
-    /// ``fittedDrawing(_:)`` recovers whole circles and arcs, with the radius over the whole run.
+    /// (one per Bezier curve), so SwiftDXF's `Entity.fitted(tolerance:)` can turn curves into arcs.
+    /// This is the unrecovered read: it never fits, and a circle is still four splines.
+    /// ``fittedDrawing(_:)`` is the typed read, which recovers circles, arcs, ellipses and one
+    /// spline for each smooth chain.
     /// Text runs with characters become text, including invisible ones (render mode 3): a writer
     /// that draws text as shapes often lays the same text invisibly over them, so it can be
     /// searched, and that is then the only text there is. Filled-only paths, images, text with no
@@ -52,16 +54,23 @@ extension PDF.Page {
         build(fitting: nil).drawing
     }
 
-    /// The page as a drawing in millimetres on the paper, with each run of curves, or of short
-    /// straight lines, that is really one circle or arc replaced by that circle or arc.
+    /// The page as a drawing in millimetres on the paper, with what it recognises typed: a circle
+    /// or arc as `CIRCLE` or `ARC`, an ellipse or elliptical arc as `ELLIPSE`, a smooth curve as
+    /// one spline, never as chords, samples or a spline for each Bezier curve.
     ///
-    /// This is ``drawing()`` with the curves and polylines of a circle recovered. A run is taken
-    /// only when one circle, fitted over the whole run, passes within the tolerances of `fitting`
-    /// of all of it, and everything else is as ``drawing()`` has it, except that the pieces of a
-    /// path after a recovered run are numbered from where it left off (a circle of four curves is
-    /// one piece, so a line after it is `:1`, not `:4`). Each circle or arc has a ``PDF/ArcFit``
-    /// with its radius, centre and residual, tagged `FITTED`, and its identity's locator ends in
-    /// `:FITTED`.
+    /// With the default `fitting` this is the typed read, the one a consumer that builds geometry
+    /// wants, and ``drawing()`` is the unrecovered read: it never recovers anything. A run of
+    /// curves, or of short straight lines, is taken for one circle when a circle fitted over the
+    /// whole run passes within the tolerances of `fitting` of all of it, or when the calibrated
+    /// test takes it for one; for an ellipse when an ellipse does and the best circle does not; a
+    /// chain of Bezier curves that runs smoothly, and a long smooth run of chords, are one spline.
+    /// A corner ends any of them, and a real polyline stays lines. Everything else is as
+    /// ``drawing()`` has it, except that the pieces of a path after a recovered run are numbered
+    /// from where it left off (a circle of four curves is one piece, so a line after it is `:1`,
+    /// not `:4`). Each circle or arc has a ``PDF/ArcFit`` with its radius, centre and residual,
+    /// each ellipse a ``PDF/EllipseFit``, and each spline a ``PDF/CurveChain``, all tagged
+    /// `FITTED`, and the entity's identity locator ends in `:FITTED`. Each kind can be turned off
+    /// on ``PDF/ArcFitting``.
     public func fittedDrawing(_ fitting: PDF.ArcFitting = PDF.ArcFitting()) -> PDF.FittedDrawing {
         build(fitting: fitting)
     }
