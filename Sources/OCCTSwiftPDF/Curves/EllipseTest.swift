@@ -143,9 +143,11 @@ enum EllipseTest {
             improvement: improvement, chiSquare: chi, degreesOfFreedom: n - 5)
     }
 
-    /// A screen before the refined fit: whether the direct fit, which costs a fraction of it,
-    /// leaves every point within four tolerances (to the first order). What is an ellipse within
-    /// the tolerance is within four of its direct fit, so this rejects only what is far from one.
+    /// A screen before the refined fit.
+    ///
+    /// It says whether the direct fit, which costs a fraction of the refined one, leaves every
+    /// point within four tolerances (to the first order). What is an ellipse within the tolerance
+    /// is within four of its direct fit, so this rejects only what is far from one.
     private static func isNearAnEllipse(
         _ points: [SIMD2<Double>], curves: Bool, sigma: Double, _ options: PDF.ArcFitting
     ) -> Bool {
