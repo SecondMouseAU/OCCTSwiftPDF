@@ -64,7 +64,9 @@ enum EllipseTest {
         // A stretch that neither closes nor turns by what an arc of 100 degrees of an ellipse of
         // ratio 0.25 does (33 degrees) is no ellipse: that spares the fit for most of what is
         // drawn.
-        guard points.count >= options.minimumEllipsePoints,
+        // An ellipse has five parameters and the test reads the second point, whatever the option
+        // says.
+        guard points.count >= max(options.minimumEllipsePoints, 5),
             CurveClassifier.endToEndTurn(points) >= 25 * .pi / 180
                 || ArcRecovery.distance(points[0], points[points.count - 1])
                     <= 4 * ArcRecovery.distance(points[0], points[1]) + 2 * measured,

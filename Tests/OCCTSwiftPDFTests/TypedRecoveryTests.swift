@@ -135,4 +135,27 @@ struct TypedRecoveryTests {
             PDF.ArcFitting(minimumEllipseSize: 10))
         #expect(lowered.ellipses.count == 1)
     }
+
+    @Test("smoothing chords does not wait for another typed reading to be on")
+    func smoothChordsAlone() throws {
+        let chords = Self.waveChords(
+            origin: P(100, 400), wavelength: 120, amplitude: 25, waves: 1.5, count: 90)
+        let only = PDF.ArcFitting(splineChains: false, chainCircles: false, ellipses: false)
+        let fitted = try Self.fitted(chords, only)
+        #expect(fitted.drawing.counts.spline == 1)
+        // And off, it is lines, as it was.
+        let off = try Self.fitted(
+            chords,
+            PDF.ArcFitting(
+                splineChains: false, chainCircles: false, ellipses: false, smoothChords: false))
+        #expect(off.drawing.counts.spline == 0)
+    }
+
+    @Test("two grids that each have half the subpaths give the finer one, whatever the order")
+    func gridTie() {
+        for grids in [[0.0847, 0.0423], [0.0423, 0.0847], [0.0847, 0.0423, 0.0423, 0.0847]] {
+            let model = CoordinateNoise(override: nil, grids: grids, producer: nil)
+            #expect(abs(model.pageGrid - 0.0423) < 1e-9)
+        }
+    }
 }

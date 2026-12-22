@@ -183,4 +183,13 @@ struct EllipseRecoveryTests {
         #expect(circles == 0)
         #expect(ellipses >= 29)
     }
+
+    @Test("a stretch of one repeated point is no ellipse, whatever the point count option says")
+    func repeatedPoint() {
+        let point = P(10, 10)
+        #expect(
+            EllipseTest.run(
+                points: [point, point, point], curves: false, sigma: 0.01,
+                PDF.ArcFitting(minimumEllipsePoints: 1)) == nil)
+    }
 }

@@ -71,7 +71,8 @@ enum CurveClassifier {
         let tolerance = max(
             options.tolerance, options.relativeTolerance * test.circle.radius, 3.5 * sigma)
         guard test.maxResidual <= tolerance else { return nil }
-        let kept = DistinctPoints.indices(points).map { points[$0] }
+        let keptIndices = DistinctPoints.indices(points)
+        let kept = keptIndices.map { points[$0] }
         let (total, steps) = ArcRecovery.walk(kept, about: test.circle)
         // One curve is held to what an arc drawn as one leaves, as arc recovery holds it, where
         // the options ask.
@@ -88,14 +89,19 @@ enum CurveClassifier {
             abs(total) <= 2 * .pi + ArcRecovery.overdraw,
             abs(total) >= options.curveFloorDeg * .pi / 180 - 1e-9
         else { return nil }
-        // The sweep of each curve, to say how evenly the chain is cut.
-        var sweeps: [Double] = []
-        var cursor = 0
-        for curve in curves {
-            let count = curve.samples.count
-            sweeps.append(abs(steps[cursor..<min(cursor + count, steps.count)].reduce(0, +)))
-            cursor += count
+        // The sweep of each curve, to say how evenly the chain is cut. A step belongs to the curve
+        // that owns the point it arrives at. `steps` has one entry per point kept, which is fewer
+        // than the samples where a repeated vertex was taken out, so a step is placed by the
+        // point it ends on and not counted off curve by curve.
+        var owner = [0]
+        for (index, curve) in curves.enumerated() {
+            owner += [Int](repeating: index, count: curve.samples.count)
         }
+        var sweeps = [Double](repeating: 0, count: curves.count)
+        for (index, step) in steps.enumerated() {
+            sweeps[owner[keptIndices[index + 1]]] += step
+        }
+        sweeps = sweeps.map { abs($0) }
         let largest = sweeps.max() ?? 0
         let smallest = sweeps.filter { $0 > 1e-12 }.min() ?? 0
         let closes = ArcRecovery.closed(

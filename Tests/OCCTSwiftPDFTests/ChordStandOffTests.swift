@@ -54,6 +54,8 @@ struct ChordStandOffTests {
             amplitude: 5, wavelength: 20, waves: 1.75, longest: 4, phase: 0.375)
         #expect(chords.count == 74)
         let fitted = try TypedRecoveryTests.fitted(chords)
+        // The run is still drawn, as lines or as a spline held to them, and not left out.
+        #expect(!fitted.drawing.entities.isEmpty)
         // A curve through the vertices stands off a chord by its sagitta, here under 0.1 mm.
         #expect(Self.farthest(fitted, from: chords) < 0.1)
     }
@@ -95,12 +97,16 @@ struct ChordStandOffTests {
         }
         let chord = 20 * sin(step / 2)
         let sagitta = 10 * (1 - cos(step / 2))
-        for allowed in ChordStandOff.sagittae(of: points, turnLimit: 3) {
+        let allowances = ChordStandOff.sagittae(of: points, turnLimit: 3)
+        #expect(allowances.count == 3)
+        for allowed in allowances {
             #expect(abs(allowed - chord * step / 4) < 1e-12)
             #expect(allowed > sagitta && allowed < 2.1 * sagitta)
         }
         // A turn over the limit counts as the limit.
-        for allowed in ChordStandOff.sagittae(of: points, turnLimit: 0.1) {
+        let limited = ChordStandOff.sagittae(of: points, turnLimit: 0.1)
+        #expect(limited.count == 3)
+        for allowed in limited {
             #expect(abs(allowed - chord * 0.1 / 4) < 1e-12)
         }
     }

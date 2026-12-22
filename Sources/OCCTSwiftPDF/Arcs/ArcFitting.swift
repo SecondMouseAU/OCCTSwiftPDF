@@ -95,8 +95,8 @@ extension PDF {
         /// (``ArcFit/radiusSigma``). A writer that rounds coordinates to a grid of `g` leaves
         /// `g / sqrt(12)`. Where this is `nil` the grid is read from the file: the one the
         /// subpath's own coordinates lie on, else the one most of the page's subpaths lie on, else
-        /// the producer's (Acrobat PDFWriter rounds to 0.1 point, 0.0102 mm on the paper, and
-        /// Acrobat Distiller to 1/1200 inch, 0.0061 mm), else 0.0005 mm, which a writer that keeps
+        /// the producer's (Acrobat PDFWriter rounds to 0.1 point, 0.0353 mm on the paper, and
+        /// Acrobat Distiller to 1/1200 inch, 0.0212 mm), else 0.0005 mm, which a writer that keeps
         /// six decimals still leaves. A value here replaces all of that.
         public var coordinateNoise: Double?
         /// Whether a chain of two or more Bezier curves that no circle or arc took is one spline

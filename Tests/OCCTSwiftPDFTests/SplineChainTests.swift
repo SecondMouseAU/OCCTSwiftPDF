@@ -306,4 +306,21 @@ struct SplineChainTests {
         #expect(fitted.chains.first?.isCircular == true)
         #expect(fitted.chains.first?.controlPoints == 6)
     }
+
+    @Test("curves of no length in a chain do not move the sweep of the curves after them")
+    func curvesOfNoLength() throws {
+        // Three curves of 40 degrees, with two curves that stay at one point after the first:
+        // sixteen of the chain's points are repeats and are taken out before the sweep is read.
+        let arc = ArcShapes.bezierArc(
+            centre: P(300, 300), radius: 25, from: 10, sweep: 120, curves: 3)
+        let at = arc[0].end
+        let still: ArcElement = .curve(at, at, at, at)
+        let chain = [arc[0], still, still, arc[1], arc[2]]
+        let found = try #require(
+            CurveClassifier.circle(
+                chain, range: 0..<5, sigma: 0.0102, grid: 0.0353, PDF.ArcFitting()))
+        #expect(abs(found.arc.sweep - 120 * .pi / 180) < 0.01)
+        // The three real curves sweep the same, so the chain is evenly cut.
+        #expect(found.arc.stepRatio < 1.2)
+    }
 }

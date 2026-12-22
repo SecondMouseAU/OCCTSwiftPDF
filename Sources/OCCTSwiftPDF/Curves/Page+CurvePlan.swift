@@ -98,7 +98,10 @@ extension PDF.Page {
     ) -> CurvePlan {
         var plan = CurvePlan()
         plan.items = paths.map { path in path.subpaths.map { _ in [:] } }
-        guard options.splineChains || options.chainCircles || options.ellipses else { return plan }
+        guard
+            options.splineChains || options.chainCircles || options.ellipses
+                || options.smoothChords
+        else { return plan }
         for (pathIndex, path) in paths.enumerated() where path.paint != .fill {
             for (subpathIndex, subpath) in path.subpaths.enumerated()
             where searched[pathIndex][subpathIndex] {

@@ -74,7 +74,13 @@ struct CoordinateNoise: Sendable {
             counts[Int((grid * 1e5).rounded()), default: 0] += 1
             total += 1
         }
-        guard let best = counts.max(by: { $0.value < $1.value }), best.value * 2 >= total else {
+        // A tie goes to the finer grid, so the same page gives the same grid on every run: a
+        // dictionary's order is not the same from one run to the next.
+        guard
+            let best = counts.max(by: {
+                $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key)
+            }), best.value * 2 >= total
+        else {
             return 0
         }
         return Double(best.key) / 1e5
