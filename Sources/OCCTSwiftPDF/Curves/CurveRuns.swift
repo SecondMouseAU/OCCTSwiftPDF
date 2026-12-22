@@ -77,6 +77,9 @@ enum CurveRuns {
     /// within the rounding of `grid` and `options.cornerDeg`, and two segments meet at no corner
     /// (a turn over `chordStepDeg` and the rounding).
     ///
+    /// A joint of two curves is smooth to within the rounding of `jointGrid`, which is `grid`
+    /// where it is not given.
+    ///
     /// With `windowSigma`, the noise of a coordinate, the turn at a joint of segments is read
     /// over windows of chords ``windowGrids`` grid steps long either side of it (so that the
     /// rounding of each vertex turns the heading by little) and held to `chordStepDeg` plus three
@@ -84,8 +87,8 @@ enum CurveRuns {
     /// that rounding hides between chords a grid step long, and is what a run is cut by before it
     /// is smoothed to a spline.
     static func smooth(
-        _ elements: [ArcElement], owners: [Int32], grid: Double, chordStepDeg: Double,
-        windowSigma: Double? = nil, _ options: PDF.ArcFitting
+        _ elements: [ArcElement], owners: [Int32], grid: Double, jointGrid: Double? = nil,
+        chordStepDeg: Double, windowSigma: Double? = nil, _ options: PDF.ArcFitting
     ) -> [CurveRun] {
         let cornerLimit = options.cornerDeg * .pi / 180
         let chordLimit = chordStepDeg * .pi / 180
@@ -103,7 +106,8 @@ enum CurveRuns {
             if before.isCurve != after.isCurve || owners[index - 1] >= 0 || owners[index] >= 0 {
                 joined = false
             } else if before.isCurve {
-                joined = CurveJoints.isSmooth(before, after, grid: grid, limit: cornerLimit)
+                joined = CurveJoints.isSmooth(
+                    before, after, grid: jointGrid ?? grid, limit: cornerLimit)
             } else if let windowSigma {
                 joined = !isWindowedCorner(
                     elements, owners: owners, joint: index, sigma: windowSigma, limit: chordLimit)

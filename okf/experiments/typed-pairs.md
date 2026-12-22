@@ -3,14 +3,15 @@ type: experiment
 title: Typed recovery against synthetic pairs
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [pdf, typed-geometry, synthetic, dxf, measurement]
-description: On 336 synthetic PDF and DXF pairs fittedDrawing() reads every line and circle as such, but 45 per cent of elliptical-arc length and, on the chord producers, half or less of the spline length arrives as the right kind. Nothing drawn is lost; the losses are in typing.
-timestamp: 2026-12-18
+description: On 336 synthetic PDF and DXF pairs fittedDrawing() reads every line and circle as such, but 45 per cent of elliptical-arc length and, on the chord producers, half or less of the spline length arrived as the right kind. Two of the recovery defects found there are fixed (a spline that left its chords, elliptical arcs cut at every joint); false arcs over single Beziers are not yet.
+timestamp: 2026-12-22
 ---
 
 # Typed recovery against synthetic pairs
 
-**Status: measured 2026-12-18 on the typed recovery of commit `2f1fa8e`. No recovery code was
-changed for it.**
+**Status: measured 2026-12-18 on the typed recovery of commit `2f1fa8e`; two defects it found
+were fixed on 2026-12-22 (the sections "A spline between its vertices" and "Joints of curves"). The tables up to "Why recall falls" are from before the fixes, on
+the 336-pair snapshot; the sections that follow give the before and after of each fix.**
 
 The question: how well does `fittedDrawing()` turn a PDF back into the typed geometry of the DXF it
 was made from?
@@ -104,7 +105,8 @@ and LibreOffice) none is rounded off.
    CoreGraphics and Inkscape nearly all of it is cut at every joint: 926 of the 935 joints cut are
    on subpaths where no coordinate grid was found, so `CurveJoints` allows a turn of 1e-9 radians,
    and the writers' joints turn by a median of 0.001 to 0.014 degrees (at most 0.18). LibreOffice's
-   cut joints all have a grid, and turn by a median 0.11 degrees; why was not looked into.
+   cut joints all have a grid, and turn by a median 0.11 degrees; why was not looked into. Since
+   fixed, see "Joints of curves" below.
 2. **False arcs, 13,195 mm over elliptical arcs and 7,546 mm over splines.** A single Bezier, or a
    short chain, passes the circle test at the arc tolerance. For cairo 3,185 of the 3,456 arcs on
    elliptical arcs are one Bezier (CoreGraphics 2,787 of 3,095, Inkscape 1,471 of 1,492).
@@ -148,6 +150,111 @@ Arcs and ellipses from chords report the residual at the vertices, and stand off
 them by about its sagitta. None was found to do more than that: the farthest any point of one was
 from the operators that drew it was 0.19 mm on the synthetic pairs (`occtswift-0.1`, whose chords
 are that far from the truth) and 0.10 mm on the PDFs folder.
+
+## Joints of curves
+
+The set used from here on is 364 pairs (the 14 solids as before, with the generator's later sheets:
+70 each for `occtswift-0.1`, `occtswift-0.01`, CoreGraphics and cairo, and 42 each for Inkscape and
+LibreOffice). The 336-pair snapshot the tables above are from was lost from the working folder, so
+each figure below is a before and after on the 364, and the before of the first rows is the build
+the section above ends at. The recall of the unchanged kinds is the same on both sets to a tenth of a
+point.
+
+The turn at a joint of two curves that were drawn as one smooth curve, by producer (joints of
+curves that turn by under `cornerDeg`; the allowance `CurveJoints` gave a subpath with no grid was
+1e-9 rad, and the one it gives one at the noise floor is `1.5 * 0.0017 mm * sqrt(1/h1^2 + 1/h2^2)`
+for handles of length `h1` and `h2`):
+
+| producer | joints | exactly aligned | turn p50 / p99, degrees | within the floor's allowance | within a 0.007 mm grid's |
+|---|---|---|---|---|---|
+| occtswift (both) | 438 | 100% | 0 / 0 | 100% | 100% |
+| CoreGraphics | 8,102 | 37.7% | 0.002 / 0.47 | 99.3% | 100% |
+| cairo | 8,094 | 19.8% | 0.035 / 1.53 | 99.3% | 100% |
+| Inkscape | 4,581 | 18.9% | 0.031 / 1.47 | 99.2% | 100% |
+| LibreOffice | 12,750 | 19.7% | 0.285 / 8.05 | 51.9% | 99.6% |
+
+So a writer that rounds to a float or a hundredth of a point leaves a joint that a coordinate noise
+at the floor explains, and LibreOffice's rounding is several times that: its joints turn as a
+rounding to 0.007 to 0.01 mm would turn them, which the file's own grid does not show.
+
+What changed:
+
+- **The step a joint is read over** is the noise model's grid, or `JointPrecision.scatter` where
+  that is coarser: the middle of `turn / sqrt(1/h1^2 + 1/h2^2)` over the page's smooth joints, as a
+  grid step (a rounding of that step turns a joint by 0.41 step in its standard deviation, and
+  the middle of an absolute normal variable is 0.6745 of that), from 30 joints, and no coarser than
+  0.09 mm. It is read from the file's own joints, so it follows the writer and not a table of
+  writers, and it is not used where the caller gave `coordinateNoise`. A corner is still a turn over
+  `cornerDeg`, which `CurveJoints` caps the allowance at.
+- **Healing a joint** (`CurveJoints.healed`) sets the tangent to the mean of the two handles'
+  directions weighted by the squares of their lengths, so that no control point moves by more than
+  the turn times the shorter handle. Before, the plain mean of the two moved the end of a short
+  handle by as much as the turn times the longer one.
+- A subpath of one curve, or of fewer than eight coordinates, shows no grid of its own; the joints
+  around it on the page do.
+
+Measured on the 364 pairs, recall as the same kind, per cent of truth length, before (the build of
+the previous section) and after:
+
+| truth kind | producer | before | after |
+|---|---|---|---|
+| ellipse | cairo | 87.3 | 100 |
+| ellipse | Inkscape | 89.8 | 100 |
+| ellipse | LibreOffice | 0.0 | 77.0 |
+| ellipse | all producers | 84.5 | 97.3 |
+| elliptical arc | CoreGraphics | 46.8 | 69.6 |
+| elliptical arc | cairo | 18.0 | 69.5 |
+| elliptical arc | Inkscape | 20.0 | 69.3 |
+| elliptical arc | LibreOffice | 9.3 | 45.0 |
+| elliptical arc | all producers | 42.0 | 66.7 |
+| spline | all producers | 65.7 | 63.6 |
+| arc, line, circle | all producers | 98.2, 100, 100 | the same |
+
+`occtswift` (exact coordinates) does not move. Arc precision rises as the false arcs over elliptical
+arcs become ellipses and chains of curves: CoreGraphics 44.7 to 46.0 per cent, cairo 36.7 to 44.9,
+Inkscape 33.7 to 41.2, LibreOffice 19.5 to 25.9. The elliptical arcs that come back are right: their
+precision stays at 96 to 97 per cent (LibreOffice 100 to 95.8), and whole ellipses are 100.
+Spline recall falls 2 to 5 points per writer and spline precision from 100 to 94 to 97 per cent
+(CoreGraphics, cairo; LibreOffice 47.1 to 71.4): a chain of Beziers that lies on an elliptical arc
+under the 100 degree floor is now one spline where it was two or three false arcs. Of the truth's
+corners none is rounded off (0 of 4,842, and 0 of 3,102 for Inkscape and LibreOffice, for every
+producer). Recovered splines and Beziers straying over the tolerance: 0 of N for every producer
+(CoreGraphics 0 of 2,921).
+
+On the real drawings (the TECS pairs and the PDFs folder), before and after:
+
+| | before | after |
+|---|---|---|
+| TECS `arc-pairs`, all: fits / matched / unmatched | 257,760 / 246,231 / 3,687 | 257,730 / 246,228 / 3,660 |
+| TECS, Distiller: matched / unmatched | 190,704 / 2,075 | 190,699 / 2,075 |
+| TECS, MicroArts: matched / unmatched | 26,213 / 544 | 26,215 / 517 |
+| TECS, PDFWriter, Ghostscript, PDF-XChange | | unchanged |
+| TECS `ellipse-census`: elliptical arcs and ellipses fitted | 232 | 261 |
+| PDFs folder, `arcs`: arcs, chains of curves, ellipses | 15,256, 717, 3,020 | 15,255, 796, 3,025 |
+| TECS `smooth-census`: runs of chords smoothed, with a corner over 25 degrees | 2,844, 7 | the same |
+| PDFs folder, `arc-pairs` (no reference) | | identical |
+
+This is a trade in three drawings and it is stated as one. In `en12`, `es11` and `es18` (Distiller,
+on a 0.0212 mm grid) five circle arcs the reference has were matched before and are not after: they
+lay in three chains of curves that are now read as one elliptical arc each (maximum residuals
+0.014, 0.007 and 0.007 mm, axis ratios 0.34, 0.69 and 0.45, and each lies wholly on the
+reference's circles, `onCircle` 1.00). Against that, 29 elliptical arcs are new in all (26 in
+MicroArts drawings, `hk60000`, `hkpc2`, `c3000x` and others, lying on the reference's lines, which
+is how the reference holds those ellipses, and 3 in Distiller drawings, the ones above), and the 27
+arc fits there that matched nothing are gone. The change is kept in the default for the net: five
+real arcs of 246,231 (two other matches are gained) against 27 false fits and 26 ellipses, with the
+three false ellipses as the cost. They are probably two arcs of different radii that meet smoothly,
+which are an ellipse within the noise of a coarse grid; telling the two apart needs a test of the
+pair of arcs against the ellipse, which was not written.
+
+LibreOffice is the producer this does not finish. Its ellipse recall is 77 per cent and its arc
+precision 26, because the circle and ellipse tests still run at the noise floor (0.0005 mm) and
+its coordinates are rounded to about 0.008 mm. Feeding the joints' scatter into the noise itself,
+and not only into the joint allowance, is the next step; it was not done here.
+
+A limit of the estimator: it takes the middle of the page's joints' turns to be rounding. On a page
+where more than half the smooth joints are real kinks of under `cornerDeg` it would read them as
+rounding (and a coarser grid than 0.09 mm is never taken).
 
 ## The arc fits `arc-pairs` leaves unmatched
 

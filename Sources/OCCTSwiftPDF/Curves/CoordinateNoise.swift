@@ -53,6 +53,9 @@ struct CoordinateNoise: Sendable {
     /// The grid most subpaths of the page lie on, or 0.
     var pageGrid: Double
     var producerGrid: Double
+    /// The step the page's joints of curves are rounded to, as their own turns show it
+    /// (``JointPrecision``), or 0 where they are too few or the caller gave the noise.
+    var jointScatter = 0.0
 
     /// A noise model for a page whose subpaths have `grids` (millimetres on the paper, 0 for a
     /// subpath that shows none) and whose document was made by `producer`.
@@ -75,6 +78,13 @@ struct CoordinateNoise: Sendable {
             return 0
         }
         return Double(best.key) / 1e5
+    }
+
+    /// The step, in millimetres on the paper, that a joint of curves in a subpath whose own grid is
+    /// `grid` is taken to be rounded to: the grid the noise says (a step is the square root of 12
+    /// deviations), or the page's joints' own rounding where that is coarser.
+    func jointGrid(grid: Double) -> Double {
+        max(sigma(grid: grid).value * 12.0.squareRoot(), jointScatter)
     }
 
     /// The standard deviation of a coordinate of a subpath whose own grid is `grid` (0 if it has

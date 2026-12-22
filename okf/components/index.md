@@ -93,6 +93,13 @@ timestamp: 2026-12-11
     0.0212 mm), else 0.0005 mm; `PDF.NoiseSource` names which. Every `PDF.ArcFit` has a
     `radiusSigma` from it, and `decidedBy` (`.gates` for the tolerances above, `.test` for the
     calibrated circle test below).
+    Where one curve meets the next, the turn the rounding explains is read over the step that
+    noise says (a step is the square root of 12 noises), or over the rounding the page's own
+    joints show where that is coarser (`JointPrecision`: the middle of the turns of the page's
+    smooth joints, each over the lengths of its two handles, from 30 joints, as a step of a grid;
+    not read where the caller gave the noise). A writer that rounds in a step it then writes in
+    other units, or whose subpath is too short to show its grid, leaves no grid in the file, and a
+    turn of a few hundredths of a degree at every joint would otherwise end the stretch.
     - `ellipses`: a stretch of curves, or of 12 or more chords, that runs smoothly (no turn over
       `cornerDeg` between curves, or over `maximumLineStepDeg` between chords, with what the
       rounding explains) is fitted by a direct least-squares ellipse (Halir and Flusser, then a
@@ -111,7 +118,9 @@ timestamp: 2026-12-11
       cut where a joint turns by more than `cornerDeg` (10) plus what the rounding explains, is ONE
       spline, exactly the curves (`BezierChain`: a double knot where two meet with one tangent;
       where the joint is smooth to within the rounding the handles are first set along one
-      tangent, reported as `adjustment`). `FittedDrawing.chains` (`PDF.CurveChain`) lists it.
+      tangent, the mean of the two weighted by the square of each handle's length, so that no
+      control point moves by more than the turn times the shorter handle, reported as
+      `adjustment`). `FittedDrawing.chains` (`PDF.CurveChain`) lists it.
     - `smoothChords`: a run of 24 or more distinct chord vertices that no arc or ellipse took,
       without a corner (read over windows of ten grid steps) and turning 20 degrees or more, is
       one spline within three noises of every vertex (`CurveChain.input == .lines`), and nowhere
@@ -292,8 +301,9 @@ timestamp: 2026-12-11
   circle fit), `DistinctPoints` (a vertex that repeats the one before is taken out, before a fit
   or a test reads the chain), `BezierChain` (a chain of Bezier curves as one exact B-spline),
   `Ellipse` and `EllipseFit` (the ellipse, and its direct fit), `EllipseTest`, `CoordinateNoise`,
-  `CurveJoints`, `CurveRuns` and `CurveClassifier` (the stretches to type, the corner rule and
-  the classification), `Page+CurvePlan` (the plan `fittedDrawing` follows), `CurveChain` and
+  `CurveJoints`, `JointPrecision` (the rounding a page's joints show), `CurveRuns` and
+  `CurveClassifier` (the stretches to type, the corner rule and the classification),
+  `ChordStandOff` (how far a spline stands off the chords it replaces, over its whole length), `Page+CurvePlan` (the plan `fittedDrawing` follows), `CurveChain` and
   `EllipseReport` (what it reports), `CurveStudy` and `EllipseStudy` (circle against ellipse, and
   ellipse against shapes that are none, drawn as curves or as chords, on a writer's grid). `ArcMisses`
   reads each missed run of chords through `CircleTest` (`MissedArc.run`). The tools: `pdfprobe

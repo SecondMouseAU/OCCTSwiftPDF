@@ -739,8 +739,10 @@ the 589 files is byte for byte the one before (md5 936d3425...).
 **Order and noise.** After arc recovery (the tolerances above, unchanged), `Page+CurvePlan.swift`
 reads what is left, a stretch at a time, where a stretch is cut at every corner: two curves are
 one stretch where the turn at the joint is under 10 degrees (`cornerDeg`) and what the rounding of
-the coordinates explains (1.5 grid steps over each handle, in quadrature); two chords where the
-turn is under 24 degrees and the rounding. Order: ellipse, circle or arc by the calibrated test,
+the coordinates explains (1.5 grid steps over each handle, in quadrature; the step is the noise's
+grid, or the rounding the page's own smooth joints show where that is coarser, see
+[typed pairs](typed-pairs.md), "Joints of curves"); two chords where the turn is under 24 degrees
+and the rounding. Order: ellipse, circle or arc by the calibrated test,
 one spline. The noise of a coordinate, `grid / sqrt(12)`, comes from the grid found in the
 subpath, else the grid most of the page's subpaths share, else the producer's table (Acrobat
 PDFWriter 0.0353 mm, Distiller 0.0212 mm), else 0.0005 mm. A grid finer than a few microns is an
@@ -749,7 +751,8 @@ when set) because a value set is a value meant.
 
 **Splines.** A chain of curves with every joint smooth is ONE spline, exactly the curves (a double
 knot at each joint), where the joint is smooth to within the rounding the handles are first set
-along the mean tangent (a control point moves by at most the rounding, reported as
+along one tangent (the mean of the two weighted by the squares of the handles' lengths, so a
+control point moves by at most the turn times the shorter handle, reported as
 `CurveChain.adjustment`; 2,772 of 19,669 chains moved one). Over the 589 files: 19,669 chains
 replacing 52,428 curves, control points 176,953 to 145,370. A run of 24 or more distinct chord
 vertices that no arc or ellipse took, with no corner (read over windows of ten grid steps, so

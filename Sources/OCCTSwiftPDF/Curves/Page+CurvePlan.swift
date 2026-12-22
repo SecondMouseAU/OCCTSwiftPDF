@@ -58,7 +58,24 @@ extension PDF.Page {
                 shown.append(grid)
             }
         }
-        return CoordinateNoise(override: options.coordinateNoise, grids: shown, producer: producer)
+        var model = CoordinateNoise(
+            override: options.coordinateNoise, grids: shown, producer: producer)
+        // What the writer left of a smooth joint says how it rounds, where nothing else does.
+        if options.coordinateNoise == nil {
+            var joined: [[ArcElement]] = []
+            for (pathIndex, path) in paths.enumerated() where path.paint != .fill {
+                for (subpathIndex, subpath) in path.subpaths.enumerated()
+                where searched[pathIndex][subpathIndex] && subpath.segments.count > 1 {
+                    let hasCurves = subpath.segments.contains {
+                        if case .curve = $0 { true } else { false }
+                    }
+                    if hasCurves { joined.append(elements(of: subpath)) }
+                }
+            }
+            model.jointScatter = JointPrecision.scatter(
+                of: joined, limit: options.cornerDeg * .pi / 180)
+        }
+        return model
     }
 
     /// One subpath being planned.
@@ -69,6 +86,8 @@ extension PDF.Page {
         var elements: [ArcElement]
         var grid: Double
         var sigma: Double
+        /// The step the joints of curves are rounded to.
+        var jointGrid: Double
     }
 
     /// The ellipses, the circles and arcs (added to `arcs`) and the splines in the subpaths
@@ -87,7 +106,7 @@ extension PDF.Page {
                 let work = SubpathWork(
                     path: path, pathIndex: pathIndex, subpathIndex: subpathIndex,
                     elements: elements(of: subpath), grid: grid,
-                    sigma: noise.sigma(grid: grid).value)
+                    sigma: noise.sigma(grid: grid).value, jointGrid: noise.jointGrid(grid: grid))
                 if options.ellipses { planEllipses(work, options, &arcs, &plan) }
                 if options.chainCircles { planChordCircles(work, options, &arcs, plan) }
                 if options.smoothChords { planChordSplines(work, options, arcs, &plan) }
@@ -115,7 +134,7 @@ extension PDF.Page {
         // and an ellipse that is found takes the arcs inside it, provided each lies wholly in it.
         let none = [Int32](repeating: -1, count: work.elements.count)
         for run in CurveRuns.smooth(
-            work.elements, owners: none, grid: work.grid,
+            work.elements, owners: none, grid: work.grid, jointGrid: work.jointGrid,
             chordStepDeg: options.maximumLineStepDeg, options)
         {
             let stretch = Array(work.elements[run.range])
@@ -165,7 +184,8 @@ extension PDF.Page {
     ) {
         let taken = owners(work, arcs, plan)
         for run in CurveRuns.smooth(
-            work.elements, owners: taken, grid: work.grid, chordStepDeg: options.cornerDeg,
+            work.elements, owners: taken, grid: work.grid, jointGrid: work.jointGrid,
+            chordStepDeg: options.cornerDeg,
             windowSigma: work.sigma * EllipseTest.chordNoiseFactor, options)
         where run.kind == .chords {
             guard
@@ -204,7 +224,7 @@ extension PDF.Page {
     ) {
         guard work.elements.contains(where: \.isCurve) else { return }
         let runs = CurveRuns.curves(
-            work.elements, owners: owners(work, arcs, plan), grid: work.grid, options)
+            work.elements, owners: owners(work, arcs, plan), grid: work.jointGrid, options)
         for run in runs {
             if options.chainCircles,
                 let found = CurveClassifier.circle(
@@ -215,7 +235,8 @@ extension PDF.Page {
             }
             guard options.splineChains,
                 let found = CurveClassifier.spline(
-                    work.elements, range: run.range, sigma: work.sigma, grid: work.grid, options)
+                    work.elements, range: run.range, sigma: work.sigma, grid: work.jointGrid,
+                    options)
             else { continue }
             var report = PDF.CurveChain(
                 entityIndex: 0, curves: found.curves,

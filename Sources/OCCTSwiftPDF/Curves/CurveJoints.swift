@@ -99,8 +99,13 @@ enum CurveJoints {
     }
 
     /// `curves` with each joint that is smooth to within the grid's rounding made exactly smooth:
-    /// the two handles that meet there are set along one direction, the mean of the two, each
-    /// keeping its length.
+    /// the two handles that meet there are set along one direction, each keeping its length.
+    ///
+    /// The direction is the mean of the two weighted by the square of the handle's length, since
+    /// the rounding turns a handle by about a step over its length: a long handle's direction is
+    /// the better known, and a short one moves to it. No control point then moves by more than
+    /// the turn times the shorter handle, which is about two steps of the grid at the most the
+    /// rounding explains.
     ///
     /// Returns the curves and the farthest a control point moved, in millimetres on the paper. A
     /// joint that is exactly smooth already moves nothing, and a corner is not touched.
@@ -122,13 +127,13 @@ enum CurveJoints {
                 isSmooth(before, after, grid: grid, limit: limit), let a = before.endDirection,
                 let b = after.startDirection
             else { continue }
-            var direction = a + b
+            let h1 = arrivingReach(before)
+            let h2 = leavingReach(after)
+            var direction = h1 * h1 * a + h2 * h2 * b
             let size = (direction.x * direction.x + direction.y * direction.y).squareRoot()
             guard size > 1e-12 else { continue }
             direction /= size
             let joint = parts[index - 1][3]
-            let h1 = arrivingReach(before)
-            let h2 = leavingReach(after)
             let incoming = joint - h1 * direction
             let outgoing = joint + h2 * direction
             moved = max(moved, distance(incoming, parts[index - 1][2]))
