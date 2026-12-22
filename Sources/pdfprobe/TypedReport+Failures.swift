@@ -90,7 +90,12 @@
                     scored.compactMap { $0.scores.count > index ? $0.scores[index] : nil })
                 Swift.print(
                     "  \(pad(setting.label, 17))"
-                        + TruthKind.allCases.map { left(pct(score.sameShare($0), of: 1), 16) }
+                        + TruthKind.allCases.map {
+                            left(
+                                pct(
+                                    score.sameShare($0),
+                                    of: score.truthLength($0) > 0 ? 1 : 0), 16)
+                        }
                         .joined())
             }
         }

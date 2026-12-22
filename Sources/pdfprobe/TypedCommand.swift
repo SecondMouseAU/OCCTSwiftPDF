@@ -2,8 +2,9 @@
 // pdfprobe
 //
 // `pdfprobe typed <folder>`: every synthetic pair under a folder (found by its manifest.json),
-// scored against its DXF, with the tables of `TypedReport` and, with `--tsv`, one row for each
-// truth entity, recovered conic and spline for looking further.
+// scored against its DXF, with the tables of `TypedReport` and, with `--tsv`, three tables for
+// looking further: `truth.tsv` (one row for each truth entity), `fits.tsv` (each recovered circle,
+// arc or ellipse and what it lies on) and `conics.tsv` (the error of each against its truth).
 
 #if os(macOS)
     import Foundation

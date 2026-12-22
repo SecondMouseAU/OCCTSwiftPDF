@@ -208,4 +208,50 @@ struct TypedScoringTests {
         #expect(truth.furniture.map(\.layer) == ["DIMENSION"])
         if let conic = truth.geometry.last?.conic { #expect(conic.major == 4) }
     }
+
+    @Test(
+        "A recovered spline reports the farthest it stands from the truth, and a truth spline how far the drawing is from it"
+    )
+    func splineDistances() throws {
+        // A cubic Bezier with controls 0.04 off a line is 0.03 off it at its middle.
+        let nearLine = DXF.Entity.spline(
+            DXF.Spline(
+                degree: 3,
+                controlPoints: [
+                    DXF.Point(0, 0), DXF.Point(3, 0.04), DXF.Point(7, 0.04), DXF.Point(10, 0),
+                ], knots: [0, 0, 0, 0, 1, 1, 1, 1], layer: "0", color: 7))
+        let line = S.truth([(.line, S.line((0, 0), (10, 0)))])
+        let score = S.score(line, S.recovered([nearLine], fitted: true))
+        let recovered = try #require(score.splines.first)
+        #expect(score.splines.count == 1)
+        #expect(abs(recovered.maxDistance - 0.03) < 0.005)
+        // The truth is a line, not a spline.
+        #expect(!recovered.onSpline)
+        // A truth spline that bulges 3 mm from the only line drawn is 3 mm from the drawing.
+        let bulge = DXF.Entity.spline(
+            DXF.Spline(
+                degree: 3,
+                controlPoints: [
+                    DXF.Point(0, 0), DXF.Point(3, 4), DXF.Point(7, 4), DXF.Point(10, 0),
+                ], knots: [0, 0, 0, 0, 1, 1, 1, 1], layer: "0", color: 7))
+        let apart = S.score(
+            S.truth([(.spline, bulge)]), S.recovered([S.line((0, 0), (10, 0))]))
+        let truthSpline = try #require(apart.truthSplines.first)
+        #expect(apart.truthSplines.count == 1)
+        #expect(abs(truthSpline.maxDistance - 3) < 0.1)
+    }
+
+    @Test("A line that crosses a curve steeply does not cover it, unless the gate is open")
+    func directionGate() {
+        // The truth line is 1 mm long and the other crosses it at 60 degrees, so each stands
+        // within the tolerance of 1 mm of the other along its length.
+        let truth = S.truth([(.line, S.line((0, 0), (1, 0)))])
+        let crossing = S.recovered([S.line((0, 0), (2, 3.4641))])
+        let gated = PairScorer(settings: ScoreSettings(tolerance: 1)).score(
+            truth, against: crossing)
+        let open = PairScorer(settings: ScoreSettings(tolerance: 1, gateDeg: 90))
+            .score(truth, against: crossing)
+        #expect(open.sameShare(.line) > 0.99)
+        #expect(gated.sameShare(.line) < 0.01)
+    }
 }

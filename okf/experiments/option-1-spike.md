@@ -661,7 +661,10 @@ curves; for chains of Bezier curves the spline that is exactly the curves exists
 `3k + 1` control points, one fewer for each smooth joint (ten for an ellipse of four curves).
 The sampled fit is for what has no curves to start from, a polyline that a writer flattened.
 
-**The prototype** (opt-in on `PDF.ArcFitting`; defaults leave every output as it was):
+**The prototype** (as measured here, it was opt-in on `PDF.ArcFitting` and the defaults left every
+output as it was. That is history: `splineChains` and the rest are on by default now, and
+`--noise producer` is the same as no `--noise`, which reads the file's own grid first; see
+`typed-pairs.md`):
 
 - `coordinateNoise: Double?` (default `nil`): the standard deviation of a coordinate on the paper.
   With a value, each `PDF.ArcFit` has `radiusSigma`, the standard error of its radius from the

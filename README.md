@@ -246,9 +246,9 @@ swift run -c release pdfprobe typed [--tsv <dir>] <folder>   # kinds of fittedDr
 `--max-ratio`, `--min-radius`, `--max-radius`, `--grid-line-tolerance`, `--grid-min-step`,
 `--grid-max-step`, `--grid-radius`, `--grid-chord`, `--grid-max-chord` and `--grid-end-chords 0|1`
 (the allowance for a writer's coordinate grid, `--grid-line-tolerance 0` is off), and the
-typed readings of curves as `--noise <mm|producer>` (`producer` ignores the grid found in the file
-and takes the noise from the writer: Acrobat PDFWriter and Distiller have a coordinate grid, any
-other is taken as exact), `--corner <deg>`, `--single-curve <noises>` (hold a single Bezier curve
+typed readings of curves as `--noise <mm>` (a value replaces the noise the reader takes from the file: the grid the subpath's
+coordinates lie on, else the page's, else the writer's, else exact; `--noise producer` is the same
+as leaving it out), `--corner <deg>`, `--single-curve <noises>` (hold a single Bezier curve
 to the error of a drawn arc and that many noises; off by default), and `--no-spline-chains`, `--no-chain-circles`,
 `--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near a reference circle must be, on the paper, to
 match) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference

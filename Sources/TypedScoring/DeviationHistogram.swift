@@ -26,6 +26,7 @@ public struct DeviationHistogram: Sendable {
 
     /// The upper edge of the bin that holds the point `share` of the weight (0 to 1) lies below.
     public func percentile(_ share: Double) -> Double {
+        guard total > 0 else { return 0 }
         var seen = 0.0
         for (index, weight) in bins.enumerated() {
             seen += weight

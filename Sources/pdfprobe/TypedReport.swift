@@ -80,7 +80,7 @@
             total > 0 ? String(format: "%.1f%%", 100 * part / total) : "-"
         }
 
-        func mm(_ value: Double) -> String { String(format: "%.4f", value) }
+        func mm(_ value: Double) -> String { value.isFinite ? String(format: "%.4f", value) : "-" }
 
         func quantile(_ values: [Double], _ share: Double) -> Double {
             let sorted = values.sorted()

@@ -123,7 +123,11 @@ extension PairScorer {
     }
 
     private func fit(_ curve: RecoveredCurve, _ conic: ConicShape, _ lie: Lie) -> FitSupport {
-        let best = lie.supports.max { $0.value < $1.value }
+        // A tie goes by name, so that a run's table does not depend on a dictionary's order.
+        let best = lie.supports.max {
+            $0.value < $1.value
+                || ($0.value == $1.value && "\($0.key)" > "\($1.key)")
+        }
         let support: Support =
             best.map { $0.value >= curve.curve.length / 2 ? $0.key : .mixed } ?? .nothing
         return FitSupport(
