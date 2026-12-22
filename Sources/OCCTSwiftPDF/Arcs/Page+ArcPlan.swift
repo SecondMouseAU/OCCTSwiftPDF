@@ -119,7 +119,8 @@ extension PDF.Page {
                 let elements = self.elements(of: subpath)
                 let grid = grids[pathIndex][subpathIndex]
                 for arc in ArcRecovery.recover(
-                    elements, options, curveSweepDeg: curveSweepDeg, grid: grid)
+                    elements, options, curveSweepDeg: curveSweepDeg, grid: grid,
+                    sigma: noise.sigma(grid: grid).value)
                 {
                     candidates.append(
                         Candidate(arc: arc, path: pathIndex, subpath: subpathIndex, style: style))
@@ -173,7 +174,9 @@ extension PDF.Page {
             return stretches.flatMap { stretch in
                 ArcRecovery.recover(
                     Array(elements[stretch]), options, curveSweepDeg: curveSweepDeg,
-                    grid: gridOf[SIMD2(candidate.path, candidate.subpath)] ?? 0
+                    grid: gridOf[SIMD2(candidate.path, candidate.subpath)] ?? 0,
+                    sigma: noise.sigma(grid: gridOf[SIMD2(candidate.path, candidate.subpath)] ?? 0)
+                        .value
                 ).map {
                     var found = candidate
                     found.arc = $0

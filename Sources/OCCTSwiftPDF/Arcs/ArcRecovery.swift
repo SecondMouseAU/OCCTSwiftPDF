@@ -206,6 +206,32 @@ enum ArcRecovery {
         case feasible(RecoveredArc)
     }
 
+    /// The farthest a single Bezier curve strays from the circle it is drawn as an arc of, for a
+    /// circle of `radius` and an arc of `sweep` radians: the error of the usual approximation,
+    /// whose handles are four thirds of the tangent of a quarter of the sweep long.
+    ///
+    /// This is the radial error of that curve, `2/27 sin^6(s/4) / cos^2(s/4)` of the radius
+    /// (0.027 per cent at a quarter turn). A sweep over a half turn is read as one, since a curve
+    /// that long is no approximation of an arc.
+    static func bezierArcError(radius: Double, sweep: Double) -> Double {
+        let quarter = min(abs(sweep), .pi) / 4
+        let cosine = cos(quarter)
+        return radius * (2.0 / 27.0) * pow(sin(quarter), 6) / (cosine * cosine)
+    }
+
+    /// The most a single Bezier curve may lie off the best circle for it to be an arc drawn as
+    /// one: what the usual approximation of an arc leaves, and `noises` standard deviations of
+    /// the coordinates' noise `sigma`.
+    ///
+    /// A longer run of curves sees the circle at more places and is held to the tolerance alone;
+    /// one curve has only its own shape to show, and an elliptical arc or a piece of a spline a
+    /// few degrees long lies within the tolerance of a circle as easily as an arc does.
+    static func singleCurveBound(
+        radius: Double, sweep: Double, sigma: Double, noises: Double = 3.5
+    ) -> Double {
+        noises * sigma + bezierArcError(radius: radius, sweep: sweep)
+    }
+
     /// The arcs in `elements`, from the left, each the longest run that one circle fits, with the
     /// elements none of them took left as they are.
     ///
@@ -213,9 +239,14 @@ enum ArcRecovery {
     /// of curves only needs the options' curve floor and a run with chords the general minimum: a
     /// caller that will join arcs sets it lower and applies the minimum afterwards, so that a
     /// circle drawn in pieces is found from pieces that are each short.
+    ///
+    /// `sigma` is the standard deviation of a coordinate, in millimetres on the paper. Where the
+    /// options' ``PDF/ArcFitting/singleCurveNoises`` is set, a single curve is an arc only where it
+    /// is no further from its circle than that many of them and the usual approximation of an arc
+    /// allow (``singleCurveBound(radius:sweep:sigma:noises:)``).
     static func recover(
         _ elements: [ArcElement], _ options: PDF.ArcFitting, curveSweepDeg: Double? = nil,
-        grid: Double = 0, count: SearchCount? = nil,
+        grid: Double = 0, sigma: Double = CoordinateNoise.floor, count: SearchCount? = nil,
         maximumRun: Int = ArcRecovery.defaultMaximumRun
     ) -> [RecoveredArc] {
         let curveCount = elements.filter(\.isCurve).count
@@ -230,7 +261,7 @@ enum ArcRecovery {
         while first < elements.count {
             let (best, skip, reach) = longest(
                 from: first, elements, samples, options, curveSweepDeg: curveSweepDeg,
-                grid: grid, count: count, maximumRun: maximumRun, hint: hint)
+                grid: grid, sigma: sigma, count: count, maximumRun: maximumRun, hint: hint)
             if let best {
                 found.append(best)
                 first = best.range.upperBound
@@ -255,8 +286,8 @@ enum ArcRecovery {
     /// elements tried, and no arc, is stepped over whole.
     private static func longest(
         from first: Int, _ elements: [ArcElement], _ samples: [[SIMD2<Double>]],
-        _ options: PDF.ArcFitting, curveSweepDeg: Double?, grid: Double, count: SearchCount?,
-        maximumRun: Int, hint: Int
+        _ options: PDF.ArcFitting, curveSweepDeg: Double?, grid: Double, sigma: Double,
+        count: SearchCount?, maximumRun: Int, hint: Int
     ) -> (RecoveredArc?, skip: Int, reach: Int) {
         let limit = min(elements.count, first + maximumRun)
         // A run of straight segments is tested from the fewest an arc may have: a few points of a
@@ -317,7 +348,7 @@ enum ArcRecovery {
             if arcs[candidate] == nil { _ = probe(candidate) }
             if let arc = arcs[candidate] {
                 let skip = cut ? good : 1
-                switch verdict(arc, options, curveSweepDeg: curveSweepDeg) {
+                switch verdict(arc, options, curveSweepDeg: curveSweepDeg, sigma: sigma) {
                 case .taken:
                     // A run that is part of a longer curve is no arc, and nor is one a little shorter.
                     if carriesOn(elements, arc) { return (nil, skip, first + good) }
@@ -348,7 +379,7 @@ enum ArcRecovery {
     }
 
     private static func verdict(
-        _ arc: RecoveredArc, _ options: PDF.ArcFitting, curveSweepDeg: Double?
+        _ arc: RecoveredArc, _ options: PDF.ArcFitting, curveSweepDeg: Double?, sigma: Double
     ) -> Verdict {
         // Chords are held to the general minimum; curves to the first look's floor where the plan
         // gives one, and otherwise to their own, which a mixed run does not have.
@@ -361,6 +392,13 @@ enum ArcRecovery {
             minimum = arc.lines == 0 ? options.curveFloorDeg : options.minimumSweepDeg
         }
         if abs(arc.sweep) < minimum * .pi / 180 - 1e-9 { return .tooShort }
+        if let noises = options.singleCurveNoises, arc.curves == 1, arc.lines == 0,
+            arc.maxResidual
+                > singleCurveBound(
+                    radius: arc.circle.radius, sweep: arc.sweep, sigma: sigma, noises: noises)
+        {
+            return .tooShort
+        }
         if arc.curves == 0 {
             // A flattened circle is cut into equal steps; the chords of a freehand or elliptical
             // curve are not.

@@ -3,14 +3,15 @@ type: experiment
 title: Typed recovery against synthetic pairs
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [pdf, typed-geometry, synthetic, dxf, measurement]
-description: On 336 synthetic PDF and DXF pairs fittedDrawing() reads every line and circle as such, but 45 per cent of elliptical-arc length and, on the chord producers, half or less of the spline length arrived as the right kind. Two of the recovery defects found there are fixed (a spline that left its chords, elliptical arcs cut at every joint); false arcs over single Beziers are not yet.
+description: On 336 synthetic PDF and DXF pairs fittedDrawing() reads every line and circle as such, but 45 per cent of elliptical-arc length and, on the chord producers, half or less of the spline length arrived as the right kind. Three recovery defects found there are fixed (a spline that left its chords, elliptical arcs cut at every joint, single Beziers taken for arcs); the last is an option, because on real drawings it trades 236 true arcs for 118 false ones.
 timestamp: 2026-12-22
 ---
 
 # Typed recovery against synthetic pairs
 
-**Status: measured 2026-12-18 on the typed recovery of commit `2f1fa8e`; two defects it found
-were fixed on 2026-12-22 (the sections "A spline between its vertices" and "Joints of curves"). The tables up to "Why recall falls" are from before the fixes, on
+**Status: measured 2026-12-18 on the typed recovery of commit `2f1fa8e`; three defects it found
+were fixed on 2026-12-22 (the sections "A spline between its vertices", "Joints of curves" and
+"Single Bezier curves as arcs"). The tables up to "Why recall falls" are from before the fixes, on
 the 336-pair snapshot; the sections that follow give the before and after of each fix.**
 
 The question: how well does `fittedDrawing()` turn a PDF back into the typed geometry of the DXF it
@@ -109,7 +110,8 @@ and LibreOffice) none is rounded off.
    fixed, see "Joints of curves" below.
 2. **False arcs, 13,195 mm over elliptical arcs and 7,546 mm over splines.** A single Bezier, or a
    short chain, passes the circle test at the arc tolerance. For cairo 3,185 of the 3,456 arcs on
-   elliptical arcs are one Bezier (CoreGraphics 2,787 of 3,095, Inkscape 1,471 of 1,492).
+   elliptical arcs are one Bezier (CoreGraphics 2,787 of 3,095, Inkscape 1,471 of 1,492). Now an
+   option, see "Single Bezier curves as arcs" below.
 3. **Chords left as lines, 26,900 mm.** On the chord producers, elliptical arcs under 100 degrees
    stay 83 to 97 per cent lines where drawn with fewer than 24 chords; at 100 degrees or more with
    12 chords or more, 0 to 6 per cent. Splines of fewer than 12 chords stay 94 to 99 per cent lines,
@@ -255,6 +257,86 @@ and not only into the joint allowance, is the next step; it was not done here.
 A limit of the estimator: it takes the middle of the page's joints' turns to be rounding. On a page
 where more than half the smooth joints are real kinks of under `cornerDeg` it would read them as
 rounding (and a coarser grid than 0.09 mm is never taken).
+
+## Single Bezier curves as arcs
+
+A single Bezier curve of an elliptical arc or a spline, a few tens of degrees long, lies within the
+arc tolerance of a circle as easily as a curve drawn as an arc does, and was taken for one: for
+cairo 3,185 of the 3,456 false arcs over elliptical arcs are one curve. A curve drawn as an arc is
+off its circle by a known amount, so the test can be tighter than the tolerance without a sweep
+floor: the usual approximation (handles four thirds of the tangent of a quarter of the sweep) is
+off by `2/27 sin^6(s/4) / cos^2(s/4)` of the radius (0.027 per cent at a quarter turn), and the
+coordinates add their noise. `ArcRecovery.singleCurveBound` is that error plus 3.5 standard
+deviations of the noise (`CoordinateNoise.sigma`), and with `singleCurveNoises` set a single curve
+over the bound is no arc, in arc recovery and in the circle test of chains. A test written by hand
+checks that a piece of an ellipse of 100 and 80 (0.0116 mm off its circle, the old tolerance
+0.017) is no arc under it, that an arc drawn as one is one, rounded to 0.001 point or not, and that
+the piece is an arc again for a writer whose noise is 0.01 mm.
+
+Measured on the 364 pairs, before (the build of the section above) and with it on:
+
+| | before | after |
+|---|---|---|
+| arc precision, CoreGraphics | 46.0 | 57.6 |
+| arc precision, cairo | 44.9 | 57.7 |
+| arc precision, Inkscape | 41.2 | 57.8 |
+| arc precision, LibreOffice | 25.9 | 30.6 |
+| arc precision, `occtswift` (both) | 97.4, 97.1 | the same |
+| arc recall, every producer | 98.2 all | the same |
+| spline recall, all producers | 63.6 | 64.6 |
+| spline precision, CoreGraphics, cairo, Inkscape, LibreOffice | 95.4, 96.9, 93.7, 71.4 | 94.0, 93.6, 89.9, 62.7 |
+| recovered arc length, CoreGraphics (mm) | 8,451 | 6,754 |
+
+The false arcs that go are mostly read as splines now (that is where the precision of splines goes:
+a chain of curves lying on an elliptical arc under the 100 degree floor is a spline, and an exact one).
+Truth corners rounded off: 0 for every producer. The same bound on runs of two curves, and of three
+or more, was measured on the 336-pair snapshot: it rejects 1,403 of 1,711 false 2-segment arcs and
+also 34 of 485 true ones, and 53 of 706 true arcs of three segments or more (LibreOffice and
+CoreGraphics circles written in pieces), so the bound is for one curve only.
+
+On the real drawings it is a trade, and it is why the option is off by default:
+
+| | before | with the bound |
+|---|---|---|
+| TECS `arc-pairs`, all: fits / matched / unmatched | 257,730 / 246,228 / 3,660 | 257,376 / 245,992 / 3,542 |
+| Distiller: matched / unmatched | 190,699 / 2,075 | 190,606 / 2,075 |
+| MicroArts: matched / unmatched | 26,215 / 517 | 26,189 / 400 |
+| Ghostscript (one file): matched / unmatched | 255 / 21 | 198 / 21 |
+| PDF-XChange (one file): matched / unmatched | 289 / 30 | 229 / 29 |
+| PDFWriter: matched / unmatched | 28,770 / 1,017 | the same |
+| PDFs folder, `arcs`: arcs, chains of curves | 15,255, 796 | 15,135, 839 |
+| TECS `ellipse-census`: elliptical arcs and ellipses fitted | 261 | 264 |
+| TECS `smooth-census` | 2,844 runs | the same |
+
+It loses 236 real matched arcs (0.10 per cent) and removes 118 unmatched fits (3.2 per cent). The
+lost ones are single curves with a maximum residual of 0.002 to 0.008 mm in drawings whose noise
+the model reads as the floor, 0.0005 mm (a bound of 0.0018 mm): the writer's real rounding is
+coarser than anything the file shows (Distiller 93 arcs, the two single Ghostscript and
+PDF-XChange files 57 and 62 of their 255 and 289, MicroArts 26). The false fits removed from the
+MicroArts drawings have the same residuals (median 0.0028, 90th percentile 0.0045 mm), so no bound
+on the residual alone tells them apart. Feeding the page's joints' scatter in as the noise of the
+bound (the estimate of the section above) was built and run: the output for the TECS pairs and the
+PDFs folder was identical, and it lowered LibreOffice's arc precision on the synthetic pairs (30.6
+to 27.3), so it was dropped. In the PDFs folder, where the writers are exact (Quartz) and the true
+arcs have a residual near 0.0003 mm, the bound removes 120 of 15,255 arcs and the worst residual
+of the arcs of many files falls (0.0097 to 0.0036 mm, say); there is no reference to say which of
+the 120 were false.
+
+`--single-curve <noises>` in `pdfprobe arcs`, `arc-pairs`, `arc-misses` and `typed` sets it (3.5 is
+the bound above).
+
+### The floors, not changed
+
+`EllipseTest.minimumSweep` (100 degrees) and `minimumEllipseSize` (100 units) were left as they are.
+Measured on the 364 synthetic pairs with the bound on, and not on the real drawings:
+
+- Lowering the size floor to 50 or 25 changes nothing: the output is identical.
+- Lowering the sweep floor to 70 degrees raises elliptical-arc recall from 66.7 to 71.3 per cent over
+  all producers (`occtswift-0.1` 71.7 to 80.5, `occtswift-0.01` 69.7 to 79.1, LibreOffice 45.0 to
+  51.3, the others 0.6 to 2 points), lowers elliptical-arc precision by about 0.4 points for the
+  chord and Bezier writers (it stays 96.3 to 100), and costs 0.5 points of spline recall. No truth
+  corner is rounded off. Whether the real drawings give back the false ellipses that the 100 degree
+  floor was set against is not measured.
 
 ## The arc fits `arc-pairs` leaves unmatched
 

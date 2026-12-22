@@ -12,8 +12,8 @@
     /// The arc recovery options from `--tolerance`, `--relative`, `--line-tolerance`,
     /// `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`,
     /// `--min-radius`, `--max-radius`, the grid flags, `--noise <mm|producer>`, `--corner`,
-    /// `--no-spline-chains`, `--no-chain-circles`, `--no-ellipses` and `--no-smooth-chords`, and
-    /// what is left of the arguments.
+    /// `--single-curve <noises>`, `--no-spline-chains`, `--no-chain-circles`, `--no-ellipses` and
+    /// `--no-smooth-chords`, and what is left of the arguments.
     ///
     /// A flag whose value is not a number ends the run with a message.
     func arcOptions(_ raw: [String]) -> (options: PDF.ArcFitting, rest: [String]) {
@@ -60,6 +60,7 @@
         }
         if let value = take("--noise") { options.coordinateNoise = value }
         if let value = take("--corner") { options.cornerDeg = value }
+        if let value = take("--single-curve") { options.singleCurveNoises = value }
         if let at = rest.firstIndex(of: "--spline-chains") {
             rest.remove(at: at)
             options.splineChains = true

@@ -73,6 +73,15 @@ enum CurveClassifier {
         guard test.maxResidual <= tolerance else { return nil }
         let kept = DistinctPoints.indices(points).map { points[$0] }
         let (total, steps) = ArcRecovery.walk(kept, about: test.circle)
+        // One curve is held to what an arc drawn as one leaves, as arc recovery holds it, where
+        // the options ask.
+        if let noises = options.singleCurveNoises, curves.count == 1,
+            test.maxResidual
+                > ArcRecovery.singleCurveBound(
+                    radius: test.circle.radius, sweep: total, sigma: sigma, noises: noises)
+        {
+            return nil
+        }
         let direction: Double = total >= 0 ? 1 : -1
         let backwards = ArcRecovery.backwardsBound(tolerance: tolerance, radius: test.circle.radius)
         guard !steps.contains(where: { $0 * direction < -backwards }),

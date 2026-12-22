@@ -50,7 +50,9 @@
         var error: String?
     }
 
-    func typedPair(_ manifestURL: URL, sensitivity: Bool) -> TypedPairResult {
+    func typedPair(
+        _ manifestURL: URL, sensitivity: Bool, options: PDF.ArcFitting = PDF.ArcFitting()
+    ) -> TypedPairResult {
         var result = TypedPairResult()
         let started = Date()
         do {
@@ -75,7 +77,7 @@
                 pointsPerMillimetre: perMillimetre, cropX: page.cropBox.minX,
                 cropY: page.cropBox.minY)
             let truth = try TruthDrawing(drawing: reference, manifest: manifest)
-            let fitted = page.fittedDrawing()
+            let fitted = page.fittedDrawing(options)
             let recovered = RecoveredCurve.curves(of: fitted.drawing, moved: transform)
             for setting in sensitivity ? TypedSetting.all : [TypedSetting.all[0]] {
                 let scorer = PairScorer(

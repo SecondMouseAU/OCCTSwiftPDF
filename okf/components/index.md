@@ -63,7 +63,14 @@ timestamp: 2026-12-11
     of the radius if that is larger; 0.003 mm for a run of chords only) and it sweeps at least 25
     degrees if it is curves only (`minimumCurveSweepDeg`) and at least 45 if it has chords. A run
     of both that stays under 45 gives up its chords and its curves are judged alone, so a short
-    stub beside an arc does not lose the arc. A run of chords also needs at least 8 of them, each subtending at most 24 degrees,
+    stub beside an arc does not lose the arc. With `singleCurveNoises` set (off by default, `nil`;
+    `--single-curve 3.5` in the tools) one curve is held to a tighter bound than the tolerance, the
+    error of the usual Bezier approximation of an arc plus that many noises
+    (`ArcRecovery.singleCurveBound`), in arc recovery and in the circle test of chains: a piece of
+    an elliptical arc or of a spline passes the tolerance as easily as an arc does. It lifts the
+    precision of arcs on the synthetic pairs and loses true arcs of writers whose rounding the file
+    does not show on real drawings, which is why it is off; the numbers are on the experiment page
+    `okf/experiments/typed-pairs.md`. A run of chords also needs at least 8 of them, each subtending at most 24 degrees,
     the largest no more than 1.5 times the smallest, and the polyline must not carry on in the
     same curve past either end: that keeps ellipses, spirals and freehand curves from being cut
     into arcs. Arcs that meet end to start on one circle, in one layer and colour, are joined

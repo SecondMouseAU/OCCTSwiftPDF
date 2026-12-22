@@ -171,6 +171,18 @@ extension PDF {
         /// deviations of the writer's noise (read as an ellipse's chords are, at 1.5 times the
         /// rounding).
         public var smoothChordTolerance: Double
+        /// How far, in standard deviations of the writer's noise, a single Bezier curve may lie
+        /// from its circle, beyond the error of the usual approximation of an arc by one curve,
+        /// to be an arc. `nil`, the default, holds it to ``tolerance`` as a longer run is held.
+        ///
+        /// A single curve of an elliptical arc or of a spline passes the tolerance as easily as
+        /// an arc does, and 3.5 here (the bound `singleCurveBound` gives) rejects nearly all of
+        /// them: on the synthetic pairs that raises the precision of arcs from 41 to 46 per cent
+        /// to 58 per cent for the writers of Bezier curves with no loss of recall. On the real
+        /// drawings it also rejects true arcs of writers whose rounding the file does not show
+        /// (236 of 246,228 matched arcs in the TECS pairs, with 118 false fits): the experiment
+        /// page has the numbers, and this is why it is off.
+        public var singleCurveNoises: Double?
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,
@@ -188,7 +200,8 @@ extension PDF {
             minimumEllipsePoints: Int = 12, minimumEllipseSize: Double = 100,
             smoothChords: Bool = true,
             minimumSmoothChords: Int = 24,
-            minimumSmoothTurnDeg: Double = 20, smoothChordTolerance: Double = 3
+            minimumSmoothTurnDeg: Double = 20, smoothChordTolerance: Double = 3,
+            singleCurveNoises: Double? = nil
         ) {
             self.tolerance = tolerance
             self.relativeTolerance = relativeTolerance
@@ -221,6 +234,7 @@ extension PDF {
             self.minimumSmoothChords = minimumSmoothChords
             self.minimumSmoothTurnDeg = minimumSmoothTurnDeg
             self.smoothChordTolerance = smoothChordTolerance
+            self.singleCurveNoises = singleCurveNoises
         }
 
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or

@@ -49,7 +49,9 @@
     }
 
     func typedCommand(_ raw: [String]) {
-        var rest = raw
+        // The options of `fittedDrawing()` are the tool's flags for it, as for `arcs`.
+        let (options, remaining) = arcOptions(raw)
+        var rest = remaining
         func take(_ flag: String) -> String? {
             guard let at = rest.firstIndex(of: flag) else { return nil }
             guard at + 1 < rest.count else {
@@ -68,7 +70,7 @@
         guard let folder = rest.first, rest.count == 1 else {
             print(
                 "usage: pdfprobe typed [--tsv <folder>] [--jobs <n>] [--producer <id>] "
-                    + "[--solid <id>] [--sheet <id>] [--no-sensitivity] <folder>")
+                    + "[--solid <id>] [--sheet <id>] [--no-sensitivity] [arcs flags] <folder>")
             exit(2)
         }
         let found = manifests(in: URL(fileURLWithPath: folder)).filter { url in
@@ -87,7 +89,7 @@
         let store = TypedResults(count: found.count)
         DispatchQueue.concurrentPerform(iterations: max(1, jobs)) { _ in
             while let index = store.take() {
-                let result = typedPair(found[index], sensitivity: sensitivity)
+                let result = typedPair(found[index], sensitivity: sensitivity, options: options)
                 store.store(result, at: index)
             }
         }
