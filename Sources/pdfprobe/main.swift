@@ -23,6 +23,10 @@
 //                                               agrees with the geometry (ShapeTextProbe.swift)
 //   pdfprobe dimensions <file-or-folder>...     the dimensions, scale and evidence of each PDF
 //   pdfprobe dimension-pairs <folder>           the same, against the DXF or JWW beside each PDF
+//   pdfprobe typed [--tsv <folder>] <folder>    synthetic pairs (a manifest.json, drawing.pdf and
+//                                               drawing.dxf each): how much of the DXF's typed
+//                                               geometry `fittedDrawing()` gives back
+//                                               (TypedCommand.swift)
 //
 // `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`, `--relative`,
 // `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
@@ -330,6 +334,8 @@ import Foundation
     }
 
     switch arguments.first {
+    case "typed":
+        typedCommand(Array(arguments.dropFirst()))
     case "dimensions" where arguments.count >= 2:
         dimensionsCommand(Array(arguments.dropFirst()))
     case "dimension-pairs" where arguments.count >= 2:
@@ -423,6 +429,19 @@ import Foundation
             URL(fileURLWithPath: folder), options, excluded: excludedLayers, bound: bound,
             missesPath: misses, fitsPath: fits, look: look)
         if !done { exit(1) }
+    case "curve-study":
+        curveStudy(output: arguments.count > 1 ? arguments[1] : nil)
+    case "smooth-census" where arguments.count >= 2:
+        let (options, rest) = arcOptions(Array(arguments.dropFirst()))
+        if let folder = rest.first {
+            smoothCensus(URL(fileURLWithPath: folder), excluded: excludedLayers, options: options)
+        }
+    case "ellipse-study":
+        ellipseStudy(output: arguments.count > 1 ? arguments[1] : nil)
+    case "curve-census" where arguments.count == 2:
+        curveCensus(URL(fileURLWithPath: arguments[1]), excluded: excludedLayers)
+    case "ellipse-census" where arguments.count == 2:
+        ellipseCensus(URL(fileURLWithPath: arguments[1]), excluded: excludedLayers)
     case "digest" where arguments.count >= 2:
         for url in pdfs(in: Array(arguments.dropFirst())) { digest(url) }
     case "debug-text" where arguments.count == 3:
@@ -479,7 +498,8 @@ import Foundation
                     + "arcs [--detail] <file-or-folder>... | arc-pairs [--detail] <folder> | "
                     + "arc-misses <folder> | debug-text <pdf> <text> | "
                     + "ocr [--compare] [--detail] [--pages N] <file-or-folder>... | "
-                    + "dimensions [flags] <file-or-folder>... | dimension-pairs [flags] <folder>; "
+                    + "dimensions [flags] <file-or-folder>... | dimension-pairs [flags] <folder> | "
+                    + "typed [--tsv <folder>] <folder>; "
                     + "--exclude-layer <name> for compare, pairs, arc-pairs, arc-misses and "
                     + "dimension-pairs"
             )

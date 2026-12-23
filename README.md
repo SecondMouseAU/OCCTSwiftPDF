@@ -103,10 +103,20 @@ for page in document.pages where page.kind == .vector {   // see "What it does n
     let drawing = page.drawing()   // DXF.Drawing, millimetres on the sheet
 }
 
-// A run of curves, or of short lines, that is one circle or arc becomes that circle or arc, with
-// the radius fitted over the whole run and the residual reported, tagged FITTED.
+// What a drawing is for a reader that builds geometry: each smooth stretch is typed as what it is.
+// A run of curves or of short lines that is one circle or arc becomes that circle or arc (radius
+// fitted over the whole run, residual and radius uncertainty reported); one that is an ellipse
+// or an elliptical arc becomes an ELLIPSE; a chain of Bezier curves, or a long smooth run of
+// chords, that is neither becomes ONE spline; the rest stays lines. Each is tagged FITTED.
+// `drawing()` above is the unrecovered read: a spline for each curve, lines for each chord.
 let fitted = page.fittedDrawing()
-for fit in fitted.fits { print(fit.shape, fit.radius, fit.maxResidual) }
+for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fit.decidedBy) }
+for ellipse in fitted.ellipses { print(ellipse.semiMajor, ellipse.ratio, ellipse.sweep) }
+for chain in fitted.chains { print(chain.input, chain.curves, chain.controlPoints) }
+
+// Each kind can be turned off, and the noise of the file's coordinates replaced.
+let arcsOnly = PDF.ArcFitting(
+    coordinateNoise: 0.01, splineChains: false, ellipses: false, smoothChords: false)
 
 // Only when asked: text a writer drew as shapes, recovered by OCR where it agrees with the shapes.
 let recovery = try document.recoveringShapeText()
@@ -215,19 +225,42 @@ swift run pdfprobe arc-pairs [--detail] <folder>      # the same against each PD
 swift run pdfprobe arc-misses [--bound <mm>] [--misses <f>] [--fits <f>] <folder>
                                                       # which reference arcs went unrecovered, and why
 swift run pdfprobe arc-misses --look <pdf> --refs <n,...> <folder>  # the geometry round those arcs
-Scripts/arc-misses-summary.py misses <tsv> [<tsv>]    # the tables of arc-misses --misses, summed
+Scripts/arc-misses-summary.py misses <tsv> [<tsv>]    # the tables of arc-misses --misses, summed, and without
+                                                      # the misses a fit already covers (the `shadowed` column)
 Scripts/arc-misses-summary.py bands <tsv>             # fits by sweep: how many a reference arc confirms
+swift run pdfprobe curve-study [<file>]               # the synthetic study: a circle against an ellipse
+swift run pdfprobe ellipse-study [<file>]             # how often an ellipse, a circle and a squarer shape are taken for one
+swift run pdfprobe curve-census <folder>              # the curves the references hold, by producer
+swift run pdfprobe ellipse-census <folder>            # the references' ellipses, and every ellipse recovered, against them
+swift run pdfprobe smooth-census <folder>             # each chord run made a spline, and whether the reference has a corner in it
+Scripts/curve-summary.py study|runs|fits <tsv>        # the tables of the curve spike
 swift run pdfprobe digest <file-or-folder>...         # a hash of each page's drawing(), to compare runs
 swift run pdfprobe ocr [--compare] [--detail] [--pages N] <pdf>...   # text drawn as shapes, by OCR
 swift run pdfprobe dimensions [flags] <file-or-folder>...   # dimensions, scale and evidence of each PDF
 swift run pdfprobe dimension-pairs [flags] <folder>   # the same, against the DXF or JWW beside each PDF
+swift run -c release pdfprobe typed [--tsv <dir>] <folder>   # kinds of fittedDrawing() against synthetic pairs
 ```
 
 `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`,
 `--relative`, `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
-`--max-ratio`, `--min-radius` and `--max-radius`; `arc-pairs` also `--bound <mm>` (how near a
-reference circle must be, on the paper, to match) and `--table <file>` (one row per fit), and
-`PDFPROBE_PLACEMENTS=<file>` keeps the reference placements between runs.
+`--max-ratio`, `--min-radius`, `--max-radius`, `--grid-line-tolerance`, `--grid-min-step`,
+`--grid-max-step`, `--grid-radius`, `--grid-chord`, `--grid-max-chord` and `--grid-end-chords 0|1`
+(the allowance for a writer's coordinate grid, `--grid-line-tolerance 0` is off), and the
+typed readings of curves as `--noise <mm>` (a value replaces the noise the reader takes from the file: the grid the subpath's
+coordinates lie on, else the page's, else the writer's, else exact; `--noise producer` is the same
+as leaving it out), `--corner <deg>`, `--single-curve <noises>` (hold a single Bezier curve
+to the error of a drawn arc and that many noises; off by default), and `--no-spline-chains`, `--no-chain-circles`,
+`--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near a reference circle must be, on the paper, to
+match) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
+placements between runs.
+
+`typed` walks a folder of synthetic pairs (each a folder with a `manifest.json`, `drawing.pdf` and
+`drawing.dxf`) and reports, by truth kind and producer, how much of each length
+comes back as the same kind, another, or not at all, how much recovered length is false, and how far
+the conics are off. It moves the page by the manifest's transform and fits nothing. It also takes
+`--jobs N`, `--producer`, `--solid`, `--sheet` and `--no-sensitivity`, and the options of `arcs`
+(`--single-curve 3.5`, say) for `fittedDrawing()`; `--tsv <dir>` writes a row per truth entity,
+conic and fit. The results are in `okf/experiments/typed-pairs.md`.
 
 `dimensions` and `dimension-pairs` take `--detail`, `--numbers thousands|decimal|plain`, `--scale N`,
 `--scale-range LOW HIGH`, `--tolerance MM`, `--view-gap MM`, `--no-views` and `--no-arrowheads`; they

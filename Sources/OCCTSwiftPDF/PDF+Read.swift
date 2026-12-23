@@ -120,7 +120,8 @@ extension PDF {
             rotation: ((Int(page.rotationAngle) % 360) + 360) % 360, paths: interpreter.paths,
             texts: interpreter.texts, images: interpreter.images, clipPaths: interpreter.clipPaths,
             formInvocations: interpreter.formInvocations, inlineImages: interpreter.inlineImages,
-            shadings: interpreter.shadings, layers: interpreter.layersSeen)
+            shadings: interpreter.shadings, layers: interpreter.layersSeen,
+            producer: page.document.flatMap { info($0, "Producer") })
     }
 
     /// The optional content groups the document's catalog declares: their names, the layer of

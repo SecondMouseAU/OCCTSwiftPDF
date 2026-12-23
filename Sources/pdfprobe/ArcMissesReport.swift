@@ -21,11 +21,12 @@
     ) -> Bool {
         var missRows: [String] = [
             "file\tproducer\tscale\tref\tshape\tradius\tsweep\trefMet\trefTan\tpdfMet\tpdfTan"
-                + "\tsupport\tcovered\tcurves\tlines\twidest\trun\tlayer"
+                + "\tsupport\tcovered\tcurves\tlines\twidest\trun\tlayer\tshadowed\trunMax\trunRms"
+                + "\trunStep\trunMaxStep\trunRadErr\trunChi\trunVar\trunRadSigma\tnoise\trunDup"
         ]
         var fitRows: [String] = [
             "file\tproducer\tscale\tmatched\tshape\tinput\tsegments\tsweep\tradius\tmax\trms"
-                + "\tstepRatio\tsupport\tpdfMet\tpdfTan"
+                + "\tstepRatio\tsupport\tpdfMet\tpdfTan\tgrid"
         ]
         var cache = PlacementCache()
         defer { cache.save() }
@@ -61,9 +62,14 @@
             }
             let producer = producerName(document)
             let scale = String(format: "%.6f", placement.scale)
+            var rounds: [Int: PDF.ReferenceRound] = [:]
+            for round in comparison.unmatchedReference { rounds[round.index] = round }
+            let noise = options.coordinateNoise ?? coordinateNoise(producer)
             for miss in PDF.missedArcs(
-                on: page, comparison: comparison, reference: reference, placedBy: placement)
+                on: page, comparison: comparison, reference: reference, placedBy: placement,
+                noise: noise)
             {
+                let run = miss.run
                 let fields: [String] = [
                     file, producer, scale, "\(miss.reference)", miss.isCircle ? "circle" : "arc",
                     String(format: "%.4f", miss.radius), String(format: "%.2f", miss.sweepDeg),
@@ -72,6 +78,16 @@
                     String(format: "%.3f", miss.support), String(format: "%.3f", miss.covered),
                     "\(miss.curves)", "\(miss.lines)", String(format: "%.2f", miss.widestPiece),
                     "\(miss.longestRun)", PDF.describe(layerOf: reference.entities[miss.reference]),
+                    "\(rounds[miss.reference].map { shadowingFits($0, fitted.fits, bound) } ?? 0)",
+                    run.map { String(format: "%.5f", $0.maxResidual) } ?? "",
+                    run.map { String(format: "%.5f", $0.rmsResidual) } ?? "",
+                    run.map { String(format: "%.3f", $0.stepRatio) } ?? "",
+                    run.map { String(format: "%.2f", $0.maxStepDeg) } ?? "",
+                    run.map { String(format: "%.4f", $0.radiusError) } ?? "",
+                    run.map { String(format: "%.2f", $0.chiSquare) } ?? "",
+                    run.map { String(format: "%.4f", $0.curvatureVariation) } ?? "",
+                    run.map { String(format: "%.5f", $0.radiusSigma) } ?? "",
+                    String(format: "%.5f", noise), run.map { "\($0.coincident)" } ?? "",
                 ]
                 missRows.append(fields.joined(separator: "\t"))
             }
@@ -89,6 +105,7 @@
                     String(format: "%.5f", fit.rmsResidual), String(format: "%.3f", fit.stepRatio),
                     String(format: "%.3f", comparison.support[position]),
                     "\(contacts[position].met)", "\(contacts[position].tangent)",
+                    String(format: "%.4f", fit.gridStep),
                 ]
                 fitRows.append(fields.joined(separator: "\t"))
             }
@@ -114,6 +131,42 @@
         }
         print("arc-misses: \(pairs) pairs, \(missRows.count - 1) missed, \(fitRows.count - 1) fits")
         return written
+    }
+
+    /// How many fits satisfy the match for `round` (centre and radius within `bound`, angles
+    /// overlapping) and were taken by a nearer reference circle or arc: a reference drawn twice, or
+    /// concentric ones, leave all but one of them unmatched though the page has them.
+    func shadowingFits(_ round: PDF.ReferenceRound, _ fits: [PDF.ArcFit], _ bound: Double) -> Int {
+        func ccw(_ a: Double, _ b: Double) -> Double {
+            var d = (b - a).truncatingRemainder(dividingBy: 360)
+            if d < 0 { d += 360 }
+            return d
+        }
+        var count = 0
+        for fit in fits {
+            let centre = hypot(fit.center.x - round.center.x, fit.center.y - round.center.y)
+            guard centre <= bound, abs(fit.radius - round.radius) <= bound else { continue }
+            if fit.shape == .arc, let span = round.spanDeg {
+                let lengthB = ccw(span[0], span[1])
+                let overlaps =
+                    ccw(span[0], fit.startDeg) <= lengthB
+                    || ccw(fit.startDeg, span[0]) <= ccw(fit.startDeg, fit.endDeg)
+                if !overlaps { continue }
+            }
+            count += 1
+        }
+        return count
+    }
+
+    /// The standard deviation of a coordinate the producer's grid leaves, in millimetres on the
+    /// paper: Acrobat PDFWriter rounds to 0.1 point and Distiller to 1/1200 inch, and a grid of `g`
+    /// leaves `g / sqrt(12)`; any other writer is taken to be exact to a few microns.
+    func coordinateNoise(_ producer: String) -> Double {
+        switch producer {
+        case "Acrobat PDFWriter": 0.0353 / 12.0.squareRoot()
+        case "Acrobat Distiller": 0.0212 / 12.0.squareRoot()
+        default: 0.0005
+        }
     }
 
     /// What the page's drawing has along the circle or arc `round`: each piece with a vertex

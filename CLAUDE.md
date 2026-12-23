@@ -48,8 +48,10 @@ swiftlint lint --strict
 `--filter` matches the Swift function name (`invisible()`), not the `@Test("...")` display string.
 With `PDF_CORPUS` set to the corpus folder (the maintainer has one) the `CorpusTests` run as
 ordinary tests and fail like any other; they skip where their files are absent. `pdfprobe` has more
-subcommands (`compare`, `pairs`, `debug-text`, `arcs`, `arc-pairs`, `arc-misses`, `digest`, `ocr`,
-`dimensions`, `dimension-pairs`); see the README.
+subcommands (`compare`, `pairs`, `debug-text`, `arcs`, `arc-pairs`, `arc-misses`, `curve-study`,
+`curve-census`, `ellipse-study`, `ellipse-census`, `smooth-census`, `digest`, `ocr`, `dimensions`,
+`dimension-pairs`, `typed`); see the README. `typed` scores `fittedDrawing()` against synthetic PDF
+and DXF pairs, with the scoring in the `TypedScoring` target (SwiftDXF only).
 
 ## Architecture
 

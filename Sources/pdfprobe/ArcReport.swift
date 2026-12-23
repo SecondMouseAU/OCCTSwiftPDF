@@ -11,7 +11,9 @@
 
     /// The arc recovery options from `--tolerance`, `--relative`, `--line-tolerance`,
     /// `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`,
-    /// `--min-radius` and `--max-radius`, and what is left of the arguments.
+    /// `--min-radius`, `--max-radius`, the grid flags, `--noise <mm|producer>`, `--corner`,
+    /// `--single-curve <noises>`, `--no-spline-chains`, `--no-chain-circles`, `--no-ellipses` and
+    /// `--no-smooth-chords`, and what is left of the arguments.
     ///
     /// A flag whose value is not a number ends the run with a message.
     func arcOptions(_ raw: [String]) -> (options: PDF.ArcFitting, rest: [String]) {
@@ -42,6 +44,43 @@
         if let value = take("--max-ratio") { options.maximumStepRatio = value }
         if let value = take("--min-radius") { options.minimumRadius = value }
         if let value = take("--max-radius") { options.maximumRadius = value }
+        if let value = take("--grid-line-tolerance") { options.gridLineTolerance = value }
+        if let value = take("--grid-min-step") { options.gridLineMinimumStep = value }
+        if let value = take("--grid-max-step") { options.gridLineMaximumStep = value }
+        if let value = take("--grid-radius") { options.gridMinimumRadius = value }
+        if let value = take("--grid-chord") { options.gridMinimumChord = value }
+        if let value = take("--grid-max-chord") { options.gridMaximumChord = value }
+        if let value = take("--grid-end-chords") { options.gridAbsorbEndChords = value != 0 }
+        // `--noise producer` was the opt-in before the library read the file's own noise: it is
+        // what no value gives now.
+        if let at = rest.firstIndex(of: "--noise"), at + 1 < rest.count, rest[at + 1] == "producer"
+        {
+            rest.removeSubrange(at...(at + 1))
+            options.coordinateNoise = nil
+        }
+        if let value = take("--noise") { options.coordinateNoise = value }
+        if let value = take("--corner") { options.cornerDeg = value }
+        if let value = take("--single-curve") { options.singleCurveNoises = value }
+        if let at = rest.firstIndex(of: "--spline-chains") {
+            rest.remove(at: at)
+            options.splineChains = true
+        }
+        if let at = rest.firstIndex(of: "--no-spline-chains") {
+            rest.remove(at: at)
+            options.splineChains = false
+        }
+        if let at = rest.firstIndex(of: "--no-ellipses") {
+            rest.remove(at: at)
+            options.ellipses = false
+        }
+        if let at = rest.firstIndex(of: "--no-smooth-chords") {
+            rest.remove(at: at)
+            options.smoothChords = false
+        }
+        if let at = rest.firstIndex(of: "--no-chain-circles") {
+            rest.remove(at: at)
+            options.chainCircles = false
+        }
         return (options, rest)
     }
 
@@ -51,6 +90,8 @@
         var producer: String
         var pages: Int
         var fits: [PDF.ArcFit] = []
+        var chains: [PDF.CurveChain] = []
+        var ellipses: [PDF.EllipseFit] = []
         var curvesReplaced = 0
         var linesReplaced = 0
         /// The default drawing's curve and polyline-vertex counts, to show what the fits came from.
@@ -116,6 +157,8 @@
         for page in document.pages {
             let fitted = page.fittedDrawing(options)
             result.fits += fitted.fits
+            result.chains += fitted.chains
+            result.ellipses += fitted.ellipses
             result.curvesReplaced += fitted.curvesReplaced
             result.linesReplaced += fitted.linesReplaced
             result.splines += fitted.drawing.counts.spline
@@ -145,10 +188,11 @@
         print(
             String(
                 format:
-                    "    %@ r %.4f at (%.3f, %.3f) from %.2f to %.2f  max %.5f rms %.5f  %@ x%d  %@",
+                    "    %@ r %.4f at (%.3f, %.3f) from %.2f to %.2f  max %.5f rms %.5f  %@ x%d"
+                    + "  grid %.4f  %@",
                 fit.shape.rawValue, fit.radius, fit.center.x, fit.center.y, fit.startDeg,
                 fit.endDeg, fit.maxResidual, fit.rmsResidual, fit.input.rawValue, fit.segments,
-                fit.sources.map(\.description).joined(separator: ",")))
+                fit.gridStep, fit.sources.map(\.description).joined(separator: ",")))
     }
 
     /// The per-producer table: files, files with a fit, circles and arcs by input, and the
@@ -174,6 +218,39 @@
                     + String(
                         format: " residual median %.4f max %.4f mm", middle, residuals.last ?? 0)
                     + ", joinable pairs \(files.reduce(0) { $0 + $1.joinable })")
+        }
+        let allChains = results.flatMap(\.chains)
+        let chains = allChains.filter { $0.input == .curves }
+        if !chains.isEmpty {
+            let before = chains.reduce(0) { $0 + 3 * $1.curves + 1 }
+            let after = chains.reduce(0) { $0 + $1.controlPoints }
+            let circular = chains.filter { $0.isCircular == true }.count
+            let notCircular = chains.filter { $0.isCircular == false }.count
+            print(
+                "spline chains: \(chains.count), replacing \(chains.reduce(0) { $0 + $1.curves })"
+                    + " curves; control points \(before) before, \(after) after; the test takes"
+                    + " \(circular) for a circle, \(notCircular) not, "
+                    + "\(chains.count - circular - notCircular) too short to test; "
+                    + "joints moved by the rounding in \(chains.filter { $0.adjustment > 0 }.count)"
+            )
+        }
+        let smoothed = allChains.filter { $0.input == .lines }
+        if !smoothed.isEmpty {
+            let worst = smoothed.map(\.maxError).max() ?? 0
+            print(
+                "smoothed chord runs: \(smoothed.count) splines, replacing "
+                    + "\(smoothed.reduce(0) { $0 + $1.curves }) chords with "
+                    + "\(smoothed.reduce(0) { $0 + $1.controlPoints }) control points; "
+                    + String(format: "farthest off the chords %.4f mm", worst))
+        }
+        let ellipses = results.flatMap(\.ellipses)
+        if !ellipses.isEmpty {
+            let whole = ellipses.filter { $0.shape == .ellipse }.count
+            let curves = ellipses.filter { $0.input == .curves }.count
+            print(
+                "ellipses: \(ellipses.count) (\(whole) whole, \(ellipses.count - whole) arcs), "
+                    + "from \(curves) chains of curves and \(ellipses.count - curves) runs of chords; "
+                    + "replacing \(ellipses.reduce(0) { $0 + $1.segments }) segments")
         }
         let all = results.flatMap(\.fits)
         print(
@@ -214,6 +291,7 @@
                 let head =
                     "file\tproducer\tmatched\tshape\tinput\tsegments\tsweep\tradius"
                     + "\tmax\trms\tstepRatio\tradiusError\tcentreError\tendpointError\tscale\tsupport\tmarker"
+                    + "\tradiusSigma\tdecided\tgrid"
                 try? ([head] + rows).joined(separator: "\n").write(
                     toFile: table, atomically: true, encoding: .utf8)
             }
@@ -271,6 +349,8 @@
                         match?.endpointError.map { "\($0)" } ?? "", "\(placement.scale)",
                         "\(comparison.support[position])",
                         comparison.pointMarkers.contains(position) ? "1" : "0",
+                        fit.radiusSigma.map { "\($0)" } ?? "", fit.decidedBy.rawValue,
+                        "\(fit.gridStep)",
                     ]
                     rows.append(fields.joined(separator: "\t"))
                 }

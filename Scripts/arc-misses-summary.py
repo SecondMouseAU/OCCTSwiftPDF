@@ -10,6 +10,11 @@ paper radius under 20 grid steps). With two files it shows both side by side. `b
 fits of curves and of chords, how many lie in each sweep band and how many of them a reference arc
 confirms. The figures in the experiment page (okf/experiments/option-1-spike.md) come from these.
 
+A reference arc can be unmatched although a fit lies on it: `compareArcs` gives each fit to the one
+nearest reference arc, so a reference drawn twice, or concentric ones, leave all but one of them
+unmatched. Where the misses file has a `shadowed` column (a count of such fits), `misses` also
+gives the table without those rows.
+
 Standard library only.
 """
 
@@ -74,6 +79,19 @@ def misses(paths):
         cells = " | ".join(f"{c[index]:,}" for c in counts)
         print(f"| {name} | {cells} | {last[index]:,} |")
     print(f"| total | {' | '.join(f'{len(t):,}' for t in tables)} | {sum(last.values()):,} |")
+    if all(t and "shadowed" in t[0] for t in tables):
+        shadowed = [sum(1 for r in t if int(r["shadowed"]) > 0) for t in tables]
+        print(f"\nunmatched although a fit lies on them: {', '.join(f'{n:,}' for n in shadowed)}")
+        kept = [[r for r in t if int(r["shadowed"]) == 0] for t in tables]
+        head = ["not shadowed"] + [f"all {i + 1}" for i in range(len(tables))]
+        print("\n| " + " | ".join(head) + " | above the noise floor, last |")
+        print("|---|" + "---|" * (len(tables) + 1))
+        counts = [collections.Counter(form(r) for r in t) for t in kept]
+        last = collections.Counter(form(r) for r in kept[-1] if not below_noise(r))
+        for index, name in enumerate(FORMS):
+            cells = " | ".join(f"{c[index]:,}" for c in counts)
+            print(f"| {name} | {cells} | {last[index]:,} |")
+        print(f"| total | {' | '.join(f'{len(t):,}' for t in kept)} | {sum(last.values()):,} |")
 
 
 def bands(path):

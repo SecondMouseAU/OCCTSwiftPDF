@@ -88,11 +88,11 @@ struct FittedDrawingTests {
 
     @Test("with nothing to recover, fittedDrawing is exactly drawing()")
     func nothingRecovered() throws {
-        // A rectangle, a zigzag, an ellipse (as four curves) and a line.
+        // A rectangle, a zigzag, one curve of an ellipse and a line.
         var content = "10 10 100 50 re S "
         content += "300 300 m 320 340 l 340 300 l 360 340 l S "
         let ellipse = ArcShapes.ellipseCurves(centre: Self.centre, a: 90, b: 72)
-        content += Self.operators(ellipse) + " S "
+        content += Self.operators([ellipse[0]]) + " S "
         content += "0 0 m 50 50 l S"
         let page = try Self.page(content)
         let fitted = page.fittedDrawing()
@@ -102,12 +102,19 @@ struct FittedDrawingTests {
         #expect(fitted.drawing.skipped == page.drawing().skipped)
     }
 
-    @Test("an eccentric ellipse of four curves is not a circle or an arc")
+    @Test("an eccentric ellipse of four curves is not a circle or an arc, it is an ellipse")
     func ellipse() throws {
         let curves = ArcShapes.ellipseCurves(centre: Self.centre, a: 90, b: 72)
-        let fitted = try Self.page(Self.operators(curves) + " S").fittedDrawing()
+        let page = try Self.page(Self.operators(curves) + " S")
+        let fitted = page.fittedDrawing()
         #expect(fitted.fits.isEmpty)
-        #expect(fitted.drawing.counts.spline == 4)
+        #expect(fitted.drawing.counts.ellipse == 1 && fitted.drawing.counts.spline == 0)
+        #expect(fitted.ellipses.count == 1 && fitted.curvesReplaced == 4)
+        // Recovery left off, it is the four curves drawing() has.
+        let off = page.fittedDrawing(PDF.ArcFitting(splineChains: false, ellipses: false))
+        #expect(off.fits.isEmpty && off.ellipses.isEmpty)
+        #expect(off.drawing.counts.spline == 4 && off.drawing.counts.ellipse == 0)
+        #expect(page.drawing().counts.spline == 4)
     }
 
     @Test("a circle of straight chords is one circle; a hexagon and a square are not")
@@ -377,15 +384,20 @@ struct FittedDrawingTests {
         }
     }
 
-    @Test("a nearly round ellipse of curves is cut into arcs that stay within the tolerance")
+    @Test("a nearly round ellipse of curves is one ellipse, or with ellipses off cut into arcs")
     func roundEllipse() throws {
         // A 150 by 140 ellipse in twelve curves is round enough, in pieces of 25 degrees or more,
-        // for circles to fit them: several arcs of different radii, not one circle. They stay on
-        // the curve, but their radii are not the ellipse's. With the curve floor at 45 degrees
+        // for circles to fit them within the tolerance: several arcs of different radii, not one
+        // circle. By default it is the ellipse it is. With ellipses off the arcs stay on the
+        // curve, but their radii are not the ellipse's, and with the curve floor at 45 degrees
         // there are fewer pieces.
         let content = Self.operators(Self.ellipse(150, 140, curves: 12)) + " S"
-        let fitted = try Self.page(content).fittedDrawing()
-        #expect(!fitted.fits.isEmpty)
+        let typed = try Self.page(content).fittedDrawing()
+        #expect(typed.fits.isEmpty && typed.ellipses.count == 1)
+        #expect(typed.drawing.counts.ellipse == 1 && typed.drawing.entities.count == 1)
+        let arcsOnly = PDF.ArcFitting(ellipses: false)
+        let fitted = try Self.page(content).fittedDrawing(arcsOnly)
+        #expect(!fitted.fits.isEmpty && fitted.ellipses.isEmpty)
         for fit in fitted.fits {
             #expect(fit.shape == .arc && fit.sweepDeg >= 25)
             // The fit passes within the tolerance of the curve it replaced.
@@ -393,7 +405,7 @@ struct FittedDrawingTests {
         }
         let radii = Set(fitted.fits.map { ($0.radius * 100).rounded() })
         #expect(radii.count > 1)
-        var old = PDF.ArcFitting()
+        var old = PDF.ArcFitting(ellipses: false)
         old.minimumCurveSweepDeg = 45
         let before = try Self.page(content).fittedDrawing(old)
         #expect(before.fits.count < fitted.fits.count)

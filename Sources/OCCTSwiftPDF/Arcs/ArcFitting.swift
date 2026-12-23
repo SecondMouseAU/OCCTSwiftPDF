@@ -44,13 +44,164 @@ extension PDF {
         public var minimumRadius: Double
         /// The largest radius accepted, in millimetres on the paper.
         public var maximumRadius: Double
+        /// How far a point of a run of chords may lie from the circle, as a multiple of the step of
+        /// the grid the writer rounded the subpath's coordinates to, where that is more than
+        /// ``lineTolerance``; 0 for ``lineTolerance`` alone.
+        ///
+        /// A printer driver that draws a circle as chords at its device resolution leaves every
+        /// vertex off the circle by up to 0.71 of a step, which is more than ``lineTolerance`` where
+        /// the step is 0.12 point or more. The grid is found from the subpath's own
+        /// coordinates (``ArcFit/gridStep``).
+        public var gridLineTolerance: Double
+        /// The finest grid step, in millimetres on the paper, that ``gridLineTolerance`` is applied
+        /// to.
+        ///
+        /// A finer grid is a writer that keeps arcs as curves (Distiller's 1/1200 inch is 0.021
+        /// mm), so the chords it draws are a CAD's own polylines. The default, with
+        /// ``gridLineMaximumStep``, is the two grids measured against references: 1/600 inch
+        /// (0.042 mm) and 1/300 inch (0.085 mm). A grid of 0.1 point (0.035 mm), which SOLIDWORKS
+        /// and macOS write, has no reference and cuts a thread of chords into arcs, so it is left
+        /// out.
+        public var gridLineMinimumStep: Double
+        /// The coarsest grid step that ``gridLineTolerance`` is applied to, in millimetres on the
+        /// paper.
+        public var gridLineMaximumStep: Double
+        /// The smallest radius, in steps of that grid, at which ``gridLineTolerance`` is applied.
+        public var gridMinimumRadius: Double
+        /// The shortest mean chord, in steps of that grid, of a run that needs
+        /// ``gridLineTolerance``.
+        ///
+        /// Chords of about two steps are what a driver at device resolution draws; finer chords say
+        /// nothing about a circle.
+        public var gridMinimumChord: Double
+        /// The longest mean chord, in steps of that grid, of a run that needs
+        /// ``gridLineTolerance``.
+        ///
+        /// A driver at device resolution draws chords of one and a half to three steps. Longer
+        /// ones are a CAD's own polyline, which this was not measured on.
+        public var gridMaximumChord: Double
+        /// Whether a run taken under ``gridLineTolerance`` takes in a shorter chord at either end
+        /// that lies on its circle too.
+        ///
+        /// A driver at device resolution cuts a circle into equal chords and leaves a shorter one
+        /// at the arc's end, which the rounding can push past the step ratio or the tolerance, so
+        /// without this it stays a line and the arc ends a chord early. Runs held to
+        /// ``lineTolerance`` alone leave an odd chord out, as they always did.
+        public var gridAbsorbEndChords: Bool
+        /// The standard deviation of one coordinate of the file on the paper, in millimetres, or
+        /// `nil` (the default) to take it from the file.
+        ///
+        /// It sets how far a chain of curves may lie from a circle and how well a radius is known
+        /// (``ArcFit/radiusSigma``). A writer that rounds coordinates to a grid of `g` leaves
+        /// `g / sqrt(12)`. Where this is `nil` the grid is read from the file: the one the
+        /// subpath's own coordinates lie on, else the one most of the page's subpaths lie on, else
+        /// the producer's (Acrobat PDFWriter rounds to 0.1 point, 0.0353 mm on the paper, and
+        /// Acrobat Distiller to 1/1200 inch, 0.0212 mm), else 0.0005 mm, which a writer that keeps
+        /// six decimals still leaves. A value here replaces all of that.
+        public var coordinateNoise: Double?
+        /// Whether a chain of two or more Bezier curves that no circle or arc took is one spline
+        /// instead of one for each curve (the default).
+        ///
+        /// The spline is the curves (no fit, no sampling): a double knot where two meet with one
+        /// tangent, where a joint is smooth to within the writer's rounding the handles either side
+        /// are first set along one direction. A joint that turns more than ``cornerDeg``, or more
+        /// than the rounding explains, is a corner and ends the chain. A chain that is replaced is
+        /// one entity tagged `FITTED`, and ``FittedDrawing/chains`` says whether the test of a
+        /// circle takes it for one.
+        public var splineChains: Bool
+        /// Whether a chain of curves that the calibrated test takes for one circle or arc is
+        /// one (the default), though arc recovery's tolerance did not.
+        ///
+        /// The test (``CircleTest``) reads the cubic and quartic terms of the chain's departure
+        /// from its best circle against the file's noise; the chain must also lie within
+        /// ``tolerance`` (or the relative one, or three and a half sigma, whichever is most) of the
+        /// circle, sweep ``minimumCurveSweepDeg`` and go one way round. Such a fit has
+        /// ``ArcFit/decidedBy`` `.test`.
+        public var chainCircles: Bool
+        /// The largest turn, in degrees, that two curves may make where they meet and still be one
+        /// chain, whatever the rounding of the file allows.
+        public var cornerDeg: Double
+        /// Whether a smooth stretch of curves or of short lines that is an ellipse or an elliptical
+        /// arc is one (the default), as a DXF `ELLIPSE`, and not a spline or chords.
+        ///
+        /// See ``EllipseFit`` for what is asked of it. A circle is never an ellipse: the stretch
+        /// must be beyond what the file's noise leaves a circle, and its axes at most
+        /// ``maximumEllipseRatio`` apart.
+        public var ellipses: Bool
+        /// The smallest ratio of the minor axis to the major of an ellipse that is taken.
+        public var minimumEllipseRatio: Double
+        /// The largest ratio of the minor axis to the major of an ellipse that is taken: a
+        /// rounder one is a circle, or nothing the file's noise says apart from one.
+        public var maximumEllipseRatio: Double
+        /// The least a chord run's ellipse must improve on its best circle, as a chi square over
+        /// the file's noise: 25 is about one in a million where it is a circle.
+        public var ellipseImprovement: Double
+        /// The fewest points a stretch has for an ellipse to be fitted.
+        public var minimumEllipsePoints: Int
+        /// The least semi-minor axis an ellipse has, in units of 1.5 standard deviations of the
+        /// writer's noise.
+        ///
+        /// A small oval is told from a shape that is no ellipse (a superellipse of exponent 2.5,
+        /// say) by the noise alone: on the synthetic study such shapes were taken for ellipses
+        /// 62 per cent of the time under 25 units, 36 per cent from 50 to 100, 11 per cent from
+        /// 100 to 150 and 2 per cent from 150, where real ellipses were taken from 50 on. At the
+        /// default of 100 an ellipse needs a semi-minor axis of about 1.5 mm on the 0.0353 mm
+        /// grid of Acrobat PDFWriter and 0.9 mm on Distiller's. For curves the noise is the larger
+        /// of the file's and a 3.5th of ``tolerance``, so a writer with exact coordinates is read
+        /// at the tolerance (0.43 mm).
+        public var minimumEllipseSize: Double
+        /// Whether a run of many short straight segments that is no circle, arc or ellipse and
+        /// runs smoothly is one spline, within ``smoothChordTolerance`` noise of its vertices
+        /// (the default), where a writer drew a smooth curve as chords.
+        ///
+        /// A run is cut at every turn over ``cornerDeg`` (and what the writer's rounding of the
+        /// vertices explains), must have ``minimumSmoothChords`` distinct vertices and turn by at
+        /// least ``minimumSmoothTurnDeg`` from end to end, and the spline, which needs at most a
+        /// third as many control points as there are vertices, may stand off a chord between its
+        /// ends by no more than that and the chord's sagitta, and must stay within
+        /// ``smoothChordTolerance`` noises of every vertex. A real polyline with corners stays
+        /// lines, and so does a run whose spline swings away from a chord between its ends.
+        public var smoothChords: Bool
+        /// The fewest distinct vertices a run of chords has to become a spline.
+        public var minimumSmoothChords: Int
+        /// The least a run of chords turns, end to end, to become a spline, in degrees: a run that
+        /// is nearly straight stays a polyline.
+        public var minimumSmoothTurnDeg: Double
+        /// How far the spline of a run of chords may stay from the vertices, in standard
+        /// deviations of the writer's noise (read as an ellipse's chords are, at 1.5 times the
+        /// rounding).
+        public var smoothChordTolerance: Double
+        /// How far, in standard deviations of the writer's noise, a single Bezier curve may lie
+        /// from its circle, beyond the error of the usual approximation of an arc by one curve,
+        /// to be an arc. `nil`, the default, holds it to ``tolerance`` as a longer run is held.
+        ///
+        /// A single curve of an elliptical arc or of a spline passes the tolerance as easily as
+        /// an arc does, and 3.5 here (the bound `singleCurveBound` gives) rejects nearly all of
+        /// them: on the synthetic pairs that raises the precision of arcs from 41 to 46 per cent
+        /// to 58 per cent for the writers of Bezier curves with no loss of recall. On the real
+        /// drawings it also rejects true arcs of writers whose rounding the file does not show
+        /// (236 of 246,228 matched arcs in the TECS pairs, with 118 false fits): the experiment
+        /// page has the numbers, and this is why it is off.
+        public var singleCurveNoises: Double?
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,
             lineTolerance: Double = 0.003, minimumSweepDeg: Double = 45,
             minimumCurveSweepDeg: Double = 25, maximumLineStepDeg: Double = 24,
             minimumLineSegments: Int = 8, maximumStepRatio: Double = 1.5,
-            minimumRadius: Double = 0.05, maximumRadius: Double = 2_000
+            minimumRadius: Double = 0.05, maximumRadius: Double = 2_000,
+            gridLineTolerance: Double = 1, gridLineMinimumStep: Double = 0.04,
+            gridLineMaximumStep: Double = 0.09, gridMinimumRadius: Double = 10,
+            gridMinimumChord: Double = 1.5, gridMaximumChord: Double = 3,
+            gridAbsorbEndChords: Bool = true,
+            coordinateNoise: Double? = nil, splineChains: Bool = true, chainCircles: Bool = true,
+            cornerDeg: Double = 10, ellipses: Bool = true, minimumEllipseRatio: Double = 0.25,
+            maximumEllipseRatio: Double = 0.97, ellipseImprovement: Double = 25,
+            minimumEllipsePoints: Int = 12, minimumEllipseSize: Double = 100,
+            smoothChords: Bool = true,
+            minimumSmoothChords: Int = 24,
+            minimumSmoothTurnDeg: Double = 20, smoothChordTolerance: Double = 3,
+            singleCurveNoises: Double? = nil
         ) {
             self.tolerance = tolerance
             self.relativeTolerance = relativeTolerance
@@ -62,6 +213,28 @@ extension PDF {
             self.maximumStepRatio = maximumStepRatio
             self.minimumRadius = minimumRadius
             self.maximumRadius = maximumRadius
+            self.gridLineTolerance = gridLineTolerance
+            self.gridLineMinimumStep = gridLineMinimumStep
+            self.gridLineMaximumStep = gridLineMaximumStep
+            self.gridMinimumRadius = gridMinimumRadius
+            self.gridMinimumChord = gridMinimumChord
+            self.gridMaximumChord = gridMaximumChord
+            self.gridAbsorbEndChords = gridAbsorbEndChords
+            self.coordinateNoise = coordinateNoise
+            self.splineChains = splineChains
+            self.chainCircles = chainCircles
+            self.cornerDeg = cornerDeg
+            self.ellipses = ellipses
+            self.minimumEllipseRatio = minimumEllipseRatio
+            self.maximumEllipseRatio = maximumEllipseRatio
+            self.ellipseImprovement = ellipseImprovement
+            self.minimumEllipsePoints = minimumEllipsePoints
+            self.minimumEllipseSize = minimumEllipseSize
+            self.smoothChords = smoothChords
+            self.minimumSmoothChords = minimumSmoothChords
+            self.minimumSmoothTurnDeg = minimumSmoothTurnDeg
+            self.smoothChordTolerance = smoothChordTolerance
+            self.singleCurveNoises = singleCurveNoises
         }
 
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or
@@ -125,6 +298,33 @@ extension PDF {
         /// The width the path was stroked with, in millimetres on the paper: that of the stroke drawn
         /// first, where a circle was drawn in several.
         public var lineWidth: Double
+        /// The step of the grid the coordinates of the subpath the run is in lie on, in millimetres
+        /// on the paper, or 0 for a subpath of fewer than 8 points.
+        ///
+        /// A writer's rounding, which ``PDF/ArcFitting/gridLineTolerance`` allows for between
+        /// ``PDF/ArcFitting/gridLineMinimumStep`` and ``PDF/ArcFitting/gridLineMaximumStep``.
+        /// Coordinates written to three decimals or more give a step of a thousandth of a point,
+        /// which is none.
+        public var gridStep: Double = 0
+        /// The standard error of ``radius``, in millimetres on the paper, from the noise of the
+        /// coordinates (``ArcFitting/coordinateNoise``, or the file's) and where the run's vertices
+        /// lie round the circle; `nil` where the run has too few vertices to say.
+        ///
+        /// A short arc leaves the radius loose however exactly it was drawn: this says by how
+        /// much. It counts the vertices of the run, not the points sampled along its curves,
+        /// which are not measurements of their own.
+        public var radiusSigma: Double?
+        /// What decided that the run is a circle or arc.
+        public var decidedBy: Decision = .gates
+
+        /// What decided that a run is one circle or arc.
+        public enum Decision: String, Sendable {
+            /// One circle passes within the tolerances of ``PDF/ArcFitting`` of the run.
+            case gates
+            /// The calibrated test took a chain of curves for a circle where the tolerances did
+            /// not (``PDF/ArcFitting/chainCircles``).
+            case test
+        }
 
         /// The point of the circle at `degrees` counterclockwise from the x axis, in millimetres
         /// on the paper.
@@ -151,6 +351,11 @@ extension PDF {
         public var curvesReplaced: Int
         /// The number of straight segments the recovered circles and arcs replaced.
         public var linesReplaced: Int
+        /// The chains of curves taken as one spline each, in the order of their entities; empty
+        /// unless ``ArcFitting/splineChains``.
+        public var chains: [CurveChain] = []
+        /// One per ellipse or elliptical arc recovered, in the order of their entities.
+        public var ellipses: [EllipseFit] = []
 
         /// The fit behind the entity at `index`, or `nil` when that entity was drawn as it is.
         public func fit(atEntity index: Int) -> ArcFit? {
@@ -162,6 +367,11 @@ extension PDF {
                 if fits[middle].entityIndex < index { low = middle + 1 } else { high = middle }
             }
             return low < fits.count && fits[low].entityIndex == index ? fits[low] : nil
+        }
+
+        /// The ellipse behind the entity at `index`, or `nil` when that entity is not one.
+        public func ellipse(atEntity index: Int) -> EllipseFit? {
+            ellipses.first { $0.entityIndex == index }
         }
     }
 }

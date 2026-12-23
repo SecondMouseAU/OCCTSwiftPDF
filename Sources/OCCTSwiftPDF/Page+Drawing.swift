@@ -32,8 +32,10 @@ extension PDF.Page {
     /// The page as a drawing in millimetres on the paper.
     ///
     /// Stroked paths become lines, polylines (runs of straight segments) and degree-3 splines
-    /// (one per Bezier curve), so SwiftDXF's `Entity.fitted(tolerance:)` can turn curves into arcs;
-    /// ``fittedDrawing(_:)`` recovers whole circles and arcs, with the radius over the whole run.
+    /// (one per Bezier curve), so SwiftDXF's `Entity.fitted(tolerance:)` can turn curves into arcs.
+    /// This is the unrecovered read: it never fits, and a circle is still four splines.
+    /// ``fittedDrawing(_:)`` is the typed read, which recovers circles, arcs, ellipses and one
+    /// spline for each smooth chain.
     /// Text runs with characters become text, including invisible ones (render mode 3): a writer
     /// that draws text as shapes often lays the same text invisibly over them, so it can be
     /// searched, and that is then the only text there is. Filled-only paths, images, text with no
@@ -52,28 +54,48 @@ extension PDF.Page {
         build(fitting: nil).drawing
     }
 
-    /// The page as a drawing in millimetres on the paper, with each run of curves, or of short
-    /// straight lines, that is really one circle or arc replaced by that circle or arc.
+    /// The page as a drawing in millimetres on the paper, with what it recognises typed: a circle
+    /// or arc as `CIRCLE` or `ARC`, an ellipse or elliptical arc as `ELLIPSE`, a smooth curve as
+    /// one spline, never as chords, samples or a spline for each Bezier curve.
     ///
-    /// This is ``drawing()`` with the curves and polylines of a circle recovered. A run is taken
-    /// only when one circle, fitted over the whole run, passes within the tolerances of `fitting`
-    /// of all of it, and everything else is as ``drawing()`` has it, except that the pieces of a
-    /// path after a recovered run are numbered from where it left off (a circle of four curves is
-    /// one piece, so a line after it is `:1`, not `:4`). Each circle or arc has a ``PDF/ArcFit``
-    /// with its radius, centre and residual, tagged `FITTED`, and its identity's locator ends in
-    /// `:FITTED`.
+    /// With the default `fitting` this is the typed read, the one a consumer that builds geometry
+    /// wants, and ``drawing()`` is the unrecovered read: it never recovers anything. A run of
+    /// curves, or of short straight lines, is taken for one circle when a circle fitted over the
+    /// whole run passes within the tolerances of `fitting` of all of it, or when the calibrated
+    /// test takes it for one; for an ellipse when an ellipse does and the best circle does not; a
+    /// chain of Bezier curves that runs smoothly, and a long smooth run of chords, are one spline.
+    /// A corner ends any of them, and a real polyline stays lines. Everything else is as
+    /// ``drawing()`` has it, except that the pieces of a path after a recovered run are numbered
+    /// from where it left off (a circle of four curves is one piece, so a line after it is `:1`,
+    /// not `:4`). Each circle or arc has a ``PDF/ArcFit`` with its radius, centre and residual,
+    /// each ellipse a ``PDF/EllipseFit``, and each spline a ``PDF/CurveChain``, all tagged
+    /// `FITTED`, and the entity's identity locator ends in `:FITTED`. Each kind can be turned off
+    /// on ``PDF/ArcFitting``.
     public func fittedDrawing(_ fitting: PDF.ArcFitting = PDF.ArcFitting()) -> PDF.FittedDrawing {
         build(fitting: fitting)
     }
 
     private func build(fitting: PDF.ArcFitting?) -> PDF.FittedDrawing {
         let transform = toPaper
-        // The circles and arcs to put in place of curves and lines, where they were drawn.
-        let plan = fitting.map { arcPlan($0) }
+        // The circles and arcs, and the splines, to put in place of curves and lines, where they
+        // were drawn.
+        var plan: ArcPlan?
+        var curvePlan = CurvePlan()
+        if let fitting {
+            let grids = subpathGrids()
+            let searched = searchedSubpaths()
+            let noise = coordinateNoise(fitting, grids: grids, searched: searched)
+            var arcs = arcPlan(fitting, grids: grids, searched: searched, noise: noise)
+            curvePlan = self.curvePlan(
+                fitting, arcs: &arcs, grids: grids, searched: searched, noise: noise)
+            plan = arcs
+        }
         var fits: [PDF.ArcFit] = []
         var emitted = Set<Int32>()
         var curvesReplaced = 0
         var linesReplaced = 0
+        var chains: [PDF.CurveChain] = []
+        var ellipses: [PDF.EllipseFit] = []
         var entities: [DXF.Entity] = []
         var identities: [DXF.Identity] = []
         var counts = DXF.Drawing.Counts()
@@ -190,6 +212,46 @@ extension PDF.Page {
                         index = end
                         continue
                     }
+                    if !curvePlan.items.isEmpty,
+                        let item = curvePlan.items[pathIndex][subpathIndex][index]
+                    {
+                        flush(closed: false)
+                        hasCurve = true
+                        switch item {
+                        case .spline(let chain):
+                            var report = chain.report
+                            report.entityIndex = entities.count
+                            addPiece(
+                                .spline(
+                                    DXF.Spline(
+                                        degree: 3, flags: 8,
+                                        controlPoints: chain.spline.control.map {
+                                            DXF.Point($0.x, $0.y)
+                                        }, knots: chain.spline.knots, layer: layer,
+                                        color: colour)), fitted: true)
+                            chains.append(report)
+                            counts.spline += 1
+                        case .ellipse(let placed):
+                            let fit = Self.ellipseFit(of: placed, entityIndex: entities.count)
+                            addPiece(
+                                .ellipse(
+                                    center: fit.center, majorAxis: fit.majorAxis,
+                                    ratio: fit.ratio, startParam: fit.startParameter,
+                                    endParam: fit.endParameter, layer: layer, color: colour),
+                                fitted: true)
+                            ellipses.append(fit)
+                            counts.ellipse += 1
+                            if placed.input == .curves {
+                                curvesReplaced += placed.range.count
+                            } else {
+                                linesReplaced += placed.range.count
+                            }
+                        }
+                        previous = segments[item.range.upperBound - 1].end
+                        run = [point(previous)]
+                        index = item.range.upperBound
+                        continue
+                    }
                     switch segments[index] {
                     case .line(let to):
                         run.append(point(to))
@@ -239,7 +301,7 @@ extension PDF.Page {
         drawing.identities = identities
         return PDF.FittedDrawing(
             drawing: drawing, fits: fits, curvesReplaced: curvesReplaced,
-            linesReplaced: linesReplaced)
+            linesReplaced: linesReplaced, chains: chains, ellipses: ellipses)
     }
 
     /// The subpaths that text recovered by OCR was drawn with, by path: ``drawing()`` leaves them
