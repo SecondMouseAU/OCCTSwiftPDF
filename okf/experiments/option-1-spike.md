@@ -1113,9 +1113,12 @@ are of three strokes, 12,984 of four and 1,705 of more.
 - *A short stroke each side of a long one* is told by the same comparison as every other
   length (the tolerance and 3 per cent), where a first version went by the tolerance alone
   and refused three dashes of 10, 10.3 and 10 mm; that is the three lines and nine strokes.
-- *A dot drawn as a stroke of no length* reaches the drawing as a `LINE` of no length and ends
-  a run. None of the 1,548,657 entities of the pairs is one, so a chain line drawn so was not
-  met and is not handled.
+- *A stroke of no length* reaches the drawing as a `LINE` of no length and, in this version,
+  ended a run. This point said that none of the 1,548,657 entities of the pairs is one, and so
+  that the case was not met. That was wrong: 4,300 `LINE`s of no length are among them, in 181
+  of the 326 sheets, and the count missed them because it was read from `compareLineTypes`,
+  which skips an entity of no length. "Strokes of no length among the dashes" below has what
+  they are and what is done with them.
 
 **Names.** The recovery names a line type from the measured period, to two significant figures.
 Because the sheets fit one period to each segment, the sizes vary continuously and the names
@@ -1192,7 +1195,8 @@ line an arc runs into could spoil the run). A segment counts as lying along a ru
 so as not meeting a dash's end, only where its middle is on the circle as well as its ends,
 which a flat between two lands of a round is not. Together they add 38 circles and arcs, 25 of
 them matching a reference circle or arc and 13 not, and take 7 away, 6 of which matched
-nothing; which of the two took each away was not separated. And the bound for a whole circle was
+nothing; which of the two took each away was not separated then, and is below ("The retry
+without the end dashes, by itself"). And the bound for a whole circle was
 measured: with what may be left open after the last dash set to 1, 1.5, 2 and 3 gaps, 1.5 and 2
 give the same result, at 1 six circles of the reference (25 or 26 dashes each in `es15.pdf`,
 left 1.57 gaps open) become arcs, and at 3 seven arcs of the reference (in `el06.pdf`,
@@ -1266,7 +1270,9 @@ picture; each is what the reference holds at those coordinates.
   degrees of radii of 1.3 to 6.4 mm); the rest are one to six a sheet in 19 others. A curve the
   reference draws as lines may be an ellipse or a spline in the original, and a short piece of
   either fits a circle within the tolerance. These are the false positives in the sense of
-  shape, 3.1 per cent of the 2,230, and the recovery cannot tell them from an arc.
+  shape, 3.1 per cent of the 2,230, and the recovery cannot tell them from an arc. What the
+  reference's dashes lie on was read later: an ellipse for at least 32 of the 70 ("The 70 arcs
+  on dashed reference lines" below).
 - *Every stroke ambiguous* (3): `en27.pdf` `p1:op8157:20` and `et06.pdf` `p1:op1667:10` and
   `p1:op1797:10`, five or six strokes sweeping 109 to 122 degrees of radii of 0.39 to 0.50 mm.
   Each stroke lies along more than one reference entity, so the reference settles neither the
@@ -1300,8 +1306,9 @@ across a circle (the centre marks of a ring of holes, the lines of a knurl or a 
 within the tolerance of one circle, vertex and chord middle; marks along a pitch circle, one to
 a hole, are further apart than 1.5 of their length; the sides of a polygon end on its circle
 and their middles do not; the lands of a round with flats have their ends met by the flats,
-which are chords of their circle; the tips of gear teeth have their ends met by the flanks; a dotted
-line whose dots are strokes of no length is no stroke; text is not strokes. Each has a test on
+which are chords of their circle; the tips of gear teeth have their ends met by the flanks; a
+row of strokes of no length is no run, since a run needs dashes that have length (below); text
+is not strokes. Each has a test on
 a hand-built PDF. None of them was found on the pairs, which is not evidence that the guards
 are enough: the pairs are one family of sheets.
 
@@ -1333,6 +1340,208 @@ above has no reference. The search is greedy, so a stroke that happens to preced
 on its circle, in its style and at its gap is taken with it; no case was looked for. Where a
 line run and an arc run share strokes and the line reaches past the arc, the arc is dropped
 whole, where dropping one stroke might have kept it; how often that happens was not counted.
+
+### Strokes of no length among the dashes (2026-12-24)
+
+Issue 50. The two sections above say that no entity of the pairs is a `LINE` of no length.
+4,300 are, in 181 of the 326 sheets (4,129 from Distiller, 168 from PDFWriter, 3 from
+MicroArts), and 14 more are polylines of one repeated vertex, 4,314 in 183 sheets. The count of
+none was read from `compareLineTypes`, which skips an entity of no length; what was concluded
+from it (that a chain line with drawn dots "was not met") is withdrawn. Up to 0.7.0 such a
+stroke ended a run, and with `.merged` it stayed in the drawing as a `LINE` of no length beside
+the merged entity.
+
+**What they are (measured first, on all 4,314).** By where each sits among the entities drawn
+around it:
+
+| Where | Count | What it is |
+|---|---|---|
+| On the end of the stroke before it | 785 | The end point of the entity, drawn again after its last dash |
+| Within 10 mm past the stroke before, on its line or circle | 2,918 | The end point of a dashed entity whose pattern stopped in a gap or whose last dash was cut to nothing; for PDFWriter (145) also a dash that the grid rounded to nothing |
+| On an end of the stroke after it, or before it | 101 | The start point of an entity, drawn first |
+| Beside an arc or curve the typed read made of its own path | 492 | Mostly the same end points, the dashes there being fitted arcs; 139 are not drawn by the file at all (below) |
+| Apart from anything | 18 | Not sorted |
+
+So nearly all of them are one thing: the writer draws the END POINT of a dashed entity as a
+stroke of no length (`m` and `l` to one point), whether the pattern stops there in a dash, in a
+gap or exactly at a dash's end. A dot of a chain line drawn so, which is what the issue
+expected, was not found: 69 strokes stand a gap from a dash on each side, all PDFWriter's, 56
+of them on small circles where the grid rounds a dash to nothing (the `c10.pdf` family) and
+13 on lines, which were not told from dots. At the point itself the reference holds dashed geometry for
+3,492 (2,374 dashed only, 1,118 dashed and solid both), solid only for 795 and nothing for 27.
+
+**The rule.** A stroke of no length that follows a run in the file, in its style and on its
+line or circle, is an entity of the run (`DashRecovery.zeroLengthStrokes`, on by default):
+
+- on the end of the run's last stroke, it is more of that dash, and no dash of its own;
+- the run's gap ahead, it is a dash of length 0 and the run goes on (a dash rounded or cut to
+  nothing, or a dot; the pattern is read with it, so a period with a dot is named with its `0`
+  as `PDF.lineTypeName(ofDash:)` names one);
+- nearer than a gap ahead, or on the start of the run's first stroke, it is where the line or
+  arc ends: the run ends there, and the merged `LINE` or `ARC` reaches to it.
+
+It starts no run. A line needs two strokes that have length, a circle or arc four dashes that
+have length, and whether dashes go all the way round is measured from the last one that has
+length. The recovery searches twice, without such strokes and with them, and takes a run of the
+second search only where every run of the first that shares an entity with it lies within it,
+so no stroke that 0.7.0 gave a line type loses it. Three things were measured on the way:
+
+- *Points simply let into the search* (a first version) lost 128 strokes that 0.7.0 had dashed,
+  took 22 matched arcs away and added 22 that match nothing (in `el38.pdf`, three dashes and
+  a point taken for a four-dash arc). Hence the two searches, and four dashes with length.
+- *Three dashes with length and a point as an arc*: 4 of these matched a reference circle or
+  arc and about 23 matched nothing, so an arc keeps its four.
+- *Two dashes with length and a point as a line* (121 runs): of their 242 strokes 209 lie on
+  dashed reference geometry, 30 are ambiguous, 1 matches nothing and 2 are on a solid
+  reference line (one run in `ec34.pdf`, below). That is kept.
+
+**Result, in entities** (`line-type-pairs` on the 326 pairs; it does not count entities of no
+length, so the strokes of no length are counted apart below).
+
+| `.marked` | 0.7.0 | Now |
+|---|---|---|
+| Dashed on a dashed reference | 137,698 | 137,963 |
+| ... of the same shape | 131,190 | 131,246 |
+| Solid on a dashed reference | 29,188 (71,744 mm) | 28,923 (71,719 mm) |
+| Dashed on a solid reference | 317 (325 mm) | 319 (325 mm) |
+| Ambiguous | 72,083 | 72,083 |
+| Lines recovered, strokes | 35,786 from 139,725 | 35,905 from 140,668 |
+| Line type names | 14,751 | 14,839 |
+| Lines with an entity on solid (wholly) | 124 (41) | 125 (40) |
+| Circles and arcs recovered (circles), strokes | 2,230 (625) from 21,508 | 2,240 (632) from 22,160 |
+| Circles and arcs with an entity on solid | 1 | 1 |
+
+| `.merged` | 0.7.0 | Now |
+|---|---|---|
+| Entities that have length | 1,425,440 | 1,425,255 |
+| Matched | 1,351,751 | 1,351,601 |
+| Dashed on a dashed reference (same shape) | 34,914 (33,424) | 35,030 (33,447) |
+| Solid on a dashed reference | 29,188 | 28,923 |
+| Dashed on a solid reference | 65 (315 mm) | 66 (315 mm) |
+| Ambiguous | 53,235 | 53,200 |
+
+The stroke counts include the strokes of no length. 1,281 of the 4,314 are now part of a run
+(1,206 of Distiller's and 75 of PDFWriter's): 707 with lines and 574 with circles and arcs.
+With `.marked` they carry the line type and with `.merged` they are gone with the other
+strokes; 3,033 stay as they were. By what each is to its run:
+
+| | Lines | Circles and arcs |
+|---|---|---|
+| On the end of the last dash | 551 | 13 |
+| A gap ahead, the last of the run (a dash cut to nothing) | 115 | 110 |
+| A gap ahead, the run goes on (a dash rounded to nothing) | 13 | 56 |
+| Nearer than a gap ahead: the end, in a gap | 14 | 284 |
+| On the start of the run: the end of a closed one | 14 | 111 |
+
+1,269 of the 1,281 have dashed reference geometry at the point, 2 solid only and 10 nothing
+(those 12 are in `ec33.pdf` and `ec34.pdf`, whose reference pairs poorly with the sheet). Of
+the strokes that have length, 314 are dashed that 0.7.0 left `Continuous` (265 on a dashed
+reference, 46 ambiguous, 1 matching nothing, 2 on a solid reference), 6 have another line type
+name, a dot having joined their pattern, and none lost its line type.
+
+**Against the reference's circles and arcs** (`arc-pairs --dashes merged`).
+
+| | 0.7.0 | Now |
+|---|---|---|
+| Circles and arcs from dashes (circles) | 2,230 (625) | 2,240 (632) |
+| Matching a reference circle or arc | 2,143 | 2,153 |
+| ... in shape and ends as well | 1,959 | 1,971 |
+| Matching nothing | 87 | 87 |
+| Arc on arc, arc on circle, circle on arc, circle on circle | 1,460, 62, 3, 618 | 1,463, 62, 3, 625 |
+| End error of an arc on an arc, mm: median, p90, max | 0.0253, 0.3954, 31.87 | 0.0176, 0.3070, 31.87 |
+| Reference circles and arcs with no fit and none from dashes | 122,295 | 122,287 |
+
+The fits themselves do not move (257,793, 246,292 matched, 7,840 on a reference point, 3,661
+unmatched). All ten new ones match: seven circles of 17 strokes, one in each of seven
+PDFWriter sheets of the `c10.pdf` family, whose dashes the grid rounds to nothing in places,
+and three arcs (`ec05.pdf` `p1:op4042:3`, `en51.pdf` `p1:op2764:8`, `es07.pdf`
+`p1:op3876:43`). The 87 that match nothing are the same 87. An arc that ends on its point
+ends nearer the reference's end for 359 arcs and further from it for 11, four of them by more
+than half a millimetre (`en31.pdf` `p1:op2975:22`, 0.15 to 2.90 mm; `en32.pdf`
+`p1:op3057:48`, 0.13 to 2.21 mm; `en43.pdf` `p1:op2895:8`, 0.26 to 0.97 mm; `rinjikus.pdf`
+`p1:op2382:0`, 4.43 to 7.39 mm): there the point lies on the circle past the last dash and
+the reference arc does not reach it.
+
+**Dashed on solid: every new case.** Two strokes, one run: `ec34.pdf` `p1:op2661:1` and
+`p1:op2661:2`, two strokes of 0.06 mm with 0.045 mm between them and the point `p1:op2661:3`
+that ends them, on the `CONTINUOUS` reference `LINE` 2955. Two dashes and a point are a line
+by the rule above. `ec34.pdf` is one of the two sheets whose reference pairs poorly (three of
+its recovered arcs have no reference geometry along them at all), so whether these two are
+dashed in the drawing is not known. They are the whole of 317 to 319, of 65 to 66 merged and
+of 124 to 125 lines with an entity on solid; "wholly" falls from 41 to 40 because one of those
+lines now holds its point, which no reference entity is compared with.
+
+**A row of real points.** The pairs hold none to speak of: strokes of no length follow one
+another in the file 38 times, 36 times as two and twice as three, and never as more. None of
+those rows is a run or part of one beyond its first point (in two of them the first point is
+the end of a line, and the second stays). So the rule that keeps a dotted grid or a row of
+point markers out (two strokes with length to a line, four dashes with length to an arc, no
+run started on a point) is shown by its tests on hand-built PDFs and is not contradicted by
+the pairs, which do not hold the case.
+
+**What is left.** 3,033 strokes of no length are still plain: 793 with only solid reference
+geometry at the point, 17 with none, and 2,223 with dashed geometry there whose neighbours are
+no recovered run (too few dashes, dashes that are fitted arcs or curves, or a run that was
+refused) or that are not the next entity after one.
+
+**The retry without the end dashes, by itself** (issue 54; measured on 0.7.0's behaviour,
+`--no-zero-length`). The test of a chord's middle in the free-ends check changes nothing on
+the pairs: with it and without it the same 2,230 circles and arcs are recovered, and without
+the retry the same 2,178 either way. The retry alone takes 2,178 (2,103 matching, 75 not) to
+2,230 (2,143, 87): it adds 56, of which 40 match and 16 do not, and takes away 4, none of
+which matched (`en02.pdf` `p1:op7564:3`, `en27.pdf` `p1:op8157:25`, `es08.pdf` `p1:op3050:26`
+and `p1:op3238:11`). Of the 16 that match nothing, 11 have every stroke on a dashed reference
+`LINE` of its own (the reference holds the curve dash by dash), 3 are wholly ambiguous
+(`en27.pdf` `p1:op8157:20`, `et06.pdf` `p1:op1667:10` and `p1:op1797:10`), 1 is mixed
+(`en27.pdf` `p1:op8157:26`) and 1 is in `ec34.pdf` with no reference along it. So their line
+type is right or not contradicted, and it is the shape that is not confirmed. No stricter
+bound on a retried run tells the 16 from the 40: the 16 have 4 to 8 dashes and the 40 have 4
+to 23; the standard error of the radius is 0.6 to 2.0 per cent against 0.06 to 1.8; neither
+the sweep nor how far the dashes left out lie off the circle (1.06 to 9 tolerances against
+1.29 to 32) separates them. The largest distance of the kept dashes from the circle of the
+run's middle does in part: at half a tolerance it keeps 33 of the 40 and drops 11 of 14 (two
+of the 16 gave no value). That is seven right arcs for eleven whose strokes are rightly
+dashed either way, so nothing was changed. With the strokes of no length let in, the retry was
+not measured again by itself.
+
+**The 70 arcs on dashed reference lines: is a circle the wrong shape?** (0.7.0's 70, with the
+reference `LINE`s under each arc's strokes read by coordinates.) For 60 every such line is a
+dash itself (1 mm or less); for 10 the arc lies on a longer reference line. Of the 60, 34
+have seven or more distinct reference dash ends under them, enough to tell a conic: 33 lie on
+ONE ellipse within 0.002 mm, 29 with an axis ratio of 0.44 to 0.59, 3 of 0.85 to 0.91 and 1
+over 0.95, which is a circle; 1 lies on none. Of the other 26, 17 have four to six ends (7
+on a circle of their own within 0.002 mm, 10 off it by up to 0.026 mm) and 9 have three or
+fewer. So for at least 32 of the 70 the reference curve is an ellipse flattened into dashes
+and a circle is the wrong shape, and for 1 a circle is right. The recovered arc's own
+residual tells them only in part: the largest distance of a vertex from the circle is 0.015 mm
+or less for 1,988 of the 2,143 arcs that match and for 13 of these 70 (with the circle in
+`ec33.pdf`, 71), and over 0.025 mm for 23 that match and for 30 of the 71. A bound there would
+be in millimetres on one writer's grid and would cost 23 right arcs for 30 wrong shapes, so
+none was set: no behaviour changes for these.
+
+**A separate defect, not fixed here.** 139 of the 4,300 `LINE`s of no length (120 Distiller,
+19 PDFWriter) come from a path that draws no subpath of no length: `fittedDrawing` leaves
+them, where a path repeats a point and the rest of it became an arc or a curve (`2120.pdf`
+`p1:op19261:0`, `ec05.pdf` `p1:op9615:39`). They were told by the path having no such subpath;
+where in the typed read they arise was not traced.
+
+**Reads that must not change.** With the option off, `pdfprobe digest` over the corpus,
+`line-type-pairs` and `arc-pairs` over the 326 pairs give the same output to the byte as
+0.7.0. With the option on and `--no-zero-length`, `line-type-pairs` (`.marked` and `.merged`)
+and `arc-pairs --dashes merged` with its table are the same to the byte as 0.7.0, so
+`zeroLengthStrokes: false` is 0.7.0. On the 364 synthetic PDF and DXF pairs, whose writers use
+the dash operator, `line-type-pairs` with and without `--dashes` and `pdfprobe typed` print
+what they printed before, apart from timings.
+
+Not verified. No case was looked at as a picture. The rule was read from one family of
+sheets through two printer drivers, in effect one writer (1,206 of the 1,281 strokes taken
+are Distiller's); whether another writer that draws its dashes as strokes marks an entity's
+end this way was not measured, and the corpus outside the pairs has no reference. That a
+point nearer than a gap ahead is the entity's end was checked against the reference only
+through the arcs' end errors, not for lines. A dotted line whose dots are strokes of no length
+with dashes between them (a chain line drawn so) was not found in the pairs: the rule takes
+it by the same test as a dash rounded to nothing, and only a hand-built PDF shows that. Rows
+of real points were not found either. The first page of each pair was compared.
 
 ### Known limits of the spike reader
 

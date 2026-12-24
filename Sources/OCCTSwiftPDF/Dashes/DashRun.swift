@@ -13,19 +13,31 @@ struct DashRun {
         var stroke: DashStroke
         var start: SIMD2<Double>
         var end: SIMD2<Double>
+        /// The strokes of no length that lie on the end of this one, in the order of the file:
+        /// more of this dash, and entities of the run.
+        var joined: [DashStroke] = []
     }
 
     var strokes: [Placed]
+    /// The stroke of no length that ends the run, where it has one.
+    ///
+    /// It is a point nearer than a gap past the last stroke, which is where a line ends whose
+    /// pattern stopped in a gap, or a point on the start of the first stroke. It is an entity
+    /// of the run and no dash of it.
+    var closing: DashStroke?
     /// Where the run starts and the direction it runs in.
     var origin: SIMD2<Double>
     var direction: SIMD2<Double>
+    /// Where the run ends: the end of its last stroke, or the point past it that ends the run.
+    var end: SIMD2<Double>
     /// The length of each stroke along the run.
     var dashes: [Double]
     /// The gap after each stroke but the last.
     var gaps: [Double]
 
-    init(_ strokes: [Placed]) {
+    init(_ strokes: [Placed], closing: DashStroke? = nil) {
         self.strokes = strokes
+        self.closing = closing
         let origin = strokes[0].start
         let span = strokes[strokes.count - 1].end - origin
         let direction = span / max((span.x * span.x + span.y * span.y).squareRoot(), 1e-300)
@@ -35,8 +47,23 @@ struct DashRun {
         }
         self.origin = origin
         self.direction = direction
+        let last = strokes[strokes.count - 1].end
+        if let closing, along(closing.a) > along(last) { end = closing.a } else { end = last }
         dashes = strokes.map { along($0.end) - along($0.start) }
         gaps = zip(strokes, strokes.dropFirst()).map { along($1.start) - along($0.end) }
+    }
+
+    /// The entities of the run: its strokes, the strokes of no length joined to them, and the
+    /// one that ends it.
+    var entityCount: Int {
+        strokes.reduce(closing == nil ? 0 : 1) { $0 + 1 + $1.joined.count }
+    }
+
+    /// The strokes of no length among the run's entities.
+    var pointCount: Int {
+        strokes.reduce(closing == nil ? 0 : 1) {
+            $0 + ($1.stroke.isPoint ? 1 : 0) + $1.joined.count
+        }
     }
 
     /// How far `p` lies from the run's line.
@@ -51,7 +78,8 @@ struct DashRun {
         var ends: [SIMD2<Double>] = []
         for (index, placed) in strokes.enumerated() {
             if index > 0 { ends.append(placed.start) }
-            if index < strokes.count - 1 { ends.append(placed.end) }
+            // A stroke of no length has one end, not two.
+            if index < strokes.count - 1, !placed.stroke.isPoint { ends.append(placed.end) }
         }
         return ends
     }
@@ -65,6 +93,12 @@ struct DashRun {
     /// lies with every stroke of the run within `tolerance` of one line, starts ahead of the
     /// run's end by a gap of no more than the options allow, and that gap is within `tolerance`
     /// of the run's others.
+    /// With `points`, a stroke of no length (a move and a line to one point) may carry a run
+    /// on: on the run's end (to 1e-6 mm, the same numbers) it is more of the last dash
+    /// (``Placed/joined``), and on the run's line a gap ahead of its end, the run's gap, it is
+    /// a dash of no length, which is how a writer draws a dash that the page's grid rounds to
+    /// nothing and the end of a line whose last dash is cut to nothing. It starts no run, so a
+    /// row of points is none. Without `points` such a stroke ends the run.
     /// A gap that differs ends the run, and the stroke starts the next: two dashed lines drawn
     /// one after the other along one line are two runs. Runs of fewer strokes than the options
     /// ask for are left out.
@@ -74,29 +108,34 @@ struct DashRun {
     /// (``Search``), not found again from the strokes.
     static func find(
         _ strokes: [DashStroke?], tolerance: Double, options: PDF.DashRecovery,
-        interruptions: [Int] = []
+        interruptions: [Int] = [], points: Bool = false
     ) -> [DashRun] {
         var search = Search(tolerance: tolerance, options: options)
         for candidate in strokes {
-            guard let stroke = candidate, stroke.length > 0,
-                stroke.length <= options.maximumDash
+            guard let stroke = candidate, stroke.length <= options.maximumDash,
+                points || !stroke.isPoint
             else {
                 search.close()
                 continue
             }
             if let last = search.run.last, last.stroke.style == stroke.style,
-                !Self.interrupted(interruptions, after: last.stroke.order, before: stroke.order)
+                !Self.interrupted(
+                    interruptions, after: (last.joined.last ?? last.stroke).order,
+                    before: stroke.order)
             {
                 if search.take(stroke) { continue }
                 // Two strokes and a third that does not carry them on: the second may still be
-                // the first stroke of a run the third carries on.
-                if search.run.count == 2 {
+                // the first stroke of a run the third carries on. A stroke of no length starts
+                // no run, and one joined to the second holds it to the way it was turned.
+                if search.run.count == 2, !stroke.isPoint, !search.run[1].stroke.isPoint,
+                    search.run[1].joined.isEmpty, search.closing == nil
+                {
                     search.restart(from: search.run[1].stroke)
                     if search.take(stroke) { continue }
                 }
             }
             search.close()
-            search.restart(from: stroke)
+            if !stroke.isPoint { search.restart(from: stroke) }
         }
         search.close()
         return search.found
@@ -129,6 +168,11 @@ struct DashRun {
         /// tolerance of every stroke end taken so far.
         var low = -Double.infinity
         var high = Double.infinity
+        /// Whether the first stroke is held to the way it is turned, a stroke of no length
+        /// being joined to its end.
+        var held = false
+        /// The stroke of no length that ended the run: nothing carries it on after that.
+        var closing: DashStroke?
 
         init(tolerance: Double, options: PDF.DashRecovery) {
             self.tolerance = tolerance
@@ -136,9 +180,12 @@ struct DashRun {
         }
 
         mutating func close() {
-            if run.count >= max(options.minimumDashes, 3) { found.append(DashRun(run)) }
+            if run.count >= max(options.minimumDashes, 3) {
+                found.append(DashRun(run, closing: closing))
+            }
             run = []
             gaps = nil
+            closing = nil
         }
 
         mutating func restart(from stroke: DashStroke) {
@@ -146,6 +193,8 @@ struct DashRun {
             gaps = nil
             low = -.infinity
             high = .infinity
+            held = false
+            closing = nil
         }
 
         /// The angle of `p` from `base`, seen from the run's start, and how far a line from the
@@ -167,8 +216,16 @@ struct DashRun {
 
         /// Takes `next` into the run if it carries it on.
         mutating func take(_ next: DashStroke) -> Bool {
+            guard closing == nil else { return false }
+            if next.isPoint, run.count >= 2,
+                DashStroke.distance(next.a, run[0].start) <= ArcDashRun.meeting
+            {
+                // On the start of the run: where a line that comes back to its start ends.
+                closing = next
+                return true
+            }
             var first = run[0]
-            if run.count == 1 {
+            if run.count == 1, !held {
                 // The first stroke is turned towards the second.
                 func reach(_ p: SIMD2<Double>) -> Double {
                     min(DashStroke.distance(p, next.a), DashStroke.distance(p, next.b))
@@ -206,8 +263,24 @@ struct DashRun {
                 let angle = bearing(far).angle
                 guard angle >= low, angle <= high else { return false }
             }
+            if next.isPoint, DashStroke.distance(near, end) <= ArcDashRun.meeting {
+                // On the end of the run: more of its last dash.
+                if run.count == 1 {
+                    run[0] = first
+                    held = true
+                }
+                run[run.count - 1].joined.append(next)
+                return true
+            }
             let gap = along(near) - along(end)
-            guard gap > 0, gap <= options.maximumGap, along(far) > along(near), along(end) > 0
+            if next.isPoint, let gaps, gap > 0, gap < gaps.lowerBound - tolerance {
+                // Nearer than a gap past the last stroke: the pattern stopped in a gap, and
+                // this is where the line ends.
+                closing = next
+                return true
+            }
+            guard gap > 0, gap <= options.maximumGap, along(end) > 0,
+                next.isPoint || along(far) > along(near)
             else { return false }
             let all = min(gaps?.lowerBound ?? gap, gap)...max(gaps?.upperBound ?? gap, gap)
             guard all.upperBound - all.lowerBound <= tolerance else { return false }

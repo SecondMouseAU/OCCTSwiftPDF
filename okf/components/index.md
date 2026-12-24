@@ -395,6 +395,48 @@ timestamp: 2026-12-24
         `ArcFit.Input`, a step ratio, the segments replaced) and is switched over by readers
         that take every case; `PDF.compareDashedArcs` compares them with a reference's circles
         and arcs by the same rules as `compareArcs`.
+    - **Strokes of no length** (`DashRecovery.zeroLengthStrokes`, `true` by default, issue 50).
+      These writers draw a stroke of no length (`m` and `l` to one point; a `LINE` whose ends
+      are one point in the drawing, or a polyline of one repeated vertex) where a dashed entity
+      ends, whether its pattern stops there in a dash or in a gap, and for a dash that the
+      page's grid rounds to nothing. `DashStroke.isPoint` and `ArcDashStroke.isPoint` say a
+      stroke is one. Such a stroke that follows a run in the file, in its style and on its line
+      or circle, is an entity of the run:
+      - on the end of the run's last stroke (within `ArcDashRun.meeting`) it is more of that
+        dash (`DashRun.Placed.joined`; for an arc a stroke of the same dash), and the run may
+        go on past it;
+      - ahead of the run by its gap, within the tolerance, it is a dash of length 0, and the
+        run goes on: a dot of a chain line, a dash rounded to nothing, or the last dash cut to
+        nothing. The period is read with it, so a line type whose dots are drawn so has a `0`
+        in its record and its name, as `PDF.lineTypeName(ofDash:)` names a dash of no length
+        in a dash array;
+      - nearer than a gap ahead, or on the start of the run's first stroke, it is where the
+        line or arc ends (`DashRun.closing`, `ArcDashRun.closing`): the run ends there, nothing
+        carries it on, and the merged `LINE` or `ARC` reaches to the point (for an arc only
+        where the point is within the tolerance of the fitted circle and further round than
+        the last dash).
+      It starts no run. A line needs two strokes that have length, so two dashes and the point
+      that ends them are a dashed line, and a row of points is not one, with or without a
+      stroke at its start. A circle or arc needs `minimumArcDashes` dashes that have length,
+      and is a circle or an arc by what is left open after its last dash that has length. The
+      recovery searches twice, without such strokes and with them (`DashedLineRecovery.extended`):
+      a run found with them is taken only where every run found without them that shares an
+      entity with it lies wholly within it, and a line never takes the place of a circle or
+      arc, so every stroke that has a line type with `zeroLengthStrokes: false` has one with
+      it `true`, in the same run or a longer one. A run that is one run of the first search
+      and points after it keeps that run's pattern and name. Both searches are linear.
+    - **Upgrading from 0.7.0.** `zeroLengthStrokes` is `true` by default, so a caller that
+      already sets `.marked` or `.merged` sees this differently: with `.marked` the strokes of
+      no length that belong to a run carry its line type, where they were `Continuous`, and
+      with `.merged` they are replaced with the other strokes, where they stayed in the
+      drawing as `LINE`s of no length beside the merged entity (1,281 of the 4,314 on the
+      pairs); a merged `LINE` or `ARC` can end on such a point, later than its last dash;
+      314 strokes that have length are part of a run and were not (two dashes and a point,
+      or a run a point carries on); 6 strokes have another line type name, a dot
+      having joined their pattern; and `PDF.DashedLine.strokes` can hold more entries than
+      `dashes`, as `PDF.DashedArc.strokes` already could. No stroke that had a line type loses
+      it. `zeroLengthStrokes: false` gives what 0.7.0 gave, to the byte on the pairs. With the
+      option off nothing changes.
     - **Upgrading from 0.6.0.** `DashRecovery.arcs` is `true` by default, so a caller that
       already sets `.marked` or `.merged` gets the circles and arcs without asking: `.merged`
       puts `CIRCLE` and `ARC` entities in the drawing and `.marked` writes a line type on
@@ -405,14 +447,15 @@ timestamp: 2026-12-24
       keeps only `[PDF.DashedLine]` has dashed entities with no report and should read
       `dashedArcs` too. `arcs: false` gives what 0.6.0 gave, to the byte on the pairs. With
       the option off nothing changes.
-    - **Not recovered:** a dashed line of one or two strokes and a dashed circle or arc of
-      fewer than four dashes, a dashed ellipse or spline (its dashes stay strokes), a dash
+    - **Not recovered:** a dashed line of one stroke, or of two with no point to end them, and
+      a dashed circle or arc of fewer than four dashes, a dashed ellipse or spline (its dashes stay strokes), a dash
       drawn as a curve and not as chords (a `SPLINE`, or an `ARC` the arc recovery made of it),
       dashes that go round a circle more than once,
       dashes with something else painted between them in the file, a dashed line whose dashes
-      are in more than one Form XObject, and a line whose dots are strokes of no length (such a
-      stroke is a `LINE` of no length in the drawing and ends a run, so the line is cut at each
-      dot; none of the 1,548,657 entities of the pairs is one).
+      are in more than one Form XObject, and a dotted line whose every dot is a stroke of no
+      length (a run needs two strokes that have length). 4,314 of the 1,548,657 entities of
+      the pairs are strokes of no length, in 183 of the 326 sheets; an earlier count of none
+      was wrong, having been read from a comparison that skips them.
   - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's
     dimensions from its loose pieces, without any flag in the file, and infers the scale from the
     values against the drawn lengths. It returns a `PDF.DimensionRecovery`: the sheet's scale
@@ -705,9 +748,9 @@ timestamp: 2026-12-24
   `arc-pairs` also compares the circles and arcs recovered from dashes with the reference's
   (`DashedArcPairs.swift`: how many match one by centre and radius, how many of those in shape
   and ends, and the reference circles and arcs that neither a fit nor one of these matches),
-  with a row for each under `--dashed-table <file>`; `--no-dashed-arcs`, `--min-arc-dashes
-  <n>` and `--arc-radius-error <fraction>` set `DashRecovery.arcs`, `minimumArcDashes` and
-  `maximumArcRadiusError`;
+  with a row for each under `--dashed-table <file>`; `--no-dashed-arcs`, `--no-zero-length`,
+  `--min-arc-dashes <n>` and `--arc-radius-error <fraction>` set `DashRecovery.arcs`,
+  `zeroLengthStrokes`, `minimumArcDashes` and `maximumArcRadiusError`;
   `pdfprobe digest` prints a
   hash of each page's `drawing()`, to show that a change left it alone;
   `pdfprobe compare <pdf> <dxf-or-zip>` and `pdfprobe pairs <folder>` compare PDFs with

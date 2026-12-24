@@ -34,6 +34,9 @@ extension PDF {
         /// ``endDeg`` whichever way it was drawn. 0 for a circle.
         public var startDeg: Double
         /// For an arc, where it ends, in degrees; 360 for a circle.
+        ///
+        /// An arc ends on the point of a stroke of no length past its last dash, where one
+        /// ends it (``DashRecovery/zeroLengthStrokes``), whichever of the two angles that is.
         public var endDeg: Double
         /// The largest distance of a vertex of a stroke from the circle, in millimetres on the
         /// paper.
@@ -53,7 +56,9 @@ extension PDF {
         ///
         /// A dash is a stroke, or two strokes or more that meet end to start (a writer that
         /// draws a circle in halves cuts the dash across each seam in two), so there can be
-        /// fewer dashes than ``strokes``.
+        /// fewer dashes than ``strokes``. A stroke of no length is a dash of length 0 where it
+        /// stands a gap from its neighbours, and no dash where it lies on the end of one or
+        /// ends the arc (``DashRecovery/zeroLengthStrokes``).
         public var dashes: [Double]
         /// The gap between two strokes along the circle, the mean of them, in millimetres on the
         /// paper.

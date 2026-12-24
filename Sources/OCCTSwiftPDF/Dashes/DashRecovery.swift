@@ -57,8 +57,13 @@ extension PDF {
     ///
     /// Not recovered: a dashed ellipse or spline (its dashes stay strokes, unless one circle
     /// fits them all within the tolerance), a dash that was drawn as a curve or that the arc
-    /// recovery has already made an arc by itself, and a line whose dots are strokes of no
-    /// length: such a stroke ends a run.
+    /// recovery has already made an arc by itself, and a row of strokes of no length alone.
+    ///
+    /// A stroke of no length (a move and a line to one point) is part of a run it follows
+    /// where ``zeroLengthStrokes`` is `true`, as it is by default: on the run's end or its
+    /// start, or nearer than the run's gap ahead of it, it is where the line or arc ends, and
+    /// the run ends there; the run's gap ahead it is a dash of no length, a dot of the line
+    /// type or a dash that the page's grid rounded to nothing.
     ///
     /// The tolerance goes by the grid the page shows or its producer is known for, never by
     /// ``ArcFitting/coordinateNoise``.
@@ -107,12 +112,34 @@ extension PDF {
         /// leave the radius loose, and a row that is two lines at a small angle bends as
         /// little.
         public var maximumArcRadiusError: Double
+        /// Whether a stroke of no length may be part of a run; `false` has every such stroke
+        /// end a run, as it did up to 0.7.0.
+        ///
+        /// A writer that draws its dashes one by one draws a stroke of no length (a move and a
+        /// line to the same point) for a dash that the page's grid rounds to nothing, and for
+        /// the end of a dashed line or arc, whether its pattern stops there in a dash or in a
+        /// gap. Such a stroke that follows a run in the file, on the run's line or circle, is
+        /// taken into it:
+        ///
+        /// - on the end of the run's last stroke, it is more of that dash;
+        /// - the run's gap ahead, it is a dash of no length, and the run goes on (the line
+        ///   type then has a `0` in its record, a dot, as ``PDF/lineTypeName(ofDash:)`` names
+        ///   a dash of no length in a dash array);
+        /// - nearer than a gap ahead, or on the start of the run's first stroke, it is where
+        ///   the line or arc ends: the run ends there, and a merged `LINE` or `ARC` reaches
+        ///   to it.
+        ///
+        /// It starts no run, a run needs two strokes with length (a circle or arc
+        /// ``minimumArcDashes`` dashes with length), and every stroke that is part of a run
+        /// without this is part of one with it, the same run or a longer one.
+        public var zeroLengthStrokes: Bool
 
         public init(
             mode: Mode = .off, tolerance: Double = 0.02, gridSteps: Double = 2.2,
             minimumDashes: Int = 3, maximumGap: Double = 10, maximumDash: Double = 30,
             minimumGapRatio: Double = 0.12, maximumGapRatio: Double = 1.5, arcs: Bool = true,
-            minimumArcDashes: Int = 4, maximumArcRadiusError: Double = 0.02
+            minimumArcDashes: Int = 4, maximumArcRadiusError: Double = 0.02,
+            zeroLengthStrokes: Bool = true
         ) {
             self.mode = mode
             self.tolerance = tolerance
@@ -125,6 +152,7 @@ extension PDF {
             self.arcs = arcs
             self.minimumArcDashes = minimumArcDashes
             self.maximumArcRadiusError = maximumArcRadiusError
+            self.zeroLengthStrokes = zeroLengthStrokes
         }
 
         /// Nothing is looked for.
