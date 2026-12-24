@@ -50,7 +50,7 @@ With `PDF_CORPUS` set to the corpus folder (the maintainer has one) the `CorpusT
 ordinary tests and fail like any other; they skip where their files are absent. `pdfprobe` has more
 subcommands (`compare`, `pairs`, `debug-text`, `arcs`, `arc-pairs`, `arc-misses`, `curve-study`,
 `curve-census`, `ellipse-study`, `ellipse-census`, `smooth-census`, `digest`, `ocr`, `dimensions`,
-`dimension-pairs`, `typed`, `line-types`, `line-type-pairs`); see the README. `typed` scores `fittedDrawing()` against synthetic PDF
+`dimension-pairs`, `typed`, `line-types`, `line-type-pairs`, `raster`); see the README. `typed` scores `fittedDrawing()` against synthetic PDF
 and DXF pairs, with the scoring in the `TypedScoring` target (SwiftDXF only).
 
 ## Architecture

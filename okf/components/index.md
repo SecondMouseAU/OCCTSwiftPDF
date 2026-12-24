@@ -345,6 +345,20 @@ timestamp: 2026-12-24
   - The library builds for macOS 15, iOS 18 and visionOS 1, as OCCTSwiftIO does.
     Vision (`ShapeText/`) is on all of them, behind `#if canImport(Vision)`; recovering text
     throws `PDF.RecognitionError.unavailable` where there is none.
+  - `PDF.Image` is an image placed on the page: its `corners` and `bounds` in page coordinates,
+    `transform` (the matrix it was placed under, from its unit square to the page), its size in
+    pixels and `pixelsPerUnit`, its own pixels for each page unit along the denser side (`nil` for
+    an inline image, whose size is not read).
+  - `PDF.Document.raster(ofPage:area:pixelsPerUnit:)` and `PDF.Document.raster(of:onPage:)` give a
+    part of a page as pixels, a `PDF.PageRaster`: an 8-bit grey `CGImage` (white where nothing is
+    painted), the `area` it covers, and `toPage` and `toPaper`, which take a pixel position (from
+    the top left corner, y down) to page coordinates and to millimetres on the upright sheet, as
+    `drawing()` has them. The second is the part an image covers at that image's own density, a
+    pixel for each of its own where it is placed upright. Nothing reads the pixels: this is what
+    lets a caller trace or recognise a scanned drawing itself and put the result on the sheet. The
+    page is rendered by CoreGraphics (the renderer shape text recovery uses), so what is painted
+    over an image is in the picture, and the document is opened again, from its bytes or its file.
+    `nil` for a page not among `pages`, an empty area, or more than 48 million pixels.
   - `PDF.Document.recoveringShapeText(options:)` and `PDF.Page.recoveringShapeText(from:options:)`
     (opt-in; the only place Vision is called) recover text a writer drew as shapes (filled outlines
     or strokes), by OCR, where the result agrees with the geometry. They return the document with
@@ -617,7 +631,9 @@ timestamp: 2026-12-24
   this reader and PDFKit each put a text; `pdfprobe ocr [--compare] [--detail] [--pages N]
   <file-or-folder>...` recovers text drawn as shapes and reports each page's clusters found,
   accepted and rejected (with why), and with `--compare` checks the accepted text against the text
-  the page already has there, by string and by position. `pdfprobe dimensions [--detail] [--numbers
+  the page already has there, by string and by position. `pdfprobe raster [--page N] [--dpi D] <pdf> <png>` writes a page's
+  pixels as a PNG (the page's largest image at its own density, or the whole page at `--dpi`) and
+  prints the transform from a pixel position to the sheet. `pdfprobe dimensions [--detail] [--numbers
   thousands|decimal|plain] [--scale N] [--scale-range LOW HIGH] [--tolerance MM] [--no-views]
   [--view-gap MM] [--no-arrowheads] <file-or-folder>...` reports the dimensions, the scale and the evidence of each
   PDF's first page; `pdfprobe dimension-pairs <folder>` rebuilds the dimensions of each PDF and of

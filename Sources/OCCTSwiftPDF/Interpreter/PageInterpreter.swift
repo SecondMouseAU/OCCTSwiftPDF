@@ -571,7 +571,8 @@ final class PageInterpreter {
             .map { $0.applying(state.ctm) }
             images.append(
                 PDF.Image(
-                    corners: corners, pixelWidth: PDFObjects.integer(dict, "Width") ?? 0,
+                    corners: corners, transform: state.ctm,
+                    pixelWidth: PDFObjects.integer(dict, "Width") ?? 0,
                     pixelHeight: PDFObjects.integer(dict, "Height") ?? 0,
                     area: Self.polygonArea(corners), source: source))
         case "Form":
@@ -639,8 +640,8 @@ final class PageInterpreter {
         .map { $0.applying(state.ctm) }
         images.append(
             PDF.Image(
-                corners: corners, pixelWidth: 0, pixelHeight: 0, area: Self.polygonArea(corners),
-                source: source))
+                corners: corners, transform: state.ctm, pixelWidth: 0, pixelHeight: 0,
+                area: Self.polygonArea(corners), source: source))
     }
     fileprivate func countShading() { shadings += 1 }
 
