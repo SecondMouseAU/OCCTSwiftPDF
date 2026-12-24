@@ -1,0 +1,268 @@
+// LineTypePairs.swift
+// pdfprobe
+//
+// `pdfprobe line-type-pairs`: the line type of each stroked entity of a PDF's first page against
+// that of the reference entity it lies along, by coordinates, by producer.
+
+#if os(macOS)
+    import Foundation
+    import OCCTSwiftPDF
+    import SwiftDXF
+    import TypedScoring
+
+    /// The agreement of one pair, or of the pairs of one producer.
+    ///
+    /// Lengths are in millimetres on the paper.
+    struct LineTypePairTally {
+        var files = 0
+        var entities = 0
+        var matched = 0
+        var matchedLength = 0.0
+        /// Both solid, and both dashed.
+        var bothSolid = 0
+        var bothDashed = 0
+        /// Both dashed with as many dashes and gaps in a period, and with another number.
+        var sameShape = 0
+        /// The PDF's entity is solid where the reference is dashed, how many of those are in a
+        /// run of solid dashes (``DashRuns``), and the files with any.
+        var solidOnDashed = 0
+        var solidOnDashedLength = 0.0
+        var solidOnDashedInRuns = 0
+        var filesSolidOnDashed = 0
+        /// The PDF's entity is dashed where the reference is solid.
+        var dashedOnSolid = 0
+        var dashedOnSolidLength = 0.0
+        var ambiguous = 0
+        var unmatched = 0
+        /// The entities in a run of solid dashes that lie on solid reference geometry: what
+        /// ``DashRuns`` takes for dashes and the reference says are not.
+        var runsOnSolid = 0
+        /// For each pair of dashed line types of one shape, the PDF's period over the
+        /// reference's on the paper (its pattern times `$LTSCALE` times the placement's scale).
+        var periodRatios: [Double] = []
+        /// The pairs of names met, `<PDF's> on <reference's>`.
+        var names: [String: Int] = [:]
+
+        var agree: Int { bothSolid + bothDashed }
+        var disagree: Int { solidOnDashed + dashedOnSolid }
+
+        mutating func add(_ other: LineTypePairTally) {
+            files += other.files
+            entities += other.entities
+            matched += other.matched
+            matchedLength += other.matchedLength
+            bothSolid += other.bothSolid
+            bothDashed += other.bothDashed
+            sameShape += other.sameShape
+            solidOnDashed += other.solidOnDashed
+            solidOnDashedLength += other.solidOnDashedLength
+            solidOnDashedInRuns += other.solidOnDashedInRuns
+            filesSolidOnDashed += other.filesSolidOnDashed
+            dashedOnSolid += other.dashedOnSolid
+            dashedOnSolidLength += other.dashedOnSolidLength
+            ambiguous += other.ambiguous
+            unmatched += other.unmatched
+            runsOnSolid += other.runsOnSolid
+            periodRatios += other.periodRatios
+            names.merge(other.names, uniquingKeysWith: +)
+        }
+
+        var line: String {
+            "entities \(entities)\tmatched \(matched)\tagree \(agree)"
+                + " (solid \(bothSolid), dashed \(bothDashed), same shape \(sameShape))"
+                + "\tdisagree \(disagree)"
+                + String(
+                    format: " (solid on dashed %d, %.0f mm, %.2f%% of matched length, %d in runs;"
+                        + " dashed on solid %d, %.0f mm)", solidOnDashed, solidOnDashedLength,
+                    100 * solidOnDashedLength / max(matchedLength, 1e-9), solidOnDashedInRuns,
+                    dashedOnSolid, dashedOnSolidLength)
+                + "\tambiguous \(ambiguous)\tunmatched \(unmatched)"
+                + "\tin runs on solid \(runsOnSolid)" + ratios
+        }
+
+        /// The middle and the range of ``periodRatios``, where there are any.
+        private var ratios: String {
+            let sorted = periodRatios.sorted()
+            guard let low = sorted.first, let high = sorted.last else { return "" }
+            return String(
+                format: "\tperiod over the reference's: median %.3f (%.3f to %.3f)",
+                sorted[sorted.count / 2], low, high)
+        }
+    }
+
+    /// One pair: the page's typed read against `reference`, placed by `placement`.
+    func lineTypePair(
+        _ page: PDF.Page, reference: DXF.Drawing, placement: PDF.Placement, tolerance: Double,
+        examples: Int
+    ) -> (tally: LineTypePairTally, examples: [String]) {
+        let drawing = page.fittedDrawing().drawing
+        let comparison = PDF.compareLineTypes(
+            drawing, with: reference, placedBy: placement, within: tolerance)
+        let runs = DashRuns(drawing)
+        var tally = LineTypePairTally()
+        tally.files = 1
+        tally.entities = comparison.matches.count + comparison.ambiguous + comparison.unmatched
+        tally.matched = comparison.matches.count
+        tally.ambiguous = comparison.ambiguous
+        tally.unmatched = comparison.unmatched
+        // The reference's patterns on the paper: the record's lengths times the header's global
+        // line type scale, then placed.
+        let lineTypeScale = reference.headerVariables["$LTSCALE"]?.value(40)?.real ?? 1
+        let onPaper = lineTypeScale * placement.scale
+        var shown: [String: Int] = [:]
+        var lines: [String] = []
+        for match in comparison.matches {
+            tally.matchedLength += match.length
+            tally.names["\(match.lineType) on \(match.referenceLineType)", default: 0] += 1
+            let kind: String
+            switch (match.isDashed, match.referenceIsDashed) {
+            case (false, false):
+                tally.bothSolid += 1
+                if runs.entities.contains(match.entity) { tally.runsOnSolid += 1 }
+                kind = "both solid"
+            case (true, true):
+                tally.bothDashed += 1
+                if match.samePatternShape {
+                    tally.sameShape += 1
+                    let period = match.pattern.reduce(0) { $0 + abs($1) }
+                    let other = match.referencePattern.reduce(0) { $0 + abs($1) } * onPaper
+                    if other > 0 { tally.periodRatios.append(period / other) }
+                }
+                kind = match.samePatternShape ? "both dashed" : "both dashed, another shape"
+            case (false, true):
+                tally.solidOnDashed += 1
+                tally.solidOnDashedLength += match.length
+                if runs.entities.contains(match.entity) { tally.solidOnDashedInRuns += 1 }
+                kind = "solid on dashed"
+            case (true, false):
+                tally.dashedOnSolid += 1
+                tally.dashedOnSolidLength += match.length
+                kind = "dashed on solid"
+            }
+            guard shown[kind, default: 0] < examples else { continue }
+            shown[kind, default: 0] += 1
+            let entity = drawing.entities[match.entity]
+            let other = reference.entities[match.reference]
+            lines.append(
+                "    \(kind): \(entity.typeName) \(drawing.identity(ofEntityAt: match.entity).id)"
+                    + String(format: " %.2f mm", match.length) + " \(match.lineType)"
+                    + " on reference \(other.typeName) \(match.reference)"
+                    + " layer \(PDF.describe(layerOf: other)) \(match.referenceLineType)"
+                    + " [\(match.referencePattern.map { String(format: "%g", $0) }.joined(separator: " "))]"
+                    + (runs.entities.contains(match.entity) ? " (in a run of solid dashes)" : ""))
+        }
+        tally.filesSolidOnDashed = tally.solidOnDashed > 0 ? 1 : 0
+        return (tally, lines)
+    }
+
+    func lineTypePairsCommand(_ raw: [String], excluded: Set<String>) {
+        var rest = raw
+        let detail = rest.contains("--detail")
+        rest.removeAll { $0 == "--detail" }
+        func take(_ flag: String) -> Double? {
+            guard let at = rest.firstIndex(of: flag) else { return nil }
+            guard at + 1 < rest.count, let value = Double(rest[at + 1]) else {
+                print("\(flag) needs a number")
+                exit(2)
+            }
+            rest.removeSubrange(at...(at + 1))
+            return value
+        }
+        let tolerance = take("--bound") ?? 0.2
+        let examples = Int(take("--examples") ?? 3)
+        guard let path = rest.first, rest.count == 1 else {
+            print(
+                "usage: pdfprobe line-type-pairs [--detail] [--examples <n>] [--bound <mm>] <folder>"
+            )
+            exit(2)
+        }
+        let folder = URL(fileURLWithPath: path)
+        var byProducer: [String: LineTypePairTally] = [:]
+        func report(
+            _ name: String, _ producer: String,
+            _ pair: (tally: LineTypePairTally, examples: [String])
+        ) {
+            print("\(name)\t\(producer)\t\(pair.tally.line)")
+            if detail { for example in pair.examples { print(example) } }
+            byProducer[producer, default: LineTypePairTally()].add(pair.tally)
+        }
+
+        // Real pairs: `<name>.pdf` beside its DXF or JWW, placed by the comparison's fit.
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        var cache = PlacementCache()
+        for file in files.sorted() where file.lowercased().hasSuffix(".pdf") {
+            guard let paired = pairedReference(folder, String(file.dropLast(4))),
+                let document = try? PDF.read(
+                    contentsOf: folder.appendingPathComponent(file), maximumPages: 1),
+                let page = document.pages.first,
+                var reference = try? referenceDrawing(at: paired)
+            else { continue }
+            if !excluded.isEmpty {
+                // Line types are kept in step with the entities by hand: setting the entities
+                // clears them.
+                let kept = reference.entities.indices.filter {
+                    !excluded.contains(PDF.describe(layerOf: reference.entities[$0]))
+                }
+                let lineTypes = kept.map { reference.lineTypeName(ofEntityAt: $0) }
+                reference.entities = kept.map { reference.entities[$0] }
+                reference.entityLineTypes = lineTypes
+            }
+            let key = PlacementCache.key(
+                folder: folder, file: file, paired: paired, excluded: excluded)
+            guard let placement = cache.placement(key, page: page, reference: reference) else {
+                continue
+            }
+            report(
+                file, producerName(document),
+                lineTypePair(
+                    page, reference: reference, placement: placement, tolerance: tolerance,
+                    examples: examples))
+        }
+        cache.save()
+
+        // Synthetic pairs: a `manifest.json` beside `drawing.pdf` and `drawing.dxf`, placed by
+        // the transform the manifest states.
+        let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
+        var manifests: [URL] = []
+        while let next = walker?.nextObject() as? URL {
+            if next.lastPathComponent == "manifest.json" { manifests.append(next) }
+        }
+        for url in manifests.sorted(by: { $0.path < $1.path }) {
+            let pair = url.deletingLastPathComponent()
+            guard let manifest = try? PairManifest.read(contentsOf: url),
+                let reference = try? DXF.read(
+                    contentsOf: pair.appendingPathComponent("drawing.dxf")),
+                let document = try? PDF.read(
+                    contentsOf: pair.appendingPathComponent("drawing.pdf"), maximumPages: 1),
+                let page = document.pages.first, page.rotation == 0
+            else { continue }
+            let points = 25.4 / 72
+            let placement = PDF.Placement(
+                scale: manifest.producer.pointsPerMillimetre * points, rotationDeg: 0,
+                translationX: -page.cropBox.minX * points,
+                translationY: -page.cropBox.minY * points)
+            report(
+                manifest.pair, manifest.producer.id,
+                lineTypePair(
+                    page, reference: reference, placement: placement, tolerance: tolerance,
+                    examples: examples))
+        }
+
+        print("\nper producer")
+        var total = LineTypePairTally()
+        for (producer, tally) in byProducer.sorted(by: { $0.key < $1.key }) {
+            total.add(tally)
+            print(
+                "  \(producer): pairs \(tally.files), with solid on dashed"
+                    + " \(tally.filesSolidOnDashed)\t\(tally.line)")
+            for (names, count) in tally.names.sorted(by: { ($0.value, $1.key) > ($1.value, $0.key) }
+            )
+            .prefix(8) {
+                print("      \(names)\t\(count)")
+            }
+        }
+        print(
+            "all: pairs \(total.files), with solid on dashed \(total.filesSolidOnDashed)"
+                + "\t\(total.line)")
+    }
+#endif

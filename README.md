@@ -43,7 +43,8 @@ PDFs that CAD programs produce, or whether PDFium is needed. The results are in
 What it does: interprets each page (paths, transforms, Form XObjects, layers, clipping), decodes
 text with its own font decoding and checks it against PDFKit, joins text shown a character at a
 time into lines, says whether each page is vector, raster, mixed or empty, and turns a page into a
-`DXF.Drawing` in millimetres with an identity on every entity.
+`DXF.Drawing` in millimetres with an identity and a line type on every entity (a dashed stroke is
+told from a solid one; see "Line types").
 
 Dimensions and scale are inferred on request: a page's dimensions are rebuilt from its loose
 pieces and the scale from the values against the drawn lengths, with the evidence (see below and
@@ -112,6 +113,11 @@ for page in document.pages where page.kind == .vector {   // see "What it does n
 let fitted = page.fittedDrawing()
 for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fit.decidedBy) }
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
+// Every entity says how it was stroked, as a DXF's does ("Line types" below).
+for index in fitted.drawing.entities.indices {
+    let name = fitted.drawing.effectiveLineType(ofEntityAt: index)   // "Continuous", "PDF_3000_2000"
+    let hidden = fitted.drawing.lineType(named: name)?.isContinuous == false
+}
 for ellipse in fitted.ellipses { print(ellipse.semiMajor, ellipse.ratio, ellipse.sweep) }
 for chain in fitted.chains { print(chain.input, chain.curves, chain.controlPoints) }
 
@@ -189,6 +195,35 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   interpreter and the text assembly run side by side. CoreGraphics PDF drawing outside this
   package, in the same process, is not covered by the lock.
 
+## Line types
+
+`drawing()` and `fittedDrawing()` fill `DXF.Drawing.entityLineTypes` (one name for each entity,
+index for index with `entities`) and `DXF.Drawing.lineTypes` (a record for each name in use), the
+way a DXF, DWG or JWW read into the same model has them, so SwiftDXF's
+`effectiveLineType(ofEntityAt:)`, `lineType(named:)` and `LineType.isContinuous` work on a PDF's
+drawing.
+
+- A stroke with no dash pattern is `Continuous` (`PDF.continuousLineType`). So is a dash array
+  that draws no gap.
+- A dashed stroke is named from its pattern and nothing else: `PDF_` and the lengths of one
+  period, drawn then skipped, in whole micrometres on the paper. `PDF_3000_2000` draws 3 mm and
+  skips 2 mm; `PDF_8000_2000_2000_2000` is a chain (centre) line. The same pattern has the same
+  name on every page and in every read (`PDF.lineTypeName(ofDash:)` gives it for a fit's `dash`).
+- The record's `pattern` is in millimetres on the paper, a dash positive and a gap negative as in
+  a DXF's `LTYPE`, and is not rounded. There is no line type scale to apply: the pattern is at the
+  size it has on the sheet, as the geometry is.
+- The period is the shortest one the dash array repeats in, read from its longest dash. The dash
+  phase (where in the pattern a stroke starts) is not read and is in no name: a DXF's line type
+  has none either.
+- The name is on the entity itself, never `BYLAYER`. A text has `nil`, and resolves to
+  `Continuous` through its layer.
+- `PDF.ArcFit.dash`, `PDF.EllipseFit.dash` and `PDF.CurveChain.dash` give the pattern of a
+  recovered entity directly. No recovered entity is made of strokes of two patterns.
+
+Not read: a dashed line that the writer draws as many short solid strokes with no dash array is
+`Continuous`, stroke by stroke (how common that is: the experiment page, "Line types"), and so is
+a dash set through an `/ExtGState` dictionary (`gs`), which no file of the corpus does.
+
 ## Layers
 
 Content in no optional content group is on layer `0`, and each group the file declares
@@ -243,6 +278,8 @@ swift run pdfprobe ellipse-census <folder>            # the references' ellipses
 swift run pdfprobe smooth-census <folder>             # each chord run made a spline, and whether the reference has a corner in it
 Scripts/curve-summary.py study|runs|fits <tsv>        # the tables of the curve spike
 swift run pdfprobe digest <file-or-folder>...         # a hash of each page's drawing(), to compare runs
+swift run pdfprobe line-types <file-or-folder>...     # entities and length by line type, and solid strokes that look like dashes
+swift run pdfprobe line-type-pairs [--detail] <folder>  # each entity's line type against the reference entity it lies along
 swift run pdfprobe ocr [--compare] [--detail] [--pages N] <pdf>...   # text drawn as shapes, by OCR
 swift run pdfprobe dimensions [flags] <file-or-folder>...   # dimensions, scale and evidence of each PDF
 swift run pdfprobe dimension-pairs [flags] <folder>   # the same, against the DXF or JWW beside each PDF
@@ -276,7 +313,13 @@ conic and fit. The results are in `okf/experiments/typed-pairs.md`.
 `--scale-range LOW HIGH`, `--tolerance MM`, `--view-gap MM`, `--no-views` and `--no-arrowheads`; they
 stop on a flag they do not understand.
 
-`compare`, `pairs` and `dimension-pairs` take `--exclude-layer <name>` (repeatable) to leave a DXF
+`line-type-pairs` reads the pairs `pairs` reads in the folder (placed by the comparison's fit,
+kept by `PDFPROBE_PLACEMENTS`) and every synthetic pair under it (placed by its manifest), takes
+the first page's `fittedDrawing()`, and reports by producer how many entities lie along reference
+geometry and whether the two agree on solid or dashed; `--detail` prints `--examples <n>` (3) of
+each kind for each pair, and `--bound <mm>` (0.2) is how near the reference must be.
+
+`compare`, `pairs`, `line-type-pairs` and `dimension-pairs` take `--exclude-layer <name>` (repeatable) to leave a DXF
 layer out, such as Jw_cad's auxiliary lines, which are never printed: the TECS figures in the
 experiment page come from `pdfprobe pairs --exclude-layer ADD_LINE <tecs-pairs folder>`. A zip must hold exactly one
 entry, a DXF or a JWW. A JWW (`<name>_jww.zip` or `.lzh`, used where the DXF is missing) is read by

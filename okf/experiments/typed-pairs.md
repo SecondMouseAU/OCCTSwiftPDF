@@ -448,7 +448,7 @@ arcs`, `arc-pairs`, `arc-misses` and `typed` set it.
 
 Until 2026-12-24 (issue #36) arcs that met on one circle were joined by layer and colour alone, so
 a circle whose outline is hidden in part, drawn as a dashed stroke between solid ones, came back as
-one `CIRCLE`. The scoring here does not look at line types (see "Not measured"), so recall by kind
+one `CIRCLE`. The scoring here does not look at line types (see "Line types"), so recall by kind
 did not show it: an arc of the truth that lies under a joined circle counts as read. The join now
 stops at a change of dash pattern (`StrokeStyle`), and each fit says how it was dashed
 (`PDF.ArcFit.dash`). Over the 364 pairs, before and after:
@@ -472,6 +472,36 @@ On the pair of the issue the circle of radius 22 mm is now a solid arc from 320.
 degrees (the two solid strokes, which meet at 0 degrees) and a dashed arc from 272.73 to 320.39,
 where the DXF has two `VISIBLE` arcs and one `HIDDEN`.
 
+## Line types
+
+Since 2026-12-24 (issue 37) every stroked entity of `drawing()` and `fittedDrawing()` has a line
+type, from the dash pattern of its path. The truth DXF has its view geometry on `VISIBLE`
+(`CONTINUOUS`) and `HIDDEN` (`DASHED`, 3 drawn and 2 skipped) and its centre lines on `CENTER` (8,
+2, 2, 2), all `BYLAYER`, and all six writers pass the pattern on as a dash array. `pdfprobe
+line-type-pairs` matches each entity of `fittedDrawing()` with the DXF geometry it lies along
+(within 0.2 mm of 80 per cent of it, placed by the manifest's transform) and compares the two line
+types, the DXF's resolved through its layer:
+
+| producer | pairs | entities | matched | both solid | both dashed | disagree | ambiguous | unmatched |
+|---|---|---|---|---|---|---|---|---|
+| cairo | 70 | 20,442 | 17,941 | 9,504 | 8,437 | 0 | 2,501 | 0 |
+| coregraphics | 70 | 20,364 | 17,858 | 9,454 | 8,404 | 0 | 2,506 | 0 |
+| inkscape | 42 | 12,547 | 10,930 | 5,631 | 5,299 | 0 | 1,617 | 0 |
+| libreoffice | 42 | 14,533 | 12,672 | 6,543 | 6,129 | 0 | 1,861 | 0 |
+| occtswift-0.01 | 70 | 19,959 | 17,340 | 9,053 | 8,287 | 0 | 2,619 | 0 |
+| occtswift-0.1 | 70 | 19,978 | 17,370 | 9,087 | 8,283 | 0 | 2,608 | 0 |
+| all | 364 | 107,823 | 94,111 | 49,272 | 44,839 | 0 | 13,712 | 0 |
+
+No entity is solid where the DXF is dashed or dashed where it is solid, for lines, arcs, circles,
+ellipses and splines alike, recovered or not. Every one of the 44,839 dashed matches has a pattern
+of the DXF's shape and, taken on the paper, of its length (the period over the DXF's is 1.000 at
+the middle and at both ends of the range): `PDF_3000_2000` on `DASHED` and
+`PDF_8000_2000_2000_2000` on `CENTER`, under every writer, which is what a name made from the
+pattern alone is for. The ambiguous 13,712 (in 148 of the pairs) are entities with a solid and a
+dashed DXF entity both along them: a hidden edge that a projection puts under a visible one, or a
+centre line through one, which the DXF draws twice and the comparison does not settle. Nothing is
+unmatched.
+
 ## The arc fits `arc-pairs` leaves unmatched
 
 None lies on furniture, and no glyph or text outline is among them. They lie on:
@@ -489,6 +519,7 @@ They are small: on elliptical arcs a median radius of 0.4 to 1.3 mm and sweep of
 
 ## Not measured
 
-Layers, line types and hidden against visible; text and dimensions; how curves are split into
+Layers; text and dimensions; line types in the scoring itself (recall by kind does not ask whether
+a hidden arc came back hidden; "Line types" above compares them entity by entity); how curves are split into
 entities (a circle in ten arcs scores full marks); doubled or overlapping entities; anything smaller
 than the tolerance; and nothing is compared with the solid.
