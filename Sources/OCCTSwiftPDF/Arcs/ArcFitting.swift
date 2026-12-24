@@ -298,6 +298,13 @@ extension PDF {
         /// The width the path was stroked with, in millimetres on the paper: that of the stroke drawn
         /// first, where a circle was drawn in several.
         public var lineWidth: Double
+        /// The dash pattern the run was stroked with, in millimetres on the paper, as the lengths
+        /// of one whole period, drawn then skipped; empty for a solid line.
+        ///
+        /// The entity itself carries no line type, so this is what tells a hidden (dashed) arc
+        /// from a visible one. Every stroke of a joined run has this pattern: arcs of different
+        /// patterns are not joined.
+        public var dash: [Double] = []
         /// The step of the grid the coordinates of the subpath the run is in lie on, in millimetres
         /// on the paper, or 0 for a subpath of fewer than 8 points.
         ///

@@ -3,7 +3,7 @@
 //
 // Joins arcs that a writer split between subpaths or paths: DraftingCAD through Quartz draws a
 // circle as two arcs in two strokes, so no run inside one subpath is the circle. Arcs on one circle
-// that meet end to start are fitted again as one run.
+// that meet end to start, in strokes of one style, are fitted again as one run.
 
 import Foundation
 
@@ -15,8 +15,9 @@ enum ArcJoining {
         var arc: RecoveredArc
     }
 
-    /// The joins among `arcs`, where only arcs with the same `keys` (layer, colour and the like)
-    /// are joined.
+    /// The joins among `arcs`, where only arcs with the same `keys` are joined: the key of an arc
+    /// is the style of its stroke (``StrokeStyle/key``: layer, colour and dash pattern), so a
+    /// dashed arc is never joined to a solid one.
     ///
     /// Two arcs are neighbours when the first ends where the second starts, within the
     /// tolerance, and their circles agree within it. An arc with more than one neighbour at an end
@@ -104,6 +105,24 @@ enum ArcJoining {
             }
         }
         return joined
+    }
+
+    /// For each of `arcs`, the sweep of the whole it is a piece of, in radians: that of the run
+    /// it is joined into under `keys`, or its own where it is joined to nothing.
+    ///
+    /// With keys that leave the dash pattern out, this is the sweep a piece is held to the
+    /// minimum by: the dashed and the solid parts of one circle are entities of their own, and a
+    /// short one of them is still an arc, because one circle fits it and its neighbours together.
+    static func wholeSweeps(
+        _ arcs: [RecoveredArc], keys: [String], _ options: PDF.ArcFitting
+    ) -> [Double] {
+        var sweeps = arcs.map { abs($0.sweep) }
+        for joined in join(arcs, keys: keys, options) {
+            for member in joined.members {
+                sweeps[member] = max(sweeps[member], abs(joined.arc.sweep))
+            }
+        }
+        return sweeps
     }
 
     /// The arcs, in the order they go round counterclockwise, as one run fitted over all their

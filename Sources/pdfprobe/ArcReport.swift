@@ -192,7 +192,11 @@
                     + "  grid %.4f  %@",
                 fit.shape.rawValue, fit.radius, fit.center.x, fit.center.y, fit.startDeg,
                 fit.endDeg, fit.maxResidual, fit.rmsResidual, fit.input.rawValue, fit.segments,
-                fit.gridStep, fit.sources.map(\.description).joined(separator: ",")))
+                fit.gridStep, fit.sources.map(\.description).joined(separator: ","))
+                + (fit.dash.isEmpty
+                    ? ""
+                    : "  dash " + fit.dash.map { String(format: "%.3f", $0) }.joined(separator: " "))
+        )
     }
 
     /// The per-producer table: files, files with a fit, circles and arcs by input, and the
