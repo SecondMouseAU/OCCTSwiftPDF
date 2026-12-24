@@ -44,6 +44,14 @@ extension PDF {
         public var minimumRadius: Double
         /// The largest radius accepted, in millimetres on the paper.
         public var maximumRadius: Double
+        /// The least an arc bows from the chord between its ends, in millimetres on the paper;
+        /// 0, the default, for no limit.
+        ///
+        /// A bow of a few times the noise of the points is not told from a straight line, and
+        /// the radius fitted to it means little. It is the limit to set for input whose noise
+        /// is large, as a traced scan's is (``traced(pixel:)``). An arc of a half turn or more
+        /// bows by its radius.
+        public var minimumSagitta: Double
         /// How far a point of a run of chords may lie from the circle, as a multiple of the step of
         /// the grid the writer rounded the subpath's coordinates to, where that is more than
         /// ``lineTolerance``; 0 for ``lineTolerance`` alone.
@@ -264,7 +272,8 @@ extension PDF {
             minimumSmoothChords: Int = 24,
             minimumSmoothTurnDeg: Double = 20, smoothChordTolerance: Double = 3,
             singleCurveNoises: Double? = nil, curveContinuation: Continuation = .never,
-            continuationCurvature: Double = 0.05, dashedLines: DashRecovery = .off
+            continuationCurvature: Double = 0.05, dashedLines: DashRecovery = .off,
+            minimumSagitta: Double = 0
         ) {
             self.tolerance = tolerance
             self.relativeTolerance = relativeTolerance
@@ -301,6 +310,7 @@ extension PDF {
             self.curveContinuation = curveContinuation
             self.continuationCurvature = continuationCurvature
             self.dashedLines = dashedLines
+            self.minimumSagitta = minimumSagitta
         }
 
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or

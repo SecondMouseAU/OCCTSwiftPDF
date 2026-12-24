@@ -87,7 +87,8 @@ enum CurveClassifier {
         let backwards = ArcRecovery.backwardsBound(tolerance: tolerance, radius: test.circle.radius)
         guard !steps.contains(where: { $0 * direction < -backwards }),
             abs(total) <= 2 * .pi + ArcRecovery.overdraw,
-            abs(total) >= options.curveFloorDeg * .pi / 180 - 1e-9
+            abs(total) >= options.curveFloorDeg * .pi / 180 - 1e-9,
+            !ArcRecovery.isTooFlat(radius: test.circle.radius, sweep: total, options)
         else { return nil }
         // The sweep of each curve, to say how evenly the chain is cut. A step belongs to the curve
         // that owns the point it arrives at. `steps` has one entry per point kept, which is fewer

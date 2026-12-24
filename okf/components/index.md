@@ -77,7 +77,14 @@ timestamp: 2026-12-24
     an elliptical arc or of a spline passes the tolerance as easily as an arc does. It lifts the
     precision of arcs on the synthetic pairs and loses true arcs of writers whose rounding the file
     does not show on real drawings, which is why it is off; the numbers are on the experiment page
-    `okf/experiments/typed-pairs.md`. With `curveContinuation` set (`PDF.ArcFitting.Continuation`;
+    `okf/experiments/typed-pairs.md`. With `minimumSagitta` set (0 and off by default;
+    `--min-sagitta` in the tools) an arc that bows less than that from the chord between its ends,
+    in millimetres on the paper, is left as it was drawn (`ArcRecovery.isTooFlat`, asked of the
+    whole a joined run makes and of a chain the circle test takes). `PDF.ArcFitting.traced(pixel:)`
+    (`--traced <pixel mm>`) is the options for a page traced from a picture: tolerances of a
+    pixel, a radius of five and a bow of three and a half at least, the limits on chord steps
+    lifted, the grid allowance and ellipses off. The README's "Traced drawings" says what it
+    recovers and what it can not. With `curveContinuation` set (`PDF.ArcFitting.Continuation`;
     `never` by default, `--continuation changing|always` in the tools) a run of curves that is
     no whole circle is given back to the longer curve it is a piece of, and is no arc, where
     another curve carries it on: the next curve of its subpath, or one of another subpath that

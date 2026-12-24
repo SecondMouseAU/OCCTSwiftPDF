@@ -93,7 +93,7 @@ extension PDF.Page {
     /// the minimum sweep by the whole they make. A run of curves and chords
     /// that still sweeps less than the general minimum gives up its chords, and its curves are
     /// searched again on their own; then arcs with curves that sweep less than their minimum are
-    /// dropped.
+    /// dropped, and arcs that bow less than ``PDF/ArcFitting/minimumSagitta``.
     func arcPlan(
         _ options: PDF.ArcFitting, grids: [[Double]], searched searchedSubpaths: [[Bool]],
         noise: CoordinateNoise, ends: SubpathEnds? = nil
@@ -273,6 +273,12 @@ extension PDF.Page {
         for run in runs {
             let floor = run.arc.lines == 0 ? curveMinimum : minimum
             if run.arc.curves > 0 && sweep(run) < floor { continue }
+            // Too flat to tell from a line at the noise the caller gave, judged by the whole too.
+            if ArcRecovery.isTooFlat(
+                radius: run.arc.circle.radius, sweep: sweep(run), options)
+            {
+                continue
+            }
             if run.members.contains(where: givenBack.contains) { continue }
             var sources: [PDF.Source] = []
             var segments = 0

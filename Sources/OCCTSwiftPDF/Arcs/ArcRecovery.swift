@@ -197,6 +197,18 @@ enum ArcRecovery {
         return (worst, squares)
     }
 
+    /// How far an arc of `sweep` radians on a circle of `radius` bows from the chord between its
+    /// ends: the radius itself from a half turn on.
+    static func sagitta(radius: Double, sweep: Double) -> Double {
+        radius * (1 - cos(min(abs(sweep), .pi) / 2))
+    }
+
+    /// Whether an arc bows too little for the options (``PDF/ArcFitting/minimumSagitta``).
+    static func isTooFlat(radius: Double, sweep: Double, _ options: PDF.ArcFitting) -> Bool {
+        options.minimumSagitta > 0
+            && sagitta(radius: radius, sweep: sweep) < options.minimumSagitta
+    }
+
     /// How one stretch of elements fared against the circle fitted over it.
     enum Evaluation {
         /// Too little to fit yet: a single straight segment.

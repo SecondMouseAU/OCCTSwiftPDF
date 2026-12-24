@@ -1148,6 +1148,40 @@ synthetic pairs' writers use the dash operator, so they test only that nothing t
 A dashed line in a form XObject or under a transform that shears was not tried. Multi-page files
 were compared on the first page only.
 
+### Traced input (2026-12-24)
+
+One page, so a first look and no more: a dimensioned section of a rail from a published standard,
+a picture of 1058 by 836 pixels (0.2024 mm to the pixel on the paper, the drawing at about
+1:2.2), traced two ways and read with `pdfprobe arcs`. Chords: the skeleton of the ink walked into
+425 polylines and simplified at 0.6 pixel, 863 segments. Bezier: the same points joined by
+Catmull-Rom curves, 748 curves. The page is not in the repository.
+
+| input | options | fits |
+|---|---|---|
+| chords | default | 0 |
+| Bezier | default | 279, radius 0.11 to 3.98 mm, median 0.53: the wobble of the trace |
+| chords | `--traced 0.2024` | 9 |
+| Bezier | `--traced 0.2024` | 9 |
+
+The nine, by where they are on the drawing (the radius it states, on the paper, in brackets):
+
+| what | chords | Bezier |
+|---|---|---|
+| the two corners of the head (5.9) | 4.68, 4.85 | 4.82, 4.84 |
+| the two fillets of web and foot (6.8 and 9.0, compound) | 8.12, 8.61 | 6.30, 9.44 |
+| a fillet under the head (compound) | 5.10 | 4.96 |
+| the two bolt holes of the side view | 1.37, 1.35 | 1.36, 1.32 |
+| a stroke of a letter | 1.07 | 1.09, 1.03 |
+| four chords along the lettering under the section, no arc of the drawing | 103.6 | none |
+
+So the preset takes the trace's wobble out (279 fits to 9) and finds the corners, fillets and
+holes, and the radii are rough: the two corners come back 17 to 20 per cent under what the
+drawing states, alike in both tracings, and a compound curve comes back as one arc. The crown of
+the head (36 and 134 mm on the paper, compound) and the sides of the web (224 mm, a bow of under
+three pixels) were not found. Two of the nine are a letter's strokes, and one in the chords is no
+arc at all. Which of the limits costs a true arc on other drawings, and what a better tracer
+changes, was not measured.
+
 ### Known limits of the spike reader
 
 - A dashed line is a line type only where the writer used the dash operator, unless
