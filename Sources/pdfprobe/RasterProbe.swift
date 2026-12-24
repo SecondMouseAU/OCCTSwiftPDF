@@ -65,7 +65,7 @@
             print(
                 "\(url.lastPathComponent)\tpage \(number)\t\(page.kind.rawValue)\t"
                     + "\(raster.image.width) x \(raster.image.height) px\t"
-                    + String(format: "%.4f px/mm", raster.pixelsPerUnit * 72 / 25.4))
+                    + String(format: "%.4f px/mm", 1 / hypot(t.a, t.b)))
             print(
                 String(
                     format: "to paper (mm): x = %.6f px + %.6f py + %.4f; "

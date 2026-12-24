@@ -353,12 +353,16 @@ timestamp: 2026-12-24
     part of a page as pixels, a `PDF.PageRaster`: an 8-bit grey `CGImage` (white where nothing is
     painted), the `area` it covers, and `toPage` and `toPaper`, which take a pixel position (from
     the top left corner, y down) to page coordinates and to millimetres on the upright sheet, as
-    `drawing()` has them. The second is the part an image covers at that image's own density, a
-    pixel for each of its own where it is placed upright. Nothing reads the pixels: this is what
-    lets a caller trace or recognise a scanned drawing itself and put the result on the sheet. The
-    page is rendered by CoreGraphics (the renderer shape text recovery uses), so what is painted
-    over an image is in the picture, and the document is opened again, from its bytes or its file.
-    `nil` for a page not among `pages`, an empty area, or more than 48 million pixels.
+    `drawing()` has them. The second is the part an image covers at that image's own density: for
+    an image whose sides lie along the page's (upright, mirrored or turned by a quarter) the
+    picture has the image's own count of pixels each way, even where they are not quite square on
+    the page, as a scan's often are not; for one at any other angle it covers the image's `bounds`
+    in square pixels at `pixelsPerUnit`. Nothing reads the pixels: this is what lets a caller
+    trace or recognise a scanned drawing itself and put the result on the sheet. The page's
+    content stream is rendered by CoreGraphics, so what is painted over an image is in the picture
+    and annotations are not, and the document is opened again, from its bytes or its file. `nil`
+    for a page not among `pages`, an area with a side under `PDF.PageRaster.minimumSide` (a
+    millionth of a page unit), or more than `PDF.PageRaster.maximumPixels` (48 million).
   - `PDF.Document.recoveringShapeText(options:)` and `PDF.Page.recoveringShapeText(from:options:)`
     (opt-in; the only place Vision is called) recover text a writer drew as shapes (filled outlines
     or strokes), by OCR, where the result agrees with the geometry. They return the document with
