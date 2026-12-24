@@ -46,10 +46,11 @@ struct DashPattern: Equatable {
     /// as one whole dash between two cut ones. A period is not asked to have one long dash
     /// only: `L L s` passes as `L s` does.
     static func read(
-        dashes: [Double], gaps: [Double], tolerance: Double, options: PDF.DashRecovery
+        dashes: [Double], gaps: [Double], tolerance: Double, options: PDF.DashRecovery,
+        minimum: Int? = nil
     ) -> DashPattern? {
         let count = dashes.count
-        guard count >= max(options.minimumDashes, 3), gaps.count == count - 1,
+        guard count >= max(minimum ?? options.minimumDashes, 3), gaps.count == count - 1,
             let widest = gaps.max(), let narrowest = gaps.min(), widest - narrowest <= tolerance,
             let longest = dashes.max(), longest > 0
         else { return nil }

@@ -55,8 +55,8 @@ timestamp: 2026-12-24
     with each smooth stretch that is a circle, an arc, an ellipse or an elliptical arc, or a
     smooth curve, replaced by that one entity: a circle or an arc, an `ELLIPSE`, or ONE spline
     (the next paragraphs say how each is decided). It returns a `PDF.FittedDrawing`: the drawing,
-    `fits`, `chains` and `ellipses` (below), `dashedLines` ("Dashed lines drawn as strokes",
-    empty unless asked for), and the counts of curves and lines replaced. Each
+    `fits`, `chains` and `ellipses` (below), `dashedLines` and `dashedArcs` ("Dashed lines
+    drawn as strokes", both empty unless asked for), and the counts of curves and lines replaced. Each
     `PDF.ArcFit` is one circle or arc (shape, centre, radius, angles, the largest and RMS residual in
     millimetres on the paper, what the run was made of, the operators that drew it, the stroke
     width and, in `dash`, the dash pattern it was stroked with (that of the stroke drawn first, as
@@ -237,11 +237,13 @@ timestamp: 2026-12-24
       short solid strokes, which is `Continuous` stroke by stroke. `Arrowheads.workingDrawing`
       keeps the line types beside the entities when it adds its points, which have none.
   - **Dashed lines drawn as strokes** (`PDF.ArcFitting.dashedLines`, a `PDF.DashRecovery`; off
-    by default, issue 41). Some writers, the two Acrobat printer drivers most of all, write no
-    dash array: each dash of a hidden or centre line is a short solid stroke of its own. With
-    `dashedLines` set to `.merged` or `.marked`, `fittedDrawing(_:)` takes a run of such strokes
-    for the one dashed line it is. `drawing()` never does, and neither does `fittedDrawing()`
-    with the default options.
+    by default, issues 41 and 44). Some writers, the two Acrobat printer drivers most of all,
+    write no dash array: each dash of a hidden or centre line is a short solid stroke of its
+    own, and each dash of a hidden circle a chord or a few. With `dashedLines` set to `.merged`
+    or `.marked`, `fittedDrawing(_:)` takes a run of such strokes for the one dashed line,
+    circle or arc it is. `drawing()` never does, and neither does `fittedDrawing()` with the
+    default options. The next points are the line; "Circles and arcs" after them says what
+    differs for a curve.
     - **What a run is.** Straight solid strokes (a `LINE`, or an open polyline whose vertices
       all lie on one line, which is how a driver writes the last dash: with its end point
       doubled, or a device step beside it) that are entities one after another in the drawing,
@@ -294,7 +296,8 @@ timestamp: 2026-12-24
       `via` and `blocks`, which are those of every stroke. `:FITTED` says what it says on any
       entity: the typed read put this in place of what the file drew. It does not say the
       entity has an `ArcFit`: a circle or arc has its report in `fits`, an ellipse in
-      `ellipses`, a spline in `chains` and a merged dashed line in `dashedLines`, each found by
+      `ellipses`, a spline in `chains`, a merged dashed line in `dashedLines` and a merged dashed
+      circle or arc in `dashedArcs`, each found by
       its `entityIndex` or `entities`. The counts and the `entityIndex` of every fit, chain and
       ellipse follow the merge. This is what the
       reference drawing holds and what a kernel wants: one edge. Where the line ends in a gap
@@ -319,7 +322,68 @@ timestamp: 2026-12-24
       (`dashes`), the `gap`, the period as `measured` and as named (`pattern`), the `lineType`
       and the `lineWidth` (millimetres on the paper, the width under the transform it was
       stroked with, as `ArcFit.lineWidth` is). Nothing is added to `skipped`: the strokes are drawn, as the line.
-    - **Not recovered:** the dashes of a circle or an arc, a dashed line of one or two strokes,
+    - **Circles and arcs** (`ArcDashRun`, `ArcDashStroke`, `CircleMoments`; on unless
+      `DashRecovery.arcs` is `false`). A writer that flattens its curves draws a dash of an arc
+      as a `LINE` or an open polyline of a few chords, and a dash of a few degrees does not say
+      which circle it is on: the circle comes from the run as a whole, and the arc recovery,
+      which fits one stroke at a time, leaves every such dash the line or polyline it is. A run
+      is strokes that are entities one after another, in one style, with nothing painted
+      between them, as for a line, where each stroke starts a gap on from the end of the one
+      before (within the tolerance of the run's other gaps, and at most `maximumGap`) and its
+      vertices lie within two tolerances of the circle through the run so far and itself. That
+      circle is an algebraic one from sums kept as the vertices arrive (`CircleMoments`), so
+      the search is linear in the vertices; it is rough, which is why its bound is two
+      tolerances and why nothing is decided by it. When the run ends, one geometric circle is
+      fitted to every vertex (`Circle.fitting`) and the run is kept only where every vertex
+      and the middle of every chord lie within the tolerance of it (a straight side of a
+      polygon ends on the circle and its middle does not), the vertices go one way round and no
+      further than once (`ArcRecovery.walk`), and the run is seen to bend: where it sweeps less
+      than a quarter turn it rises more than three tolerances off the line through its ends, and
+      the radius is three tolerances or more. Then the standard error of the radius
+      (`RadiusUncertainty`, from the page's grid and where the vertices lie) must be at most
+      `maximumArcRadiusError` of the radius (0.02), and the lengths and gaps measured along the
+      circle must pass the same `DashPattern.read` as a line's, with at least
+      `minimumArcDashes` dashes (4, where a line needs 3: three dashes of a line lie on many
+      circles). The free ends are asked as for a line, geometry along the run's own circle
+      not counting.
+      - *Strokes that meet are one dash.* A stroke that starts exactly where the run ends (to
+        1e-6 mm: the same numbers) is more of the last dash and not a new one. Distiller draws
+        a circle in pieces and cuts the dash that lies across a seam in two; joined, the two
+        are the dash the pattern has. Where a run with such a joint shows no pattern it is read
+        again cut at its joints (`ArcDashRun.pieces`), since a writer that fits a pattern to
+        each half ends one half and starts the next on a whole dash.
+      - *Where a run starts.* A stroke that does not carry the run on ends it and starts the
+        next. Where the run that ended is not kept, its last stroke starts the next one too
+        (the first dash of an arc can be taken with the straight dashed line that runs into
+        it), and that run is kept without the carried stroke where it is no circle's with it.
+        A stroke is in two runs at most, so the search stays linear.
+      - *A line or an arc* (`DashedLineRecovery.settled`). A few dashes of a wide arc lie along
+        one line as well as on their circle, so both searches can take the same strokes. An
+        arc keeps its strokes where every line that shares one with it lies wholly within it,
+        and those lines are dropped; where a line reaches past the arc, the line is kept and
+        the arc dropped. The lines are therefore what they are with `arcs` off, less those
+        that are pieces of an arc.
+      - *Merged*, the strokes become ONE `CIRCLE` where what is left of the circle after the
+        last dash is no more than two gaps of the pattern and the tolerance (room for a gap,
+        or for a dash cut to nothing between two), and otherwise ONE `ARC` from the start of
+        the first dash to the end of the last, counterclockwise whichever way it was drawn.
+        The identity, the counts and the `entityIndex` of fits, chains and ellipses are as for
+        a merged line. No fit is made or lost: a stroke the arc recovery made an arc of is no
+        longer a line or polyline when this pass looks.
+      - *The report* is `FittedDrawing.dashedArcs`, one `PDF.DashedArc` each: `entities`,
+        `shape`, `center`, `radius`, `startDeg`, `endDeg`, `sweepDeg`, `length`, `maxResidual`,
+        `radiusSigma`, and `strokes`, `dashes`, `gap`, `measured`, `pattern`, `lineType` and
+        `lineWidth` as a `DashedLine` has them, with the lengths along the circle (a dash of
+        two strokes that meet is one entry of `dashes`). It is a list of its own and not more
+        `dashedLines` or more `fits`: a `DashedLine` is a start, an end and a straight length,
+        and an `ArcFit` reports what these have not (what the run was made of as an
+        `ArcFit.Input`, a step ratio, the segments replaced) and is switched over by readers
+        that take every case; `PDF.compareDashedArcs` compares them with a reference's circles
+        and arcs by the same rules as `compareArcs`.
+    - **Not recovered:** a dashed line of one or two strokes and a dashed circle or arc of
+      fewer than four dashes, a dashed ellipse or spline (its dashes stay strokes), a dash
+      drawn as a curve and not as chords (a `SPLINE`, or an `ARC` the arc recovery made of it),
+      dashes that go round a circle more than once,
       dashes with something else painted between them in the file, a dashed line whose dashes
       are in more than one Form XObject, and a line whose dots are strokes of no length (such a
       stroke is a `LINE` of no length in the drawing and ends a run, so the line is cut at each
@@ -508,10 +572,14 @@ timestamp: 2026-12-24
   `LineTypeComparison` and `LineTypeMatch`.
 - **Dashes** (`Dashes/`): `DashRecovery` (the option and its bounds), `DashStroke` (a straight
   solid stroke of the drawing and the style a run shares), `DashRun` (the strokes that follow
-  one another along one line with one gap), `DashPattern` (the test of the lengths, and the
+  one another along one line with one gap), `ArcDashStroke` (a solid line or open polyline, by
+  its vertices), `ArcDashRun` (the strokes that follow one another round one circle with one
+  gap, and the search for them), `CircleMoments` (the sums that give a circle through points as
+  they arrive), `DashPattern` (the test of the lengths, and the
   period and its rounding), `DashedLineRecovery` (the pass `Page+Drawing.swift` runs over the
-  finished entities: runs, patterns, the free ends, then marking or merging) and `DashedLine`
-  (the report).
+  finished entities: runs of both kinds, patterns, the free ends, which of a line and an arc
+  keeps a stroke, then marking or merging), `DashedLine` and `DashedArc` (the reports) and the
+  spike tooling `DashedArcComparison` (`PDF.compareDashedArcs`).
 - **Curves** (`Curves/`, the curve spike): `BSpline2D` (a clamped cubic B-spline: points,
   derivatives, curvature, arc length), `BSplineFit` (a least-squares spline through ordered
   points by sampling, knots added where it is farthest off; the study uses it), `CircleTest`
@@ -605,8 +673,16 @@ timestamp: 2026-12-24
   `--detail` (it takes `--exclude-layer`, and `PDFPROBE_PLACEMENTS`); `arcs`, `arc-pairs`,
   `typed` and `line-type-pairs` take `--dashes off|marked|merged` (`PDF.ArcFitting.dashedLines`),
   and `line-type-pairs` then counts the dashed lines recovered, their strokes and their names,
-  and under `--detail` prints each recovered line that has an entity on solid reference
-  geometry (`recovered on solid`), which is every case the recovery may have taken wrongly;
+  and the dashed circles and arcs and their strokes,
+  and under `--detail` prints each recovered line, circle or arc that has an entity on solid
+  reference geometry (`recovered on solid`, `recovered circle on solid`, `recovered arc on
+  solid`), which is every case the recovery may have taken wrongly; with `--dashes`,
+  `arc-pairs` also compares the circles and arcs recovered from dashes with the reference's
+  (`DashedArcPairs.swift`: how many match one by centre and radius, how many of those in shape
+  and ends, and the reference circles and arcs that neither a fit nor one of these matches),
+  with a row for each under `--dashed-table <file>`; `--no-dashed-arcs`, `--min-arc-dashes
+  <n>` and `--arc-radius-error <fraction>` set `DashRecovery.arcs`, `minimumArcDashes` and
+  `maximumArcRadiusError`;
   `pdfprobe digest` prints a
   hash of each page's `drawing()`, to show that a change left it alone;
   `pdfprobe compare <pdf> <dxf-or-zip>` and `pdfprobe pairs <folder>` compare PDFs with

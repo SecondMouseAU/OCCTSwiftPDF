@@ -81,6 +81,16 @@
             rest.removeSubrange(at...(at + 1))
             options.dashedLines = mode
         }
+        if let at = rest.firstIndex(of: "--no-dashed-arcs") {
+            rest.remove(at: at)
+            options.dashedLines.arcs = false
+        }
+        if let value = take("--min-arc-dashes") {
+            options.dashedLines.minimumArcDashes = Int(min(max(value, 0), 1_000_000))
+        }
+        if let value = take("--arc-radius-error") {
+            options.dashedLines.maximumArcRadiusError = value
+        }
         if let at = rest.firstIndex(of: "--no-ellipses") {
             rest.remove(at: at)
             options.ellipses = false
@@ -300,6 +310,9 @@
         var scale: Double
         var fits: [PDF.ArcFit]
         var comparison: PDF.ArcComparison
+        /// The circles and arcs recovered from dashes, where the options ask for them and
+        /// the page has one.
+        var dashed: DashedArcPair?
         var matches: [PDF.ArcMatch] { comparison.matches }
     }
 
@@ -316,10 +329,15 @@
     /// and read back on the next run.
     func arcPairs(
         _ folder: URL, _ options: PDF.ArcFitting, excluded: Set<String>, detail: Bool,
-        bound: Double, table: String? = nil
+        bound: Double, table: String? = nil, dashedTable: String? = nil
     ) -> [ArcPairResult] {
         var rows: [String] = []
+        var dashedRows: [String] = []
         defer {
+            if let dashedTable {
+                try? ([DashedArcPair.tableHead] + dashedRows).joined(separator: "\n").write(
+                    toFile: dashedTable, atomically: true, encoding: .utf8)
+            }
             if let table {
                 let head =
                     "file\tproducer\tmatched\tshape\tinput\tsegments\tsweep\tradius"
@@ -354,8 +372,14 @@
                 fitted, with: reference, placedBy: placement, within: bound)
             let result = ArcPairResult(
                 name: file, producer: producerName(document), scale: placement.scale,
-                fits: fitted.fits, comparison: comparison)
+                fits: fitted.fits, comparison: comparison,
+                dashed: dashedArcPair(
+                    fitted, reference: reference, placement: placement, bound: bound))
             results.append(result)
+            if let dashed = result.dashed {
+                dashedRows += dashed.rows(
+                    file: file, producer: result.producer, scale: placement.scale)
+            }
             let errors = result.matches.map { abs($0.radiusError) / placement.scale }
             let scale = String(format: "%.5f", placement.scale)
             let worst = String(
@@ -367,7 +391,7 @@
                     + "\tpoint markers \(comparison.pointMarkers.count)"
                     + "\tunmatched fits \(comparison.unmatchedFits.count)"
                     + "\tunmatched reference \(comparison.unmatchedReference.count)"
-                    + "\tfull-size radius error \(worst)")
+                    + "\tfull-size radius error \(worst)" + (result.dashed?.line ?? ""))
             if table != nil {
                 var byFit: [Int: PDF.ArcMatch] = [:]
                 for match in comparison.matches { byFit[match.fit] = match }

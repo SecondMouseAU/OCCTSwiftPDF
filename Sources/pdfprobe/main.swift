@@ -8,9 +8,11 @@
 //   pdfprobe pairs <folder>                     every <name>.pdf beside <name>_dxf.zip, or beside
 //                                               <name>_jww.zip or .lzh where that is missing
 //   pdfprobe arcs [--detail] <file-or-folder>...  the circles and arcs recovered, by producer
-//   pdfprobe arc-pairs [--detail] [--bound <mm>] [--table <file>] <folder>
-//                                               the same against the circles and arcs of each
-//                                               PDF's paired DXF or JWW, by coordinates
+//   pdfprobe arc-pairs [--detail] [--bound <mm>] [--table <file>] [--dashed-table <file>]
+//                      <folder>                 the same against the circles and arcs of each
+//                                               PDF's paired DXF or JWW, by coordinates; with
+//                                               `--dashes`, the circles and arcs recovered from
+//                                               dashes too, counted apart (DashedArcPairs.swift)
 //   pdfprobe arc-misses [--bound <mm>] [--misses <file>] [--fits <file>] <folder>
 //   pdfprobe arc-misses --look <pdf name> --refs <n,...> <folder>
 //                                               the reference arcs no fit matched, and the fits,
@@ -39,7 +41,9 @@
 // `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`, `--relative`,
 // `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
 // `--max-ratio`, `--min-radius` and `--max-radius`, and with `typed` and `line-type-pairs`
-// `--dashes off|marked|merged` (a dashed line drawn as short solid strokes, taken as one).
+// `--dashes off|marked|merged` (a dashed line, circle or arc drawn as short solid strokes, taken
+// as one), with `--no-dashed-arcs` (lines only), `--min-arc-dashes <n>` and
+// `--arc-radius-error <fraction>` (`PDF.DashRecovery`).
 // `PDFPROBE_PLACEMENTS=<file>` keeps the reference placements of `arc-pairs` and `arc-misses`
 // between runs.
 //
@@ -392,14 +396,24 @@ import Foundation
             table = rest[at + 1]
             rest.removeSubrange(at...(at + 1))
         }
+        var dashedTable: String?
+        if let at = rest.firstIndex(of: "--dashed-table") {
+            guard at + 1 < rest.count else {
+                print("--dashed-table needs a file name")
+                exit(2)
+            }
+            dashedTable = rest[at + 1]
+            rest.removeSubrange(at...(at + 1))
+        }
         guard let folder = rest.first else {
             print("arc-pairs needs a folder")
             exit(2)
         }
         let results = arcPairs(
             URL(fileURLWithPath: folder), options, excluded: excludedLayers, detail: detail,
-            bound: bound, table: table)
+            bound: bound, table: table, dashedTable: dashedTable)
         printArcPairSummary(results)
+        printDashedArcSummary(results)
     case "arc-misses" where arguments.count >= 2:
         var (options, rest) = arcOptions(Array(arguments.dropFirst()))
         var bound = 0.5

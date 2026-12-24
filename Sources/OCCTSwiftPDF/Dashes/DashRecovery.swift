@@ -1,15 +1,16 @@
 // DashRecovery.swift
 // OCCTSwiftPDF
 //
-// Whether, and how, the typed read takes a dashed line that a writer drew dash by dash, as short
-// solid strokes with no dash array, for the one dashed line it is.
+// Whether, and how, the typed read takes a dashed line, circle or arc that a writer drew dash by
+// dash, as short solid strokes with no dash array, for the one dashed entity it is.
 
 import Foundation
 
 extension PDF {
-    /// How ``Page/fittedDrawing(_:)`` treats a dashed line drawn as its dashes: a run of short
-    /// solid strokes along one straight line, which some writers (the Acrobat printer drivers
-    /// most of all) write in place of one stroke with a dash array.
+    /// How ``Page/fittedDrawing(_:)`` treats a dashed line, circle or arc drawn as its dashes: a
+    /// run of short solid strokes along one straight line or round one circle, which some
+    /// writers (the Acrobat printer drivers most of all) write in place of one stroke with a
+    /// dash array.
     ///
     /// A run is taken for one dashed line only where all of this holds:
     ///
@@ -30,11 +31,33 @@ extension PDF {
     ///   ends of dashes are free, and those of a row of separate lines (the rungs of a ladder
     ///   between its rails, a line broken where others cross it) are not.
     ///
+    /// A run is taken for one dashed circle or arc (unless ``arcs`` is `false`) under the same
+    /// rules of style, order, gaps, lengths and free ends, the lengths and gaps measured along
+    /// the circle, and where:
+    ///
+    /// - its strokes are lines or open polylines, since a writer that flattens its curves draws
+    ///   a dash of an arc as a chord or a few, and ONE circle passes within the tolerance of
+    ///   every vertex of every stroke and of the middle of every chord: no dash says which
+    ///   circle it is on, the run does;
+    /// - they go one way round it, no further than once;
+    /// - there are at least ``minimumArcDashes`` dashes, two strokes that meet end to start
+    ///   being one dash (a circle drawn in halves has a dash cut in two at each seam);
+    /// - the run bends enough to say what its circle is: it rises off the line through its
+    ///   ends by three tolerances or more, its radius is three tolerances or more, and the
+    ///   standard error of the radius is no more than ``maximumArcRadiusError`` of it.
+    ///
+    /// Dashes that go all the way round become a `CIRCLE`, others an `ARC` from the start of
+    /// the first dash to the end of the last. A straight dashed line that lies wholly within
+    /// the strokes of such a run is a piece of the arc and is not kept as a line; a line that
+    /// reaches past the run is kept, and the arc is not taken.
+    ///
     /// Lengths are compared within ``tolerance``, or ``gridSteps`` steps of the grid the page's
     /// coordinates are rounded to where that is more, plus three per cent of the longer.
     ///
-    /// Curved dashed lines (the dashes of a circle or an arc) are not recovered, and neither is
-    /// a line whose dots are strokes of no length: such a stroke ends a run.
+    /// Not recovered: a dashed ellipse or spline (its dashes stay strokes, unless one circle
+    /// fits them all within the tolerance), a dash that was drawn as a curve or that the arc
+    /// recovery has already made an arc by itself, and a line whose dots are strokes of no
+    /// length: such a stroke ends a run.
     ///
     /// The tolerance goes by the grid the page shows or its producer is known for, never by
     /// ``ArcFitting/coordinateNoise``.
@@ -47,7 +70,7 @@ extension PDF {
             /// The strokes stay as the entities they are, each with the line type of the run.
             case marked
             /// The strokes become ONE `LINE`, from the start of the first to the end of the last,
-            /// with the line type of the run.
+            /// or ONE `CIRCLE` or `ARC`, with the line type of the run.
             case merged
         }
 
@@ -69,11 +92,23 @@ extension PDF {
         /// The least and the most the gap may be, as a fraction of the longest stroke of the run.
         public var minimumGapRatio: Double
         public var maximumGapRatio: Double
+        /// Whether the dashes of a circle or an arc are looked for as those of a line are;
+        /// `false` leaves them the strokes they are.
+        public var arcs: Bool
+        /// The fewest dashes that make a dashed circle or arc: one more than ``minimumDashes``,
+        /// since a circle has one more freedom than a line to pass through a few strokes.
+        public var minimumArcDashes: Int
+        /// The most the standard error of a dashed circle's or arc's radius may be, as a
+        /// fraction of the radius (``DashedArc/radiusSigma``): a few dashes that hardly bend
+        /// leave the radius loose, and a row that is two lines at a small angle bends as
+        /// little.
+        public var maximumArcRadiusError: Double
 
         public init(
             mode: Mode = .off, tolerance: Double = 0.02, gridSteps: Double = 2.2,
             minimumDashes: Int = 3, maximumGap: Double = 10, maximumDash: Double = 30,
-            minimumGapRatio: Double = 0.12, maximumGapRatio: Double = 1.5
+            minimumGapRatio: Double = 0.12, maximumGapRatio: Double = 1.5, arcs: Bool = true,
+            minimumArcDashes: Int = 4, maximumArcRadiusError: Double = 0.02
         ) {
             self.mode = mode
             self.tolerance = tolerance
@@ -83,13 +118,16 @@ extension PDF {
             self.maximumDash = maximumDash
             self.minimumGapRatio = minimumGapRatio
             self.maximumGapRatio = maximumGapRatio
+            self.arcs = arcs
+            self.minimumArcDashes = minimumArcDashes
+            self.maximumArcRadiusError = maximumArcRadiusError
         }
 
         /// Nothing is looked for.
         public static let off = DashRecovery(mode: .off)
         /// Each stroke of a run keeps its entity and takes the run's line type.
         public static let marked = DashRecovery(mode: .marked)
-        /// The strokes of a run become one `LINE` with the run's line type.
+        /// The strokes of a run become one `LINE`, `CIRCLE` or `ARC` with the run's line type.
         public static let merged = DashRecovery(mode: .merged)
 
         /// The tolerance on a page whose coordinates are rounded to a grid of `step` millimetres.

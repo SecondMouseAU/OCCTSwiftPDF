@@ -50,7 +50,8 @@ extension PDF.Page {
     /// millimetres on the paper (a dash positive, a gap negative): there is no line type scale
     /// to apply. A text has no line type. The dash phase is not read, and a dashed line that a
     /// writer draws as short solid strokes is `Continuous`, stroke by stroke
-    /// (``fittedDrawing(_:)`` can take it for one line: ``PDF/ArcFitting/dashedLines``).
+    /// (``fittedDrawing(_:)`` can take it for one line, circle or arc:
+    /// ``PDF/ArcFitting/dashedLines``).
     ///
     /// Text recovered from shapes by OCR (``PDF/TextDecoding/ocr``, only on a page from
     /// ``PDF/Document/recoveringShapeText(options:)``) is drawn like any other, and its entity's
@@ -83,10 +84,11 @@ extension PDF.Page {
     /// that of the strokes it replaced, which all have one dash pattern, and its report has the
     /// pattern in `dash`.
     ///
-    /// With ``PDF/ArcFitting/dashedLines`` set, which it is not by default, a dashed line that
-    /// the writer drew dash by dash as short solid strokes is recovered too: the strokes become
-    /// one `LINE` with a line type named from the measured pattern, or keep their entities and
-    /// take that line type, and ``PDF/FittedDrawing/dashedLines`` lists each line
+    /// With ``PDF/ArcFitting/dashedLines`` set, which it is not by default, a dashed line,
+    /// circle or arc that the writer drew dash by dash as short solid strokes is recovered too:
+    /// the strokes become one `LINE`, `CIRCLE` or `ARC` with a line type named from the
+    /// measured pattern, or keep their entities and take that line type, and
+    /// ``PDF/FittedDrawing/dashedLines`` and ``PDF/FittedDrawing/dashedArcs`` list each
     /// (``PDF/DashRecovery`` says what is taken for one).
     public func fittedDrawing(_ fitting: PDF.ArcFitting = PDF.ArcFitting()) -> PDF.FittedDrawing {
         build(fitting: fitting)
@@ -346,8 +348,10 @@ extension PDF.Page {
         }
         for _ in images { skip("IMAGE", layerName(nil)) }
 
-        // A dashed line drawn dash by dash: its strokes marked, or made one line.
+        // A dashed line, circle or arc drawn dash by dash: its strokes marked, or made one
+        // entity.
         var dashedLines: [PDF.DashedLine] = []
+        var dashedArcs: [PDF.DashedArc] = []
         if let recovery = fitting?.dashedLines, recovery.mode != .off {
             interruptions += texts.map(\.source.operatorIndex)
             interruptions += images.map(\.source.operatorIndex)
@@ -360,6 +364,7 @@ extension PDF.Page {
             lineTypes = pass.lineTypes
             counts = pass.counts
             dashedLines = pass.lines
+            dashedArcs = pass.arcs
             for index in fits.indices {
                 fits[index].entityIndex = pass.moved[fits[index].entityIndex]
             }
@@ -382,7 +387,7 @@ extension PDF.Page {
         return PDF.FittedDrawing(
             drawing: drawing, fits: fits, curvesReplaced: curvesReplaced,
             linesReplaced: linesReplaced, chains: chains, ellipses: ellipses,
-            dashedLines: dashedLines)
+            dashedLines: dashedLines, dashedArcs: dashedArcs)
     }
 
     /// The subpaths that text recovered by OCR was drawn with, by path: ``drawing()`` leaves them
