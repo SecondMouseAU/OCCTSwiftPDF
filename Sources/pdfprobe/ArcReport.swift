@@ -9,7 +9,8 @@
     import OCCTSwiftPDF
     import SwiftDXF
 
-    /// The arc recovery options from `--tolerance`, `--relative`, `--line-tolerance`,
+    /// The arc recovery options from `--traced <pixel mm>`, `--min-sagitta`, `--tolerance`,
+    /// `--relative`, `--line-tolerance`,
     /// `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`,
     /// `--min-radius`, `--max-radius`, the grid flags, `--noise <mm|producer>`, `--corner`,
     /// `--single-curve <noises>`, `--continuation never|changing|always`,
@@ -29,6 +30,14 @@
             rest.removeSubrange(at...(at + 1))
             return value
         }
+        // The preset first, so that the flags after it change what it set.
+        if let pixel = take("--traced") {
+            guard pixel.isFinite, pixel > 0 else {
+                print("--traced needs the size of a pixel in millimetres, above 0")
+                exit(2)
+            }
+            options = .traced(pixel: pixel)
+        }
         if let value = take("--tolerance") { options.tolerance = value }
         if let value = take("--relative") { options.relativeTolerance = value }
         if let value = take("--line-tolerance") { options.lineTolerance = value }
@@ -45,6 +54,7 @@
         if let value = take("--max-ratio") { options.maximumStepRatio = value }
         if let value = take("--min-radius") { options.minimumRadius = value }
         if let value = take("--max-radius") { options.maximumRadius = value }
+        if let value = take("--min-sagitta") { options.minimumSagitta = value }
         if let value = take("--grid-line-tolerance") { options.gridLineTolerance = value }
         if let value = take("--grid-min-step") { options.gridLineMinimumStep = value }
         if let value = take("--grid-max-step") { options.gridLineMaximumStep = value }
