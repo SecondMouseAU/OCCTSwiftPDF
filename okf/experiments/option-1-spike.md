@@ -4,7 +4,7 @@ title: Option 1 spike, Apple's frameworks only
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [spike, pdf, cgpdfscanner, pdfkit, vector]
 description: CoreGraphics' PDF scanner with this package's own font decoding reads CAD-exported vector PDFs into DXF.Drawing, matching 289 of 321 TECS pairs to hundredths of a millimetre; PDFium is not needed. Text drawn as shapes, which has no text to read, is recovered by opt-in OCR where it agrees with the geometry; the first piece of the raster path.
-timestamp: 2026-12-11
+timestamp: 2026-12-24
 ---
 
 # Option 1 spike: Apple's frameworks only
@@ -860,8 +860,129 @@ the difference is arcs of small ellipses of curves, which the size rule leaves t
 under 100 units: left as splines or chords. A real polyline stays lines. `curve-census` counted 70
 reference ellipses; the writers draw them small.
 
+### Line types (2026-12-24)
+
+Until now a drawing said nothing of how an entity was stroked: `entityLineTypes` was empty and the
+table had no line type, so a hidden (dashed) line could not be told from a visible one except
+through `PDF.ArcFit.dash`, on circles and arcs only (issue 37). `drawing()` and `fittedDrawing()`
+now give every stroked entity a line type name and the drawing a record of each pattern, in the
+shape a DXF read has them. The rules (the name, the period, the phase, the scale) are on the
+[components page](../components/index.md), "Line types"; what follows is what was measured.
+
+**The geometry did not move.** `pdfprobe digest` (a hash of every entity and identity of every
+page's `drawing()`) is the same for all 953 files of the corpus before and after, and so is every
+line of `pdfprobe arcs` over them (72,232 circles, 266,216 arcs, 9,703 ellipses, the chains and
+the smoothed chords). Only the line types are new.
+
+**What the corpus draws** (`pdfprobe line-types`, every page of the 953 PDFs that open; lengths in
+millimetres on the paper): 2,858,926 stroked entities in `drawing()`, 77,589 of them dashed, in
+429 files; 12.4 per cent of the stroked length. There are 130 distinct names. The commonest are
+`PDF_3000_2000` (50,310 entities; the hidden line of the synthetic pairs), `PDF_8000_2000_2000_2000`
+(5,568; their centre line), `PDF_993_794` (4,657), `PDF_5080_1016_1016_1016` (3,663),
+`PDF_1270_635` (3,495) and `PDF_706_706` (2,150; MicroArts, Jw_cad's dashed line). By producer the
+split is sharp: the two Acrobat printer drivers almost never write a dash array (Distiller 209
+dashed entities of 1,402,173 in 314 files, one file; PDFWriter 133 of 767,367 in 175 files, one
+file), and every other writer with a drawing in the corpus does where the sheet has a dashed line
+(MicroArts 20 of 35 files, Quartz, cairo, LibreOffice, Adobe PDF Library, iText, SolidWorks).
+
+**Against the references** (`pdfprobe line-type-pairs --exclude-layer ADD_LINE`, the 326 real
+pairs, first page, `fittedDrawing()` at the defaults). Each stroked entity is matched by
+coordinates with the reference geometry it lies along (points every 0.25 mm along it, reference
+geometry of ONE line type within 0.2 mm of 80 per cent of them, the reference placed by the
+comparison's fit, its block references expanded), and its line type is set beside the
+reference's, resolved through the reference's layer table where the entity says `BYLAYER` or
+nothing. "Ambiguous" is an entity with a solid and a dashed reference line type both along it
+(one drawn over the other), which the reference does not settle. "Partial" has reference
+geometry along 80 per cent of it but no one line type along that much. "Reference line type
+unknown" would be an entity on reference geometry whose line type has no record in the
+reference's table; there is none (a column of zeros, left out of the table).
+
+| Producer | Pairs | Entities | Matched | Agree: both solid | Agree: both dashed | Disagree: solid on a dashed reference | Dashed on a solid reference | Ambiguous | Partial | Unmatched |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Acrobat Distiller | 173 | 1,056,740 | 973,554 | 810,758 | 0 | 162,796 | 0 | 71,481 | 57 | 11,648 |
+| Acrobat PDFWriter | 116 | 387,939 | 377,726 | 375,633 | 0 | 2,093 | 0 | 424 | 2 | 9,787 |
+| MicroArts PDF Exchange Project | 35 | 100,097 | 99,626 | 97,629 | 1,997 | 0 | 0 | 178 | 0 | 293 |
+| GPL Ghostscript | 1 | 1,805 | 1,805 | 1,805 | 0 | 0 | 0 | 0 | 0 | 0 |
+| PDF-XChange Viewer | 1 | 2,076 | 2,076 | 2,076 | 0 | 0 | 0 | 0 | 0 | 0 |
+| All | 326 | 1,548,657 | 1,454,787 | 1,287,901 | 1,997 | 164,889 | 0 | 72,083 | 59 | 21,728 |
+
+The table was first taken with a looser rule (80 per cent of the points by reference geometry of
+a kind, solid or dashed, summed over line types; a reference line type with no record counted as
+solid). Under the rule above 439 of Distiller's entities moved from ambiguous to both solid (their
+dashed cover was two line types, neither along enough of them) and 59 from unmatched to partial;
+no agreement or disagreement of a dashed entity moved, and no entity lies on a reference line
+type without a record.
+
+The references are DXFs (311 pairs) and Jw_cad files read through SwiftJWW (15 pairs, all from
+the Acrobat drivers); the pair set has no DWG reference. 323 of the 326 references have at least
+one line type record with a pattern. The three that have none are Jw_cad files (`2120`, `h15a`,
+`h15b`) whose every line type resolves to a record without a pattern, and all of the PDF's
+entities there are solid too, so they add nothing to either side of the dashed count.
+
+- **Where the file has a dash array the read is right.** All 1,997 dashed entities that match
+  (MicroArts) lie on a dashed reference entity, and each has a pattern of the same shape as the
+  reference's, a plain dash on a plain dash and a chain on a chain: `PDF_706_706` on `DASHED1`
+  (1,775), `PDF_6350_1058_1058_1058` on `CENTER2` (109), `PDF_4939_1058_1058_1058` on `CENTER1`
+  (77), `PDF_2117_2117` on `DASHED2` (36). In `Igata.pdf`, `LINE p1:op13:0`, 46 mm,
+  `PDF_4939_1058_1058_1058`, lies on reference `LINE` 10, `CENTER1`. No entity of any producer
+  is dashed where the reference is solid.
+- **The lengths do not agree for these, and why was not looked into.** The period on the paper
+  is 0.565 of the reference's at the middle (0.48 to 0.85), taking the reference's pattern times
+  its `$LTSCALE` times the placement's scale. The references are the DXFs Jw_cad exported, and
+  whether the lengths of their `DASHED1` and `CENTER1` records are meant to be those of the
+  printed sheet is not known, so on these pairs the kind of pattern is checked and its size is
+  not. On the synthetic pairs, where the DXF's pattern is what the writers were given, the ratio
+  is 1.000 for every one of 44,839 ([typed pairs](typed-pairs.md), "Line types").
+- **The one kind of disagreement: a dashed line drawn as solid strokes.** 164,889 entities, all
+  from the two Acrobat printer drivers, are `Continuous` and lie on a dashed reference entity:
+  the driver was handed each dash as a stroke of its own and wrote no dash array. They are in 273
+  of the 289 Acrobat pairs (Distiller 164 of 173, PDFWriter 109 of 116) and make 245,196 mm, 5.77
+  per cent of the matched length over all pairs (Distiller 8.81 per cent of its own, PDFWriter
+  0.18). Per file the share has a median of 4.9 per cent and reaches 20.5; it is over 1 per cent
+  in 170 files and over 10 in 48. For Distiller they lie on `2点鎖線A` (85,429), `1点鎖線A`
+  (51,818), `CENTER1` (12,689), `破線B` (9,285), `DASHED2` (1,376) and `DASHED1` (1,167). In
+  `au13.pdf` the lines `p1:op1168:0` (1.59 mm), `p1:op1172:0` (0.63 mm) and `p1:op1176:0`
+  (3.20 mm) are dashes of reference `LINE` 215, `CENTER1`; in `c10.pdf` the polylines
+  `p1:op3523:0`, `p1:op3531:0` and `p1:op3539:0` (0.08 to 0.13 mm, a few chords each) are dashes
+  of reference `CIRCLE` 1017, `DASHED1`. Recovering a line type from them is another problem
+  (issue 41) and is not attempted: each stays the short `Continuous` line it is in the file.
+- **Without a reference** the same thing is counted by `DashRuns` in `pdfprobe line-types`: four
+  or more `LINE` entities that follow one another along one straight line with even gaps. Over
+  the corpus 271 of 953 files have such a run (12,429 runs, 112,952 mm, 1.00 per cent of the
+  stroked length; Distiller 167 of 314 files and 2.88 per cent, PDFWriter 92 of 175 and 0.33, and
+  outside Acrobat one Nitro Pro file, two iText files and one JUST PDF file). It is a floor: on
+  the pairs it finds 50,731 of the 164,889 (31 per cent; dashes of a curve, runs of under four
+  and dashes not written in order are not found), and 1,114 entities it takes lie on a solid
+  reference entity (2 per cent of what it takes there).
+- **Ambiguous, partial and unmatched.** The 72,083 ambiguous entities are nearly all Distiller's
+  (71,481), the writer whose sheets are full of dashes drawn as strokes; they, the 59 partial and
+  the 21,728 unmatched (1.4 per cent of the entities) were counted and not examined one by one,
+  so what share of the ambiguous are dashes too is not known.
+
+Not verified: a dash set through `gs` (`/ExtGState /D`) is not read (issue 40), and no file of the
+corpus sets one (a census of the graphics state dictionaries of the first 20 pages of each of the
+953 files found none with `/D` or `/LW`), so nothing above tests it. The dash phase is not read,
+so nothing checks where along an entity the dashes fall. A page's `/UserUnit` is not read (a unit
+is taken as 1/72 inch); none of the 2,426 pages of the 953 files sets one, so nothing tests that
+either. One file has a dash length that lies on a half micrometre (`[12 4.5]` points, 4.5 being
+1587.5 micrometres; three strokes of a PowerPoint export), which float noise named
+`PDF_4233_1587`; such a length now goes up whichever side of the half arithmetic leaves it, and
+the file's line type is `PDF_4233_1588`. The corpus has 130 names before and after the
+canonical form (a period reduced, a start chosen and zero gaps joined on the rounded lengths) and
+the counts of the 25 commonest are the same; the full list was not kept from before, so that no
+other name moved is not shown. Their periods are of 2 lengths (81 names), 4 (39) and 6 (10): none
+is over the 12 a name spells out. Five names are dotted lines, a dash of no length
+(`PDF_0_529` on 23 entities and four more on one each), kept as the dot a DXF pattern has;
+whether a dot shows depends on the line cap, which is not read. A transform that scales unevenly gives
+the dash the mean of the two scales, which was not measured against a renderer. The line type of
+multi-page files was compared on the first page only.
+
 ### Known limits of the spike reader
 
+- A dashed line is a line type only where the writer used the dash operator. The two Acrobat
+  printer drivers draw each dash as a solid stroke, which stays a short `Continuous` line (273 of
+  their 289 pairs, "Line types" above; issue 41). A dash or a line width set through `gs` is not
+  read (issue 40).
 - Clipping paths and a form's bounding box are not applied, so geometry a printer would clip away
   is still in the drawing.
 - Layers the document turns off by default are read like the others; `Document.layersOff` lists

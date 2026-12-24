@@ -355,11 +355,12 @@ extension PDF {
         /// The dash pattern the run was stroked with, in millimetres on the paper, as the lengths
         /// of its shortest period, drawn then skipped; empty for a solid line.
         ///
-        /// The entity itself carries no line type, so this is what tells a hidden (dashed) arc
-        /// from a visible one. Every stroke of a joined run has this pattern, to within a
-        /// rounding: arcs of different patterns are not joined. The lengths are those of the
-        /// stroke drawn first, as ``lineWidth`` is, and are not rounded. A dash array with no
-        /// gap in it, or with a length that is not a length, is a solid line.
+        /// This is what tells a hidden (dashed) arc from a visible one, and the entity's line
+        /// type in the drawing is ``PDF/lineTypeName(ofDash:)`` of it. Every stroke of a joined
+        /// run has this pattern, to within a rounding: arcs of different patterns are not
+        /// joined. The lengths are those of the stroke drawn first, as ``lineWidth`` is, and are
+        /// not rounded. A dash array with no gap in it, or with a length that is not a length,
+        /// is a solid line.
         public var dash: [Double] = []
         /// The step of the grid the coordinates of the subpath the run is in lie on, in millimetres
         /// on the paper, or 0 for a subpath of fewer than 8 points.

@@ -57,5 +57,11 @@ extension PDF {
         /// The significance of the cubic and quartic terms (two degrees of freedom: 9.21 is the
         /// 1 per cent point).
         public var chiSquare: Double?
+        /// The dash pattern the curves or chords were stroked with, in millimetres on the paper,
+        /// as the lengths of one period, drawn then skipped; empty for a solid line.
+        ///
+        /// A chain lies in one subpath, so it has one pattern, read as ``ArcFit/dash`` is. The
+        /// entity's line type in the drawing is ``PDF/lineTypeName(ofDash:)`` of it.
+        public var dash: [Double] = []
     }
 }

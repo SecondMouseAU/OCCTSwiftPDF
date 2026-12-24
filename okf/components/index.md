@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [index]
 description: Public modules and API surfaces exposed by OCCTSwiftPDF.
-timestamp: 2026-12-11
+timestamp: 2026-12-24
 ---
 
 # Components
@@ -44,7 +44,10 @@ timestamp: 2026-12-11
     lines, polylines and one degree-3 spline per Bezier curve (so SwiftDXF's
     `Entity.fitted(tolerance:)` can fit arcs), and text. Each entity's identity names the page,
     the operator and any Form XObjects it came through, with the piece's place among those one
-    painted path became (`p1:op120:0`, via `Fm0#1`). Filled-only paths, images, text with no
+    painted path became (`p1:op120:0`, via `Fm0#1`). Each entity also carries its line type
+    (`entityLineTypes`, one name for each entity, as a DXF read has them), from the dash pattern
+    its path was stroked with, and the drawing's `lineTypes` table has a record for each name in
+    use; "Line types" below has the rules. Filled-only paths, images, text with no
     characters and a closed rectangular outline on the crop box's edge (a page border) are counted
     in `skipped`, and by layer in `skippedByLayer` (an image has no layer and is filed under `0`).
   - `PDF.Page.fittedDrawing(_:)` is the typed read of a page, the one a reader that builds
@@ -56,8 +59,9 @@ timestamp: 2026-12-11
     `PDF.ArcFit` is one circle or arc (shape, centre, radius, angles, the largest and RMS residual in
     millimetres on the paper, what the run was made of, the operators that drew it, the stroke
     width and, in `dash`, the dash pattern it was stroked with (that of the stroke drawn first, as
-    its shortest period), in millimetres on the paper and empty for a solid line: the entity carries no line type, so this is what tells a hidden arc
-    from a visible one). The provenance is `FITTED` (`PDF.ArcFit.provenance`), and the entity's identity locator
+    its shortest period), in millimetres on the paper and empty for a solid line: with the entity's
+    line type, which is `PDF.lineTypeName(ofDash:)` of it, this is what tells a hidden arc
+    from a visible one). `PDF.EllipseFit` and `PDF.CurveChain` have the same `dash`. The provenance is `FITTED` (`PDF.ArcFit.provenance`), and the entity's identity locator
     ends in `:FITTED` (`p1:op120:0:FITTED`). `drawing()` itself is unchanged: curves are still
     one spline each.
     A run is taken only if one circle passes within `PDF.ArcFitting`'s tolerance of every vertex
@@ -165,6 +169,72 @@ timestamp: 2026-12-11
       chords over its whole length.
     A real polyline with corners stays lines, and a single Bezier curve stays one spline.
     See [the experiment](../experiments/option-1-spike.md), "Typed recovery".
+  - **Line types.** `drawing()` and `fittedDrawing()` give every stroked entity a line type name
+    in `DXF.Drawing.entityLineTypes` (index for index with `entities`, as `identities` is), and
+    the drawing's `lineTypes` table a record for `Continuous` and for each dashed name in use, in
+    the order the entities first have it. They arrive as a DXF's do, so
+    `effectiveLineType(ofEntityAt:)`, `lineType(named:)` and `LineType.isContinuous` work on a
+    PDF's drawing. The differences from a DXF read: the name is always written on the entity
+    (never `BYLAYER`; a layer's own line type is always `Continuous`, since a PDF's optional
+    content group has none), a text has `nil` (it has no stroke, and resolves to `Continuous`
+    through its layer), and the pattern is at its size on the paper, with no line type scale to
+    apply.
+    - **A solid stroke** is `Continuous` (`PDF.continuousLineType`, SwiftDXF's own spelling for a
+      layer's default): no dash array, or one that draws no gap (`[3 0]`), or one that is no
+      pattern (`StrokeStyle.pattern(of:)`, as for arc joining).
+    - **A dashed stroke** is named from its pattern alone by `PDF.lineTypeName(ofDash:)`: `PDF_`
+      and the lengths of one period, drawn then skipped, in whole micrometres on the paper, so
+      `[3 2] 0 d` at 72 points to the inch is `PDF_1058_706`, and a chain line `[12 3 2 3]` is
+      `PDF_4233_1058_706_1058`. Nothing but the pattern goes into the name (not the page, the
+      file, the layer or the order of drawing), so the same pattern has one name on every page
+      and in every read, and a consumer may key on it. Letters, digits and `_` only, which every
+      DXF version takes in a symbol name. The record's `pattern` is the DXF's form of it (a dash
+      positive, a gap negative, a dash of no length a dot, `0`), in millimetres on the paper, each
+      length a whole number of micrometres; `patternLength` is the period; its identity is
+      `LTYPE:<name>`. Name and record are both `PDF.lineTypePattern(ofDash:)`, so neither depends
+      on which stroke of a pattern was met first.
+    - **The canonical pattern** (`PDF.lineTypeSteps`) is made on the lengths rounded to a
+      micrometre, in this order: a gap of nothing joins the dashes either side of it (`[3 0 2 1]`
+      draws `5 1`); a pattern left with no gap, or whose lengths all round to nothing, is
+      `Continuous`; the period is the shortest the rounded lengths repeat in (`[3]` is `3 3`,
+      `[3 2 3 2]` and `[3 2 3.0002 2]` are `3 2`, `[1 2 3]` is six lengths); and it is read from
+      its longest dash (the start whose lengths come first in descending order), so `[2 3 12 3]`
+      and `[12 3 2 3]` are one line type. `StrokeStyle.pattern(of:)` has already read the array
+      to a millionth of its period, for arc joining; the name does not rest on that.
+    - **A dash of no length** is kept as a dot. With a round or square cap it shows and with a
+      butt cap it does not; the line cap (`J`) is not read, so the drawing cannot say which.
+    - **A long period.** More than 12 dashes and gaps is more than a DXF `LTYPE` record takes
+      and would make a name of any length, so such a pattern is named `PDF_H` and sixteen
+      hexadecimal digits, an FNV-1a hash of its rounded lengths; the record has them all. No
+      name is over 255 characters.
+    - **The phase** (the second operand of `d`, how far into the pattern the stroke starts) is
+      not read and is in no name or record. A DXF's `LTYPE` has no phase either: where the
+      dashes fall along an entity is the renderer's to decide. Two strokes that differ only in
+      phase are one line type, and that is also why the start of the period is not kept.
+    - **The scale.** The dash array is in the units of the transform in force when the path is
+      stroked; the interpreter multiplies it by the square root of the transform's determinant
+      (exact for a uniform scale, the mean of the two for an uneven one) and the drawing has it
+      in millimetres on the paper, as it has the geometry. So the same dash under two transforms
+      is one line type, and a sheet printed at 1:50 has its dashes at the paper's size, not the
+      model's: nothing is scaled, as nothing of the geometry is.
+    - **Rounding.** Two patterns whose lengths round to the same micrometres have one name and
+      one record. `DashClasses` (arc joining) tells patterns apart to a millionth of the period,
+      which is finer, so two arcs it keeps apart can share a name. A length on a half micrometre
+      goes up, and one within a millionth of a micrometre of a half is taken to be on it: 4.5
+      points is 1587.5 micrometres, which arithmetic leaves a hair to one side or the other
+      depending on the transform, and would otherwise give one pattern two names. One file of
+      the corpus has such a length (`[12 4.5]`, three strokes; `pdfprobe line-types` lists
+      them). The edge is now a millionth of a micrometre under the half, where no round number
+      of points lies; that is reasoned, not counted.
+    - **One entity, one pattern.** Every recovery but arc joining works inside one subpath, which
+      has one dash; arc joining keys on the pattern. So no entity is made of strokes of two line
+      types, and a fit's `dash` and its entity's line type agree.
+    - **Not read:** a dash set through `gs` (`/ExtGState /D`), which the interpreter does not
+      follow (issue 40; no file of the corpus has one), a page's `/UserUnit` (a unit is taken as
+      1/72 inch for the geometry and the dashes alike; none of the corpus's 2,426 pages sets
+      one), and a dashed line a writer draws as many short solid strokes, which is `Continuous`
+      stroke by stroke (issue 41). `Arrowheads.workingDrawing` keeps the line types beside the
+      entities when it adds its points, which have none.
   - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's
     dimensions from its loose pieces, without any flag in the file, and infers the scale from the
     values against the drawn lengths. It returns a `PDF.DimensionRecovery`: the sheet's scale
@@ -214,6 +284,18 @@ timestamp: 2026-12-11
     points as small circles); the fits with no reference circle or arc; the reference's that no
     fit matched; and for each fit the fraction of its length within 0.1 mm of any reference
     geometry.
+  - `PDF.compareLineTypes(_:with:placedBy:within:coverage:)` (spike tooling) matches each stroked
+    entity of a page's drawing with the reference geometry it lies along (points every 0.25 mm
+    along it, each asked which reference entities pass within 0.2 mm) and gives, for each match
+    (`PDF.LineTypeMatch`), the two line types and patterns, the reference's resolved through its
+    layer where it says `BYLAYER`. An entity is matched where 80 per cent of its points have
+    reference geometry of ONE line type by them and every line type that covers it so is of one
+    kind, solid or dashed; with both kinds it is counted `ambiguous` (the reference draws one
+    over the other), where the covering line type has no record in the reference's table
+    `unknownReference`, where reference geometry lies along it but no one line type along enough
+    `partial`, and otherwise `unmatched`. Only the reference's `entities` are read, so it is
+    given with its block references expanded. `PDF.strokeLengths(of:)` is the length of each
+    entity. All of it is measurement tooling, public only because `pdfprobe` is another module.
   - `PDF.missedArcs(on:comparison:reference:placedBy:join:)` and `PDF.fitContacts(_:on:join:)`
     (spike tooling) say why a reference arc went unrecovered. A `PDF.MissedArc` has the arc's
     radius and sweep, the fraction of it within 0.1 mm of the page's drawing (`support`), the
@@ -331,6 +413,10 @@ timestamp: 2026-12-11
   drawing. An arc of Bezier curves only is taken from `minimumCurveSweepDeg` (25 degrees), where
   one of chords, or of chords and curves, needs `minimumSweepDeg` (45); the first is never larger
   than the second.
+- **Line types** (`LineTypes/`): `PDF+LineTypeName` (the name and the period of a pattern),
+  `LineTypeTable` (the names a page's strokes take while `Page+Drawing.swift` builds the drawing,
+  and the records of those in use), and the spike tooling `PDF+CompareLineTypes`,
+  `LineTypeComparison` and `LineTypeMatch`.
 - **Curves** (`Curves/`, the curve spike): `BSpline2D` (a clamped cubic B-spline: points,
   derivatives, curvature, arc length), `BSplineFit` (a least-squares spline through ordered
   points by sampling, knots added where it is farthest off; the study uses it), `CircleTest`
@@ -414,6 +500,14 @@ timestamp: 2026-12-11
   `--continuation never|changing|always`, `--continuation-curvature`,
   `--no-spline-chains`, `--no-chain-circles`, `--no-ellipses` and `--no-smooth-chords` (`arc-pairs
   --table` then has the `radiusSigma`, `decided` and `grid` of each fit);
+  `pdfprobe line-types <file-or-folder>...` counts each PDF's stroked entities and length by line
+  type, over every page's `drawing()`, with the runs of short solid lines that look like dashes
+  drawn one by one (`DashRuns`: four or more `LINE`s in a row along one straight line, evenly
+  spaced), by producer; `pdfprobe line-type-pairs [--detail] [--examples <n>] [--bound <mm>]
+  <folder>` compares the line type of each entity of `fittedDrawing()` with that of the reference
+  entity it lies along (`PDF.compareLineTypes`), for the pairs `pairs` reads in the folder and
+  for the synthetic pairs under it, by producer, with examples of each kind of match under
+  `--detail` (it takes `--exclude-layer`, and `PDFPROBE_PLACEMENTS`);
   `pdfprobe digest` prints a
   hash of each page's `drawing()`, to show that a change left it alone;
   `pdfprobe compare <pdf> <dxf-or-zip>` and `pdfprobe pairs <folder>` compare PDFs with

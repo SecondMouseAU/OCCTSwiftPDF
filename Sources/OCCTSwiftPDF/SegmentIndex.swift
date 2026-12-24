@@ -77,6 +77,20 @@ extension PDF {
             return found
         }
 
+        /// Calls `body` with the index of each segment that passes within `radius` of `p`, once
+        /// for each cell it is found in.
+        func each(near p: DXF.Point2, within radius: Double, _ body: (Int) -> Void) {
+            guard let cx = cellIndex(p.x), let cy = cellIndex(p.y) else { return }
+            for x in (cx - 1)...(cx + 1) {
+                for y in (cy - 1)...(cy + 1) {
+                    for index in buckets[Self.key(x, y)] ?? [] {
+                        let (a, b) = segments[index]
+                        if Self.distance(p, a, b) <= radius { body(index) }
+                    }
+                }
+            }
+        }
+
         /// Whether a segment that `accepts` passes within `radius` of `p`.
         func passes(
             near p: DXF.Point2, within radius: Double,

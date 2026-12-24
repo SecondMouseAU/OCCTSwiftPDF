@@ -23,6 +23,13 @@
 //                                               agrees with the geometry (ShapeTextProbe.swift)
 //   pdfprobe dimensions <file-or-folder>...     the dimensions, scale and evidence of each PDF
 //   pdfprobe dimension-pairs <folder>           the same, against the DXF or JWW beside each PDF
+//   pdfprobe line-types <file-or-folder>...     the line types of each PDF's drawing, and the
+//                                               solid strokes that look like dashes drawn one by
+//                                               one (LineTypeCensus.swift)
+//   pdfprobe line-type-pairs [--detail] [--examples <n>] [--bound <mm>] <folder>
+//                                               each entity's line type against that of the
+//                                               reference entity it lies along, for the pairs
+//                                               `pairs` reads and for synthetic pairs
 //   pdfprobe typed [--tsv <folder>] <folder>    synthetic pairs (a manifest.json, drawing.pdf and
 //                                               drawing.dxf each): how much of the DXF's typed
 //                                               geometry `fittedDrawing()` gives back
@@ -35,7 +42,7 @@
 // between runs.
 //
 // `--exclude-layer <name>` (repeatable) leaves a DXF layer out of a comparison (`compare`, `pairs`,
-// `arc-pairs` and `arc-misses`), such as Jw_cad's
+// `arc-pairs`, `arc-misses`, `line-type-pairs` and `dimension-pairs`), such as Jw_cad's
 // auxiliary lines (`ADD_LINE` in the TECS DXFs), which are never printed.
 //
 // macOS only: it reads PDFs through PDFKit as well and runs `/usr/bin/unzip`. Where there is no
@@ -336,6 +343,10 @@ import Foundation
     switch arguments.first {
     case "typed":
         typedCommand(Array(arguments.dropFirst()))
+    case "line-types" where arguments.count >= 2:
+        lineTypesCommand(Array(arguments.dropFirst()))
+    case "line-type-pairs" where arguments.count >= 2:
+        lineTypePairsCommand(Array(arguments.dropFirst()), excluded: excludedLayers)
     case "dimensions" where arguments.count >= 2:
         dimensionsCommand(Array(arguments.dropFirst()))
     case "dimension-pairs" where arguments.count >= 2:
@@ -491,7 +502,10 @@ import Foundation
     default:
         let detail = arguments.contains("--detail")
         let paths = arguments.filter { $0 != "--detail" }
-        guard !paths.isEmpty, !["dimensions", "dimension-pairs"].contains(arguments.first) else {
+        guard !paths.isEmpty,
+            !["dimensions", "dimension-pairs", "line-types", "line-type-pairs"].contains(
+                arguments.first)
+        else {
             print(
                 "usage: pdfprobe [--detail] <file-or-folder>... | compare <pdf> <dxf-or-zip> | "
                     + "pairs <folder> | digest <file-or-folder>... | "
@@ -499,9 +513,10 @@ import Foundation
                     + "arc-misses <folder> | debug-text <pdf> <text> | "
                     + "ocr [--compare] [--detail] [--pages N] <file-or-folder>... | "
                     + "dimensions [flags] <file-or-folder>... | dimension-pairs [flags] <folder> | "
-                    + "typed [--tsv <folder>] <folder>; "
-                    + "--exclude-layer <name> for compare, pairs, arc-pairs, arc-misses and "
-                    + "dimension-pairs"
+                    + "typed [--tsv <folder>] <folder> | line-types <file-or-folder>... | "
+                    + "line-type-pairs [--detail] <folder>; "
+                    + "--exclude-layer <name> for compare, pairs, arc-pairs, arc-misses, "
+                    + "line-type-pairs and dimension-pairs"
             )
             exit(2)
         }
