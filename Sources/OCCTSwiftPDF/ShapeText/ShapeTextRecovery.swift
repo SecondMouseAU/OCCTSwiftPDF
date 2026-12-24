@@ -26,6 +26,12 @@ private struct ShapeTextReading {
     var region: ShapeTextRegion
 }
 
+/// One try at reading a region at one size: as it runs, or turned the other way round.
+private struct ShapeTextTry {
+    var verdict: ShapeTextValidator.Verdict
+    var isReversed: Bool
+}
+
 extension PDF.Document {
     /// The document with text drawn as shapes recovered by OCR where it agrees with the geometry.
     ///
@@ -164,8 +170,9 @@ extension PDF.Page {
                     let attempt = Self.attempt(
                         regions[index], in: tile, options: options, recogniser: recogniser,
                         failures: failures)
-                    attempts[index, default: []].append(
-                        Self.record(attempt.verdict, pixels: pixels))
+                    attempts[index, default: []] += attempt.tries.map {
+                        Self.record($0.verdict, pixels: pixels, isReversed: $0.isReversed)
+                    }
                     switch (attempt.verdict, readings[index]) {
                     case (.accepted(let text, let confidence), nil):
                         readings[index] = ShapeTextReading(
@@ -233,13 +240,16 @@ extension PDF.Page {
 
     /// One reading as the report keeps it.
     private static func record(
-        _ verdict: ShapeTextValidator.Verdict, pixels: Double
+        _ verdict: ShapeTextValidator.Verdict, pixels: Double, isReversed: Bool
     ) -> PDF.ShapeTextAttempt {
         switch verdict {
         case .accepted(let text, _):
-            PDF.ShapeTextAttempt(pixels: pixels, recognised: text, outcome: .accepted)
+            PDF.ShapeTextAttempt(
+                pixels: pixels, recognised: text, outcome: .accepted, isReversed: isReversed)
         case .rejected(let reason, let text):
-            PDF.ShapeTextAttempt(pixels: pixels, recognised: text, outcome: .rejected(reason))
+            PDF.ShapeTextAttempt(
+                pixels: pixels, recognised: text, outcome: .rejected(reason),
+                isReversed: isReversed)
         }
     }
 
@@ -258,20 +268,26 @@ extension PDF.Page {
     private static func attempt(
         _ region: ShapeTextRegion, in tile: ShapeTextTile, options: PDF.ShapeTextOptions,
         recogniser: some TextRecogniser, failures: FirstFailure
-    ) -> (verdict: ShapeTextValidator.Verdict, region: ShapeTextRegion) {
+    ) -> (verdict: ShapeTextValidator.Verdict, region: ShapeTextRegion, tries: [ShapeTextTry]) {
         var first: ShapeTextValidator.Verdict?
+        var tries: [ShapeTextTry] = []
         var candidates = [region]
         while let candidate = candidates.first {
             candidates.removeFirst()
             let padding = ShapeTextRenderer.padding(for: candidate, scale: tile.scale)
             let verdict = read(candidate, in: tile, padding: padding, options, recogniser, failures)
+            let isReversed = first != nil
             if case .accepted(let text, _) = verdict {
                 // Turned round, `999` is what `666` looks like: not to be believed.
                 if first != nil || region.doubtful, ShapeTextValidator.readsEitherWay(text) {
-                    return (.rejected(.direction, text: text), region)
+                    let refused = ShapeTextValidator.Verdict.rejected(.direction, text: text)
+                    tries.append(ShapeTextTry(verdict: refused, isReversed: isReversed))
+                    return (refused, region, tries)
                 }
-                return (verdict, candidate)
+                tries.append(ShapeTextTry(verdict: verdict, isReversed: isReversed))
+                return (verdict, candidate, tries)
             }
+            tries.append(ShapeTextTry(verdict: verdict, isReversed: isReversed))
             guard let earlier = first else {
                 first = verdict
                 var upsideDown = false
@@ -283,7 +299,7 @@ extension PDF.Page {
             // reading that says why the text was refused.
             if case .rejected(.direction, _) = earlier { first = verdict }
         }
-        return (first ?? .rejected(.notRendered, text: nil), region)
+        return (first ?? .rejected(.notRendered, text: nil), region, tries)
     }
 
     /// The verdict on one reading of a region.

@@ -84,12 +84,13 @@ extension PDF {
         /// read as; for ``ShapeTextOptions/ExistingText/compare`` it is what the recognised text
         /// is compared with.
         public var readText: String?
-        /// Each reading made of it, in the order of ``ShapeTextOptions/readingPixels``.
+        /// Each reading made of it, in the order of ``ShapeTextOptions/readingPixels``, and at
+        /// one size the reading as it runs before the one turned round.
         ///
-        /// Empty where it was not read (``ShapeTextRejection/alreadyRead``,
-        /// ``ShapeTextRejection/overBudget``, or not rendered). A cluster rejected as
-        /// ``ShapeTextRejection/inconsistent`` has the readings that disagreed here, each with
-        /// its own string.
+        /// Empty where none was made (``ShapeTextRejection/alreadyRead``,
+        /// ``ShapeTextRejection/overBudget``, or a page that could not be rendered). A cluster
+        /// rejected as ``ShapeTextRejection/inconsistent`` has the readings that disagreed here,
+        /// each with its own string and way round.
         public var attempts: [ShapeTextAttempt] = []
     }
 

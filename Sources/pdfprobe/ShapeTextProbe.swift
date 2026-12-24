@@ -178,11 +178,14 @@
                         format: "    (%.0f, %.0f) %@ glyphs %ld: \"%@\"%@ %@", corner.x, corner.y,
                         box, decision.glyphs, decision.recognised ?? "-", confidence, outcome)
                         + read)
-                // Where the readings gave different strings, each one, by its size in pixels.
+                // Where the readings gave different strings or were made different ways round,
+                // each one, by its size in pixels.
                 let strings = Set(decision.attempts.map { $0.recognised ?? "" })
-                if strings.count > 1 {
+                if strings.count > 1 || decision.attempts.contains(where: \.isReversed) {
                     let each = decision.attempts.map {
-                        String(format: "%.0f px \"%@\"", $0.pixels, $0.recognised ?? "-")
+                        String(
+                            format: "%.0f px%@ \"%@\"", $0.pixels,
+                            $0.isReversed ? " turned" : "", $0.recognised ?? "-")
                     }
                     print("        readings: " + each.joined(separator: ", "))
                 }

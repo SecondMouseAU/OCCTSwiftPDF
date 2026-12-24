@@ -353,8 +353,8 @@ timestamp: 2026-12-24
     `ShapeTextReport` for each page: the clusters of shapes found, how many were accepted, and the
     rest by rejection reason (`ShapeTextRejection`), with a `ShapeTextDecision` for each cluster:
     its box, the string read (also where it was refused), the outcome, and in `attempts` a
-    `ShapeTextAttempt` for each reading made (the pixels it was rendered at, its string, its own
-    outcome), so the strings that an `inconsistent` cluster's readings disagreed on are there.
+    `ShapeTextAttempt` for each reading made (the pixels it was rendered at, whether the shapes
+    were turned the other way round for it, its string, its own outcome), so the strings that an `inconsistent` cluster's readings disagreed on are there.
     `ShapeTextOptions` holds every tolerance. `drawing()` draws the OCR text with an identity ending
     in `:ocr` and its place among the OCR text (`p1:op5:ocr0`); the filled shapes it came from stay in
     `skipped["FILL"]` and the stroked ones (`TextRun.shapes` says which) are not drawn and are

@@ -407,6 +407,11 @@ struct ShapeTextRecoveryTests {
         #expect(recovery.reports[1]?.accepted == 0)
         #expect(recovery.reports[1]?.rejected == [.direction: 1])
         #expect(try #require(recovery.document.pages.first).texts.isEmpty)
+        // The try that read it is reported as refused, since it is not believed.
+        let last = recovery.reports[1]?.decisions.first?.attempts.last
+        #expect(last?.isReversed == true)
+        #expect(last?.outcome == .rejected(.direction))
+        #expect(last?.recognised == "999")
     }
 
     @Test("on a line that points steeply down the page no look-alike is believed")
@@ -458,6 +463,13 @@ struct ShapeTextRecoveryTests {
         #expect(abs(run.rotationDeg - 180) < 0.5)
         #expect(abs(run.origin.x - text.ink.maxX) < 0.1)
         #expect(abs(run.origin.y - text.ink.maxY) < 0.1)
+        // Both tries of each size are reported: as it runs, refused, then turned, accepted.
+        let attempts = try #require(report.decisions.first).attempts
+        #expect(attempts.map(\.pixels) == [40, 40, 64, 64, 96, 96])
+        #expect(attempts.map(\.isReversed) == [false, true, false, true, false, true])
+        #expect(attempts.map(\.recognised) == Array(repeating: "10,439", count: 6))
+        #expect(attempts[0].outcome == .rejected(.direction))
+        #expect(attempts[1].outcome == .accepted)
     }
 
     @Test("if the other way round fails too, the reason is the second reading's")
@@ -466,6 +478,10 @@ struct ShapeTextRecoveryTests {
         // One character for six shapes.
         let (_, recovery) = try Self.recover(text.content, recogniser: UpsideDownFirst("1"))
         #expect(recovery.reports[1]?.rejected == [.glyphCount: 1])
+        // Neither try's string is lost: the first way round, then the other.
+        let attempts = recovery.reports[1]?.decisions.first?.attempts ?? []
+        #expect(attempts.map(\.outcome) == [.rejected(.direction), .rejected(.glyphCount)])
+        #expect(attempts.map(\.isReversed) == [false, true])
     }
 
     /// Reads `texts` in turn, one for each time it is asked, at the confidence it is given.
@@ -640,6 +656,8 @@ struct ShapeTextRecoveryTests {
         #expect(report.regions == 2)
         #expect(report.rejected[.overBudget] == 1)
         #expect(recogniser.calls == options.readingPixels.count)
+        // The one over budget was not read, so it has no attempts; the other has three.
+        #expect(report.decisions.map(\.attempts.count).sorted() == [0, 3])
     }
 
     // MARK: Text the page already has
@@ -662,6 +680,7 @@ struct ShapeTextRecoveryTests {
         #expect(report.rejected == [.alreadyRead: 1])
         #expect(report.decisions.first?.readText == "10,439")
         #expect(recogniser.calls == 0)
+        #expect(report.decisions.first?.attempts.isEmpty == true)
         #expect(recovery.document.pages.first?.texts.count == 1)
     }
 

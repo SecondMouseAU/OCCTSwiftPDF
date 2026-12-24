@@ -1208,7 +1208,8 @@ were compared on the first page only.
   at every size. `R20` along a leader at 66 degrees is refused for `direction`: read as it runs,
   Vision gave `078` and said the line is upside down, and read the other way round it gave `R20`
   and said the same, so the two readings contradict each other on which way the text runs and
-  neither is believed. Each reading's string is in `ShapeTextDecision.attempts`.
+  neither is believed. Each reading's string, both ways round, is in
+  `ShapeTextDecision.attempts`.
 - A code a `ToUnicode` map does not cover takes the font's own character when its encoding is
   known, and U+FFFD otherwise, rather than being dropped. Codes from a symbolic, TrueType, Type 3
   or embedded font with no encoding are only guessed to be ASCII (`TextDecoding.asciiGuess`).
