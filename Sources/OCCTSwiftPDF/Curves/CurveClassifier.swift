@@ -181,7 +181,8 @@ enum CurveClassifier {
             guard length / Double(positions.count - 1) >= grid,
                 let test = CircleTest.run(
                     points: arc.points, positions: positions, length: length, sigma: sigma),
-                test.isCircular
+                test.isCircular,
+                !ArcRecovery.isTooFlat(radius: arc.circle.radius, sweep: arc.sweep, options)
             else { continue }
             found.append(CurveCircle(arc: placed, test: test))
         }

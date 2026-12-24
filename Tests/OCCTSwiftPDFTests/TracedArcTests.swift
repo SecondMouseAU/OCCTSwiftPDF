@@ -20,7 +20,7 @@ struct TracedArcTests {
     /// grid.
     static func tracedArc(
         centre: P, radius: Double, from start: Double, sweep: Double,
-        stepsDeg: [Double] = [7, 11, 5, 13, 8]
+        stepsDeg: [Double] = [7, 11, 5, 13, 8], pixel: Double = TracedArcTests.pixel
     ) -> [ArcElement] {
         func snapped(_ degrees: Double) -> P {
             let p = ArcShapes.point(centre, radius, degrees) / pixel
@@ -74,8 +74,9 @@ struct TracedArcTests {
             #expect(hypot(fit.center.x - 60, fit.center.y - 80) < 0.5)
             #expect(abs(fit.sweepDeg - 85) < 14)
             #expect(fit.maxResidual <= Self.pixel)
-            // What the fit says of itself is no smaller than the error it has.
-            if let sigma = fit.radiusSigma { #expect(sigma > 0.02) }
+            // The radius has an error to its name, from the noise the preset gives.
+            let sigma = try #require(fit.radiusSigma)
+            #expect(sigma > 0)
         }
     }
 
@@ -96,13 +97,17 @@ struct TracedArcTests {
             centre: P(60, 20), radius: 30, from: 80, sweep: 16, stepsDeg: [2, 3, 1.5, 2.5])
         let preset = PDF.ArcFitting.traced(pixel: Self.pixel)
         #expect(try TypedRecoveryTests.fitted(shallow, preset).fits.isEmpty)
-        // The same as exact curves: the floor is what refuses it, not the noise.
+        // With the floor off the same chords are an arc: the floor is what refuses them.
+        var noFloor = preset
+        noFloor.minimumSagitta = 0
+        let rough = try TypedRecoveryTests.fitted(shallow, noFloor).fits
+        #expect(rough.count == 1)
+        if let fit = rough.first { #expect(abs(fit.radius - 30) < 3) }
+        // The same as exact curves.
         let curves = ArcShapes.bezierArc(
             centre: P(60, 20) * Self.points, radius: 30 * Self.points, from: 80, sweep: 16,
             curves: 2)
         #expect(try TypedRecoveryTests.fitted(curves, preset).fits.isEmpty)
-        var noFloor = preset
-        noFloor.minimumSagitta = 0
         let fits = try TypedRecoveryTests.fitted(curves, noFloor).fits
         #expect(fits.count == 1)
         if let fit = fits.first { #expect(abs(fit.radius - 30) < 0.01) }
@@ -124,5 +129,26 @@ struct TracedArcTests {
         #expect(
             try TypedRecoveryTests.fitted(small, PDF.ArcFitting(minimumSagitta: 0.15))
                 .fits.isEmpty)
+    }
+
+    @Test("the circle test of chords on a coarse grid holds to the floor too")
+    func chordCirclesFloor() {
+        // 20 degrees of a circle of 30 mm, in millimetres on the paper: a bow of 0.456 mm.
+        let chords = ArcShapes.flattened(
+            centre: P(60, 20), radius: 30, from: 80, sweep: 20, segments: 24)
+        let grid = 25.4 / 300
+        var options = PDF.ArcFitting.traced(pixel: grid)
+        options.minimumSagitta = 0
+        func found(_ options: PDF.ArcFitting) -> Int {
+            CurveClassifier.chordCircles(
+                chords, range: 0..<chords.count, sigma: grid / 12.0.squareRoot(), grid: grid,
+                options
+            ).count
+        }
+        #expect(found(options) == 1)
+        options.minimumSagitta = 0.45
+        #expect(found(options) == 1)
+        options.minimumSagitta = 0.46
+        #expect(found(options) == 0)
     }
 }

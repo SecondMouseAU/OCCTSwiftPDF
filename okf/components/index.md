@@ -80,7 +80,7 @@ timestamp: 2026-12-24
     `okf/experiments/typed-pairs.md`. With `minimumSagitta` set (0 and off by default;
     `--min-sagitta` in the tools) an arc that bows less than that from the chord between its ends,
     in millimetres on the paper, is left as it was drawn (`ArcRecovery.isTooFlat`, asked of the
-    whole a joined run makes and of a chain the circle test takes). `PDF.ArcFitting.traced(pixel:)`
+    whole a joined run makes, and of a chain of curves or a run of chords the circle test takes). `PDF.ArcFitting.traced(pixel:)`
     (`--traced <pixel mm>`) is the options for a page traced from a picture: tolerances of a
     pixel, a radius of five and a bow of three and a half at least, the limits on chord steps
     lifted, the grid allowance and ellipses off. The README's "Traced drawings" says what it
