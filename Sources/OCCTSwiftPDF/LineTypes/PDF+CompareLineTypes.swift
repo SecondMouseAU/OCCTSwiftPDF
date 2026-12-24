@@ -108,15 +108,19 @@ extension PDF {
             guard solid != dashed else {
                 if solid {
                     out.ambiguous += 1
+                    out.ambiguousEntities.append(position)
                     out.ambiguousLength += length
                 } else if !covering.isEmpty {
                     out.unknownReference += 1
+                    out.unknownReferenceEntities.append(position)
                     out.unknownReferenceLength += length
                 } else if Double(any) >= needed {
                     out.partial += 1
+                    out.partialEntities.append(position)
                     out.partialLength += length
                 } else {
                     out.unmatched += 1
+                    out.unmatchedEntities.append(position)
                     out.unmatchedLength += length
                 }
                 continue

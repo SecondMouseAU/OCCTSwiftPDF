@@ -55,7 +55,8 @@ timestamp: 2026-12-24
     with each smooth stretch that is a circle, an arc, an ellipse or an elliptical arc, or a
     smooth curve, replaced by that one entity: a circle or an arc, an `ELLIPSE`, or ONE spline
     (the next paragraphs say how each is decided). It returns a `PDF.FittedDrawing`: the drawing,
-    `fits`, `chains` and `ellipses` (below), and the counts of curves and lines replaced. Each
+    `fits`, `chains` and `ellipses` (below), `dashedLines` ("Dashed lines drawn as strokes",
+    empty unless asked for), and the counts of curves and lines replaced. Each
     `PDF.ArcFit` is one circle or arc (shape, centre, radius, angles, the largest and RMS residual in
     millimetres on the paper, what the run was made of, the operators that drew it, the stroke
     width and, in `dash`, the dash pattern it was stroked with (that of the stroke drawn first, as
@@ -232,9 +233,75 @@ timestamp: 2026-12-24
     - **Not read:** a dash set through `gs` (`/ExtGState /D`), which the interpreter does not
       follow (issue 40; no file of the corpus has one), a page's `/UserUnit` (a unit is taken as
       1/72 inch for the geometry and the dashes alike; none of the corpus's 2,426 pages sets
-      one), and a dashed line a writer draws as many short solid strokes, which is `Continuous`
-      stroke by stroke (issue 41). `Arrowheads.workingDrawing` keeps the line types beside the
-      entities when it adds its points, which have none.
+      one), and, unless `dashedLines` asks for it (next), a dashed line a writer draws as many
+      short solid strokes, which is `Continuous` stroke by stroke. `Arrowheads.workingDrawing`
+      keeps the line types beside the entities when it adds its points, which have none.
+  - **Dashed lines drawn as strokes** (`PDF.ArcFitting.dashedLines`, a `PDF.DashRecovery`; off
+    by default, issue 41). Some writers, the two Acrobat printer drivers most of all, write no
+    dash array: each dash of a hidden or centre line is a short solid stroke of its own. With
+    `dashedLines` set to `.merged` or `.marked`, `fittedDrawing(_:)` takes a run of such strokes
+    for the one dashed line it is. `drawing()` never does, and neither does `fittedDrawing()`
+    with the default options.
+    - **What a run is.** Straight solid strokes (a `LINE`, or an open polyline whose vertices
+      all lie on one line, which is how a driver writes the last dash: with its end point
+      doubled, or a device step beside it) that are entities one after another in the drawing,
+      so with nothing else drawn between them, in one layer, colour and line width, each ahead
+      of the one before along one line (every stroke end within the tolerance of the line from
+      the start of the first to the end of the last), and each gap within the tolerance of the
+      others. A gap that differs ends the run and the stroke starts the next, so two dashed
+      lines drawn one after the other along one line are two runs. A dash is at most
+      `maximumDash` long (30 mm) and a gap at most `maximumGap` (10 mm).
+    - **What makes it a line type** (`DashPattern.read`). At least `minimumDashes` strokes (3).
+      Their lengths repeat in a period of at most four dashes that has at most two lengths (a
+      dash; a long dash and one to three short ones), where the first stroke and the last may
+      each be shorter than the period says, a line type being cut where its line ends. The run
+      must show one of the period's lengths twice: a pattern is free to choose its distinct
+      lengths and how short each cut end is, so the strokes that are not cut must number more
+      than the lengths. Three strokes are then a line type as `L s L`, `L s s`, `s s L` or
+      `d d d` with two equal gaps, and not as three lengths that only happen to have equal
+      gaps, nor as one whole dash between two cut ones. A run of three that
+      is a short stroke each side of a long one is refused (a line broken twice; a chain line
+      starts and ends on its long dash). The gap is between `minimumGapRatio` and
+      `maximumGapRatio` of the longest stroke (0.12 to 1.5): a long line with a small break in
+      it is not a dash, and neither are ticks far apart.
+    - **The ends of dashes are free** (`DashedLineRecovery.endsFree`). A run is refused where
+      half or more of the stroke ends inside it (every end but the first and the last) have
+      geometry of another entity within the tolerance. The pieces of a line broken where other
+      lines cross it, the rungs of a ladder laid along its rails, and the sides of a row of
+      boxes all end on something; dashes end on nothing. Geometry that lies along the run's own
+      line does not count: the same dashed line drawn twice, or a solid line under the dashes.
+    - **The tolerance** is `tolerance` (0.02 mm), or `gridSteps` (2.2) steps of the grid the
+      page's coordinates are rounded to where that is more (the grid most of the page's
+      subpaths show, else the producer's, as for the noise of the curve recovery: 0.047 mm for
+      Distiller's 1200 to the inch, 0.19 mm for a sheet at 300), and two lengths are one where
+      they differ by no more than that plus 3 per cent of the longer.
+    - **`.merged`** puts ONE `LINE` in place of the strokes, from the start of the first to the
+      end of the last, where the first stroke was among the entities, in their layer and colour.
+      Its identity is the first stroke's with `:FITTED` added (`p1:op1168:0:FITTED`), and the
+      counts and the `entityIndex` of every fit, chain and ellipse follow. This is what the
+      reference drawing holds and what a kernel wants: one edge. Where the line ends in a gap
+      the entity stops at the last dash, so it can be shorter than the line by up to a gap.
+      **`.marked`** leaves every entity and identity as it is and only writes the line type on
+      each stroke.
+    - **The name** is `PDF.lineTypeName(ofDash:)` of the measured period, so a recovered line
+      type is named as one read from a dash array is, and has its record in `lineTypes` the same
+      way. The period is the middle length of each dash among the strokes that are not at an
+      end, each followed by the mean gap, and each length is taken to two significant figures
+      (`DashPattern.twoFigures`): a few strokes rounded to a writer's grid give no more.
+      `L s L` at 3.19, 0.64 and gaps of 0.64 mm is `PDF_3200_640_640_640`. A measured name is
+      therefore near, not equal to, the name a dash array of the same line would give, and a
+      writer that scales a pattern to each line (the TECS sheets do: one period to a segment,
+      whatever its length) gives a name for each size; the experiment page has the counts. The
+      number of lengths in the record's `pattern` (2, 4, 6) still says plain dash, chain or
+      two-dot chain whatever the size.
+    - **The report** is `FittedDrawing.dashedLines`, one `PDF.DashedLine` for each line in the
+      order of their entities: the entities it is (`entities`, one for `.merged` and the
+      strokes for `.marked`), `start` and `end`, the identity of each stroke as the drawing
+      names it without the recovery (`strokes`: what a merged line replaced), the stroke lengths
+      (`dashes`), the `gap`, the period as `measured` and as named (`pattern`), the `lineType`
+      and the `lineWidth`. Nothing is added to `skipped`: the strokes are drawn, as the line.
+    - **Not recovered:** the dashes of a circle or an arc, a dashed line of one or two strokes,
+      and dashes with something else drawn between them in the file.
   - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's
     dimensions from its loose pieces, without any flag in the file, and infers the scale from the
     values against the drawn lengths. It returns a `PDF.DimensionRecovery`: the sheet's scale
@@ -417,6 +484,12 @@ timestamp: 2026-12-24
   `LineTypeTable` (the names a page's strokes take while `Page+Drawing.swift` builds the drawing,
   and the records of those in use), and the spike tooling `PDF+CompareLineTypes`,
   `LineTypeComparison` and `LineTypeMatch`.
+- **Dashes** (`Dashes/`): `DashRecovery` (the option and its bounds), `DashStroke` (a straight
+  solid stroke of the drawing and the style a run shares), `DashRun` (the strokes that follow
+  one another along one line with one gap), `DashPattern` (the test of the lengths, and the
+  period and its rounding), `DashedLineRecovery` (the pass `Page+Drawing.swift` runs over the
+  finished entities: runs, patterns, the free ends, then marking or merging) and `DashedLine`
+  (the report).
 - **Curves** (`Curves/`, the curve spike): `BSpline2D` (a clamped cubic B-spline: points,
   derivatives, curvature, arc length), `BSplineFit` (a least-squares spline through ordered
   points by sampling, knots added where it is farthest off; the study uses it), `CircleTest`
@@ -507,7 +580,11 @@ timestamp: 2026-12-24
   <folder>` compares the line type of each entity of `fittedDrawing()` with that of the reference
   entity it lies along (`PDF.compareLineTypes`), for the pairs `pairs` reads in the folder and
   for the synthetic pairs under it, by producer, with examples of each kind of match under
-  `--detail` (it takes `--exclude-layer`, and `PDFPROBE_PLACEMENTS`);
+  `--detail` (it takes `--exclude-layer`, and `PDFPROBE_PLACEMENTS`); `arcs`, `arc-pairs`,
+  `typed` and `line-type-pairs` take `--dashes off|marked|merged` (`PDF.ArcFitting.dashedLines`),
+  and `line-type-pairs` then counts the dashed lines recovered, their strokes and their names,
+  and under `--detail` prints each recovered line that has an entity on solid reference
+  geometry (`recovered on solid`), which is every case the recovery may have taken wrongly;
   `pdfprobe digest` prints a
   hash of each page's `drawing()`, to show that a change left it alone;
   `pdfprobe compare <pdf> <dxf-or-zip>` and `pdfprobe pairs <folder>` compare PDFs with

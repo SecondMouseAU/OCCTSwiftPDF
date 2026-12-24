@@ -117,7 +117,8 @@ for page in document.pages where page.kind == .vector {   // see "What it does n
 let fitted = page.fittedDrawing()
 for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fit.decidedBy) }
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
-// Every entity says how it was stroked, as a DXF's does ("Line types" below).
+// Every entity says how it was stroked, as a DXF's does ("Line types" below; a dashed line that
+// the writer drew dash by dash is recovered only with `PDF.ArcFitting(dashedLines: .merged)`).
 for index in fitted.drawing.entities.indices {
     let name = fitted.drawing.effectiveLineType(ofEntityAt: index)   // "Continuous", "PDF_3000_2000"
     let hidden = fitted.drawing.lineType(named: name)?.isContinuous == false
@@ -233,10 +234,43 @@ drawing.
 - `PDF.ArcFit.dash`, `PDF.EllipseFit.dash` and `PDF.CurveChain.dash` give the pattern of a
   recovered entity directly. No recovered entity is made of strokes of two patterns.
 
-Not read: a dashed line that the writer draws as many short solid strokes with no dash array is
-`Continuous`, stroke by stroke (how common that is: the experiment page, "Line types"), and so is
-a dash set through an `/ExtGState` dictionary (`gs`), which no file of the corpus does. A page's
-`/UserUnit` is not read either (a unit is taken as 1/72 inch); no file of the corpus sets one.
+Not read: a dash set through an `/ExtGState` dictionary (`gs`), which no file of the corpus
+does, and a page's `/UserUnit` (a unit is taken as 1/72 inch); no file of the corpus sets one.
+
+### Dashed lines drawn as strokes
+
+Some writers, the Acrobat printer drivers most of all, write no dash array: each dash of a hidden
+or centre line is a short solid stroke of its own, so by default it reads as many short
+`Continuous` lines. `fittedDrawing` can take such a run for the one dashed line it is:
+
+```swift
+let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: .merged))
+for line in fitted.dashedLines {      // one for each dashed line recovered
+    print(line.lineType, line.strokes.count, line.length)   // "PDF_3200_640_640_640", 21, 56.2
+}
+```
+
+- `.merged` puts ONE `LINE` in place of the strokes, from the first dash's start to the last
+  dash's end, with the line type; its identity is the first stroke's with `:FITTED` added, and
+  `PDF.DashedLine.strokes` lists the identities it replaced. `.marked` keeps every stroke as its
+  own entity and only writes the line type on it. `.off` is the default, and `drawing()` never
+  recovers anything.
+- A run is taken only where the strokes are straight, solid, in one layer, colour and width,
+  follow one another in the file along one line, have equal gaps, at least three of them, and
+  lengths that repeat as a line type's do (a dash; a long dash and one or more short ones; the
+  two ends free to be cut short). The gap must be between 0.12 and 1.5 of the longest dash, and
+  the dash ends inside the run must be free: a row of short lines whose ends meet other geometry
+  (rungs between rails, a line broken where others cross it) stays lines.
+- The line type is named as a dash array's is, `PDF.lineTypeName(ofDash:)`, from the measured
+  period with each length to two significant figures, and has its record in `lineTypes`. A
+  writer that scales the pattern to each line gives a name for each size; the number of lengths
+  in the record's `pattern` still tells a plain dash (2) from a chain line (4) and a two-dot
+  chain line (6).
+- Not recovered: the dashes of a circle or an arc, a dashed line of one or two strokes, and
+  dashes with something else drawn between them in the file.
+
+It is off by default; the experiment page ("Dashed lines drawn as strokes") has what it gains
+on the paired corpus and every case it takes that the reference draws solid.
 
 ## Layers
 
@@ -293,7 +327,7 @@ swift run pdfprobe smooth-census <folder>             # each chord run made a sp
 Scripts/curve-summary.py study|runs|fits <tsv>        # the tables of the curve spike
 swift run pdfprobe digest <file-or-folder>...         # a hash of each page's drawing(), to compare runs
 swift run pdfprobe line-types <file-or-folder>...     # entities and length by line type, and solid strokes that look like dashes
-swift run pdfprobe line-type-pairs [--detail] <folder>  # each entity's line type against the reference entity it lies along
+swift run pdfprobe line-type-pairs [--detail] [--dashes off|marked|merged] <folder>  # each entity's line type against the reference entity it lies along
 swift run pdfprobe ocr [--compare] [--detail] [--pages N] <pdf>...   # text drawn as shapes, by OCR
 swift run pdfprobe dimensions [flags] <file-or-folder>...   # dimensions, scale and evidence of each PDF
 swift run pdfprobe dimension-pairs [flags] <folder>   # the same, against the DXF or JWW beside each PDF
@@ -334,6 +368,9 @@ geometry of one line type and whether the two agree on solid or dashed (with the
 reference does not settle counted apart: ambiguous, reference line type unknown, partial);
 `--detail` prints `--examples <n>` (3) of
 each kind for each pair, and `--bound <mm>` (0.2) is how near the reference must be.
+`--dashes off|marked|merged` (also on `arcs`, `arc-pairs` and `typed`) turns on the recovery of
+dashed lines drawn as strokes; `line-type-pairs` then counts the lines recovered and, under
+`--detail`, prints each one that has an entity on solid reference geometry.
 
 `compare`, `pairs`, `line-type-pairs` and `dimension-pairs` take `--exclude-layer <name>` (repeatable) to leave a DXF
 layer out, such as Jw_cad's auxiliary lines, which are never printed: the TECS figures in the

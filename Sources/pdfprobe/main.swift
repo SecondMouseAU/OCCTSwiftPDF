@@ -26,7 +26,8 @@
 //   pdfprobe line-types <file-or-folder>...     the line types of each PDF's drawing, and the
 //                                               solid strokes that look like dashes drawn one by
 //                                               one (LineTypeCensus.swift)
-//   pdfprobe line-type-pairs [--detail] [--examples <n>] [--bound <mm>] <folder>
+//   pdfprobe line-type-pairs [--detail] [--examples <n>] [--bound <mm>]
+//                            [--dashes off|marked|merged] <folder>
 //                                               each entity's line type against that of the
 //                                               reference entity it lies along, for the pairs
 //                                               `pairs` reads and for synthetic pairs
@@ -37,7 +38,8 @@
 //
 // `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`, `--relative`,
 // `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
-// `--max-ratio`, `--min-radius` and `--max-radius`.
+// `--max-ratio`, `--min-radius` and `--max-radius`, and with `typed` and `line-type-pairs`
+// `--dashes off|marked|merged` (a dashed line drawn as short solid strokes, taken as one).
 // `PDFPROBE_PLACEMENTS=<file>` keeps the reference placements of `arc-pairs` and `arc-misses`
 // between runs.
 //

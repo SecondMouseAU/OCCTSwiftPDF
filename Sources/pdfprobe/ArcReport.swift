@@ -70,6 +70,17 @@
             rest.remove(at: at)
             options.splineChains = false
         }
+        if let at = rest.firstIndex(of: "--dashes") {
+            let modes: [String: PDF.DashRecovery] = [
+                "off": .off, "marked": .marked, "merged": .merged,
+            ]
+            guard at + 1 < rest.count, let mode = modes[rest[at + 1]] else {
+                print("--dashes needs off, marked or merged")
+                exit(2)
+            }
+            rest.removeSubrange(at...(at + 1))
+            options.dashedLines = mode
+        }
         if let at = rest.firstIndex(of: "--no-ellipses") {
             rest.remove(at: at)
             options.ellipses = false
