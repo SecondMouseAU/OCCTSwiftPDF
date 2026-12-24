@@ -9,8 +9,7 @@ import SwiftDXF
 
 /// The line types met while a page is turned into a drawing.
 struct LineTypeTable {
-    /// The record of each dashed line type, by name; the first pattern met with a name gives its
-    /// lengths.
+    /// The record of each dashed line type, by name.
     private var records: [String: DXF.LineType] = [:]
 
     /// A dash array of a path, in page units, as millimetres on the paper: the lengths of its
@@ -24,16 +23,24 @@ struct LineTypeTable {
     mutating func name(ofDash dash: [Double]) -> String {
         let name = PDF.lineTypeName(ofDash: dash)
         if name != PDF.continuousLineType, records[name] == nil {
-            let pattern = PDF.lineTypePattern(ofDash: dash)
-            let lengths = pattern.map { String(format: "%.3f", $0) }.joined(separator: " ")
-            // A DXF pattern: a dash is positive, a gap negative, and a dash of no length is a dot.
-            records[name] = DXF.LineType(
-                name: name, identity: Self.identity(name),
-                description: "PDF dash pattern, mm on the paper: \(lengths)",
-                pattern: pattern.enumerated().map { $0.offset % 2 == 0 ? $0.element : -$0.element },
-                patternLength: pattern.reduce(0, +))
+            records[name] = Self.record(ofDash: dash, named: name)
         }
         return name
+    }
+
+    /// The record of the line type `dash` is, which is called `name`: the pattern the name is
+    /// made of (``PDF/lineTypePattern(ofDash:)``), so that it does not depend on which stroke of
+    /// that name was met first.
+    static func record(ofDash dash: [Double], named name: String) -> DXF.LineType {
+        let pattern = PDF.lineTypePattern(ofDash: dash)
+        let lengths = pattern.map { String(format: "%.3f", $0) }.joined(separator: " ")
+        // A DXF pattern: a dash is positive, a gap negative, and a dash of no length is a dot.
+        // No gap is of no length here, so none is a negative zero.
+        return DXF.LineType(
+            name: name, identity: identity(name),
+            description: "PDF dash pattern, mm on the paper: \(lengths)",
+            pattern: pattern.enumerated().map { $0.offset % 2 == 0 ? $0.element : -$0.element },
+            patternLength: pattern.reduce(0, +))
     }
 
     /// The records of a drawing whose entities carry `names`: the continuous line, then each

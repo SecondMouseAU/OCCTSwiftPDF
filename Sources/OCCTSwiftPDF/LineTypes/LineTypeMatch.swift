@@ -8,8 +8,8 @@ import Foundation
 import SwiftDXF
 
 extension PDF {
-    /// An entity of a page's drawing matched by coordinates with reference geometry, and the
-    /// line type each has.
+    /// Measurement tooling, not part of the reader: an entity of a page's drawing matched by
+    /// coordinates with reference geometry, and the line type each has.
     public struct LineTypeMatch: Sendable, Equatable {
         /// The index of the entity in the page's drawing.
         public var entity: Int
@@ -17,7 +17,8 @@ extension PDF {
         public var reference: Int
         /// The entity's length, in millimetres on the paper.
         public var length: Double
-        /// The fraction of the entity that lies along reference geometry of the matched kind.
+        /// The fraction of the entity that lies along reference geometry of the matched line
+        /// type.
         public var covered: Double
         /// The entity's line type, as the page's drawing names it.
         public var lineType: String

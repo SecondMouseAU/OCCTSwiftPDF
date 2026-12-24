@@ -479,8 +479,10 @@ type, from the dash pattern of its path. The truth DXF has its view geometry on 
 (`CONTINUOUS`) and `HIDDEN` (`DASHED`, 3 drawn and 2 skipped) and its centre lines on `CENTER` (8,
 2, 2, 2), all `BYLAYER`, and all six writers pass the pattern on as a dash array. `pdfprobe
 line-type-pairs` matches each entity of `fittedDrawing()` with the DXF geometry it lies along
-(within 0.2 mm of 80 per cent of it, placed by the manifest's transform) and compares the two line
-types, the DXF's resolved through its layer:
+(geometry of one line type within 0.2 mm of 80 per cent of it, placed by the manifest's transform,
+the DXF's block references expanded) and compares the two line types, the DXF's resolved through
+its layer. No entity is partial (on two line types, neither along enough of it) and none lies on
+a line type the DXF has no record of, so those two counts are left out of the table:
 
 | producer | pairs | entities | matched | both solid | both dashed | disagree | ambiguous | unmatched |
 |---|---|---|---|---|---|---|---|---|

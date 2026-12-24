@@ -94,4 +94,40 @@ struct LineTypeComparisonTests {
         #expect(comparison.unmatched == 2 && abs(comparison.unmatchedLength - 240) < 1e-9)
         #expect(PDF.strokeLengths(of: page) == [100, 100, 140])
     }
+
+    @Test("a reference line type with no record is unknown, not solid")
+    func unknownReference() {
+        var reference = Self.reference()
+        reference.entityLineTypes = [nil, "PHANTOM", "center"]
+        // A layer that is on no table resolves to Continuous, which is solid with no record.
+        reference.layers.removeAll { $0.name == "VISIBLE" }
+        reference.lineTypes.removeAll { $0.name == "CONTINUOUS" }
+        let page = Self.drawing([(10, 10, 110, []), (30, 10, 110, [3, 2])])
+        let comparison = PDF.compareLineTypes(page, with: reference, placedBy: Self.placement)
+        #expect(comparison.matches.map(\.entity) == [0])
+        #expect(comparison.matches.first?.agrees == true)
+        #expect(comparison.unknownReference == 1)
+        #expect(abs(comparison.unknownReferenceLength - 100) < 1e-9)
+        #expect(comparison.unmatched == 0 && comparison.ambiguous == 0 && comparison.partial == 0)
+    }
+
+    @Test("an entity along two line types, neither along enough of it, is partial")
+    func partial() {
+        var reference = Self.reference()
+        // The dashed line now stops half way, and a chain line carries on from there.
+        reference.entities = [
+            .line(a: DXF.Point(0, 40), b: DXF.Point(100, 40), layer: "HIDDEN", color: 7),
+            .line(a: DXF.Point(100, 40), b: DXF.Point(200, 40), layer: "VISIBLE", color: 7),
+            .line(a: DXF.Point(0, 0), b: DXF.Point(100, 0), layer: "VISIBLE", color: 7),
+            .line(a: DXF.Point(100, 0), b: DXF.Point(200, 0), layer: "VISIBLE", color: 7),
+        ]
+        reference.entityLineTypes = [nil, "CENTER", nil, nil]
+        let page = Self.drawing([(30, 10, 110, [3, 2]), (10, 10, 110, [])])
+        let comparison = PDF.compareLineTypes(page, with: reference, placedBy: Self.placement)
+        // Two pieces of one line type are one line type: the solid line matches.
+        #expect(comparison.matches.map(\.entity) == [1])
+        #expect(comparison.matches.first?.covered == 1)
+        #expect(comparison.partial == 1 && abs(comparison.partialLength - 100) < 1e-9)
+        #expect(comparison.unmatched == 0)
+    }
 }

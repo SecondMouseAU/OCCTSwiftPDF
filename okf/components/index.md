@@ -189,12 +189,24 @@ timestamp: 2026-12-24
       file, the layer or the order of drawing), so the same pattern has one name on every page
       and in every read, and a consumer may key on it. Letters, digits and `_` only, which every
       DXF version takes in a symbol name. The record's `pattern` is the DXF's form of it (a dash
-      positive, a gap negative, a dash of no length a dot, `0`), in millimetres on the paper and
-      not rounded; `patternLength` is the period; its identity is `LTYPE:<name>`.
-    - **The period** is the shortest the array repeats in (`[3]` is `3 3`, `[3 2 3 2]` is `3 2`,
-      `[1 2 3]` is six lengths), read from its longest dash (`PDF.lineTypePattern(ofDash:)`: the
-      start whose lengths come first in descending order), so `[2 3 12 3]` and `[12 3 2 3]` are
-      one line type.
+      positive, a gap negative, a dash of no length a dot, `0`), in millimetres on the paper, each
+      length a whole number of micrometres; `patternLength` is the period; its identity is
+      `LTYPE:<name>`. Name and record are both `PDF.lineTypePattern(ofDash:)`, so neither depends
+      on which stroke of a pattern was met first.
+    - **The canonical pattern** (`PDF.lineTypeSteps`) is made on the lengths rounded to a
+      micrometre, in this order: a gap of nothing joins the dashes either side of it (`[3 0 2 1]`
+      draws `5 1`); a pattern left with no gap, or whose lengths all round to nothing, is
+      `Continuous`; the period is the shortest the rounded lengths repeat in (`[3]` is `3 3`,
+      `[3 2 3 2]` and `[3 2 3.0002 2]` are `3 2`, `[1 2 3]` is six lengths); and it is read from
+      its longest dash (the start whose lengths come first in descending order), so `[2 3 12 3]`
+      and `[12 3 2 3]` are one line type. `StrokeStyle.pattern(of:)` has already read the array
+      to a millionth of its period, for arc joining; the name does not rest on that.
+    - **A dash of no length** is kept as a dot. With a round or square cap it shows and with a
+      butt cap it does not; the line cap (`J`) is not read, so the drawing cannot say which.
+    - **A long period.** More than 12 dashes and gaps is more than a DXF `LTYPE` record takes
+      and would make a name of any length, so such a pattern is named `PDF_H` and sixteen
+      hexadecimal digits, an FNV-1a hash of its rounded lengths; the record has them all. No
+      name is over 255 characters.
     - **The phase** (the second operand of `d`, how far into the pattern the stroke starts) is
       not read and is in no name or record. A DXF's `LTYPE` has no phase either: where the
       dashes fall along an entity is the renderer's to decide. Two strokes that differ only in
@@ -206,16 +218,23 @@ timestamp: 2026-12-24
       is one line type, and a sheet printed at 1:50 has its dashes at the paper's size, not the
       model's: nothing is scaled, as nothing of the geometry is.
     - **Rounding.** Two patterns whose lengths round to the same micrometres have one name and
-      one record, with the lengths of the first met. `DashClasses` (arc joining) tells patterns
-      apart to a millionth of the period, which is finer, so two arcs it keeps apart can share a
-      name; the reverse cannot happen, short of two readings of one pattern that straddle half a
-      micrometre.
+      one record. `DashClasses` (arc joining) tells patterns apart to a millionth of the period,
+      which is finer, so two arcs it keeps apart can share a name. A length on a half micrometre
+      goes up, and one within a millionth of a micrometre of a half is taken to be on it: 4.5
+      points is 1587.5 micrometres, which arithmetic leaves a hair to one side or the other
+      depending on the transform, and would otherwise give one pattern two names. One file of
+      the corpus has such a length (`[12 4.5]`, three strokes; `pdfprobe line-types` lists
+      them). The edge is now a millionth of a micrometre under the half, where no round number
+      of points lies; that is reasoned, not counted.
     - **One entity, one pattern.** Every recovery but arc joining works inside one subpath, which
       has one dash; arc joining keys on the pattern. So no entity is made of strokes of two line
       types, and a fit's `dash` and its entity's line type agree.
     - **Not read:** a dash set through `gs` (`/ExtGState /D`), which the interpreter does not
-      follow (issue 40; no file of the corpus has one), and a dashed line a writer draws as
-      many short solid strokes, which is `Continuous` stroke by stroke (issue 41).
+      follow (issue 40; no file of the corpus has one), a page's `/UserUnit` (a unit is taken as
+      1/72 inch for the geometry and the dashes alike; none of the corpus's 2,426 pages sets
+      one), and a dashed line a writer draws as many short solid strokes, which is `Continuous`
+      stroke by stroke (issue 41). `Arrowheads.workingDrawing` keeps the line types beside the
+      entities when it adds its points, which have none.
   - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's
     dimensions from its loose pieces, without any flag in the file, and infers the scale from the
     values against the drawn lengths. It returns a `PDF.DimensionRecovery`: the sheet's scale
@@ -270,9 +289,13 @@ timestamp: 2026-12-24
     along it, each asked which reference entities pass within 0.2 mm) and gives, for each match
     (`PDF.LineTypeMatch`), the two line types and patterns, the reference's resolved through its
     layer where it says `BYLAYER`. An entity is matched where 80 per cent of its points have
-    solid reference geometry by them, or dashed; with both it is counted `ambiguous` (the
-    reference draws one over the other), with neither `unmatched`. `PDF.strokeLengths(of:)` is
-    the length of each entity.
+    reference geometry of ONE line type by them and every line type that covers it so is of one
+    kind, solid or dashed; with both kinds it is counted `ambiguous` (the reference draws one
+    over the other), where the covering line type has no record in the reference's table
+    `unknownReference`, where reference geometry lies along it but no one line type along enough
+    `partial`, and otherwise `unmatched`. Only the reference's `entities` are read, so it is
+    given with its block references expanded. `PDF.strokeLengths(of:)` is the length of each
+    entity. All of it is measurement tooling, public only because `pdfprobe` is another module.
   - `PDF.missedArcs(on:comparison:reference:placedBy:join:)` and `PDF.fitContacts(_:on:join:)`
     (spike tooling) say why a reference arc went unrecovered. A `PDF.MissedArc` has the arc's
     radius and sweep, the fraction of it within 0.1 mm of the page's drawing (`support`), the

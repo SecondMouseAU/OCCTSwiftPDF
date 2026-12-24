@@ -206,6 +206,30 @@ struct ShapeTextRecoveryTests {
         #expect(recogniser.calls == 0)
     }
 
+    @Test("the strokes OCR text was drawn with take their line types out of the drawing with them")
+    func lineTypesWithoutTheTextStrokes() throws {
+        // The text is stroked dashed, and a solid strike runs through it.
+        let text = OutlineText.drawn("10,439", at: Self.origin, stroke: true)
+        let middle = Self.origin.y + 3.5
+        let content =
+            "[0.4 0.2] 0 d\n" + text.content
+            + "[] 0 d 0.3 w \(text.ink.minX - 4) \(middle) m \(text.ink.maxX + 4) \(middle) l S\n"
+        let (document, recovery) = try Self.recover(
+            content, recogniser: Self.visionLike("10,439"))
+        let plain = try #require(document.pages.first).drawing()
+        #expect(plain.entityLineTypes.count == plain.entities.count)
+        #expect(plain.entityLineTypes.dropLast().allSatisfy { $0 == "PDF_141_71" })
+        let recovered = try #require(recovery.document.pages.first).drawing()
+        #expect(recovery.reports[1]?.accepted == 1)
+        // The strike and the text are left, each with its own line type: the strike solid, the
+        // text none. The dashed strokes are gone, and so is their pattern's record.
+        #expect(recovered.counts.line == 1 && recovered.counts.text == 1)
+        #expect(recovered.entities.count == 2)
+        #expect(recovered.entityLineTypes == ["Continuous", nil])
+        #expect(recovered.identities.count == 2)
+        #expect(recovered.lineTypes.map(\.name) == ["Continuous"])
+    }
+
     @Test("on a recovered page the stroked shapes are the text, and are not drawn again")
     func strokedNotDrawnTwice() throws {
         let text = OutlineText.drawn("10,439", at: Self.origin, stroke: true)

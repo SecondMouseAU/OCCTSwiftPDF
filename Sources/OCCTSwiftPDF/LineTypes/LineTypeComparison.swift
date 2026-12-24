@@ -8,18 +8,35 @@ import Foundation
 import SwiftDXF
 
 extension PDF {
-    /// The line type of each stroked entity of a page's drawing beside that of the reference
-    /// geometry it lies along; see ``compareLineTypes(_:with:placedBy:within:coverage:)``.
+    /// Measurement tooling, not part of the reader (as ``Comparison`` is): the line type of each
+    /// stroked entity of a page's drawing beside that of the reference geometry it lies along.
+    ///
+    /// See ``compareLineTypes(_:with:placedBy:within:coverage:)``. Every stroked entity is in
+    /// exactly one of ``matches``, ``ambiguous``, ``unknownReference``, ``partial`` and
+    /// ``unmatched``.
     public struct LineTypeComparison: Sendable {
-        /// The entities with reference geometry of one kind (solid or dashed) along them.
+        /// The entities with reference geometry of one line type along them, solid or dashed.
         public var matches: [LineTypeMatch] = []
-        /// The entities that lie along solid reference geometry and along dashed reference
-        /// geometry at once (one drawn over the other), so that the reference does not say which
-        /// they are: their number and their length, in millimetres on the paper.
+        /// The number of entities that lie along a solid reference line type and along a dashed
+        /// one at once (one drawn over the other), so that the reference does not say which they
+        /// are.
         public var ambiguous = 0
+        /// The length of the ``ambiguous`` entities, in millimetres on the paper.
         public var ambiguousLength = 0.0
-        /// The entities with no reference geometry along enough of them.
+        /// The number of entities that lie along reference geometry whose line type has no
+        /// record in the reference's table (and is not `Continuous`), so that whether the
+        /// reference is dashed there is not known.
+        public var unknownReference = 0
+        /// The length of the ``unknownReference`` entities, in millimetres on the paper.
+        public var unknownReferenceLength = 0.0
+        /// The number of entities with reference geometry along enough of them, but of no one
+        /// line type along enough: part of the entity lies on one line type and part on another.
+        public var partial = 0
+        /// The length of the ``partial`` entities, in millimetres on the paper.
+        public var partialLength = 0.0
+        /// The number of entities with no reference geometry along enough of them.
         public var unmatched = 0
+        /// The length of the ``unmatched`` entities, in millimetres on the paper.
         public var unmatchedLength = 0.0
 
         /// The matches whose two sides are both solid or both dashed.

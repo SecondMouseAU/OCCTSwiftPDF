@@ -42,7 +42,7 @@
 // between runs.
 //
 // `--exclude-layer <name>` (repeatable) leaves a DXF layer out of a comparison (`compare`, `pairs`,
-// `arc-pairs` and `arc-misses`), such as Jw_cad's
+// `arc-pairs`, `arc-misses`, `line-type-pairs` and `dimension-pairs`), such as Jw_cad's
 // auxiliary lines (`ADD_LINE` in the TECS DXFs), which are never printed.
 //
 // macOS only: it reads PDFs through PDFKit as well and runs `/usr/bin/unzip`. Where there is no
@@ -515,8 +515,8 @@ import Foundation
                     + "dimensions [flags] <file-or-folder>... | dimension-pairs [flags] <folder> | "
                     + "typed [--tsv <folder>] <folder> | line-types <file-or-folder>... | "
                     + "line-type-pairs [--detail] <folder>; "
-                    + "--exclude-layer <name> for compare, pairs, arc-pairs, arc-misses and "
-                    + "dimension-pairs"
+                    + "--exclude-layer <name> for compare, pairs, arc-pairs, arc-misses, "
+                    + "line-type-pairs and dimension-pairs"
             )
             exit(2)
         }

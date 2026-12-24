@@ -62,9 +62,11 @@ extension PDF.Page {
         }
         guard !found.isEmpty else { return out }
         let crossing = Self.straightPieces(out)
-        // Setting `entities` clears the parallel arrays, so both are set together at the end.
+        // Setting `entities` clears the parallel arrays, so all three are set together at the
+        // end. A tip is a point, which has no stroke and so no line type.
         var entities = out.entities
         var identities = out.identities
+        var lineTypes = out.entityLineTypes
         for (arrowhead, path, piece) in found
         where !Self.isMarked(arrowhead, by: crossing) {
             entities.append(
@@ -77,10 +79,12 @@ extension PDF.Page {
                     locator: "p\(source.page):op\(source.operatorIndex):\(piece)",
                     via: source.forms,
                     blocks: source.forms.map { String($0.split(separator: "#").first ?? "") }))
+            lineTypes.append(nil)
             out.counts.point += 1
         }
         out.entities = entities
         out.identities = identities
+        out.entityLineTypes = lineTypes
         return out
     }
 

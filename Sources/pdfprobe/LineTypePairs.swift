@@ -34,6 +34,13 @@
         var dashedOnSolidLength = 0.0
         var ambiguous = 0
         var unmatched = 0
+        /// The entities on reference geometry whose line type has no record in the reference's
+        /// table, and those that no one reference line type lies along enough of.
+        var unknownReference = 0
+        var partial = 0
+        /// The pairs whose reference has no line type record with a pattern, so that nothing of
+        /// it can be dashed.
+        var referencesWithoutPatterns = 0
         /// The entities in a run of solid dashes that lie on solid reference geometry: what
         /// ``DashRuns`` takes for dashes and the reference says are not.
         var runsOnSolid = 0
@@ -62,6 +69,9 @@
             dashedOnSolidLength += other.dashedOnSolidLength
             ambiguous += other.ambiguous
             unmatched += other.unmatched
+            unknownReference += other.unknownReference
+            partial += other.partial
+            referencesWithoutPatterns += other.referencesWithoutPatterns
             runsOnSolid += other.runsOnSolid
             periodRatios += other.periodRatios
             names.merge(other.names, uniquingKeysWith: +)
@@ -76,7 +86,9 @@
                         + " dashed on solid %d, %.0f mm)", solidOnDashed, solidOnDashedLength,
                     100 * solidOnDashedLength / max(matchedLength, 1e-9), solidOnDashedInRuns,
                     dashedOnSolid, dashedOnSolidLength)
-                + "\tambiguous \(ambiguous)\tunmatched \(unmatched)"
+                + "\tambiguous \(ambiguous)\treference line type unknown \(unknownReference)"
+                + "\tpartial \(partial)\tunmatched \(unmatched)"
+                + "\treferences without a pattern \(referencesWithoutPatterns)"
                 + "\tin runs on solid \(runsOnSolid)" + ratios
         }
 
@@ -101,7 +113,13 @@
         let runs = DashRuns(drawing)
         var tally = LineTypePairTally()
         tally.files = 1
-        tally.entities = comparison.matches.count + comparison.ambiguous + comparison.unmatched
+        tally.entities =
+            comparison.matches.count + comparison.ambiguous + comparison.unknownReference
+            + comparison.partial + comparison.unmatched
+        tally.unknownReference = comparison.unknownReference
+        tally.partial = comparison.partial
+        tally.referencesWithoutPatterns =
+            reference.lineTypes.contains { !$0.isContinuous } ? 0 : 1
         tally.matched = comparison.matches.count
         tally.ambiguous = comparison.ambiguous
         tally.unmatched = comparison.unmatched
@@ -161,15 +179,17 @@
         rest.removeAll { $0 == "--detail" }
         func take(_ flag: String) -> Double? {
             guard let at = rest.firstIndex(of: flag) else { return nil }
-            guard at + 1 < rest.count, let value = Double(rest[at + 1]) else {
-                print("\(flag) needs a number")
+            guard at + 1 < rest.count, let value = Double(rest[at + 1]), value.isFinite,
+                value >= 0
+            else {
+                print("\(flag) needs a number that is not negative")
                 exit(2)
             }
             rest.removeSubrange(at...(at + 1))
             return value
         }
         let tolerance = take("--bound") ?? 0.2
-        let examples = Int(take("--examples") ?? 3)
+        let examples = Int(min(take("--examples") ?? 3, 1_000_000))
         guard let path = rest.first, rest.count == 1 else {
             print(
                 "usage: pdfprobe line-type-pairs [--detail] [--examples <n>] [--bound <mm>] <folder>"
@@ -231,7 +251,8 @@
             let pair = url.deletingLastPathComponent()
             guard let manifest = try? PairManifest.read(contentsOf: url),
                 let reference = try? DXF.read(
-                    contentsOf: pair.appendingPathComponent("drawing.dxf")),
+                    contentsOf: pair.appendingPathComponent("drawing.dxf"),
+                    options: DXF.ReadOptions(expandBlocks: true)),
                 let document = try? PDF.read(
                     contentsOf: pair.appendingPathComponent("drawing.pdf"), maximumPages: 1),
                 let page = document.pages.first, page.rotation == 0

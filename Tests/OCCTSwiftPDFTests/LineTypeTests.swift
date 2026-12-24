@@ -29,11 +29,15 @@ struct LineTypeTests {
         guard let record else { return }
         #expect(record.pattern.count == points.count && !record.isContinuous)
         for (index, length) in zip(points.indices, points) where index < record.pattern.count {
-            // A dash is positive and a gap negative, in millimetres on the paper.
-            let expected = (index % 2 == 0 ? 1 : -1) * length * millimetres
-            #expect(abs(record.pattern[index] - expected) < 1e-9)
+            // A dash is positive and a gap negative, in millimetres on the paper, each a whole
+            // number of micrometres.
+            let rounded = (length * millimetres * 1000).rounded() / 1000
+            #expect(record.pattern[index] == (index % 2 == 0 ? rounded : -rounded))
         }
-        #expect(abs(record.patternLength - points.reduce(0, +) * millimetres) < 1e-9)
+        let period = points.reduce(0) { $0 + ($1 * millimetres * 1000).rounded() / 1000 }
+        #expect(abs(record.patternLength - period) < 1e-12)
+        // A gap of no length would be a negative zero, which a DXF reads as a dot.
+        #expect(!record.pattern.contains { $0 == 0 && $0.sign == .minus })
         #expect(record.identity.locator == "LTYPE:\(name)")
     }
 
@@ -255,5 +259,88 @@ struct LineTypeTests {
                 halves.drawing.entityLineTypes[fit.entityIndex]
                     == PDF.lineTypeName(ofDash: fit.dash))
         }
+    }
+
+    @Test("a period that repeats to the micrometre is one period, and the record is the name's")
+    func canonical() throws {
+        // The second dash is longer by less than a tenth of a micrometre: the same line.
+        let page = try FittedDrawingTests.page(
+            "[3 2 3.0002 2] 0 d 100 100 m 300 100 l S [3.0001 2] 0 d 100 200 m 300 200 l S "
+                + "[3 2] 0 d 100 300 m 300 300 l S")
+        let drawing = page.drawing()
+        #expect(drawing.entityLineTypes == [Self.dashed, Self.dashed, Self.dashed])
+        #expect(drawing.lineTypes.count == 2)
+        // The record is the rounded pattern, whichever stroke came first.
+        #expect(drawing.lineType(named: Self.dashed)?.pattern == [1.058, -0.706])
+        let other = try FittedDrawingTests.page("[3 2] 0 d 100 300 m 300 300 l S").drawing()
+        #expect(other.lineTypes == drawing.lineTypes)
+        #expect(PDF.lineTypeName(ofDash: [3, 1.5, 3.0002, 1.5]) == "PDF_3000_1500")
+        #expect(PDF.lineTypePattern(ofDash: [3.0004, 1.4996]) == [3, 1.5])
+        // 4.5 points is 1587.5 micrometres: a half goes up, whichever side arithmetic left it.
+        let half = 4.5 * 25.4 / 72
+        for noise in [1 - 1e-13, 1, 1 + 1e-13] {
+            #expect(PDF.lineTypeName(ofDash: [12 * 25.4 / 72, half * noise]) == "PDF_4233_1588")
+        }
+        let scaled = try FittedDrawingTests.page(
+            "[12 4.5] 0 d 100 100 m 300 100 l S q 0.24 0 0 0.24 0 0 cm [50 18.75] 0 d "
+                + "400 800 m 1200 800 l S Q"
+        ).drawing()
+        #expect(scaled.entityLineTypes == ["PDF_4233_1588", "PDF_4233_1588"])
+        // A start chosen on the rounded lengths: these differ by less than the rounding.
+        #expect(PDF.lineTypeName(ofDash: [3, 1, 3.0003, 2]) == "PDF_3000_2000_3000_1000")
+        #expect(PDF.lineTypeName(ofDash: [3.0003, 1, 3, 2]) == "PDF_3000_2000_3000_1000")
+    }
+
+    @Test("a gap of no length joins its dashes, and a dash of no length is a dot")
+    func zeroLengths() throws {
+        let page = try FittedDrawingTests.page(
+            "[3 0 2 1] 0 d 100 100 m 300 100 l S [0 2] 0 d 100 200 m 300 200 l S")
+        let drawing = page.drawing()
+        // 3 and 2 points drawn with nothing between them are 5 points drawn.
+        #expect(drawing.entityLineTypes == ["PDF_1764_353", "PDF_0_706"])
+        Self.expectRecord(drawing, "PDF_1764_353", points: [5, 1])
+        #expect(drawing.lineType(named: "PDF_0_706")?.pattern == [0, -0.706])
+        #expect(PDF.lineTypeName(ofDash: [3, 0, 2, 1]) == "PDF_5000_1000")
+        #expect(PDF.lineTypeName(ofDash: [2, 1, 3, 0]) == "PDF_5000_1000")
+        #expect(PDF.lineTypeName(ofDash: [3, 0.0004, 2, 1]) == "PDF_5000_1000")
+        #expect(PDF.lineTypeName(ofDash: [0, 0, 2, 1]) == "PDF_2000_1000")
+        // Nothing left to skip, or nothing that can be seen: a solid line.
+        #expect(PDF.lineTypeName(ofDash: [3, 0, 2, 0.0004]) == "Continuous")
+        #expect(PDF.lineTypeName(ofDash: [0.0002, 0.0003]) == "Continuous")
+        #expect(PDF.lineTypePattern(ofDash: [0.0002, 0.0003]).isEmpty)
+    }
+
+    @Test("a period too long for an LTYPE record is named by a hash of its lengths")
+    func longPeriod() {
+        let long = (1...14).map { Double($0) }
+        let name = PDF.lineTypeName(ofDash: long)
+        #expect(name.hasPrefix("PDF_H") && name.count == 21)
+        #expect(name == PDF.lineTypeName(ofDash: long.map { $0 + 0.0002 }))
+        #expect(name != PDF.lineTypeName(ofDash: long.reversed()))
+        // The record still has every length, from the longest dash.
+        #expect(PDF.lineTypePattern(ofDash: long).count == 14)
+        #expect(PDF.lineTypePattern(ofDash: long).first == 13)
+        // Twelve are named by their lengths, well inside a DXF symbol name.
+        let twelve = PDF.lineTypeName(ofDash: (1...12).map { Double($0) * 1e11 })
+        #expect(twelve.hasPrefix("PDF_1") && twelve.count < 255)
+        let huge = PDF.lineTypeName(
+            ofDash: Array(repeating: [1e30, 1e29], count: 6).flatMap { $0 })
+        #expect(huge.count < 255)
+    }
+
+    @Test("the working drawing of a dimension rebuild keeps its line types beside its entities")
+    func arrowheadPoints() throws {
+        var sheet = DimensionSheet()
+        sheet.column(x: 30, y: 60, count: 6, scale: 2, extensionLines: false, arrowheads: true)
+        let page = try sheet.page()
+        let plain = page.drawing()
+        let working = page.workingDrawing(arrowheads: true)
+        #expect(working.counts.point > 0 && working.entities.count > plain.entities.count)
+        #expect(working.entityLineTypes.count == working.entities.count)
+        #expect(working.identities.count == working.entities.count)
+        #expect(
+            Array(working.entityLineTypes.prefix(plain.entities.count)) == plain.entityLineTypes)
+        // A tip is a point: it has no stroke and no line type.
+        #expect(working.entityLineTypes.dropFirst(plain.entities.count).allSatisfy { $0 == nil })
     }
 }

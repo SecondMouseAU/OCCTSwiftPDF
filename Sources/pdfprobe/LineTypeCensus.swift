@@ -25,6 +25,11 @@
         var runLength = 0.0
         /// The entities of each dashed line type.
         var names: [String: Int] = [:]
+        /// The dashed strokes with a length within a millionth of a micrometre of a half
+        /// micrometre, which the rounding of a name could take either way.
+        var onAHalf = 0
+        /// The dash arrays of those strokes, in page units.
+        var halves: Set<String> = []
 
         mutating func add(_ other: LineTypeTally) {
             files += other.files
@@ -37,6 +42,8 @@
             runs += other.runs
             runLength += other.runLength
             names.merge(other.names, uniquingKeysWith: +)
+            onAHalf += other.onAHalf
+            halves.formUnion(other.halves)
         }
 
         var line: String {
@@ -69,6 +76,16 @@
                     tally.names[name, default: 0] += 1
                 }
             }
+            for path in page.paths where path.paint != .fill && !path.dash.isEmpty {
+                let onHalf = path.dash.contains { length in
+                    let steps = length * 25.4 / 72 * 1000
+                    return steps.isFinite && abs(steps - steps.rounded(.down) - 0.5) < 1e-6
+                }
+                if onHalf {
+                    tally.onAHalf += 1
+                    tally.halves.insert(path.dash.map { String($0) }.joined(separator: " "))
+                }
+            }
             let runs = DashRuns(drawing)
             tally.runs += runs.count
             tally.runLength += runs.length
@@ -86,9 +103,12 @@
                 print("\(url.lastPathComponent)\tcannot open")
                 continue
             }
-            let names = tally.names.sorted { $0.value > $1.value }.prefix(6)
+            let names = tally.names.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(6)
                 .map { "\($0.key) \($0.value)" }.joined(separator: ", ")
             print("\(url.lastPathComponent)\t\(producer)\t\(tally.line)\t\(names)")
+            for dash in tally.halves.sorted() {
+                print("    a length on a half micrometre: [\(dash)]")
+            }
             byProducer[producer, default: LineTypeTally()].add(tally)
             total.add(tally)
         }
@@ -103,6 +123,7 @@
                 + " with solid dash runs \(total.filesWithRuns)\t\(total.line)")
         let names = total.names.sorted { ($0.value, $1.key) > ($1.value, $0.key) }
         print("dashed line types: \(names.count)")
-        for (name, count) in names.prefix(25) { print("  \(name)\t\(count)") }
+        print("dashed strokes with a length on a half micrometre: \(total.onAHalf)")
+        for (name, count) in names { print("  \(name)\t\(count)") }
     }
 #endif

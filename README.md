@@ -58,8 +58,12 @@ text to read) can be recovered by OCR with Apple Vision, accepted only where the
 the measured geometry and marked as OCR (see below).
 
 Not built yet: diameter and radius dimensions (the rebuild works on `drawing()`, where circles are
-still splines). OCCTSwiftIO's `DrawingLoader` reads a page with `drawing()`, so it offers neither
-the OCR text nor the rebuilt dimensions.
+still splines). OCCTSwiftIO's `DrawingLoader` reads a page with `fittedDrawing().drawing` (since
+OCCTSwiftIO 2.8.0), so it has the recovered circles, arcs, ellipses and splines; it offers neither
+the OCR text nor the rebuilt dimensions. It passes the drawing on as it is, so the line types
+arrive in `DrawingResult.drawing` (`entityLineTypes`, `lineTypes`) once it takes a release that
+has them; the edges its shapes path builds carry none, for any format
+([OCCTSwiftIO#143](https://github.com/SecondMouseAU/OCCTSwiftIO/issues/143)).
 
 ## What it does not read
 
@@ -210,11 +214,20 @@ drawing.
   skips 2 mm; `PDF_8000_2000_2000_2000` is a chain (centre) line. The same pattern has the same
   name on every page and in every read (`PDF.lineTypeName(ofDash:)` gives it for a fit's `dash`).
 - The record's `pattern` is in millimetres on the paper, a dash positive and a gap negative as in
-  a DXF's `LTYPE`, and is not rounded. There is no line type scale to apply: the pattern is at the
-  size it has on the sheet, as the geometry is.
-- The period is the shortest one the dash array repeats in, read from its longest dash. The dash
-  phase (where in the pattern a stroke starts) is not read and is in no name: a DXF's line type
-  has none either.
+  a DXF's `LTYPE`, each a whole number of micrometres: it is the pattern the name is made of
+  (`PDF.lineTypePattern(ofDash:)`), so name and record depend on the pattern alone. There is no
+  line type scale to apply: the pattern is at the size it has on the sheet, as the geometry is.
+- The lengths are rounded to a micrometre first (a half goes up, and a length within a millionth
+  of a micrometre of a half counts as one, so float noise does not pick the name), and everything
+  else is done on the rounded lengths: a gap of nothing joins the dashes either side (`[3 0 2 1]` is `5 1`), the period is the
+  shortest one they repeat in, and it is read from its longest dash. So two arrays that are one
+  pattern to the micrometre have one name. A pattern with no gap left, or with every length under
+  half a micrometre, is `Continuous`. The dash phase (where in the pattern a stroke starts) is
+  not read and is in no name: a DXF's line type has none either.
+- A dash of no length is kept as a dot (`0` in the record, as a DXF has it). Whether it shows
+  depends on the line cap, which is not read.
+- A period of more than 12 dashes and gaps, more than a DXF `LTYPE` record takes, is named
+  `PDF_H` and sixteen hexadecimal digits (a hash of its rounded lengths); its record has them all.
 - The name is on the entity itself, never `BYLAYER`. A text has `nil`, and resolves to
   `Continuous` through its layer.
 - `PDF.ArcFit.dash`, `PDF.EllipseFit.dash` and `PDF.CurveChain.dash` give the pattern of a
@@ -222,7 +235,8 @@ drawing.
 
 Not read: a dashed line that the writer draws as many short solid strokes with no dash array is
 `Continuous`, stroke by stroke (how common that is: the experiment page, "Line types"), and so is
-a dash set through an `/ExtGState` dictionary (`gs`), which no file of the corpus does.
+a dash set through an `/ExtGState` dictionary (`gs`), which no file of the corpus does. A page's
+`/UserUnit` is not read either (a unit is taken as 1/72 inch); no file of the corpus sets one.
 
 ## Layers
 
@@ -316,7 +330,9 @@ stop on a flag they do not understand.
 `line-type-pairs` reads the pairs `pairs` reads in the folder (placed by the comparison's fit,
 kept by `PDFPROBE_PLACEMENTS`) and every synthetic pair under it (placed by its manifest), takes
 the first page's `fittedDrawing()`, and reports by producer how many entities lie along reference
-geometry and whether the two agree on solid or dashed; `--detail` prints `--examples <n>` (3) of
+geometry of one line type and whether the two agree on solid or dashed (with the entities the
+reference does not settle counted apart: ambiguous, reference line type unknown, partial);
+`--detail` prints `--examples <n>` (3) of
 each kind for each pair, and `--bound <mm>` (0.2) is how near the reference must be.
 
 `compare`, `pairs`, `line-type-pairs` and `dimension-pairs` take `--exclude-layer <name>` (repeatable) to leave a DXF
