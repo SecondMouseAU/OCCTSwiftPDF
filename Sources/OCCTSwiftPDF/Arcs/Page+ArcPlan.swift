@@ -116,6 +116,7 @@ extension PDF.Page {
         // The elements of each subpath that has a candidate, by path and subpath.
         var searched: [SIMD2<Int>: [ArcElement]] = [:]
         var gridOf: [SIMD2<Int>: Double] = [:]
+        var dashes = DashClasses()
         for (pathIndex, path) in paths.enumerated() where path.paint != .fill {
             let style = StrokeStyle(of: path)
             for (subpathIndex, subpath) in path.subpaths.enumerated()
@@ -128,7 +129,8 @@ extension PDF.Page {
                 {
                     candidates.append(
                         Candidate(
-                            arc: arc, path: pathIndex, subpath: subpathIndex, style: style.key,
+                            arc: arc, path: pathIndex, subpath: subpathIndex,
+                            style: style.key(dashClass: dashes.index(of: style.dash)),
                             outline: style.outlineKey))
                     searched[SIMD2(pathIndex, subpathIndex)] = elements
                     gridOf[SIMD2(pathIndex, subpathIndex)] = grid
@@ -195,9 +197,13 @@ extension PDF.Page {
         }
         // The sweep a run is held to a minimum by: the dashed and the solid parts of one circle are
         // runs of their own, and each is judged by the sweep of the whole they make.
-        func wholeSweeps() -> [Double] {
+        // A candidate in `apart` is part of no whole: it has a key of its own.
+        func wholeSweeps(apart: Set<Int> = []) -> [Double] {
             ArcJoining.wholeSweeps(
-                candidates.map(\.arc), keys: candidates.map(\.outline), options)
+                candidates.map(\.arc),
+                keys: candidates.indices.map {
+                    apart.contains($0) ? "\($0)\n" : candidates[$0].outline
+                }, options)
         }
         var runs = joined()
         var whole = wholeSweeps()
@@ -253,14 +259,21 @@ extension PDF.Page {
                 whole = wholeSweeps()
             }
         }
+        // A run given back as a piece of a longer curve is drawn as no arc, and it is part of no
+        // whole either: the run beside it in another dash pattern is judged without it.
+        var givenBack = Set<Int>()
+        if let ends {
+            for run in runs where mayBePiece(run) {
+                if run.members.contains(where: { isPiece($0, on: run.arc.circle, of: ends) }) {
+                    givenBack.formUnion(run.members)
+                }
+            }
+            if !givenBack.isEmpty { whole = wholeSweeps(apart: givenBack) }
+        }
         for run in runs {
             let floor = run.arc.lines == 0 ? curveMinimum : minimum
             if run.arc.curves > 0 && sweep(run) < floor { continue }
-            if let ends, mayBePiece(run),
-                run.members.contains(where: { isPiece($0, on: run.arc.circle, of: ends) })
-            {
-                continue
-            }
+            if run.members.contains(where: givenBack.contains) { continue }
             var sources: [PDF.Source] = []
             var segments = 0
             for member in run.members {

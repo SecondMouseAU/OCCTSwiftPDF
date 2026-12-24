@@ -204,8 +204,8 @@ extension PDF.Page {
                         if emitted.insert(id).inserted {
                             let placed = plan.arcs[Int(id)]
                             var fit = Self.fit(of: placed, entityIndex: entities.count)
-                            // Arcs are joined only within one dash pattern, so this path's is
-                            // that of every stroke of the run.
+                            // Arcs are joined only within one dash pattern, so this path's,
+                            // the stroke of the run drawn first, is that of every stroke of it.
                             fit.dash = StrokeStyle.pattern(of: path.dash).map { $0 * 25.4 / 72 }
                             fits.append(fit)
                             let entity = Self.entity(for: placed.arc, layer: layer, colour: colour)

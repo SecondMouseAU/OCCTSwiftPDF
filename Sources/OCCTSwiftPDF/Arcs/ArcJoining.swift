@@ -40,19 +40,23 @@ enum ArcJoining {
         // Start points by key and cell, so each end looks only at the starts near it: a cell is
         // wider than the slack of any arc, and the ends look in the cells round their own.
         let cell = max(0.5, arcs.map { 2 * tolerance($0) }.max() ?? 0)
-        func cellOf(_ p: SIMD2<Double>) -> [Int] {
-            [Int((p.x / cell).rounded(.down)), Int((p.y / cell).rounded(.down))]
+        // No cell for a point that is not finite or too far out to number: its arc joins nothing.
+        func cellOf(_ p: SIMD2<Double>) -> [Int]? {
+            let x = (p.x / cell).rounded(.down)
+            let y = (p.y / cell).rounded(.down)
+            guard x.isFinite, y.isFinite, abs(x) < 1e15, abs(y) < 1e15 else { return nil }
+            return [Int(x), Int(y)]
         }
         var starts: [String: [Int]] = [:]
         for (index, arc) in arcs.enumerated() where !arc.isCircle && arc.points.count >= 2 {
-            let c = cellOf(ccwStart(arc))
+            guard let c = cellOf(ccwStart(arc)) else { continue }
             starts["\(keys[index])|\(c[0])/\(c[1])", default: []].append(index)
         }
         var successors: [[Int]] = Array(repeating: [], count: arcs.count)
         var predecessors: [[Int]] = Array(repeating: [], count: arcs.count)
         for (index, arc) in arcs.enumerated() where !arc.isCircle && arc.points.count >= 2 {
             let end = ccwEnd(arc)
-            let c = cellOf(end)
+            guard let c = cellOf(end) else { continue }
             let slack = 2 * tolerance(arc)
             for dx in -1...1 {
                 for dy in -1...1 {

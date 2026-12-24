@@ -55,8 +55,8 @@ timestamp: 2026-12-11
     `fits`, `chains` and `ellipses` (below), and the counts of curves and lines replaced. Each
     `PDF.ArcFit` is one circle or arc (shape, centre, radius, angles, the largest and RMS residual in
     millimetres on the paper, what the run was made of, the operators that drew it, the stroke
-    width and, in `dash`, the dash pattern it was stroked with, in millimetres on the paper and
-    empty for a solid line: the entity carries no line type, so this is what tells a hidden arc
+    width and, in `dash`, the dash pattern it was stroked with (that of the stroke drawn first, as
+    its shortest period), in millimetres on the paper and empty for a solid line: the entity carries no line type, so this is what tells a hidden arc
     from a visible one). The provenance is `FITTED` (`PDF.ArcFit.provenance`), and the entity's identity locator
     ends in `:FITTED` (`p1:op120:0:FITTED`). `drawing()` itself is unchanged: curves are still
     one spline each.
@@ -91,13 +91,17 @@ timestamp: 2026-12-11
     across subpaths and strokes and fitted again as one, because DraftingCAD through Quartz draws a
     circle as two half circles in two strokes, with different pens.
     The key is the stroke's style (`StrokeStyle`): the layer, the colour as the entity has it and
-    the dash array as one whole period (`[3]` is `[3 3]`, an array of zeros is solid; the phase is
-    not read). The width is left out on purpose, since those two pens differ in it. So the hidden,
+    the dash array as what it draws: its shortest period (`[3]` is `[3 3]`, `[3 2 3 2]` is
+    `[3 2]`), solid where it has no gap (`[3 0]`), no length above zero, or a length that is not
+    one (negative, not finite, or beyond a billion units); the phase is not read. Two patterns are
+    one where their lengths agree to a millionth of the period (`DashClasses`), so the same dash
+    under two transforms joins. The width is left out on purpose, since those two pens differ in it. So the hidden,
     dashed part of a circle and its visible parts are entities of their own, each with its dash in
     `PDF.ArcFit.dash`, and two solid strokes that meet are still one arc. Each part is fitted by
     its own points but held to the minimum sweep by the whole the parts make when the dash is not
     looked at (`ArcJoining.wholeSweeps`), so a dashed piece of 15 degrees beside the rest of its
-    circle is still an arc. Joining is the only recovery that makes one entity of several strokes: runs,
+    circle is still an arc. A part that `curveContinuation` gives back as a piece of a longer
+    curve is part of no whole: the part beside it is judged without it. Joining is the only recovery that makes one entity of several strokes: runs,
     chord circles, ellipses, spline chains and smoothed chords are each found inside one subpath,
     which has one layer, colour, width and dash. (`curveContinuation` looks at the strokes that
     meet an arc whatever their style, but only to give the arc back; it joins nothing.)
@@ -317,7 +321,7 @@ timestamp: 2026-12-11
   the longest run of segments one circle fits, grown while it stays feasible), `ArcJoining` (arcs
   that meet on one circle in strokes of one `StrokeStyle`, fitted again over all their points),
   `StrokeStyle` (what two strokes must share to be joined: layer, colour and dash pattern, not
-  width), `CoordinateGrid` (the step of the
+  width), `DashClasses` (the dash patterns of a page, numbered, a rounding apart being one), `CoordinateGrid` (the step of the
   grid a subpath's coordinates lie on, the greatest common divisor of their differences in
   thousandths of a point), `ArcEndChords` (the chord a driver leaves at the end of a flattened
   arc, taken into it), `Page+ArcPlan` (what the page's
