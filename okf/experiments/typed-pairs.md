@@ -444,6 +444,34 @@ end), and nothing is read at such a joint.
 `--continuation never|changing|always` and `--continuation-curvature <fraction>` in `pdfprobe
 arcs`, `arc-pairs`, `arc-misses` and `typed` set it.
 
+## Dashed and solid arcs on one circle
+
+Until 2026-12-24 (issue #36) arcs that met on one circle were joined by layer and colour alone, so
+a circle whose outline is hidden in part, drawn as a dashed stroke between solid ones, came back as
+one `CIRCLE`. The scoring here does not look at line types (see "Not measured"), so recall by kind
+did not show it: an arc of the truth that lies under a joined circle counts as read. The join now
+stops at a change of dash pattern (`StrokeStyle`), and each fit says how it was dashed
+(`PDF.ArcFit.dash`). Over the 364 pairs, before and after:
+
+| producer | circles found | arcs found | truth arc length under a joined circle | recovered arc length, on a truth arc |
+|---|---|---|---|---|
+| occtswift-0.1 | 264 to 264 | 965 to 965 | 43.9% to 43.9% | 4,651 mm, 97.1% (unchanged) |
+| occtswift-0.01 | 280 to 264 | 990 to 1,026 | 52.4% to 43.9% | 4,465 mm, 96.7% to 5,269 mm, 97.2% |
+| coregraphics | 284 to 264 | 3,920 to 3,960 | 58.2% to 43.9% | 8,337 mm, 46.7% to 9,694 mm, 54.1% |
+| cairo | 284 to 264 | 4,047 to 4,087 | 58.2% to 43.9% | 8,526 mm, 45.6% to 9,883 mm, 53.1% |
+| inkscape | 116 to 106 | 2,493 to 2,513 | 49.8% to 36.2% | 5,249 mm, 41.8% to 5,927 mm, 48.5% |
+| libreoffice | 140 to 132 | 4,207 to 4,225 | 51.5% to 41.7% | 9,581 mm, 24.8% to 10,071 mm, 28.5% |
+
+Recall as the same kind is unchanged for every kind and producer (arcs 97.1 per cent over all), and
+so is every other row of the tables above: lines, ellipses and splines are not joined across
+strokes. The circles that are left over the truth's 100 on the 70-pair producers (164) are solid
+arcs that meet, which the DXF cuts at 0 degrees and the read joins. occtswift-0.1 does not change:
+it had no such circle joined before, and why was not looked into.
+
+On the pair of the issue the circle of radius 22 mm is now a solid arc from 320.39 to 272.74
+degrees (the two solid strokes, which meet at 0 degrees) and a dashed arc from 272.73 to 320.39,
+where the DXF has two `VISIBLE` arcs and one `HIDDEN`.
+
 ## The arc fits `arc-pairs` leaves unmatched
 
 None lies on furniture, and no glyph or text outline is among them. They lie on:
