@@ -420,8 +420,11 @@ carries the other on off its own circle. Asking for a neighbour that is no arc i
 would keep those; it was simulated on the tables, not built, and still loses about 49 matched arcs
 (45 MicroArts arcs that run into a transition curve with the same curvature at the joint).
 
-Not run on the PDFs folder, which has no reference. The time of `fittedDrawing()` does not change
-with the option at `never`: the index of subpath ends is not built.
+In the PDFs folder, which has no reference, `changing` takes 5 of 15,255 arcs and makes 797
+chains of curves where there were 796; `always` was not run there. `pdfprobe arcs` over that
+folder (47 files) takes the same time before, at `never` and at `changing` (15.5 to 16.2 s of
+processor time in two runs of each, on a busy machine), and at `never` the index of subpath ends
+is not built and the output is the same byte for byte.
 
 `--continuation never|changing|always` and `--continuation-curvature <fraction>` in `pdfprobe
 arcs`, `arc-pairs`, `arc-misses` and `typed` set it.
