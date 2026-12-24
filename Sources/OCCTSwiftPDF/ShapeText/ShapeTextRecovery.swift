@@ -111,6 +111,8 @@ extension PDF.Page {
             regions: regions.count, tooSmall: found.tooSmall, accepted: 0, rejected: [:],
             decisions: [])
 
+        // Every reading made of each region, in order.
+        var attempts: [Int: [PDF.ShapeTextAttempt]] = [:]
         // What each region came to; nil until decided.
         var decided: [(decision: PDF.ShapeTextDecision, accepted: ShapeTextRegion?)?] =
             Array(repeating: nil, count: regions.count)
@@ -121,7 +123,8 @@ extension PDF.Page {
             decided[index] = (
                 PDF.ShapeTextDecision(
                     quad: regions[index].quad, glyphs: regions[index].glyphs, recognised: text,
-                    confidence: confidence, outcome: outcome, readText: read), accepted
+                    confidence: confidence, outcome: outcome, readText: read,
+                    attempts: attempts[index] ?? []), accepted
             )
         }
 
@@ -161,6 +164,8 @@ extension PDF.Page {
                     let attempt = Self.attempt(
                         regions[index], in: tile, options: options, recogniser: recogniser,
                         failures: failures)
+                    attempts[index, default: []].append(
+                        Self.record(attempt.verdict, pixels: pixels))
                     switch (attempt.verdict, readings[index]) {
                     case (.accepted(let text, let confidence), nil):
                         readings[index] = ShapeTextReading(
@@ -224,6 +229,18 @@ extension PDF.Page {
         var page = self
         page.texts = texts
         return (page, report)
+    }
+
+    /// One reading as the report keeps it.
+    private static func record(
+        _ verdict: ShapeTextValidator.Verdict, pixels: Double
+    ) -> PDF.ShapeTextAttempt {
+        switch verdict {
+        case .accepted(let text, _):
+            PDF.ShapeTextAttempt(pixels: pixels, recognised: text, outcome: .accepted)
+        case .rejected(let reason, let text):
+            PDF.ShapeTextAttempt(pixels: pixels, recognised: text, outcome: .rejected(reason))
+        }
     }
 
     /// A recognised string without its spaces, for comparing two readings of one region.

@@ -497,6 +497,7 @@ struct ShapeTextRecoveryTests {
         let (_, recovery) = try Self.recover(text.content, recogniser: recogniser)
         #expect(recogniser.calls == 3)
         #expect(recovery.reports[1]?.accepted == 1)
+        #expect(recovery.reports[1]?.decisions.first?.attempts.count == 3)
         // The least of the readings' confidences.
         #expect(recovery.document.pages.first?.texts.first?.confidence == 0.7)
         // One reading is one call.
@@ -517,6 +518,11 @@ struct ShapeTextRecoveryTests {
         #expect(report.rejected == [.inconsistent: 1])
         #expect(report.decisions.first?.recognised == "10,439")
         #expect(recovery.document.pages.first?.texts.isEmpty == true)
+        // Every reading made is reported with its own string; the third was not made.
+        let attempts = report.decisions.first?.attempts ?? []
+        #expect(attempts.map(\.recognised) == ["10,439", "10,430"])
+        #expect(attempts.map(\.pixels) == [40, 64])
+        #expect(attempts.map(\.outcome) == [.accepted, .accepted])
         // The same characters with other spacing agree.
         let (_, spaced) = try Self.recover(
             text.content, recogniser: Scripted(["10,439", "10, 439", "10,439"]))
@@ -529,6 +535,11 @@ struct ShapeTextRecoveryTests {
         let (_, recovery) = try Self.recover(
             text.content, recogniser: Scripted(["10,439", "10,439", "---"]))
         #expect(recovery.reports[1]?.rejected == [.inconsistent: 1])
+        // The reading that failed says why, and what it read.
+        let last = recovery.reports[1]?.decisions.first?.attempts.last
+        #expect(last?.pixels == 96)
+        #expect(last?.recognised == "---")
+        #expect(last?.outcome == .rejected(.characters))
     }
 
     @Test("a low confidence is rejected, and the least confidence is an option")
