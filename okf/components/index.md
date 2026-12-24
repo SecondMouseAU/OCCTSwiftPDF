@@ -245,23 +245,35 @@ timestamp: 2026-12-24
     - **What a run is.** Straight solid strokes (a `LINE`, or an open polyline whose vertices
       all lie on one line, which is how a driver writes the last dash: with its end point
       doubled, or a device step beside it) that are entities one after another in the drawing,
-      so with nothing else drawn between them, in one layer, colour and line width, each ahead
+      with nothing painted between them (no other entity, and no fill, image or text, which
+      are not among the entities or come after them: `DashRun.interrupted` goes by the operator
+      indexes), in one layer, colour and line width and reached through the same Form XObjects
+      (a form's strokes do not carry the page's on, so a merged line has one `via`), each ahead
       of the one before along one line (every stroke end within the tolerance of the line from
       the start of the first to the end of the last), and each gap within the tolerance of the
       others. A gap that differs ends the run and the stroke starts the next, so two dashed
       lines drawn one after the other along one line are two runs. A dash is at most
-      `maximumDash` long (30 mm) and a gap at most `maximumGap` (10 mm).
+      `maximumDash` long (30 mm) and a gap at most `maximumGap` (10 mm). The search is linear in
+      the strokes (`DashRun.Search` keeps the directions a line from the run's start may still
+      take, and does not look at the run again for each stroke), so a row of any length costs
+      what its strokes do. It is greedy: a run takes each stroke that carries it on, so strokes
+      that happen to lie before a dashed line on its own line, in its style, at its own gap,
+      are taken with it or take its first dash; the pattern test and the free ends are what
+      stand against that, and no case was looked for in the corpus.
     - **What makes it a line type** (`DashPattern.read`). At least `minimumDashes` strokes (3).
-      Their lengths repeat in a period of at most four dashes that has at most two lengths (a
-      dash; a long dash and one to three short ones), where the first stroke and the last may
+      Their lengths repeat in a period of at most four dashes that has at most two lengths (plain
+      dashes; long and short dashes in an order that repeats, which is nearly always one long
+      dash and one or two short ones, though `L L s` passes as `L s` does), where the first stroke and the last may
       each be shorter than the period says, a line type being cut where its line ends. The run
       must show one of the period's lengths twice: a pattern is free to choose its distinct
       lengths and how short each cut end is, so the strokes that are not cut must number more
-      than the lengths. Three strokes are then a line type as `L s L`, `L s s`, `s s L` or
-      `d d d` with two equal gaps, and not as three lengths that only happen to have equal
-      gaps, nor as one whole dash between two cut ones. A run of three that
-      is a short stroke each side of a long one is refused (a line broken twice; a chain line
-      starts and ends on its long dash). The gap is between `minimumGapRatio` and
+      than the lengths. Three strokes are then a line type as `L s L`, `L s s`, `s s L`,
+      `d d d`, or two whole dashes and a cut one (`d d c`, `c d d`: 5, 5 and 2 mm), with two
+      equal gaps, and not as three lengths that only happen to have equal gaps, nor as one
+      whole dash between two cut ones. A run of three that is a short stroke each side of a
+      long one is refused (a line broken twice; a chain line starts and ends on its long dash),
+      "longer" being by the same comparison as every other length, so 10, 10.3 and 10 mm are
+      three dashes of one length. The gap is between `minimumGapRatio` and
       `maximumGapRatio` of the longest stroke (0.12 to 1.5): a long line with a small break in
       it is not a dash, and neither are ticks far apart.
     - **The ends of dashes are free** (`DashedLineRecovery.endsFree`). A run is refused where
@@ -272,13 +284,19 @@ timestamp: 2026-12-24
       line does not count: the same dashed line drawn twice, or a solid line under the dashes.
     - **The tolerance** is `tolerance` (0.02 mm), or `gridSteps` (2.2) steps of the grid the
       page's coordinates are rounded to where that is more (the grid most of the page's
-      subpaths show, else the producer's, as for the noise of the curve recovery: 0.047 mm for
-      Distiller's 1200 to the inch, 0.19 mm for a sheet at 300), and two lengths are one where
+      subpaths show, else the producer's, `CoordinateNoise.gridStep`: 0.047 mm for Distiller's
+      1200 to the inch, 0.19 mm for a sheet at 300; it is what the file shows, and a noise the
+      caller gives for the curves in `coordinateNoise` does not move it), and two lengths are one where
       they differ by no more than that plus 3 per cent of the longer.
     - **`.merged`** puts ONE `LINE` in place of the strokes, from the start of the first to the
       end of the last, where the first stroke was among the entities, in their layer and colour.
-      Its identity is the first stroke's with `:FITTED` added (`p1:op1168:0:FITTED`), and the
-      counts and the `entityIndex` of every fit, chain and ellipse follow. This is what the
+      Its identity is the first stroke's with `:FITTED` added (`p1:op1168:0:FITTED`), with its
+      `via` and `blocks`, which are those of every stroke. `:FITTED` says what it says on any
+      entity: the typed read put this in place of what the file drew. It does not say the
+      entity has an `ArcFit`: a circle or arc has its report in `fits`, an ellipse in
+      `ellipses`, a spline in `chains` and a merged dashed line in `dashedLines`, each found by
+      its `entityIndex` or `entities`. The counts and the `entityIndex` of every fit, chain and
+      ellipse follow the merge. This is what the
       reference drawing holds and what a kernel wants: one edge. Where the line ends in a gap
       the entity stops at the last dash, so it can be shorter than the line by up to a gap.
       **`.marked`** leaves every entity and identity as it is and only writes the line type on
@@ -299,9 +317,13 @@ timestamp: 2026-12-24
       strokes for `.marked`), `start` and `end`, the identity of each stroke as the drawing
       names it without the recovery (`strokes`: what a merged line replaced), the stroke lengths
       (`dashes`), the `gap`, the period as `measured` and as named (`pattern`), the `lineType`
-      and the `lineWidth`. Nothing is added to `skipped`: the strokes are drawn, as the line.
+      and the `lineWidth` (millimetres on the paper, the width under the transform it was
+      stroked with, as `ArcFit.lineWidth` is). Nothing is added to `skipped`: the strokes are drawn, as the line.
     - **Not recovered:** the dashes of a circle or an arc, a dashed line of one or two strokes,
-      and dashes with something else drawn between them in the file.
+      dashes with something else painted between them in the file, a dashed line whose dashes
+      are in more than one Form XObject, and a line whose dots are strokes of no length (such a
+      stroke is a `LINE` of no length in the drawing and ends a run, so the line is cut at each
+      dot; none of the 1,548,657 entities of the pairs is one).
   - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's
     dimensions from its loose pieces, without any flag in the file, and infers the scale from the
     values against the drawn lengths. It returns a `PDF.DimensionRecovery`: the sheet's scale

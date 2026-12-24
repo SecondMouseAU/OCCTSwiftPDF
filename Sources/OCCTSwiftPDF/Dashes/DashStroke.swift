@@ -15,15 +15,21 @@ struct DashStroke {
         var colour: Int
         /// The stroke width, in millimetres on the paper.
         var width: Double
+        /// The Form XObjects the stroke was reached through (`DXF.Identity.via`): the dashes of
+        /// one line are drawn in one place, and a merged line can say only one.
+        var forms: [String] = []
 
         static func == (a: Style, b: Style) -> Bool {
-            a.layer == b.layer && a.colour == b.colour
+            a.layer == b.layer && a.colour == b.colour && a.forms == b.forms
                 && abs(a.width - b.width) <= 1e-6 * max(a.width, b.width, 1e-6)
         }
     }
 
     /// The index of the entity in the drawing.
     var entity: Int
+    /// The place of the operator that painted it among the page's operators
+    /// (`PDF.Source.operatorIndex`).
+    var order = 0
     /// The ends, as drawn.
     var a: SIMD2<Double>
     var b: SIMD2<Double>
@@ -43,12 +49,15 @@ struct DashStroke {
     /// straight where every vertex is within `tolerance` of the line from its first vertex to
     /// the one farthest from it, and it never doubles back by more than that; its ends are then
     /// those two.
-    init?(_ entity: DXF.Entity, index: Int, width: Double, tolerance: Double) {
+    init?(
+        _ entity: DXF.Entity, index: Int, width: Double, forms: [String] = [], order: Int = 0,
+        tolerance: Double
+    ) {
         switch entity {
         case .line(let a, let b, let layer, let colour):
             self.init(
                 entity: index, a: SIMD2(a.x, a.y), b: SIMD2(b.x, b.y),
-                style: Style(layer: layer, colour: colour, width: width))
+                style: Style(layer: layer, colour: colour, width: width, forms: forms))
         case .polyline(let vertices, let closed, let layer, let colour):
             guard !closed, vertices.count >= 2, vertices.allSatisfy({ $0.bulge == 0 }) else {
                 return nil
@@ -76,11 +85,12 @@ struct DashStroke {
             }
             self.init(
                 entity: index, a: start, b: far,
-                style: Style(layer: layer, colour: colour, width: width))
+                style: Style(layer: layer, colour: colour, width: width, forms: forms))
         default:
             return nil
         }
         guard a.x.isFinite, a.y.isFinite, b.x.isFinite, b.y.isFinite else { return nil }
+        self.order = order
     }
 
     init(entity: Int, a: SIMD2<Double>, b: SIMD2<Double>, style: Style) {

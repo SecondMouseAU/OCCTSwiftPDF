@@ -13,14 +13,16 @@ extension PDF {
     ///
     /// A run is taken for one dashed line only where all of this holds:
     ///
-    /// - its strokes are straight, solid, in one layer, colour and line width, and follow one
-    ///   another in the file with nothing drawn between them, each ahead of the one before on
-    ///   one line;
+    /// - its strokes are straight, solid, in one layer, colour and line width, reached through
+    ///   the same Form XObjects, and follow one another in the file with nothing painted between
+    ///   them (no other entity, and no fill, image or text), each ahead of the one before on one
+    ///   line;
     /// - there are at least ``minimumDashes`` of them, and every gap between two of them is the
     ///   same, as the gaps of a line type are;
-    /// - their lengths repeat as a line type's do, in a period of at most two lengths (a dash; a
-    ///   long dash and one or more short ones), a stroke at either end being free to be cut
-    ///   short, and the run shows one of those lengths twice;
+    /// - their lengths repeat as a line type's do, in a period of at most four dashes and two
+    ///   lengths (plain dashes; long and short ones in an order that repeats), a stroke at
+    ///   either end being free to be cut short, and the run shows one of those lengths twice,
+    ///   so that two whole dashes and a cut one are a dashed line;
     /// - the gap is between ``minimumGapRatio`` and ``maximumGapRatio`` of the longest stroke;
     /// - a run of three is not a short stroke each side of a long one, which is what a line
     ///   broken twice looks like;
@@ -31,7 +33,11 @@ extension PDF {
     /// Lengths are compared within ``tolerance``, or ``gridSteps`` steps of the grid the page's
     /// coordinates are rounded to where that is more, plus three per cent of the longer.
     ///
-    /// Curved dashed lines (the dashes of a circle or an arc) are not recovered.
+    /// Curved dashed lines (the dashes of a circle or an arc) are not recovered, and neither is
+    /// a line whose dots are strokes of no length: such a stroke ends a run.
+    ///
+    /// The tolerance goes by the grid the page shows or its producer is known for, never by
+    /// ``ArcFitting/coordinateNoise``.
     public struct DashRecovery: Sendable, Equatable {
         /// What becomes of a run that is taken for one dashed line.
         public enum Mode: String, Sendable {
@@ -45,6 +51,8 @@ extension PDF {
             case merged
         }
 
+        /// What is done; ``Mode/off`` unless it is given, so that setting a bound alone turns
+        /// nothing on.
         public var mode: Mode
         /// How far apart two lengths may be and still be one, and how far a stroke's ends may
         /// lie off the line of its run, in millimetres on the paper.
@@ -63,7 +71,7 @@ extension PDF {
         public var maximumGapRatio: Double
 
         public init(
-            mode: Mode = .merged, tolerance: Double = 0.02, gridSteps: Double = 2.2,
+            mode: Mode = .off, tolerance: Double = 0.02, gridSteps: Double = 2.2,
             minimumDashes: Int = 3, maximumGap: Double = 10, maximumDash: Double = 30,
             minimumGapRatio: Double = 0.12, maximumGapRatio: Double = 1.5
         ) {

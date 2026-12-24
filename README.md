@@ -246,19 +246,22 @@ or centre line is a short solid stroke of its own, so by default it reads as man
 ```swift
 let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: .merged))
 for line in fitted.dashedLines {      // one for each dashed line recovered
-    print(line.lineType, line.strokes.count, line.length)   // "PDF_3200_640_640_640", 21, 56.2
+    print(line.lineType, line.strokes.count, line.length)   // "PDF_4200_1100_1100_1100", 5, 19.05
 }
 ```
 
 - `.merged` puts ONE `LINE` in place of the strokes, from the first dash's start to the last
   dash's end, with the line type; its identity is the first stroke's with `:FITTED` added, and
-  `PDF.DashedLine.strokes` lists the identities it replaced. `.marked` keeps every stroke as its
+  `PDF.DashedLine.strokes` lists the identities it replaced (`:FITTED` marks an entity the typed
+  read put in place of what the file drew; a merged line's report is in `dashedLines`, not in
+  `fits`). `.marked` keeps every stroke as its
   own entity and only writes the line type on it. `.off` is the default, and `drawing()` never
   recovers anything.
-- A run is taken only where the strokes are straight, solid, in one layer, colour and width,
-  follow one another in the file along one line, have equal gaps, at least three of them, and
-  lengths that repeat as a line type's do (a dash; a long dash and one or more short ones; the
-  two ends free to be cut short). The gap must be between 0.12 and 1.5 of the longest dash, and
+- A run is taken only where the strokes are straight, solid, in one layer, colour and width and
+  in one Form XObject or none, follow one another in the file along one line with nothing
+  painted between them (no fill, image or text either), have equal gaps, at least three of
+  them, and lengths that repeat as a line type's do (plain dashes, or long and short ones in an
+  order that repeats; the two ends free to be cut short, so 5, 5 and 2 mm are a dashed line). The gap must be between 0.12 and 1.5 of the longest dash, and
   the dash ends inside the run must be free: a row of short lines whose ends meet other geometry
   (rungs between rails, a line broken where others cross it) stays lines.
 - The line type is named as a dash array's is, `PDF.lineTypeName(ofDash:)`, from the measured
@@ -266,8 +269,10 @@ for line in fitted.dashedLines {      // one for each dashed line recovered
   writer that scales the pattern to each line gives a name for each size; the number of lengths
   in the record's `pattern` still tells a plain dash (2) from a chain line (4) and a two-dot
   chain line (6).
-- Not recovered: the dashes of a circle or an arc, a dashed line of one or two strokes, and
-  dashes with something else drawn between them in the file.
+- Not recovered: the dashes of a circle or an arc, a dashed line of one or two strokes, dashes
+  with something else painted between them in the file or in more than one Form XObject, and a
+  line whose dots are strokes of no length.
+- `PDF.DashRecovery()` with no mode is `.off`: giving a bound alone turns nothing on.
 
 It is off by default; the experiment page ("Dashed lines drawn as strokes") has what it gains
 on the paired corpus and every case it takes that the reference draws solid.

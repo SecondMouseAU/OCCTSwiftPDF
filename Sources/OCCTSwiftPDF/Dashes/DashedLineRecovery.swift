@@ -16,6 +16,11 @@ struct DashedLineRecovery {
     /// The stroke width of each entity, in millimetres on the paper.
     var widths: [Double]
     var counts: DXF.Drawing.Counts
+    /// The operator index of each entity's source, and those of what was painted and is not
+    /// among the entities' strokes (a fill, an image, a text), in order: what tells whether
+    /// something was drawn between two strokes.
+    var orders: [Int] = []
+    var interruptions: [Int] = []
     /// The lines recovered, in the order of their entities.
     var lines: [PDF.DashedLine] = []
     /// Where each entity the pass was given is afterwards: its own index, or that of the line
@@ -33,10 +38,14 @@ struct DashedLineRecovery {
         let strokes = entities.indices.map { index -> DashStroke? in
             guard lineTypes[index] == PDF.continuousLineType else { return nil }
             return DashStroke(
-                entities[index], index: index, width: widths[index], tolerance: tolerance)
+                entities[index], index: index, width: widths[index],
+                forms: identities[index].via,
+                order: index < orders.count ? orders[index] : 0, tolerance: tolerance)
         }
         var found: [(run: DashRun, pattern: DashPattern)] = []
-        for run in DashRun.find(strokes, tolerance: tolerance, options: options) {
+        let runs = DashRun.find(
+            strokes, tolerance: tolerance, options: options, interruptions: interruptions)
+        for run in runs {
             if let pattern = DashPattern.read(
                 dashes: run.dashes, gaps: run.gaps, tolerance: tolerance, options: options)
             {

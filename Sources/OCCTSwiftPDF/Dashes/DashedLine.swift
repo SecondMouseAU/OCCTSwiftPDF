@@ -14,6 +14,9 @@ extension PDF {
         /// The entities of the drawing that are this line: the one `LINE` it became
         /// (``DashRecovery/Mode/merged``), or its strokes, which follow one another
         /// (``DashRecovery/Mode/marked``).
+        ///
+        /// A merged line's identity ends in `:FITTED`, as that of every entity the typed read
+        /// put in place of what the file drew; this is its report, and it has no ``ArcFit``.
         public var entities: Range<Int>
         /// The start of the first stroke and the end of the last, in millimetres on the paper.
         public var start: DXF.Point
@@ -27,7 +30,8 @@ extension PDF {
         public var gap: Double
         /// One period of the pattern as measured, drawn then skipped (`dash gap dash gap ...`),
         /// in millimetres on the paper: the middle length of each dash of the period among the
-        /// strokes that are not at an end, and ``gap``.
+        /// strokes that are not at an end, the dashes of one length given their mean, and
+        /// ``gap``.
         public var measured: [Double]
         /// One period of the line type the entities carry, as its record has it but with every
         /// length positive: ``measured`` to two significant figures, in the canonical form of
@@ -35,7 +39,8 @@ extension PDF {
         public var pattern: [Double]
         /// The name of that line type: ``PDF/lineTypeName(ofDash:)`` of ``pattern``.
         public var lineType: String
-        /// The stroke width, in millimetres on the paper.
+        /// The stroke width, in millimetres on the paper: the width the strokes were given,
+        /// under the transform they were stroked with, as ``ArcFit/lineWidth`` is.
         public var lineWidth: Double
 
         /// The length of the line, from ``start`` to ``end``.

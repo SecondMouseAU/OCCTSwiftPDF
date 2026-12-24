@@ -21,8 +21,8 @@ struct DashedLineTests {
     /// The content of strokes along one line from `origin` at `angleDeg`.
     ///
     /// `dashes` are their lengths in points, and `gaps` what is skipped after each (one gap for
-    /// all of them, or one for each but the last). Each stroke is a path of its own unless `onePath`, where they are the subpaths of
-    /// one path, as Distiller writes them.
+    /// all of them, or one for each but the last). Each stroke is a path of its own unless
+    /// `onePath`, where they are the subpaths of one path, as Distiller writes them.
     static func strokes(
         _ dashes: [Double], gaps: [Double], from origin: P = P(100, 300), angleDeg: Double = 0,
         onePath: Bool = false, lift: [Double] = []
@@ -97,6 +97,8 @@ struct DashedLineTests {
             #expect(line.lineType == name && line.pattern == [4.2, 1.1, 1.1, 1.1])
             #expect(line.strokes == plain.identities)
             #expect(Set(line.strokes.map(\.locator)).count == 5)
+            // The README's example prints these three.
+            #expect(abs(line.length - 19.05) < 1e-9)
             #expect(line.dashes.count == 5 && abs(line.dashes[0] - 12 * Self.millimetres) < 1e-9)
             #expect(abs(line.gap - 3 * Self.millimetres) < 1e-9)
             #expect(abs(line.length - 54 * Self.millimetres) < 1e-9)
@@ -104,6 +106,17 @@ struct DashedLineTests {
             #expect(abs(line.measured[0] - 12 * Self.millimetres) < 1e-9)
             #expect(abs(line.measured[2] - 3 * Self.millimetres) < 1e-9)
         }
+    }
+
+    @Test("a DashRecovery made without a mode is off, whatever bounds it is given")
+    func modeDefault() throws {
+        #expect(PDF.DashRecovery().mode == .off)
+        #expect(PDF.DashRecovery(tolerance: 0.05).mode == .off)
+        #expect(PDF.DashRecovery() == .off)
+        #expect(PDF.DashRecovery.merged.mode == .merged && PDF.DashRecovery.marked.mode == .marked)
+        try Self.expectSolid(
+            Self.strokes([12, 3, 12, 3, 12], gaps: [3]), entities: 5,
+            PDF.ArcFitting(dashedLines: PDF.DashRecovery(tolerance: 0.05)))
     }
 
     @Test("drawing() and the default fittedDrawing() leave the strokes as they are")
@@ -241,6 +254,117 @@ struct DashedLineTests {
         if case .circle = fitted.drawing.entities[1] {} else { Issue.record("no circle at 1") }
     }
 
+    @Test("fits, ellipses and chains between and after merged lines keep their entities")
+    func reportsMove() throws {
+        let circle = ArcShapes.bezierArc(
+            centre: P(300, 500), radius: 40, from: 0, sweep: 360, curves: 4)
+        let ellipse = ArcShapes.ellipseCurves(centre: P(450, 600), a: 90, b: 54)
+        let wave = "100 100 m 120 140 160 140 180 100 c 200 60 240 60 260 100 c S\n"
+        let content =
+            Self.strokes([12, 3, 12, 3, 12], gaps: [3])
+            + "\(FittedDrawingTests.operators(circle)) S\n"
+            + Self.strokes([6, 6, 6, 6], gaps: [3], from: P(100, 350))
+            + "\(FittedDrawingTests.operators(ellipse)) S\n"
+            + Self.strokes([12, 3, 3, 12], gaps: [3], from: P(100, 400))
+            + wave
+        let page = try FittedDrawingTests.page(content)
+        // Without the recovery: 5 strokes, the circle, 4, the ellipse, 4, the spline.
+        let plain = page.fittedDrawing()
+        #expect(plain.fits.map(\.entityIndex) == [5])
+        #expect(plain.ellipses.map(\.entityIndex) == [10])
+        #expect(plain.chains.map(\.entityIndex) == [15])
+        let fitted = page.fittedDrawing(Self.merged)
+        #expect(fitted.dashedLines.map(\.entities) == [0..<1, 2..<3, 4..<5])
+        #expect(fitted.drawing.entities.count == 6)
+        #expect(fitted.fits.map(\.entityIndex) == [1])
+        #expect(fitted.ellipses.map(\.entityIndex) == [3])
+        #expect(fitted.chains.map(\.entityIndex) == [5])
+        if case .circle = fitted.drawing.entities[1] {} else { Issue.record("no circle at 1") }
+        if case .ellipse = fitted.drawing.entities[3] {} else { Issue.record("no ellipse at 3") }
+        if case .spline = fitted.drawing.entities[5] {} else { Issue.record("no spline at 5") }
+        #expect(fitted.fit(atEntity: 1)?.shape == .circle)
+        #expect(fitted.drawing.counts.line == 3 && fitted.drawing.counts.circle == 1)
+        // Marked, nothing moves.
+        let marked = page.fittedDrawing(Self.marked)
+        #expect(marked.fits.map(\.entityIndex) == [5])
+        #expect(marked.ellipses.map(\.entityIndex) == [10])
+        #expect(marked.chains.map(\.entityIndex) == [15])
+        #expect(marked.dashedLines.map(\.entities) == [0..<5, 6..<10, 11..<15])
+    }
+
+    @Test("a row of twenty thousand dashes is one line, found in time linear in the strokes")
+    func longRow() throws {
+        var content = ""
+        for index in 0..<20_000 {
+            content += "\(100 + 2 * index) 300 m \(101 + 2 * index) 300 l S\n"
+        }
+        let fitted = try FittedDrawingTests.page(content).fittedDrawing(Self.merged)
+        #expect(fitted.drawing.entities.count == 1)
+        #expect(fitted.dashedLines.first?.strokes.count == 20_000)
+    }
+
+    @Test(
+        "the run search does not look at a run again for each stroke it adds",
+        .timeLimit(.minutes(1)))
+    func searchIsLinear() {
+        // A million strokes: a search that rechecks the run for each of them would take half a
+        // million million checks.
+        let style = DashStroke.Style(layer: "0", colour: 7, width: 0.1)
+        let strokes: [DashStroke?] = (0..<1_000_000).map {
+            DashStroke(
+                entity: $0, a: SIMD2(2 * Double($0), 0), b: SIMD2(2 * Double($0) + 1, 0),
+                style: style)
+        }
+        let runs = DashRun.find(strokes, tolerance: 0.02, options: .merged)
+        #expect(runs.count == 1)
+        #expect(runs.first?.strokes.count == 1_000_000)
+        #expect(runs.first?.gaps.allSatisfy { abs($0 - 1) < 1e-9 } == true)
+    }
+
+    @Test("a run that bends off its line by steps too small to see one at a time still ends")
+    func slowBend() {
+        // Each stroke turns 0.02 degrees from the one before: any three are straight to the
+        // tolerance, and a hundred are not.
+        let style = DashStroke.Style(layer: "0", colour: 7, width: 0.1)
+        var at = SIMD2<Double>(0, 0)
+        var strokes: [DashStroke?] = []
+        for index in 0..<200 {
+            let angle = Double(index) * 0.02 * .pi / 180
+            let u = SIMD2(cos(angle), sin(angle))
+            strokes.append(DashStroke(entity: index, a: at, b: at + u, style: style))
+            at += u * 2
+        }
+        let runs = DashRun.find(strokes, tolerance: 0.02, options: .merged)
+        #expect(runs.count > 1)
+        for run in runs {
+            for placed in run.strokes {
+                #expect(run.offset(placed.start) <= 0.02 + 1e-9)
+                #expect(run.offset(placed.end) <= 0.02 + 1e-9)
+            }
+        }
+    }
+
+    @Test("the dashes of one line are in one place: a form's strokes do not carry the page's on")
+    func acrossForms() throws {
+        // A long dash and a short one on the page, then, in a form, the dashes that would
+        // carry them on along the same line.
+        var pdf = MiniPDF(content: Self.strokes([12, 3], gaps: [3]) + "/Fm0 Do\n")
+        pdf.objects = [
+            MiniPDF.stream(
+                "/Type /XObject /Subtype /Form /BBox [0 0 612 792]",
+                Self.strokes([12, 3, 12], gaps: [3], from: P(121, 300)))
+        ]
+        pdf.resources = "<< /XObject << /Fm0 {1} >> >>"
+        let page = try InterpreterTests.page(pdf)
+        let fitted = page.fittedDrawing(Self.merged)
+        #expect(fitted.drawing.entities.count == 3)
+        #expect(fitted.dashedLines.count == 1)
+        #expect(fitted.dashedLines.first?.strokes.count == 3)
+        #expect(fitted.dashedLines.first?.strokes.allSatisfy { $0.via == ["Fm0#1"] } == true)
+        #expect(fitted.drawing.identities.map(\.via) == [[], [], ["Fm0#1"]])
+        #expect(fitted.drawing.identities.last?.blocks == ["Fm0"])
+    }
+
     @Test("a line stroked with a dash array is left alone, and has its own name")
     func dashOperator() throws {
         let page = try FittedDrawingTests.page("[3 2] 0 d 100 100 m 300 100 l S")
@@ -255,6 +379,58 @@ struct DashedLineTests {
     func unequalGaps() throws {
         try Self.expectSolid(Self.strokes([6, 6, 6, 6], gaps: [3, 5, 4]), entities: 4)
         try Self.expectSolid(Self.strokes([12, 3, 12], gaps: [3, 3.4]), entities: 3)
+    }
+
+    @Test("a fill or a text painted between two strokes ends the run")
+    func paintedBetween() throws {
+        // Four dashes with a filled triangle painted after the second.
+        let fill = "200 400 m 210 400 l 205 410 l f\n"
+        let filled =
+            Self.strokes([6, 6], gaps: [3]) + fill
+            + Self.strokes([6, 6], gaps: [3], from: P(118, 300))
+        try Self.expectSolid(filled, entities: 4)
+        // The same with a text shown there.
+        let text = "BT /F1 10 Tf 1 0 0 1 200 400 Tm (A) Tj ET\n"
+        let page = try TextTests.page(
+            Self.strokes([6, 6], gaps: [3]) + text
+                + Self.strokes([6, 6], gaps: [3], from: P(118, 300)))
+        let fitted = page.fittedDrawing(Self.merged)
+        #expect(fitted.dashedLines.isEmpty)
+        #expect(fitted.drawing.counts.line == 4 && fitted.drawing.counts.text == 1)
+        // A fill before the first dash, or after the last, is between nothing.
+        let around = fill + Self.strokes([6, 6, 6, 6], gaps: [3]) + fill
+        let outside = try FittedDrawingTests.page(around).fittedDrawing(Self.merged)
+        #expect(outside.dashedLines.count == 1)
+        #expect(DashRun.interrupted([5, 9], after: 5, before: 9) == false)
+        #expect(DashRun.interrupted([5, 7, 9], after: 5, before: 9))
+        #expect(DashRun.interrupted([], after: 1, before: 9) == false)
+    }
+
+    @Test("the tolerance is the page's grid, not the noise a caller gave for the curves")
+    func noiseOverride() throws {
+        let noise = CoordinateNoise(override: 0.05, grids: [], producer: "Acrobat Distiller 5.0")
+        #expect(noise.gridStep == 0.0212)
+        #expect(CoordinateNoise(override: 0.05, grids: [], producer: nil).gridStep == 0)
+        // Gaps of 3 and 3.4 points differ by 0.14 mm: more than the 0.02 mm of a page with no
+        // grid, less than 2.2 steps of the 0.17 mm a noise of 0.05 would stand for.
+        let content = Self.strokes([12, 3, 12], gaps: [3, 3.4])
+        try Self.expectSolid(
+            content, entities: 3, PDF.ArcFitting(coordinateNoise: 0.05, dashedLines: .merged))
+    }
+
+    @Test("a dot drawn as a stroke of no length is not a dash: the line is cut at each")
+    func dots() throws {
+        // A long dash, a dot, a long dash, a dot, a long dash.
+        var content = ""
+        for index in 0..<3 {
+            content += "\(100 + 20 * index) 300 m \(112 + 20 * index) 300 l S\n"
+            if index < 2 { content += "\(116 + 20 * index) 300 m \(116 + 20 * index) 300 l S\n" }
+        }
+        let page = try FittedDrawingTests.page(content)
+        let fitted = page.fittedDrawing(Self.merged)
+        #expect(fitted.dashedLines.isEmpty)
+        // The dots do reach the drawing, as lines of no length.
+        #expect(fitted.drawing.entities.count == 5)
     }
 
     @Test("a short stroke each side of a long one is a line broken twice")
@@ -359,6 +535,14 @@ struct DashedLineTests {
         #expect(read([2, 1, 4, 1, 4, 1, 3], 1)?.period == [4, 1])
         #expect(read([1, 2, 2, 2, 0.5], 1.5)?.period == [2])
         #expect(read([4, 1, 4], 1)?.measured == [4, 1, 1, 1])
+        // Two whole dashes and a cut one are plain dashes, cut at either end.
+        #expect(read([5, 5, 2], 1)?.period == [5])
+        #expect(read([2, 5, 5], 1)?.period == [5])
+        // A period need not have one long dash only.
+        #expect(read([6, 6, 2, 6, 6, 2, 6, 6], 1)?.period == [6, 6, 2])
+        // Lengths that are one to the tolerance are not a long stroke between two short ones.
+        #expect(read([10, 10.3, 10], 3)?.period.count == 1)
+        #expect(read([10, 10.5, 10], 3) == nil)
         // The dashes of one length are given one length: their mean.
         #expect(read([4, 1.01, 0.99, 4.02], 1)?.period == [4.02, 1, 1])
         #expect(read([2, 2.01, 2.02, 2.03], 1)?.period == [2.02])

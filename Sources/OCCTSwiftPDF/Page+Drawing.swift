@@ -104,7 +104,7 @@ extension PDF.Page {
             let grids = subpathGrids()
             let searched = searchedSubpaths()
             let noise = coordinateNoise(fitting, grids: grids, searched: searched)
-            gridStep = noise.sigma(grid: 0).value * 12.0.squareRoot()
+            gridStep = noise.gridStep
             let ends =
                 fitting.curveContinuation == .never ? nil : subpathEnds(searched: searched)
             var arcs = arcPlan(
@@ -126,6 +126,11 @@ extension PDF.Page {
         var lineTypes: [String?] = []
         // The stroke width of each entity, in millimetres on the paper; 0 for a text.
         var widths: [Double] = []
+        // The operator index of each entity's source, and those of what is painted and is not
+        // a stroke among the entities (fills, texts, images): the recovery of dashed lines
+        // asks whether anything was drawn between two strokes.
+        var orders: [Int] = []
+        var interruptions: [Int] = []
         var table = LineTypeTable()
         var counts = DXF.Drawing.Counts()
         var skipped: [String: Int] = [:]
@@ -155,6 +160,7 @@ extension PDF.Page {
             entities.append(entity)
             lineTypes.append(lineType)
             widths.append(width)
+            orders.append(source.operatorIndex)
             let locator =
                 "p\(source.page):op\(source.operatorIndex)" + (piece.map { ":\($0)" } ?? "")
                 + (recovered.map { ":ocr\($0)" } ?? "")
@@ -173,6 +179,7 @@ extension PDF.Page {
             let layer = layerName(path.layer)
             guard path.paint != .fill else {
                 skip("FILL", layer)
+                interruptions.append(path.source.operatorIndex)
                 continue
             }
             let colour = Self.aci(path.strokeColour)
@@ -200,6 +207,7 @@ extension PDF.Page {
                         identities.removeSubrange(mark.1...)
                         lineTypes.removeSubrange(mark.0...)
                         widths.removeSubrange(mark.0...)
+                        orders.removeSubrange(mark.0...)
                         counts = mark.2
                         skip("OCR TEXT", layer)
                     }
@@ -341,9 +349,11 @@ extension PDF.Page {
         // A dashed line drawn dash by dash: its strokes marked, or made one line.
         var dashedLines: [PDF.DashedLine] = []
         if let recovery = fitting?.dashedLines, recovery.mode != .off {
+            interruptions += texts.map(\.source.operatorIndex)
+            interruptions += images.map(\.source.operatorIndex)
             var pass = DashedLineRecovery(
                 entities: entities, identities: identities, lineTypes: lineTypes, widths: widths,
-                counts: counts)
+                counts: counts, orders: orders, interruptions: interruptions.sorted())
             pass.recover(recovery, step: gridStep, table: &table)
             entities = pass.entities
             identities = pass.identities

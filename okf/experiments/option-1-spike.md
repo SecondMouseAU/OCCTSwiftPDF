@@ -1008,28 +1008,28 @@ met by other geometry and the ends of dashes are free.
 
 | | off | `.marked` | `.merged` |
 |---|---|---|---|
-| entities | 1,548,657 | 1,548,657 | 1,443,483 |
-| matched to a reference entity | 1,454,787 | 1,454,787 | 1,367,697 |
+| entities | 1,548,657 | 1,548,657 | 1,443,477 |
+| matched to a reference entity | 1,454,787 | 1,454,787 | 1,367,691 |
 | both solid | 1,287,901 | 1,287,586 | 1,287,586 |
-| both dashed | 1,997 | 120,270 | 33,430 |
-| of those, the same kind of pattern | 1,997 | 113,758 | 31,637 |
-| solid on a dashed reference | 164,889 | 46,616 | 46,616 |
-| that, in length | 245,196 mm, 5.77 % | 79,191 mm, 1.86 % | 79,191 mm, 1.83 % |
+| both dashed | 1,997 | 120,279 | 33,433 |
+| of those, the same kind of pattern | 1,997 | 113,767 | 31,640 |
+| solid on a dashed reference | 164,889 | 46,607 | 46,607 |
+| that, in length | 245,196 mm, 5.77 % | 79,185 mm, 1.86 % | 79,185 mm, 1.83 % |
 | dashed on a solid reference | 0 | 315 (324 mm) | 65 (315 mm) |
 | ambiguous | 72,083 | 72,083 | 55,265 |
 | partial | 59 | 59 | 60 |
 | unmatched | 21,728 | 21,728 | 20,461 |
 | pairs with an entity solid on dashed | 273 | 260 | 260 |
 
-36,398 dashed lines are recovered from 141,572 strokes: Distiller 36,111 from 140,372 (its
-solid on dashed goes from 162,796 to 45,633, from 8.81 to 2.84 per cent of its matched length),
+36,401 dashed lines are recovered from 141,581 strokes: Distiller 36,114 from 140,381 (its
+solid on dashed goes from 162,796 to 45,624, from 8.81 to 2.84 per cent of its matched length),
 PDFWriter 283 from 1,184 (2,093 to 983), and 4 lines of 16 strokes in one MicroArts file. Of the
-strokes, 118,273 lie on a dashed reference entity (72 per cent of the 164,889), 315 on a solid
-one, and the other 22,984 are ambiguous, partial or unmatched there. `.merged` puts 36,398 lines
-in place of the 141,572 strokes, so the drawing has 105,174 entities fewer; its "both dashed" is
+strokes, 118,282 lie on a dashed reference entity (72 per cent of the 164,889), 315 on a solid
+one, and the other 22,984 are ambiguous, partial or unmatched there. `.merged` puts 36,401 lines
+in place of the 141,581 strokes, so the drawing has 105,180 entities fewer; its "both dashed" is
 smaller than `.marked`'s because one entity now stands for a whole line, as in the reference.
 
-**Dashed on solid: every case.** 124 of the 36,398 recovered lines have a stroke on solid
+**Dashed on solid: every case.** 124 of the 36,401 recovered lines have a stroke on solid
 reference geometry (315 strokes; 41 lines wholly). They are of four kinds, and none was looked at
 as a picture: what is said of each is what the reference holds at those coordinates.
 
@@ -1038,7 +1038,8 @@ as a picture: what is said of each is what the reference holds at those coordina
   than half the entities are unmatched with the recovery off (3,542 of 6,143, 2,829 of 5,636 and
   3,086 of 4,682), so the reference is not the sheet's geometry there. The lines of `dt71.pdf`
   are chain lines of 12 to 95 strokes (1.5 mm dashes, 0.3 mm dots and gaps): of their 600
-  strokes 67 lie on something solid, 96 on a dashed entity and 422 on nothing. Those of `ec33.pdf` and `ec34.pdf` are of 3 and 4
+  strokes 67 lie on something solid, 96 on a dashed entity, 422 on nothing, 13 are ambiguous
+  and 2 partial. Those of `ec33.pdf` and `ec34.pdf` are of 3 and 4
   strokes, a long, one or two short and a long, 0.02 to 2 mm, lying on `CONTINUOUS` reference
   lines. Whether these are wrong is not settled by these references.
 - *The reference draws each dash as a line of its own* (10 lines, 37 strokes): `c5000x.pdf`
@@ -1066,8 +1067,8 @@ the recovery places on a dashed reference, and the 53 that are not in the three 
 sheets 0.04 per cent. That is not none, which is why the recovery is an option and off by
 default.
 
-**What is still solid on a dashed reference (46,616 entities, 79,191 mm).** The study model
-the recovery was written from (a script over a dump of the same entities; it leaves 46,696, 80
+**What is still solid on a dashed reference (46,607 entities, 79,185 mm).** The study model
+the recovery was written from (a script over a dump of the same entities; it leaves 46,696, 89
 more than the shipped code) sorts what it leaves so:
 
 | what | on a reference | entities | length |
@@ -1092,13 +1093,37 @@ refused runs were sorted on 44 of the pairs: of 241 refused runs that lie on a d
 at its dashes), 33 as a short stroke each side of a long one, 7 for want of a period and 1 for
 its gap.
 
+**What the recovered lines are, and three choices measured.** By the study model (36,408
+lines), 17,923 are a long dash and a short one in turn, 15,676 a long dash and two short ones,
+2,805 plain dashes, 3 have two long dashes to a period and 1 a long dash and three short; 21,719
+are of three strokes, 12,984 of four and 1,705 of more.
+
+- *Two whole dashes and a cut one* (5, 5 and 2 mm) are taken as plain dashes: 80 lines, whose
+  strokes lie 219 on a dashed reference entity, 18 ambiguous, 3 unmatched and none on a solid
+  one. The three lines with two long dashes to a period (`L L s`) have all 20 strokes on a
+  dashed one. So neither is refused, and a period is not asked to be one long dash and the
+  short ones.
+- *Something painted between two strokes ends the run*: another entity, and also a fill, an
+  image or a text, by their operator indexes, since those are not among the entities or come
+  after them. So does a change of Form XObject. Adding the three took no line away on the
+  pairs: no file has fewer lines than before them, and the counts moved only by the three
+  lines the next point adds, in two files. No dashed line of
+  the pairs has a fill between its dashes or spans forms, then, and the rules are there for
+  the row of strokes with arrowheads or figures between them that is not a dashed line.
+- *A short stroke each side of a long one* is told by the same comparison as every other
+  length (the tolerance and 3 per cent), where a first version went by the tolerance alone
+  and refused three dashes of 10, 10.3 and 10 mm; that is the three lines and nine strokes.
+- *A dot drawn as a stroke of no length* reaches the drawing as a `LINE` of no length and ends
+  a run. None of the 1,548,657 entities of the pairs is one, so a chain line drawn so was not
+  met and is not handled.
+
 **Names.** The recovery names a line type from the measured period, to two significant figures.
 Because the sheets fit one period to each segment, the sizes vary continuously and the names
-with them: 15,186 names over the 326 pairs, counted sheet by sheet (87 a sheet for Distiller's),
-for 36,398 lines. The period over the reference pattern's has a median of 0.010, for the same
+with them: 15,187 names over the 326 pairs, counted sheet by sheet (87 a sheet for Distiller's),
+for 36,401 lines. The period over the reference pattern's has a median of 0.010, for the same
 reason and because of the reference lengths ("Line types" above): the size of a recovered pattern
 says how long the line is, not which line type the draughtsman chose. The kind does: of the
-120,270 both dashed with `.marked`, 113,758 have as many lengths in the period as the reference
+120,279 both dashed with `.marked`, 113,767 have as many lengths in the period as the reference
 pattern has.
 
 **Reads that must not change.** With the option off nothing moves: `pdfprobe digest` over the

@@ -41,8 +41,10 @@ struct DashPattern: Equatable {
     /// periods that fit, the shortest is taken in which the run shows a length twice: a
     /// pattern is free to choose its distinct lengths and how short each cut end is, so the
     /// strokes that are not cut must number more than the lengths. Three strokes are then a
-    /// pattern as `L s L`, `L s s`, `s s L` or `d d d`, and not as three lengths that only
-    /// happen to have equal gaps, nor as one whole dash between two cut ones.
+    /// pattern as `L s L`, `L s s`, `s s L`, `d d d`, or two whole dashes and a cut one
+    /// (`d d c`, `c d d`), and not as three lengths that only happen to have equal gaps, nor
+    /// as one whole dash between two cut ones. A period is not asked to have one long dash
+    /// only: `L L s` passes as `L s` does.
     static func read(
         dashes: [Double], gaps: [Double], tolerance: Double, options: PDF.DashRecovery
     ) -> DashPattern? {
@@ -53,7 +55,8 @@ struct DashPattern: Equatable {
         else { return nil }
         // A short stroke each side of a long one is a line broken twice, not a line type: a
         // chain line starts and ends on its long dash.
-        if count == 3, dashes[1] > dashes[0] + tolerance, dashes[1] > dashes[2] + tolerance {
+        func longer(_ a: Double, than b: Double) -> Bool { a > b && !same(a, b, tolerance) }
+        if count == 3, longer(dashes[1], than: dashes[0]), longer(dashes[1], than: dashes[2]) {
             return nil
         }
         let gap = gaps.reduce(0, +) / Double(gaps.count)

@@ -241,7 +241,7 @@ extension PDF {
         /// made one `LINE` (``DashRecovery``). Off by default.
         ///
         /// The Acrobat printer drivers write every dashed line so. On the TECS pairs the
-        /// recovery gives a dashed line type to 118,273 of the 164,889 entities that lie on a
+        /// recovery gives a dashed line type to 118,282 of the 164,889 entities that lie on a
         /// dashed reference entity, and to 315 that lie on a solid one, which is why it is an
         /// option: the experiment page lists them ("Dashed lines drawn as strokes").
         public var dashedLines: DashRecovery

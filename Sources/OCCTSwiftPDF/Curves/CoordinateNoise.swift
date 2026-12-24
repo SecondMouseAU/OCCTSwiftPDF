@@ -86,6 +86,12 @@ struct CoordinateNoise: Sendable {
         return Double(best.key) / 1e5
     }
 
+    /// The step of the grid the page's coordinates are rounded to, in millimetres on the paper:
+    /// the grid most of its subpaths show, else the producer's, else 0 where neither is known.
+    ///
+    /// It is what the file shows, whatever noise the caller gave in ``override``.
+    var gridStep: Double { pageGrid > 0 ? pageGrid : producerGrid }
+
     /// The step, in millimetres on the paper, that a joint of curves in a subpath whose own grid is
     /// `grid` is taken to be rounded to: the grid the noise says (a step is the square root of 12
     /// deviations), or the page's joints' own rounding where that is coarser.
