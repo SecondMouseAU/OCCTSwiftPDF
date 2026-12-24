@@ -242,10 +242,11 @@ extension PDF {
         /// made one `LINE`, `CIRCLE` or `ARC` (``DashRecovery``). Off by default.
         ///
         /// The Acrobat printer drivers write every dashed line so. On the TECS pairs the
-        /// recovery gives a dashed line type to 135,542 of the 164,889 entities that lie on a
-        /// dashed reference entity, and to 317 that lie on a solid one, which is why it is an
-        /// option: the experiment page lists them ("Dashed lines drawn as strokes" and "Dashed
-        /// circles and arcs drawn as strokes").
+        /// recovery gives a dashed line type to about four in five of the 164,889 entities that
+        /// lie on a dashed reference entity, and to a few hundred that lie on a solid one,
+        /// which is why it is an option: the experiment page has the counts and lists the
+        /// cases ("Dashed lines drawn as strokes" and "Dashed circles and arcs drawn as
+        /// strokes").
         public var dashedLines: DashRecovery
 
         public init(

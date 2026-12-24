@@ -52,7 +52,7 @@ import Foundation
                     "\(comparison.support[position])",
                     comparison.pointMarkers.contains(position) ? "1" : "0", "\(scale)",
                     "\(arc.center.x)", "\(arc.center.y)",
-                    arc.radiusSigma.map { "\($0)" } ?? "",
+                    "\(arc.radiusSigma)",
                 ]
                 return fields.joined(separator: "\t")
             }

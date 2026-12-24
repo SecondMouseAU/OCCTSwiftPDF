@@ -192,7 +192,8 @@ struct DashedLineRecovery {
     /// Whether the dashes of `run` end free: fewer than half of the stroke ends inside it have
     /// geometry of another entity within `tolerance` that does not lie along the run's own line
     /// or circle (a second line drawn over the first, or a solid line under the dashes, is
-    /// along it).
+    /// along it; a flat that joins two lands of a round is a chord of their circle, and is
+    /// not).
     private static func endsFree(
         _ run: Taken, index: PDF.SegmentIndex, owners: [Int], _ tolerance: Double
     ) -> Bool {
@@ -213,8 +214,12 @@ struct DashedLineRecovery {
             index.each(near: DXF.Point2(end.x, end.y), within: tolerance) { segment in
                 guard !touched, !own.contains(owners[segment]) else { return }
                 let (a, b) = index.segments[segment]
+                // Along the run: both ends and the middle, since a chord of the run's circle
+                // ends on it and is not along it.
+                let (p, q) = (SIMD2(a.x, a.y), SIMD2(b.x, b.y))
                 let along =
-                    offset(SIMD2(a.x, a.y)) <= tolerance && offset(SIMD2(b.x, b.y)) <= tolerance
+                    offset(p) <= tolerance && offset(q) <= tolerance
+                    && offset((p + q) / 2) <= tolerance
                 if !along { touched = true }
             }
             if touched { met += 1 }
@@ -252,11 +257,22 @@ struct DashedLineRecovery {
         }
     }
 
+    /// How much of a circle may be left after the last dash of a run that goes all the way
+    /// round, in gaps of its pattern.
+    ///
+    /// One gap is what a pattern that closes leaves. A circle drawn in pieces can have a dash
+    /// cut away at a seam, which leaves up to two. On the paired corpus the nearest cases
+    /// either side are circles of the reference left 1.57 gaps open and arcs of the reference
+    /// left 2.44 open, and every bound from 1.5 to 2 gives the same result there; at 1 six
+    /// reference circles become arcs and at 3 seven reference arcs become circles. So an arc
+    /// that is truly open by less than two gaps, which those sheets do not have, is taken for
+    /// a circle.
+    static let circleGaps = 2.0
+
     /// Whether the dashes of `arc` go all the way round: what is left of the circle after the
-    /// last of them is no more than two gaps of the pattern, which is room for a gap, or for a
-    /// dash cut to nothing between two, and for no dash that is missing.
+    /// last of them is no more than ``circleGaps`` gaps of the pattern and the tolerance.
     static func isCircle(_ arc: ArcDashRun, _ pattern: DashPattern, _ tolerance: Double) -> Bool {
-        arc.remainder <= 2 * pattern.gap + tolerance
+        arc.remainder <= circleGaps * pattern.gap + tolerance
     }
 
     /// The entity `run` becomes, with the style of its first stroke.

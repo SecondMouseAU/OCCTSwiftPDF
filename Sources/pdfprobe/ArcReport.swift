@@ -86,7 +86,11 @@
             options.dashedLines.arcs = false
         }
         if let value = take("--min-arc-dashes") {
-            options.dashedLines.minimumArcDashes = Int(min(max(value, 0), 1_000_000))
+            guard let whole = Int(exactly: value) else {
+                print("--min-arc-dashes needs a whole number")
+                exit(2)
+            }
+            options.dashedLines.minimumArcDashes = whole
         }
         if let value = take("--arc-radius-error") {
             options.dashedLines.maximumArcRadiusError = value

@@ -111,6 +111,40 @@ struct ArcDashRunTests {
         #expect(runs.map(\.count) == [5])
     }
 
+    @Test("an arc that runs into a line keeps its dashes: the line's first are left out")
+    func arcIntoLine() {
+        // Twenty dashes, then one or two more at the same spacing that lie 0.03 mm outside
+        // the circle, as the first dashes of a tangent line do: within two tolerances of the
+        // circle through the run, so they are taken, and more than one off, so the run with
+        // them is no circle's.
+        for extra in 1...2 {
+            var strokes = Self.dashes(20)
+            strokes += Self.dashes(extra, from: 300, first: 20, radius: 10.03)
+            strokes.append(nil)
+            let runs = ArcDashRun.find(strokes, tolerance: 0.02, options: .merged)
+            #expect(runs.map(\.first) == [0])
+            #expect(runs.map(\.count) == [20])
+            #expect(runs.first.map { abs($0.circle.radius - 10) < 1e-6 } == true)
+        }
+    }
+
+    @Test("a stroke off the circle that opens a run is left out of it")
+    func lineStrokeOpensArc() {
+        // After an entity that is no stroke: one dash 0.03 mm outside the circle, then twenty
+        // on it. Nothing was carried over from a run before, and the twenty are still a run.
+        var strokes: [ArcDashStroke?] = [nil]
+        strokes += Self.dashes(1, from: 0, first: 1, radius: 10.03)
+        strokes += Self.dashes(20, from: 15, first: 2)
+        let runs = ArcDashRun.find(strokes, tolerance: 0.02, options: .merged)
+        #expect(runs.map(\.first) == [2])
+        #expect(runs.map(\.count) == [20])
+        // One at each end.
+        strokes += Self.dashes(1, from: 315, first: 22, radius: 10.03)
+        let both = ArcDashRun.find(strokes, tolerance: 0.02, options: .merged)
+        #expect(both.map(\.first) == [2])
+        #expect(both.map(\.count) == [20])
+    }
+
     @Test("an entity that is no stroke ends the run, and no stroke before it starts the next")
     func otherEntityBetween() {
         // Four dashes, an entity that is no stroke (a circle, say), and four more on the same

@@ -42,8 +42,9 @@ struct ArcDashRun {
     var gaps: [Double]
     /// The largest distance of a vertex from the circle.
     var maxResidual: Double
-    /// The standard error of the radius, once the pass that found the run has worked it out.
-    var radiusSigma: Double?
+    /// The standard error of the radius, once the pass that found the run has worked it out;
+    /// nothing until then.
+    var radiusSigma = 0.0
 
     /// How far a run must rise off the line through its two ends to be on a circle and not on
     /// that line, in tolerances: below it the radius is not told from the noise, and the run is
@@ -57,6 +58,9 @@ struct ArcDashRun {
     static let slack = 2.0
     /// The largest radius: beyond it nothing on a sheet is an arc.
     static let greatestRadius = 1e5
+    /// How many dashes a run may lose from its two ends together to be one circle's: strokes
+    /// taken on the looser test that the run as a whole does not bear out.
+    static let shed = 2
     /// How near the end of one stroke and the start of the next must be to be one point, in
     /// millimetres on the paper: the two were written as the same numbers.
     static let meeting = 1e-6
@@ -194,11 +198,17 @@ struct ArcDashRun {
     /// it where the run that ended is not kept: the first dash of an arc that a straight dashed
     /// line runs into can be taken with the line before the arc is seen to bend. A run that
     /// ends is kept where it is one circle's (``init(_:tolerance:)``) and has the dashes the
-    /// options ask for, with that stroke of the run before or, failing that, without it.
+    /// options ask for, whole or, failing that, without a dash or two at its ends (``shed``).
+    ///
+    /// The first stroke of a run is turned to face the second, and nothing is turned after
+    /// that: where the first two strokes meet and the third lies beyond the far end of the
+    /// first, the run ends at the third, and at worst a dashed arc drawn in that order is
+    /// missed.
     ///
     /// The search is linear in the vertices: the circle a run asks its next stroke to lie on
     /// comes from sums kept as the strokes arrive (``CircleMoments``), a run is fitted and
-    /// checked as a whole once, when it ends, and a stroke is in two runs at most.
+    /// checked as a whole a fixed number of times, when it ends, and a stroke is in two runs at
+    /// most.
     static func find(
         _ strokes: [ArcDashStroke?], tolerance: Double, options: PDF.DashRecovery,
         interruptions: [Int] = []
@@ -218,7 +228,7 @@ struct ArcDashRun {
                 // The run ends here. Where it is not kept, its last stroke may be the first of
                 // the run this stroke carries on.
                 if !search.close(), let last = search.last {
-                    search.restart(from: last, borrowed: true)
+                    search.restart(from: last)
                     if search.take(stroke) { continue }
                 }
             }
@@ -247,39 +257,74 @@ struct ArcDashRun {
             self.options = options
         }
 
-        /// Whether the run's first stroke was the last of the run before, which was not kept.
-        var borrowed = false
-
         /// Ends the run, and says whether it was kept.
         ///
-        /// A run that starts on a stroke of the run before is kept without that stroke where
-        /// it is no circle's with it: the last dash of a line is not a dash of the arc after.
+        /// A stroke is taken into the run on a looser test than the run must pass as a whole
+        /// (``ArcDashRun/slack``), and a run that was not kept gives its last stroke to the
+        /// next, so a run can end, or start, on a stroke or two that are not its circle's: the
+        /// first dashes of the line an arc runs into, the last dash of the line before it. A
+        /// run that is no circle's whole is therefore tried once more without them
+        /// (``trimmed()``). That is a fixed number of fits to a run, so the search stays linear.
         @discardableResult
         mutating func close() -> Bool {
             let least = max(options.minimumArcDashes, 3)
             var kept = false
-            if run.count >= least, let whole = ArcDashRun(run, tolerance: tolerance) {
-                found.append(whole)
-                kept = true
-            } else if borrowed, run.count > least,
-                let rest = ArcDashRun(Array(run.dropFirst()), tolerance: tolerance)
-            {
-                found.append(rest)
-                kept = true
+            if run.count >= least {
+                if let whole = ArcDashRun(run, tolerance: tolerance) {
+                    found.append(whole)
+                    kept = true
+                } else if let rest = trimmed(), rest.count >= least,
+                    let arc = ArcDashRun(rest, tolerance: tolerance)
+                {
+                    found.append(arc)
+                    kept = true
+                }
             }
             run = []
             gaps = nil
             moments = CircleMoments()
-            borrowed = false
             return kept
         }
 
-        mutating func restart(from stroke: ArcDashStroke, borrowed: Bool = false) {
+        /// The run without the dashes at its ends that are off the circle of its middle, or
+        /// `nil` where there are none to leave out or more than ``ArcDashRun/shed``.
+        ///
+        /// The circle is fitted to the run less as many dashes at each end as may be left out,
+        /// so that what is in doubt has no say in it, and a dash is off it where a vertex or
+        /// the middle of a chord is further from it than the tolerance. Everything up to the
+        /// last such dash at the start, and from the first at the end, goes.
+        private func trimmed() -> [Dash]? {
+            let least = max(options.minimumArcDashes, 3)
+            var margin = min(ArcDashRun.shed, run.count - least)
+            while margin > 0, run.count - 2 * margin < 3 { margin -= 1 }
+            guard margin > 0 else { return nil }
+            let core = run[margin..<(run.count - margin)].flatMap(\.points)
+            guard let circle = Circle.fitting(core) else { return nil }
+            func off(_ dash: Dash) -> Bool {
+                let points = dash.points
+                if points.contains(where: { abs(circle.deviation(of: $0)) > tolerance }) {
+                    return true
+                }
+                return zip(points, points.dropFirst()).contains {
+                    abs(circle.deviation(of: ($0 + $1) / 2)) > tolerance
+                }
+            }
+            var front = 0
+            var back = 0
+            for index in 0..<margin {
+                if off(run[index]) { front = index + 1 }
+                if off(run[run.count - 1 - index]) { back = index + 1 }
+            }
+            let total = front + back
+            guard total > 0, total <= ArcDashRun.shed else { return nil }
+            return Array(run[front..<(run.count - back)])
+        }
+
+        mutating func restart(from stroke: ArcDashStroke) {
             run = [Dash(strokes: [stroke], parts: [stroke.points])]
             last = stroke
             gaps = nil
             moments = CircleMoments()
-            self.borrowed = borrowed
             for point in stroke.points { moments.add(point) }
         }
 

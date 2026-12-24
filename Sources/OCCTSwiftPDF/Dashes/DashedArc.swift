@@ -38,12 +38,14 @@ extension PDF {
         /// The largest distance of a vertex of a stroke from the circle, in millimetres on the
         /// paper.
         public var maxResidual: Double
-        /// The standard error of ``radius``, in millimetres on the paper, from the rounding of
-        /// the page's coordinates and where the strokes' vertices lie round the circle, as
-        /// ``ArcFit/radiusSigma`` is; `nil` where the vertices are too few to say.
+        /// The standard error of ``radius``, in millimetres on the paper.
         ///
-        /// A few dashes of a wide arc leave the radius loose: this says by how much.
-        public var radiusSigma: Double?
+        /// It comes from the rounding of the page's coordinates and where the strokes' vertices
+        /// lie round the circle, as ``ArcFit/radiusSigma`` does. A run whose vertices are too
+        /// few to say is not taken, so every circle and arc has one, and it is at most
+        /// ``DashRecovery/maximumArcRadiusError`` of the radius. A few dashes of a wide arc
+        /// leave the radius loose: this says by how much.
+        public var radiusSigma: Double
         /// The identity of each stroke, in the order drawn, as the drawing names it where
         /// nothing is recovered from dashes: what the circle or arc replaced, where it is merged.
         public var strokes: [DXF.Identity]

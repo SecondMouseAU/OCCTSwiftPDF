@@ -344,19 +344,32 @@ timestamp: 2026-12-24
       `maximumArcRadiusError` of the radius (0.02), and the lengths and gaps measured along the
       circle must pass the same `DashPattern.read` as a line's, with at least
       `minimumArcDashes` dashes (4, where a line needs 3: three dashes of a line lie on many
-      circles). The free ends are asked as for a line, geometry along the run's own circle
-      not counting.
+      circles; it is a bound of its own and does not follow `minimumDashes`). The free ends
+      are asked as for a line, geometry along the run's own circle not counting: a segment is
+      along it where both its ends and its middle are within the tolerance of the circle, so a
+      flat that joins two lands of a round, which is a chord of their circle, meets their ends
+      and the lands stay solid.
       - *Strokes that meet are one dash.* A stroke that starts exactly where the run ends (to
         1e-6 mm: the same numbers) is more of the last dash and not a new one. Distiller draws
         a circle in pieces and cuts the dash that lies across a seam in two; joined, the two
         are the dash the pattern has. Where a run with such a joint shows no pattern it is read
         again cut at its joints (`ArcDashRun.pieces`), since a writer that fits a pattern to
         each half ends one half and starts the next on a whole dash.
-      - *Where a run starts.* A stroke that does not carry the run on ends it and starts the
-        next. Where the run that ended is not kept, its last stroke starts the next one too
-        (the first dash of an arc can be taken with the straight dashed line that runs into
-        it), and that run is kept without the carried stroke where it is no circle's with it.
-        A stroke is in two runs at most, so the search stays linear.
+      - *Where a run starts and ends.* A stroke that does not carry the run on ends it and
+        starts the next. Where the run that ended is not kept, its last stroke starts the next
+        one too (the first dash of an arc can be taken with the straight dashed line that runs
+        into it). A stroke is taken on the looser test of two tolerances and the run must pass
+        at one, so a run can start or end on a stroke or two that are not its circle's: the
+        last dash of the line before it, the first dashes of the line it runs into. A run that
+        is no circle's whole is therefore tried once more without them
+        (`ArcDashRun.Search.trimmed`): a circle is fitted to the run less two dashes at each
+        end (fewer in a short run), the dashes at either end that have a vertex or the middle
+        of a chord off it by more than the tolerance go, two at most in all (`ArcDashRun.shed`),
+        and what is left is checked as any run is. A stroke is in two runs at most and a run is
+        fitted three times at most, so the search stays linear. Only the first stroke of a run
+        is turned to face the next: where the first two strokes meet and the third lies beyond
+        the far end of the first, the run ends there, and at worst a dashed arc drawn in that
+        order is missed.
       - *A line or an arc* (`DashedLineRecovery.settled`). A few dashes of a wide arc lie along
         one line as well as on their circle, so both searches can take the same strokes. An
         arc keeps its strokes where every line that shares one with it lies wholly within it,
@@ -364,8 +377,10 @@ timestamp: 2026-12-24
         the arc dropped. The lines are therefore what they are with `arcs` off, less those
         that are pieces of an arc.
       - *Merged*, the strokes become ONE `CIRCLE` where what is left of the circle after the
-        last dash is no more than two gaps of the pattern and the tolerance (room for a gap,
-        or for a dash cut to nothing between two), and otherwise ONE `ARC` from the start of
+        last dash is no more than two gaps of the pattern and the tolerance
+        (`DashedLineRecovery.circleGaps`: one gap is what a pattern that closes leaves, and a
+        dash cut away at a seam leaves up to two; the experiment page has the measurement, and
+        an arc truly open by less than two gaps is taken for a circle), and otherwise ONE `ARC` from the start of
         the first dash to the end of the last, counterclockwise whichever way it was drawn.
         The identity, the counts and the `entityIndex` of fits, chains and ellipses are as for
         a merged line. No fit is made or lost: a stroke the arc recovery made an arc of is no
@@ -380,6 +395,16 @@ timestamp: 2026-12-24
         `ArcFit.Input`, a step ratio, the segments replaced) and is switched over by readers
         that take every case; `PDF.compareDashedArcs` compares them with a reference's circles
         and arcs by the same rules as `compareArcs`.
+    - **Upgrading from 0.6.0.** `DashRecovery.arcs` is `true` by default, so a caller that
+      already sets `.marked` or `.merged` gets the circles and arcs without asking: `.merged`
+      puts `CIRCLE` and `ARC` entities in the drawing and `.marked` writes a line type on
+      strokes that 0.6.0 left `Continuous`; a line that 0.6.0 recovered from a few dashes of
+      what is an arc leaves `dashedLines`, its strokes now part of the arc and carrying the
+      arc's line type, which can be another name (615 lines of 1,856 strokes on the
+      pairs); and a dashed entity can have its report in `dashedArcs` alone, so a reader that
+      keeps only `[PDF.DashedLine]` has dashed entities with no report and should read
+      `dashedArcs` too. `arcs: false` gives what 0.6.0 gave, to the byte on the pairs. With
+      the option off nothing changes.
     - **Not recovered:** a dashed line of one or two strokes and a dashed circle or arc of
       fewer than four dashes, a dashed ellipse or spline (its dashes stay strokes), a dash
       drawn as a curve and not as chords (a `SPLINE`, or an `ARC` the arc recovery made of it),

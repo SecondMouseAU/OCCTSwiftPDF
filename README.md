@@ -271,7 +271,7 @@ for arc in fitted.dashedArcs {        // one for each dashed circle or arc recov
   within the tolerance of every vertex and of the middle of every chord, they go one way round
   it and no further than once, there are at least four dashes (`minimumArcDashes`; two strokes
   that meet end to start are one dash, as where a circle is drawn in halves), and the run bends
-  enough to say what its circle is (it rises three tolerances off its chord, its radius is three
+  enough to say what its circle is (under a quarter turn it rises more than three tolerances off its chord, its radius is three
   tolerances or more, and the standard error of the radius is at most 2 per cent of it,
   `maximumArcRadiusError`). `PDF.DashRecovery(mode: .merged, arcs: false)` recovers lines only.
 - A run is taken only where the strokes are straight, solid, in one layer, colour and width and
@@ -291,6 +291,17 @@ for arc in fitted.dashedArcs {        // one for each dashed circle or arc recov
   with something else painted between them in the file or in more than one Form XObject, and a
   line whose dots are strokes of no length.
 - `PDF.DashRecovery()` with no mode is `.off`: giving a bound alone turns nothing on.
+- **Upgrading from 0.6.0**, a caller that already sets `.marked` or `.merged` gets the circles
+  and arcs too, since `arcs` is `true` by default. Three things change for it. `.merged` now
+  puts `CIRCLE` and `ARC` entities in the drawing, and `.marked` writes a line type on strokes
+  that 0.6.0 left `Continuous`. A line that 0.6.0 recovered from three or four dashes of what
+  is in fact an arc is no longer in `dashedLines`: its strokes are part of the arc, and take
+  the arc's line type, which can be another name than the line gave them (615 lines of
+  1,856 strokes on the paired corpus). And a dashed entity can now have its report in
+  `dashedArcs` and not in `dashedLines`, so a reader that keeps only `[PDF.DashedLine]` sees
+  dashed entities with no report: read `dashedArcs` as well. `PDF.DashRecovery(mode: .marked,
+  arcs: false)` (or `.merged`) gives exactly what 0.6.0 gave. With the option off nothing
+  changes.
 
 It is off by default; the experiment page ("Dashed lines drawn as strokes") has what it gains
 on the paired corpus and every case it takes that the reference draws solid.

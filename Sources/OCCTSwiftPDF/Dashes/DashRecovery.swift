@@ -42,9 +42,10 @@ extension PDF {
     /// - they go one way round it, no further than once;
     /// - there are at least ``minimumArcDashes`` dashes, two strokes that meet end to start
     ///   being one dash (a circle drawn in halves has a dash cut in two at each seam);
-    /// - the run bends enough to say what its circle is: it rises off the line through its
-    ///   ends by three tolerances or more, its radius is three tolerances or more, and the
-    ///   standard error of the radius is no more than ``maximumArcRadiusError`` of it.
+    /// - the run bends enough to say what its circle is: where it goes less than a quarter of
+    ///   the way round it rises off the line through its ends by more than three tolerances,
+    ///   its radius is three tolerances or more, and the standard error of the radius is no
+    ///   more than ``maximumArcRadiusError`` of it.
     ///
     /// Dashes that go all the way round become a `CIRCLE`, others an `ARC` from the start of
     /// the first dash to the end of the last. A straight dashed line that lies wholly within
@@ -95,8 +96,11 @@ extension PDF {
         /// Whether the dashes of a circle or an arc are looked for as those of a line are;
         /// `false` leaves them the strokes they are.
         public var arcs: Bool
-        /// The fewest dashes that make a dashed circle or arc: one more than ``minimumDashes``,
-        /// since a circle has one more freedom than a line to pass through a few strokes.
+        /// The fewest dashes that make a dashed circle or arc.
+        ///
+        /// 4 by default, where a line needs 3, since a circle has one more freedom than a line
+        /// to pass through a few strokes. It is a bound of its own and does not follow
+        /// ``minimumDashes``.
         public var minimumArcDashes: Int
         /// The most the standard error of a dashed circle's or arc's radius may be, as a
         /// fraction of the radius (``DashedArc/radiusSigma``): a few dashes that hardly bend

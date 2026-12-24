@@ -180,6 +180,21 @@ struct DashedArcTests {
         }
     }
 
+    @Test("up to two gaps left open is a CIRCLE, and more than two an ARC")
+    func circleBound() throws {
+        // Eleven dashes of 20 degrees with 10 between, and a twelfth cut short: cut to 11
+        // degrees it leaves 19 degrees of the circle, 1.9 gaps, and cut to 8 it leaves 2.2.
+        func shape(last: Double) throws -> [PDF.ArcFit.Shape] {
+            let content = Self.strokes(Array(repeating: 20, count: 11) + [last], gaps: [10])
+            return try FittedDrawingTests.page(content).fittedDrawing(Self.merged).dashedArcs
+                .map(\.shape)
+        }
+        #expect(try shape(last: 20) == [.circle])
+        #expect(try shape(last: 11) == [.circle])
+        #expect(try shape(last: 8) == [.arc])
+        #expect(DashedLineRecovery.circleGaps == 2)
+    }
+
     @Test("the subpaths of one path, and dashes of one chord each, are dashes all the same")
     func onePathAndChords() throws {
         let onePath = Self.strokes(Array(repeating: 20, count: 12), gaps: [10], onePath: true)
@@ -507,10 +522,35 @@ struct DashedArcTests {
 
     @Test("a few specks closer together than the tolerance can tell are not a circle")
     func tinyRadius() throws {
-        // A radius of 0.03 mm, under two tolerances of 0.02 mm.
+        // A radius of 0.03 mm, under three tolerances of 0.02 mm.
         let content = Self.strokes(
             Array(repeating: 60, count: 4), gaps: [30], radius: 0.085, step: 20)
         try Self.expectSolid(content, entities: 4)
+        // The bound is three tolerances: 0.055 mm is under it and 0.065 mm over.
+        func run(_ radius: Double) -> ArcDashRun? {
+            ArcDashRunTests.run(ArcDashRunTests.dashes(4, dash: 50, gap: 25, radius: radius))
+        }
+        #expect(run(0.055) == nil)
+        #expect(run(0.065) != nil)
+    }
+
+    @Test("the lands of a round with flats, the flats drawn after them, are not dashes")
+    func landsAndFlats() throws {
+        // Six lands of 30 degrees, then the six flats that join the end of each land to the
+        // start of the next: a flat ends on the lands' circle at both ends and is a chord of
+        // it, 0.48 mm inside at its middle, so the ends of the lands are met.
+        var content = Self.strokes(Array(repeating: 30, count: 6), gaps: [30])
+        for index in 0..<6 {
+            let a = ArcShapes.point(Self.centre, 40, Double(index) * 60 + 30)
+            let b = ArcShapes.point(Self.centre, 40, Double(index) * 60 + 60)
+            content += "\(FittedDrawingTests.number(a.x)) \(FittedDrawingTests.number(a.y)) m "
+            content += "\(FittedDrawingTests.number(b.x)) \(FittedDrawingTests.number(b.y)) l S\n"
+        }
+        try Self.expectSolid(content, entities: 12)
+        // Without the flats the lands are a dashed circle, so it is the flats that refuse.
+        let lands = Self.strokes(Array(repeating: 30, count: 6), gaps: [30])
+        #expect(
+            try FittedDrawingTests.page(lands).fittedDrawing(Self.merged).dashedArcs.count == 1)
     }
 
     @Test("dashes that bend too little to fix their radius against the page's grid are no arc")
@@ -540,7 +580,8 @@ struct DashedArcTests {
         }
         let allowed = recovered(PDF.DashRecovery(mode: .marked, maximumArcRadiusError: 1))
         #expect(allowed.count == 1)
-        if let arc = allowed.first, let sigma = arc.radiusSigma {
+        if let arc = allowed.first {
+            let sigma = arc.radiusSigma
             #expect(sigma > 0.02 * arc.radius && sigma < arc.radius)
         } else {
             Issue.record("no arc, or no radius error")
