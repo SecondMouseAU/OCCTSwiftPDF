@@ -94,7 +94,7 @@ extension PDF.Page {
     /// dropped.
     func arcPlan(
         _ options: PDF.ArcFitting, grids: [[Double]], searched searchedSubpaths: [[Bool]],
-        noise: CoordinateNoise
+        noise: CoordinateNoise, ends: SubpathEnds? = nil
     ) -> ArcPlan {
         struct Candidate {
             var arc: RecoveredArc
@@ -208,9 +208,25 @@ extension PDF.Page {
         plan.owner = paths.map { path in
             path.subpaths.map { [Int32](repeating: -1, count: $0.segments.count) }
         }
+        // A run of curves that another curve carries on off its circle is a piece of that curve.
+        func isPiece(_ run: Run, of ends: SubpathEnds) -> Bool {
+            run.members.contains { member in
+                let candidate = candidates[member]
+                let key = SIMD2(candidate.path, candidate.subpath)
+                return CurveContinuation.isPiece(
+                    searched[key] ?? [], range: candidate.arc.range, circle: run.arc.circle,
+                    path: candidate.path, subpath: candidate.subpath, ends: ends,
+                    grid: noise.jointGrid(grid: gridOf[key] ?? 0), options)
+            }
+        }
         for run in runs {
             let floor = run.arc.lines == 0 ? curveMinimum : minimum
             if run.arc.curves > 0 && abs(run.arc.sweep) < floor { continue }
+            if let ends, run.arc.curves > 0, run.arc.lines == 0, !run.arc.isCircle,
+                isPiece(run, of: ends)
+            {
+                continue
+            }
             var sources: [PDF.Source] = []
             var segments = 0
             for member in run.members {

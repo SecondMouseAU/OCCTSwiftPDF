@@ -70,7 +70,18 @@ timestamp: 2026-12-11
     an elliptical arc or of a spline passes the tolerance as easily as an arc does. It lifts the
     precision of arcs on the synthetic pairs and loses true arcs of writers whose rounding the file
     does not show on real drawings, which is why it is off; the numbers are on the experiment page
-    `okf/experiments/typed-pairs.md`. A run of chords also needs at least 8 of them, each subtending at most 24 degrees,
+    `okf/experiments/typed-pairs.md`. With `curveContinuation` set (`PDF.ArcFitting.Continuation`;
+    `never` by default, `--continuation changing|always` in the tools) a run of curves that is
+    no whole circle is given back to the longer curve it is a piece of, and is no arc, where
+    another curve carries it on: the next curve of its subpath, or one of another subpath that
+    ends where it does (`SubpathEnds`), meets it with one tangent and one curvature (within
+    `continuationCurvature`, 5 per cent, and what the rounding does) and leaves its circle
+    (`CurveContinuation`). `changing` also asks that the curvature at the ends of the run's own
+    curves change by 15 per cent or more, as that of a curve drawn as an arc does not; `always`
+    does not ask. The run then goes to the chain it belongs to, in arc recovery and in the circle
+    test of chains. Both lift the precision of arcs on the synthetic pairs and lose arcs the
+    reference has on real drawings, which is why it is off; the numbers are on the same page.
+    A run of chords also needs at least 8 of them, each subtending at most 24 degrees,
     the largest no more than 1.5 times the smallest, and the polyline must not carry on in the
     same curve past either end: that keeps ellipses, spirals and freehand curves from being cut
     into arcs. Arcs that meet end to start on one circle, in one layer and colour, are joined
@@ -308,7 +319,9 @@ timestamp: 2026-12-11
   circle fit), `DistinctPoints` (a vertex that repeats the one before is taken out, before a fit
   or a test reads the chain), `BezierChain` (a chain of Bezier curves as one exact B-spline),
   `Ellipse` and `EllipseFit` (the ellipse, and its direct fit), `EllipseTest`, `CoordinateNoise`,
-  `CurveJoints`, `JointPrecision` (the rounding a page's joints show), `CurveRuns` and
+  `CurveJoints`, `JointPrecision` (the rounding a page's joints show), `CurveContinuation`
+  (whether another curve carries a run on off its circle, and whether the run's own curvature
+  changes), `SubpathEnds` (the curves subpaths start and end with, by place), `CurveRuns` and
   `CurveClassifier` (the stretches to type, the corner rule and the classification),
   `ChordStandOff` (how far a spline stands off the chords it replaces, over its whole length), `Page+CurvePlan` (the plan `fittedDrawing` follows), `CurveChain` and
   `EllipseReport` (what it reports), `CurveStudy` and `EllipseStudy` (circle against ellipse, and
@@ -378,6 +391,7 @@ timestamp: 2026-12-11
   `fittedDrawing` found each, and every ellipse it found with what the reference has there;
   `pdfprobe smooth-census <folder>` lists each smoothed chord run with what the reference has along
   it and whether a corner; `arcs` and `arc-pairs` also take `--noise <mm|producer>`, `--corner`,
+  `--continuation never|changing|always`, `--continuation-curvature`,
   `--no-spline-chains`, `--no-chain-circles`, `--no-ellipses` and `--no-smooth-chords` (`arc-pairs
   --table` then has the `radiusSigma`, `decided` and `grid` of each fit);
   `pdfprobe digest` prints a
