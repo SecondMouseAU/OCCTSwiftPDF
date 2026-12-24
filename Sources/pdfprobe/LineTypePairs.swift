@@ -44,6 +44,16 @@
         /// The entities in a run of solid dashes that lie on solid reference geometry: what
         /// ``DashRuns`` takes for dashes and the reference says are not.
         var runsOnSolid = 0
+        /// The dashed lines recovered from short solid strokes (``PDF/DashRecovery``), the
+        /// strokes they were made of, and the line type names they were given, counted in each
+        /// file.
+        var recoveredLines = 0
+        var recoveredStrokes = 0
+        var recoveredNames = 0
+        /// The recovered lines with an entity on solid reference geometry, and those all of
+        /// whose entities are.
+        var recoveredOnSolid = 0
+        var recoveredWhollyOnSolid = 0
         /// For each pair of dashed line types of one shape, the PDF's period over the
         /// reference's on the paper (its pattern times `$LTSCALE` times the placement's scale).
         var periodRatios: [Double] = []
@@ -73,6 +83,11 @@
             partial += other.partial
             referencesWithoutPatterns += other.referencesWithoutPatterns
             runsOnSolid += other.runsOnSolid
+            recoveredLines += other.recoveredLines
+            recoveredStrokes += other.recoveredStrokes
+            recoveredNames += other.recoveredNames
+            recoveredOnSolid += other.recoveredOnSolid
+            recoveredWhollyOnSolid += other.recoveredWhollyOnSolid
             periodRatios += other.periodRatios
             names.merge(other.names, uniquingKeysWith: +)
         }
@@ -89,7 +104,10 @@
                 + "\tambiguous \(ambiguous)\treference line type unknown \(unknownReference)"
                 + "\tpartial \(partial)\tunmatched \(unmatched)"
                 + "\treferences without a pattern \(referencesWithoutPatterns)"
-                + "\tin runs on solid \(runsOnSolid)" + ratios
+                + "\tin runs on solid \(runsOnSolid)"
+                + "\tdashed lines recovered \(recoveredLines) from \(recoveredStrokes) strokes,"
+                + " \(recoveredNames) line types, \(recoveredOnSolid) with an entity on solid"
+                + " reference geometry (\(recoveredWhollyOnSolid) wholly)" + ratios
         }
 
         /// The middle and the range of ``periodRatios``, where there are any.
@@ -105,14 +123,18 @@
     /// One pair: the page's typed read against `reference`, placed by `placement`.
     func lineTypePair(
         _ page: PDF.Page, reference: DXF.Drawing, placement: PDF.Placement, tolerance: Double,
-        examples: Int
+        examples: Int, options: PDF.ArcFitting = PDF.ArcFitting()
     ) -> (tally: LineTypePairTally, examples: [String]) {
-        let drawing = page.fittedDrawing().drawing
+        let fitted = page.fittedDrawing(options)
+        let drawing = fitted.drawing
         let comparison = PDF.compareLineTypes(
             drawing, with: reference, placedBy: placement, within: tolerance)
         let runs = DashRuns(drawing)
         var tally = LineTypePairTally()
         tally.files = 1
+        tally.recoveredLines = fitted.dashedLines.count
+        tally.recoveredStrokes = fitted.dashedLines.reduce(0) { $0 + $1.strokes.count }
+        tally.recoveredNames = Set(fitted.dashedLines.map(\.lineType)).count
         tally.entities =
             comparison.matches.count + comparison.ambiguous + comparison.unknownReference
             + comparison.partial + comparison.unmatched
@@ -170,11 +192,43 @@
                     + (runs.entities.contains(match.entity) ? " (in a run of solid dashes)" : ""))
         }
         tally.filesSolidOnDashed = tally.solidOnDashed > 0 ? 1 : 0
+        // Each recovered line with a stroke on solid reference geometry, in full: these are
+        // what the recovery may have taken wrongly, and each is to be looked at.
+        var outcome: [Int: String] = [:]
+        for match in comparison.matches {
+            switch (match.isDashed, match.referenceIsDashed) {
+            case (true, false): outcome[match.entity] = "on solid"
+            case (true, true): outcome[match.entity] = "on dashed"
+            default: break
+            }
+        }
+        for index in comparison.ambiguousEntities { outcome[index] = "ambiguous" }
+        for index in comparison.partialEntities { outcome[index] = "partial" }
+        for index in comparison.unmatchedEntities { outcome[index] = "unmatched" }
+        for line in fitted.dashedLines {
+            var kinds: [String: Int] = [:]
+            for index in line.entities { kinds[outcome[index] ?? "none", default: 0] += 1 }
+            guard let onSolid = kinds["on solid"] else { continue }
+            tally.recoveredOnSolid += 1
+            if onSolid == line.entities.count { tally.recoveredWhollyOnSolid += 1 }
+            let dashes = line.dashes.prefix(8).map { String(format: "%.3f", $0) }
+                .joined(separator: " ")
+            let found = kinds.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key)" }
+                .joined(separator: ", ")
+            lines.append(
+                "    recovered on solid: \(line.strokes[0].id) \(line.strokes.count) strokes"
+                    + String(
+                        format: " from (%.2f, %.2f) to (%.2f, %.2f)", line.start.x, line.start.y,
+                        line.end.x, line.end.y)
+                    + " dashes [\(dashes)\(line.dashes.count > 8 ? " ..." : "")]"
+                    + String(format: " gap %.3f", line.gap) + " \(line.lineType): \(found)")
+        }
         return (tally, lines)
     }
 
     func lineTypePairsCommand(_ raw: [String], excluded: Set<String>) {
-        var rest = raw
+        let (options, parsed) = arcOptions(raw)
+        var rest = parsed
         let detail = rest.contains("--detail")
         rest.removeAll { $0 == "--detail" }
         func take(_ flag: String) -> Double? {
@@ -192,7 +246,8 @@
         let examples = Int(min(take("--examples") ?? 3, 1_000_000))
         guard let path = rest.first, rest.count == 1 else {
             print(
-                "usage: pdfprobe line-type-pairs [--detail] [--examples <n>] [--bound <mm>] <folder>"
+                "usage: pdfprobe line-type-pairs [--detail] [--examples <n>] [--bound <mm>]"
+                    + " [--dashes off|marked|merged] <folder>"
             )
             exit(2)
         }
@@ -236,7 +291,7 @@
                 file, producerName(document),
                 lineTypePair(
                     page, reference: reference, placement: placement, tolerance: tolerance,
-                    examples: examples))
+                    examples: examples, options: options))
         }
         cache.save()
 
@@ -266,7 +321,7 @@
                 manifest.pair, manifest.producer.id,
                 lineTypePair(
                     page, reference: reference, placement: placement, tolerance: tolerance,
-                    examples: examples))
+                    examples: examples, options: options))
         }
 
         print("\nper producer")

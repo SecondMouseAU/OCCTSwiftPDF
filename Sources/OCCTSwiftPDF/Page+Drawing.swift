@@ -49,7 +49,8 @@ extension PDF.Page {
     /// every read. `lineTypes` has a record for each name in use, with the pattern in
     /// millimetres on the paper (a dash positive, a gap negative): there is no line type scale
     /// to apply. A text has no line type. The dash phase is not read, and a dashed line that a
-    /// writer draws as short solid strokes is `Continuous`, stroke by stroke.
+    /// writer draws as short solid strokes is `Continuous`, stroke by stroke
+    /// (``fittedDrawing(_:)`` can take it for one line: ``PDF/ArcFitting/dashedLines``).
     ///
     /// Text recovered from shapes by OCR (``PDF/TextDecoding/ocr``, only on a page from
     /// ``PDF/Document/recoveringShapeText(options:)``) is drawn like any other, and its entity's
@@ -81,6 +82,12 @@ extension PDF.Page {
     /// on ``PDF/ArcFitting``. Line types are as ``drawing()`` gives them: a recovered entity has
     /// that of the strokes it replaced, which all have one dash pattern, and its report has the
     /// pattern in `dash`.
+    ///
+    /// With ``PDF/ArcFitting/dashedLines`` set, which it is not by default, a dashed line that
+    /// the writer drew dash by dash as short solid strokes is recovered too: the strokes become
+    /// one `LINE` with a line type named from the measured pattern, or keep their entities and
+    /// take that line type, and ``PDF/FittedDrawing/dashedLines`` lists each line
+    /// (``PDF/DashRecovery`` says what is taken for one).
     public func fittedDrawing(_ fitting: PDF.ArcFitting = PDF.ArcFitting()) -> PDF.FittedDrawing {
         build(fitting: fitting)
     }
@@ -91,10 +98,13 @@ extension PDF.Page {
         // were drawn.
         var plan: ArcPlan?
         var curvePlan = CurvePlan()
+        // The step of the grid the page's coordinates are rounded to, as far as it is known.
+        var gridStep = 0.0
         if let fitting {
             let grids = subpathGrids()
             let searched = searchedSubpaths()
             let noise = coordinateNoise(fitting, grids: grids, searched: searched)
+            gridStep = noise.gridStep
             let ends =
                 fitting.curveContinuation == .never ? nil : subpathEnds(searched: searched)
             var arcs = arcPlan(
@@ -114,6 +124,13 @@ extension PDF.Page {
         // One line type name for each entity, as `identities` has one identity: that of the
         // stroke's dash pattern, and none for a text.
         var lineTypes: [String?] = []
+        // The stroke width of each entity, in millimetres on the paper; 0 for a text.
+        var widths: [Double] = []
+        // The operator index of each entity's source, and those of what is painted and is not
+        // a stroke among the entities (fills, texts, images): the recovery of dashed lines
+        // asks whether anything was drawn between two strokes.
+        var orders: [Int] = []
+        var interruptions: [Int] = []
         var table = LineTypeTable()
         var counts = DXF.Drawing.Counts()
         var skipped: [String: Int] = [:]
@@ -138,10 +155,12 @@ extension PDF.Page {
         // `p1:op5:ocr0`: the first shape it was drawn with, and its place among the OCR text.
         func add(
             _ entity: DXF.Entity, _ source: PDF.Source, piece: Int? = nil, fitted: Bool = false,
-            recovered: Int? = nil, lineType: String? = nil
+            recovered: Int? = nil, lineType: String? = nil, width: Double = 0
         ) {
             entities.append(entity)
             lineTypes.append(lineType)
+            widths.append(width)
+            orders.append(source.operatorIndex)
             let locator =
                 "p\(source.page):op\(source.operatorIndex)" + (piece.map { ":\($0)" } ?? "")
                 + (recovered.map { ":ocr\($0)" } ?? "")
@@ -160,6 +179,7 @@ extension PDF.Page {
             let layer = layerName(path.layer)
             guard path.paint != .fill else {
                 skip("FILL", layer)
+                interruptions.append(path.source.operatorIndex)
                 continue
             }
             let colour = Self.aci(path.strokeColour)
@@ -170,7 +190,9 @@ extension PDF.Page {
             let lineType = table.name(ofDash: dash)
             var piece = 0
             func addPiece(_ entity: DXF.Entity, fitted: Bool = false) {
-                add(entity, path.source, piece: piece, fitted: fitted, lineType: lineType)
+                add(
+                    entity, path.source, piece: piece, fitted: fitted, lineType: lineType,
+                    width: path.lineWidth * 25.4 / 72)
                 piece += 1
             }
             for (subpathIndex, subpath) in path.subpaths.enumerated() {
@@ -184,6 +206,8 @@ extension PDF.Page {
                         entities.removeSubrange(mark.0...)
                         identities.removeSubrange(mark.1...)
                         lineTypes.removeSubrange(mark.0...)
+                        widths.removeSubrange(mark.0...)
+                        orders.removeSubrange(mark.0...)
                         counts = mark.2
                         skip("OCR TEXT", layer)
                     }
@@ -322,6 +346,31 @@ extension PDF.Page {
         }
         for _ in images { skip("IMAGE", layerName(nil)) }
 
+        // A dashed line drawn dash by dash: its strokes marked, or made one line.
+        var dashedLines: [PDF.DashedLine] = []
+        if let recovery = fitting?.dashedLines, recovery.mode != .off {
+            interruptions += texts.map(\.source.operatorIndex)
+            interruptions += images.map(\.source.operatorIndex)
+            var pass = DashedLineRecovery(
+                entities: entities, identities: identities, lineTypes: lineTypes, widths: widths,
+                counts: counts, orders: orders, interruptions: interruptions.sorted())
+            pass.recover(recovery, step: gridStep, table: &table)
+            entities = pass.entities
+            identities = pass.identities
+            lineTypes = pass.lineTypes
+            counts = pass.counts
+            dashedLines = pass.lines
+            for index in fits.indices {
+                fits[index].entityIndex = pass.moved[fits[index].entityIndex]
+            }
+            for index in chains.indices {
+                chains[index].entityIndex = pass.moved[chains[index].entityIndex]
+            }
+            for index in ellipses.indices {
+                ellipses[index].entityIndex = pass.moved[ellipses[index].entityIndex]
+            }
+        }
+
         var drawing = DXF.Drawing(
             version: "PDF", entities: entities, counts: counts, insUnits: 4, skipped: skipped,
             skippedByLayer: skippedByLayer,
@@ -332,7 +381,8 @@ extension PDF.Page {
         drawing.entityLineTypes = lineTypes
         return PDF.FittedDrawing(
             drawing: drawing, fits: fits, curvesReplaced: curvesReplaced,
-            linesReplaced: linesReplaced, chains: chains, ellipses: ellipses)
+            linesReplaced: linesReplaced, chains: chains, ellipses: ellipses,
+            dashedLines: dashedLines)
     }
 
     /// The subpaths that text recovered by OCR was drawn with, by path: ``drawing()`` leaves them

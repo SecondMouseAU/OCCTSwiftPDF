@@ -234,6 +234,17 @@ extension PDF {
         /// this of each other are not told from one curve. A negative value, or one that is
         /// no number, carries nothing on.
         public var continuationCurvature: Double
+        /// Whether a dashed line that the writer drew dash by dash is taken for one dashed line.
+        ///
+        /// Such a line is short solid strokes with no dash array. The option says whether a run
+        /// of them is recovered, and whether its strokes are then marked with its line type or
+        /// made one `LINE` (``DashRecovery``). Off by default.
+        ///
+        /// The Acrobat printer drivers write every dashed line so. On the TECS pairs the
+        /// recovery gives a dashed line type to 118,282 of the 164,889 entities that lie on a
+        /// dashed reference entity, and to 315 that lie on a solid one, which is why it is an
+        /// option: the experiment page lists them ("Dashed lines drawn as strokes").
+        public var dashedLines: DashRecovery
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,
@@ -253,7 +264,7 @@ extension PDF {
             minimumSmoothChords: Int = 24,
             minimumSmoothTurnDeg: Double = 20, smoothChordTolerance: Double = 3,
             singleCurveNoises: Double? = nil, curveContinuation: Continuation = .never,
-            continuationCurvature: Double = 0.05
+            continuationCurvature: Double = 0.05, dashedLines: DashRecovery = .off
         ) {
             self.tolerance = tolerance
             self.relativeTolerance = relativeTolerance
@@ -289,6 +300,7 @@ extension PDF {
             self.singleCurveNoises = singleCurveNoises
             self.curveContinuation = curveContinuation
             self.continuationCurvature = continuationCurvature
+            self.dashedLines = dashedLines
         }
 
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or
@@ -420,6 +432,9 @@ extension PDF {
         public var chains: [CurveChain] = []
         /// One per ellipse or elliptical arc recovered, in the order of their entities.
         public var ellipses: [EllipseFit] = []
+        /// One per dashed line recovered from short solid strokes, in the order of their
+        /// entities; empty unless ``ArcFitting/dashedLines`` asks for them.
+        public var dashedLines: [DashedLine] = []
 
         /// The fit behind the entity at `index`, or `nil` when that entity was drawn as it is.
         public func fit(atEntity index: Int) -> ArcFit? {

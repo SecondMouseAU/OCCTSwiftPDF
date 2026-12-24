@@ -38,6 +38,14 @@ extension PDF {
         public var unmatched = 0
         /// The length of the ``unmatched`` entities, in millimetres on the paper.
         public var unmatchedLength = 0.0
+        /// The entities counted in ``ambiguous``, by index in the page's drawing.
+        public var ambiguousEntities: [Int] = []
+        /// The entities counted in ``unknownReference``, by index in the page's drawing.
+        public var unknownReferenceEntities: [Int] = []
+        /// The entities counted in ``partial``, by index in the page's drawing.
+        public var partialEntities: [Int] = []
+        /// The entities counted in ``unmatched``, by index in the page's drawing.
+        public var unmatchedEntities: [Int] = []
 
         /// The matches whose two sides are both solid or both dashed.
         public var agreeing: [LineTypeMatch] { matches.filter(\.agrees) }

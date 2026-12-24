@@ -944,8 +944,9 @@ entities there are solid too, so they add nothing to either side of the dashed c
   `au13.pdf` the lines `p1:op1168:0` (1.59 mm), `p1:op1172:0` (0.63 mm) and `p1:op1176:0`
   (3.20 mm) are dashes of reference `LINE` 215, `CENTER1`; in `c10.pdf` the polylines
   `p1:op3523:0`, `p1:op3531:0` and `p1:op3539:0` (0.08 to 0.13 mm, a few chords each) are dashes
-  of reference `CIRCLE` 1017, `DASHED1`. Recovering a line type from them is another problem
-  (issue 41) and is not attempted: each stays the short `Continuous` line it is in the file.
+  of reference `CIRCLE` 1017, `DASHED1`. By default each stays the short `Continuous` line it is
+  in the file; "Dashed lines drawn as strokes" below measures the recovery that is an option
+  (issue 41).
 - **Without a reference** the same thing is counted by `DashRuns` in `pdfprobe line-types`: four
   or more `LINE` entities that follow one another along one straight line with even gaps. Over
   the corpus 271 of 953 files have such a run (12,429 runs, 112,952 mm, 1.00 per cent of the
@@ -977,12 +978,184 @@ whether a dot shows depends on the line cap, which is not read. A transform that
 the dash the mean of the two scales, which was not measured against a renderer. The line type of
 multi-page files was compared on the first page only.
 
+### Dashed lines drawn as strokes (2026-12-24)
+
+`PDF.ArcFitting.dashedLines` (issue 41) takes a run of short solid strokes for the one dashed
+line it is. It is off by default, for the reason the last table gives. Everything here is on the
+326 pairs of "Line types" above, with the same comparison (`pdfprobe line-type-pairs`, now with
+`--dashes off|marked|merged`), so an entity is counted as dashed on a dashed reference entity by
+where it lies, not by how it looks.
+
+**How the strokes are written (measured first, on all 164,889 entities).** 79 per cent are a
+`LINE` and 21 per cent a `POLYLINE`. The dashes of one line are written one after another, in
+order along it, with nothing between them: Distiller writes them as the subpaths of one path,
+PDFWriter as a path each. The last dash of a line is often a polyline of three points, the last
+doubled or a device step beside the one before, so a dash has to be a straight polyline as well as
+a line. The gaps within one line are equal to a step of the page's grid. The lengths are not one
+pattern per sheet: the application that drew these sheets fits ONE period of its line type to
+each segment (a long dash, a short one and a long one for a chain line; a long, two short and a
+long for a two-dot chain line; plain dashes cut at both ends), so most dashed lines are three or
+four strokes whose lengths scale with the line, from 0.02 to 10 mm.
+
+Two things decided the design. Taking strokes that only lie along one line with even gaps,
+whatever their order in the file, found mostly solid lines broken where others cross them; the
+order in the file is what tells a dashed line apart, so a run is entities one after another. And
+the equal gaps and the order still leave rows of short lines that are not dashes (the rungs
+between two rails, a line broken at its crossings); what separates those is that their ends are
+met by other geometry and the ends of dashes are free.
+
+**Result, in entities.**
+
+| | off | `.marked` | `.merged` |
+|---|---|---|---|
+| entities | 1,548,657 | 1,548,657 | 1,443,477 |
+| matched to a reference entity | 1,454,787 | 1,454,787 | 1,367,691 |
+| both solid | 1,287,901 | 1,287,586 | 1,287,586 |
+| both dashed | 1,997 | 120,279 | 33,433 |
+| of those, the same kind of pattern | 1,997 | 113,767 | 31,640 |
+| solid on a dashed reference | 164,889 | 46,607 | 46,607 |
+| that, in length | 245,196 mm, 5.77 % | 79,185 mm, 1.86 % | 79,185 mm, 1.83 % |
+| dashed on a solid reference | 0 | 315 (324 mm) | 65 (315 mm) |
+| ambiguous | 72,083 | 72,083 | 55,265 |
+| partial | 59 | 59 | 60 |
+| unmatched | 21,728 | 21,728 | 20,461 |
+| pairs with an entity solid on dashed | 273 | 260 | 260 |
+
+36,401 dashed lines are recovered from 141,581 strokes: Distiller 36,114 from 140,381 (its
+solid on dashed goes from 162,796 to 45,624, from 8.81 to 2.84 per cent of its matched length),
+PDFWriter 283 from 1,184 (2,093 to 983), and 4 lines of 16 strokes in one MicroArts file. Of the
+strokes, 118,282 lie on a dashed reference entity (72 per cent of the 164,889), 315 on a solid
+one, and the other 22,984 are ambiguous, partial or unmatched there. `.merged` puts 36,401 lines
+in place of the 141,581 strokes, so the drawing has 105,180 entities fewer; its "both dashed" is
+smaller than `.marked`'s because one entity now stands for a whole line, as in the reference.
+
+**Dashed on solid: every case.** 124 of the 36,401 recovered lines have a stroke on solid
+reference geometry (315 strokes; 41 lines wholly). They are of four kinds, and none was looked at
+as a picture: what is said of each is what the reference holds at those coordinates.
+
+- *The reference pairs poorly with the sheet* (107 lines, 262 strokes): `ec33.pdf` (51 lines,
+  100 strokes on solid), `ec34.pdf` (45, 95) and `dt71.pdf` (11, 67). In these three pairs more
+  than half the entities are unmatched with the recovery off (3,542 of 6,143, 2,829 of 5,636 and
+  3,086 of 4,682), so the reference is not the sheet's geometry there. The lines of `dt71.pdf`
+  are chain lines of 12 to 95 strokes (1.5 mm dashes, 0.3 mm dots and gaps): of their 600
+  strokes 67 lie on something solid, 96 on a dashed entity, 422 on nothing, 13 are ambiguous
+  and 2 partial. Those of `ec33.pdf` and `ec34.pdf` are of 3 and 4
+  strokes, a long, one or two short and a long, 0.02 to 2 mm, lying on `CONTINUOUS` reference
+  lines. Whether these are wrong is not settled by these references.
+- *The reference draws each dash as a line of its own* (10 lines, 37 strokes): `c5000x.pdf`
+  (four lines of four 0.9 mm strokes 1.225 mm apart, `p1:op1601:0`, `p1:op1625:0`,
+  `p1:op1649:0`, `p1:op1673:0`), `c6000.pdf` (`p1:op3272:0`, four strokes of 4.1 to 5.1 mm, gaps
+  0.9), `c7000.pdf` (`p1:op1309:0`, `p1:op2539:0`, four strokes each), `dd13r.pdf` and
+  `dd13t.pdf` (`p1:op7338:0`, `p1:op5857:0`: three strokes of 8.467 mm, gaps 2.286) and
+  `en43.pdf` (`p1:op12007:3`, three of 5.78 mm, gaps 4.83). Each stroke lies on a solid
+  reference `LINE` of its own length: the row was drawn as separate lines. These are the
+  false positives in the sense of the reference, and the recovery cannot tell them from a line
+  type: evenly spaced equal strokes with free ends are what a dashed line is.
+- *One solid reference line under all the strokes* (4 lines, 13 strokes): `ohyn61-2.pdf`
+  (`p1:op9389:0` and `p1:op9402:0`, four strokes of 0.5, 1.0, 1.0 and 0.55 mm with 1.0 mm gaps,
+  on one `CONTINUOUS` reference `LINE`) and `dd20-1.pdf` (`p1:op7234:0`, `p1:op7294:0`, four
+  strokes each, 5 on solid and 3 unmatched). The sheet shows dashes where the reference has a
+  solid line.
+- *One end stroke on the solid line beside a dashed one* (3 lines, 3 strokes): `tr26.pdf`
+  `p1:op7454:0`, `tr29.pdf` `p1:op12470:0` and `dt44.pdf` `p1:op4441:0`. Three or two strokes
+  lie on a dashed reference line and the long stroke at one end on the `CONTINUOUS` line that
+  continues it.
+
+With `.merged` these are 65 entities, since a merged line is one entity and one that lies
+mostly on dashed geometry is counted there. The 315 strokes are 0.27 per cent of the strokes
+the recovery places on a dashed reference, and the 53 that are not in the three poorly paired
+sheets 0.04 per cent. That is not none, which is why the recovery is an option and off by
+default.
+
+**What is still solid on a dashed reference (46,607 entities, 79,185 mm).** The study model
+the recovery was written from (a script over a dump of the same entities; it leaves 46,696, 89
+more than the shipped code) sorts what it leaves so:
+
+| what | on a reference | entities | length |
+|---|---|---|---|
+| straight stroke in no run of three | `ARC` | 12,828 | 4,808 mm |
+| straight stroke in no run of three | `LINE` | 12,812 | 53,398 mm |
+| straight stroke in no run of three | `CIRCLE` | 8,865 | 2,336 mm |
+| straight stroke in a run that was refused | `LINE` | 6,361 | 6,815 mm |
+| polyline that is not straight | `LINE` | 2,718 | 6,193 mm |
+| polyline that is not straight | `ARC` or `CIRCLE` | 2,624 | 5,305 mm |
+| straight stroke in a run that was refused | `ARC` or `CIRCLE` | 458 | 71 mm |
+| spline or fitted arc | any | 30 | 30 mm |
+
+So the dashes of circles and arcs are about 24,800 of what is left and are not attempted: a
+dash of a curve is a chord or a short polyline, and telling a dashed circle from a ring of short
+lines needs its own measurements. The 12,812 strokes on a `LINE` that are in no run of three are most of the length (53 m, 4 mm
+a stroke): a dashed line of one or two strokes, or dashes with something drawn between them. One
+period fitted to a short segment can be two strokes, and two strokes with a gap show nothing
+that a broken line does not; how the 12,812 divide between the two was not counted. The
+refused runs were sorted on 44 of the pairs: of 241 refused runs that lie on a dashed reference,
+200 (616 strokes) are refused because their ends are met (a dashed line that other lines cross
+at its dashes), 33 as a short stroke each side of a long one, 7 for want of a period and 1 for
+its gap.
+
+**What the recovered lines are, and three choices measured.** By the study model (36,408
+lines), 17,923 are a long dash and a short one in turn, 15,676 a long dash and two short ones,
+2,805 plain dashes, 3 have two long dashes to a period and 1 a long dash and three short; 21,719
+are of three strokes, 12,984 of four and 1,705 of more.
+
+- *Two whole dashes and a cut one* (5, 5 and 2 mm) are taken as plain dashes: 80 lines, whose
+  strokes lie 219 on a dashed reference entity, 18 ambiguous, 3 unmatched and none on a solid
+  one. The three lines with two long dashes to a period (`L L s`) have all 20 strokes on a
+  dashed one. So neither is refused, and a period is not asked to be one long dash and the
+  short ones.
+- *Something painted between two strokes ends the run*: another entity, and also a fill, an
+  image or a text, by their operator indexes, since those are not among the entities or come
+  after them. So does a change of Form XObject. Adding the three took no line away on the
+  pairs: no file has fewer lines than before them, and the counts moved only by the three
+  lines the next point adds, in two files. No dashed line of
+  the pairs has a fill between its dashes or spans forms, then, and the rules are there for
+  the row of strokes with arrowheads or figures between them that is not a dashed line.
+- *A short stroke each side of a long one* is told by the same comparison as every other
+  length (the tolerance and 3 per cent), where a first version went by the tolerance alone
+  and refused three dashes of 10, 10.3 and 10 mm; that is the three lines and nine strokes.
+- *A dot drawn as a stroke of no length* reaches the drawing as a `LINE` of no length and ends
+  a run. None of the 1,548,657 entities of the pairs is one, so a chain line drawn so was not
+  met and is not handled.
+
+**Names.** The recovery names a line type from the measured period, to two significant figures.
+Because the sheets fit one period to each segment, the sizes vary continuously and the names
+with them: 15,187 names over the 326 pairs, counted sheet by sheet (87 a sheet for Distiller's),
+for 36,401 lines. The period over the reference pattern's has a median of 0.010, for the same
+reason and because of the reference lengths ("Line types" above): the size of a recovered pattern
+says how long the line is, not which line type the draughtsman chose. The kind does: of the
+120,279 both dashed with `.marked`, 113,767 have as many lengths in the period as the reference
+pattern has.
+
+**Reads that must not change.** With the option off nothing moves: `pdfprobe digest` over the
+953 files of the corpus gives the same counts and hash for every file as before the change (it
+reads `drawing()`), `line-type-pairs` the same line for each of the 326 pairs, and `arc-pairs`
+the same output to the byte. With `.merged`, `arc-pairs` is still the same to the byte: 257,793
+fits, 246,292 matched, 7,840 circles on a reference point, 3,661 unmatched fits, 124,323 of the
+364,776 reference circles and arcs with no fit, and the same errors. No circle or arc is made or
+lost by taking the strokes away, since a stroke that became part of a circle is no longer a
+straight solid `LINE` when the recovery looks. On the 364 synthetic PDF and DXF pairs, whose
+writers all use the dash operator, `.merged` recovers no line (0 from 0 strokes), the line
+types stay 44,839 dashed on dashed and 0 disagreements either way, and `pdfprobe typed` prints
+the same tables with it as without.
+
+Not verified. The dashed-on-solid cases were read from the reference's coordinates and line
+types, not looked at, so which of the 124 a draughtsman would call wrong is not known. The
+bounds (three strokes, the gap between 0.12 and 1.5 of the longest stroke, half of the inner
+ends free, 2.2 grid steps) were chosen on these pairs, which are one family of sheets from one
+drawing application through two printer drivers: no other writer that draws its dashes as
+strokes was measured, and the corpus outside the pairs has no reference to count against. The
+synthetic pairs' writers use the dash operator, so they test only that nothing there is taken.
+A dashed line in a form XObject or under a transform that shears was not tried. Multi-page files
+were compared on the first page only.
+
 ### Known limits of the spike reader
 
-- A dashed line is a line type only where the writer used the dash operator. The two Acrobat
-  printer drivers draw each dash as a solid stroke, which stays a short `Continuous` line (273 of
-  their 289 pairs, "Line types" above; issue 41). A dash or a line width set through `gs` is not
-  read (issue 40).
+- A dashed line is a line type only where the writer used the dash operator, unless
+  `PDF.ArcFitting.dashedLines` is set. The two Acrobat printer drivers draw each dash as a solid
+  stroke, which by default stays a short `Continuous` line (273 of their 289 pairs, "Line types"
+  above). The option recovers the straight ones of three dashes or more (72 per cent of those
+  entities on the pairs) and no dashed circle or arc ("Dashed lines drawn as strokes"). A dash or
+  a line width set through `gs` is not read (issue 40).
 - Clipping paths and a form's bounding box are not applied, so geometry a printer would clip away
   is still in the drawing.
 - Layers the document turns off by default are read like the others; `Document.layersOff` lists
