@@ -12,10 +12,11 @@
     /// The arc recovery options from `--tolerance`, `--relative`, `--line-tolerance`,
     /// `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`,
     /// `--min-radius`, `--max-radius`, the grid flags, `--noise <mm|producer>`, `--corner`,
-    /// `--single-curve <noises>`, `--no-spline-chains`, `--no-chain-circles`, `--no-ellipses` and
-    /// `--no-smooth-chords`, and what is left of the arguments.
+    /// `--single-curve <noises>`, `--continuation never|changing|always`,
+    /// `--continuation-curvature`, `--no-spline-chains`, `--no-chain-circles`, `--no-ellipses`
+    /// and `--no-smooth-chords`, and what is left of the arguments.
     ///
-    /// A flag whose value is not a number ends the run with a message.
+    /// A flag whose value is not a number, or not one of its words, ends the run with a message.
     func arcOptions(_ raw: [String]) -> (options: PDF.ArcFitting, rest: [String]) {
         var options = PDF.ArcFitting()
         var rest = raw
@@ -76,6 +77,23 @@
         if let at = rest.firstIndex(of: "--no-smooth-chords") {
             rest.remove(at: at)
             options.smoothChords = false
+        }
+        if let value = take("--continuation-curvature") {
+            guard value.isFinite, value >= 0 else {
+                print("--continuation-curvature needs a fraction of 0 or more")
+                exit(2)
+            }
+            options.continuationCurvature = value
+        }
+        if let at = rest.firstIndex(of: "--continuation") {
+            guard at + 1 < rest.count,
+                let mode = PDF.ArcFitting.Continuation(rawValue: rest[at + 1])
+            else {
+                print("--continuation needs never, changing or always")
+                exit(2)
+            }
+            rest.removeSubrange(at...(at + 1))
+            options.curveContinuation = mode
         }
         if let at = rest.firstIndex(of: "--no-chain-circles") {
             rest.remove(at: at)

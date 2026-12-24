@@ -94,7 +94,7 @@ extension PDF.Page {
     /// `arcs` left.
     func curvePlan(
         _ options: PDF.ArcFitting, arcs: inout ArcPlan, grids: [[Double]], searched: [[Bool]],
-        noise: CoordinateNoise
+        noise: CoordinateNoise, ends: SubpathEnds? = nil
     ) -> CurvePlan {
         var plan = CurvePlan()
         plan.items = paths.map { path in path.subpaths.map { _ in [:] } }
@@ -113,7 +113,7 @@ extension PDF.Page {
                 if options.ellipses { planEllipses(work, options, &arcs, &plan) }
                 if options.chainCircles { planChordCircles(work, options, &arcs, plan) }
                 if options.smoothChords { planChordSplines(work, options, arcs, &plan) }
-                planCurves(work, options, &arcs, &plan)
+                planCurves(work, options, &arcs, &plan, ends: ends)
             }
         }
         return plan
@@ -221,9 +221,22 @@ extension PDF.Page {
             path: work.pathIndex, subpath: work.subpathIndex, range: range)
     }
 
+    /// Whether a circle the test found in a stretch of curves is only a piece of a longer curve
+    /// that another subpath carries on (within its own subpath a stretch ends at a corner, a
+    /// line or an arc).
+    private func isPiece(
+        _ found: CurveCircle, _ work: SubpathWork, _ options: PDF.ArcFitting, ends: SubpathEnds?
+    ) -> Bool {
+        guard let ends, !found.arc.isCircle else { return false }
+        return CurveContinuation.isPiece(
+            work.elements, range: found.arc.range, circle: found.arc.circle,
+            path: work.pathIndex, subpath: work.subpathIndex, ends: ends, grid: work.jointGrid,
+            options)
+    }
+
     private func planCurves(
         _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: inout ArcPlan,
-        _ plan: inout CurvePlan
+        _ plan: inout CurvePlan, ends: SubpathEnds?
     ) {
         guard work.elements.contains(where: \.isCurve) else { return }
         let runs = CurveRuns.curves(
@@ -231,7 +244,8 @@ extension PDF.Page {
         for run in runs {
             if options.chainCircles,
                 let found = CurveClassifier.circle(
-                    work.elements, range: run.range, sigma: work.sigma, grid: work.grid, options)
+                    work.elements, range: run.range, sigma: work.sigma, grid: work.grid, options),
+                !isPiece(found, work, options, ends: ends)
             {
                 place(found, work, &arcs)
                 continue

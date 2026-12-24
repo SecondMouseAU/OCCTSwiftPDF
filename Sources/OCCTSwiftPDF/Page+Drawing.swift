@@ -85,9 +85,12 @@ extension PDF.Page {
             let grids = subpathGrids()
             let searched = searchedSubpaths()
             let noise = coordinateNoise(fitting, grids: grids, searched: searched)
-            var arcs = arcPlan(fitting, grids: grids, searched: searched, noise: noise)
+            let ends =
+                fitting.curveContinuation == .never ? nil : subpathEnds(searched: searched)
+            var arcs = arcPlan(
+                fitting, grids: grids, searched: searched, noise: noise, ends: ends)
             curvePlan = self.curvePlan(
-                fitting, arcs: &arcs, grids: grids, searched: searched, noise: noise)
+                fitting, arcs: &arcs, grids: grids, searched: searched, noise: noise, ends: ends)
             plan = arcs
         }
         var fits: [PDF.ArcFit] = []
