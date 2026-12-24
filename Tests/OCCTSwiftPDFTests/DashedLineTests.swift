@@ -418,21 +418,6 @@ struct DashedLineTests {
             content, entities: 3, PDF.ArcFitting(coordinateNoise: 0.05, dashedLines: .merged))
     }
 
-    @Test("a dot drawn as a stroke of no length is not a dash: the line is cut at each")
-    func dots() throws {
-        // A long dash, a dot, a long dash, a dot, a long dash.
-        var content = ""
-        for index in 0..<3 {
-            content += "\(100 + 20 * index) 300 m \(112 + 20 * index) 300 l S\n"
-            if index < 2 { content += "\(116 + 20 * index) 300 m \(116 + 20 * index) 300 l S\n" }
-        }
-        let page = try FittedDrawingTests.page(content)
-        let fitted = page.fittedDrawing(Self.merged)
-        #expect(fitted.dashedLines.isEmpty)
-        // The dots do reach the drawing, as lines of no length.
-        #expect(fitted.drawing.entities.count == 5)
-    }
-
     @Test("a short stroke each side of a long one is a line broken twice")
     func brokenTwice() throws {
         try Self.expectSolid(Self.strokes([3, 12, 3], gaps: [3]), entities: 3)

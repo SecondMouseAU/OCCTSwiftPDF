@@ -85,6 +85,10 @@
             rest.remove(at: at)
             options.dashedLines.arcs = false
         }
+        if let at = rest.firstIndex(of: "--no-zero-length") {
+            rest.remove(at: at)
+            options.dashedLines.zeroLengthStrokes = false
+        }
         if let value = take("--min-arc-dashes") {
             guard let whole = Int(exactly: value) else {
                 print("--min-arc-dashes needs a whole number")

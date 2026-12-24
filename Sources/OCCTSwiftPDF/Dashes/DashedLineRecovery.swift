@@ -48,6 +48,14 @@ struct DashedLineRecovery {
         var name = ""
 
         var entities: Range<Int> { first..<(first + count) }
+
+        /// The strokes of no length among the run's entities.
+        var points: Int {
+            switch shape {
+            case .line(let line): return line.pointCount
+            case .arc(let arc): return arc.pointCount
+            }
+        }
     }
 
     /// Recovers the dashed lines, circles and arcs, on a page whose coordinates are rounded to
@@ -62,7 +70,15 @@ struct DashedLineRecovery {
         sigma = max(step / 12.0.squareRoot(), CoordinateNoise.floor)
         self.tolerance = tolerance
         var found = straightRuns(options, tolerance) + curvedRuns(options, tolerance)
-        guard !found.isEmpty else { return }
+        // The same again with the strokes of no length let into the runs; only the runs that
+        // hold one are new.
+        var grown: [Taken] = []
+        if options.zeroLengthStrokes {
+            grown =
+                (straightRuns(options, tolerance, points: true)
+                + curvedRuns(options, tolerance, points: true)).filter { $0.points > 0 }
+        }
+        guard !found.isEmpty || !grown.isEmpty else { return }
         // Everything stroked on the page, to see what meets the ends of the dashes.
         var segments: [(DXF.Point2, DXF.Point2)] = []
         var owners: [Int] = []
@@ -72,13 +88,21 @@ struct DashedLineRecovery {
             owners += Array(repeating: index, count: pieces.count)
         }
         let index = PDF.SegmentIndex(segments, cell: max(1, tolerance * 4))
-        found.removeAll { !Self.endsFree($0, index: index, owners: owners, tolerance) }
-        // A run with no line type to its name stays the strokes it is.
-        for position in found.indices {
-            found[position].name = table.name(ofDash: found[position].pattern.rounded)
+        func kept(_ runs: [Taken]) -> [Taken] {
+            var runs = runs.filter {
+                Self.endsFree($0, index: index, owners: owners, tolerance)
+            }
+            // A run with no line type to its name stays the strokes it is.
+            for position in runs.indices {
+                runs[position].name = table.name(ofDash: runs[position].pattern.rounded)
+            }
+            runs.removeAll { $0.name == PDF.continuousLineType }
+            return Self.settled(runs, entities: entities.count)
         }
-        found.removeAll { $0.name == PDF.continuousLineType }
-        let taken = Self.settled(found, entities: entities.count)
+        found = kept(found)
+        let taken =
+            grown.isEmpty
+            ? found : Self.extended(found, by: kept(grown), entities: entities.count)
 
         if options.mode == .marked {
             for run in taken {
@@ -91,7 +115,12 @@ struct DashedLineRecovery {
     }
 
     /// The runs of straight strokes along one line that show a line type.
-    private func straightRuns(_ options: PDF.DashRecovery, _ tolerance: Double) -> [Taken] {
+    ///
+    /// With `points`, a stroke of no length may carry a run on (``DashRun/find``); the run then
+    /// needs two strokes that have length.
+    private func straightRuns(
+        _ options: PDF.DashRecovery, _ tolerance: Double, points: Bool = false
+    ) -> [Taken] {
         let strokes = entities.indices.map { index -> DashStroke? in
             guard lineTypes[index] == PDF.continuousLineType else { return nil }
             return DashStroke(
@@ -100,21 +129,30 @@ struct DashedLineRecovery {
                 order: index < orders.count ? orders[index] : 0, tolerance: tolerance)
         }
         let runs = DashRun.find(
-            strokes, tolerance: tolerance, options: options, interruptions: interruptions)
+            strokes, tolerance: tolerance, options: options, interruptions: interruptions,
+            points: points)
         return runs.compactMap { run in
-            DashPattern.read(
+            guard !points || run.strokes.filter({ !$0.stroke.isPoint }).count >= 2 else {
+                return nil
+            }
+            return DashPattern.read(
                 dashes: run.dashes, gaps: run.gaps, tolerance: tolerance, options: options
             ).map {
                 Taken(
                     shape: .line(run), pattern: $0, first: run.strokes[0].stroke.entity,
-                    count: run.strokes.count)
+                    count: run.entityCount)
             }
         }
     }
 
     /// The runs of strokes round one circle that show a line type, their lengths and gaps
     /// measured along the circle.
-    private func curvedRuns(_ options: PDF.DashRecovery, _ tolerance: Double) -> [Taken] {
+    ///
+    /// With `points`, a stroke of no length may carry a run on (``ArcDashRun/find``); the run
+    /// then needs as many dashes that have length as a run without one needs dashes.
+    private func curvedRuns(
+        _ options: PDF.DashRecovery, _ tolerance: Double, points: Bool = false
+    ) -> [Taken] {
         guard options.arcs else { return [] }
         let strokes = entities.indices.map { index -> ArcDashStroke? in
             guard lineTypes[index] == PDF.continuousLineType else { return nil }
@@ -125,6 +163,9 @@ struct DashedLineRecovery {
         func taken(_ found: ArcDashRun) -> Taken? {
             // The radius has to be told from the rounding of the coordinates.
             var run = found
+            guard !points || run.solidDashes >= max(options.minimumArcDashes, 3) else {
+                return nil
+            }
             let vertices = DistinctPoints.of(run.dashes.flatMap(\.points)).points
             guard
                 let error = RadiusUncertainty.of(run.circle, points: vertices, sigma: sigma)?
@@ -137,7 +178,8 @@ struct DashedLineRecovery {
             ).map { Taken(shape: .arc(run), pattern: $0, first: run.first, count: run.count) }
         }
         let runs = ArcDashRun.find(
-            strokes, tolerance: tolerance, options: options, interruptions: interruptions)
+            strokes, tolerance: tolerance, options: options, interruptions: interruptions,
+            points: points)
         return runs.flatMap { run -> [Taken] in
             if let whole = taken(run) { return [whole] }
             // Strokes that meet were taken for one dash; where that shows no line type, the
@@ -189,6 +231,64 @@ struct DashedLineRecovery {
             .sorted { $0.first < $1.first }
     }
 
+    /// `base`, the runs found with every stroke of no length ending a run, with those of
+    /// `grown` put in place of the runs they hold: `grown` are the runs found with such
+    /// strokes let in, each holding one.
+    ///
+    /// A run of `grown` is taken where every run of `base` that shares an entity with it lies
+    /// wholly within it, and those runs give way to it; a line does not take the place of a
+    /// circle or arc. Where one of `base` reaches outside it, or is a circle or arc within a
+    /// line, the run of `grown` is dropped. So every entity that has a line type without the
+    /// strokes of no length has one with them, in a run that is the same or longer.
+    ///
+    /// A run of `grown` that is one run of `base` of its own shape and points after it keeps
+    /// that run's pattern and name: a point at the end of a line does not change what the
+    /// line's dashes are, and the last of them may still be a cut one.
+    static func extended(_ base: [Taken], by grown: [Taken], entities: Int) -> [Taken] {
+        var runOf = [Int32](repeating: -1, count: entities)
+        for (position, run) in base.enumerated() {
+            for entity in run.entities { runOf[entity] = Int32(position) }
+        }
+        var replaced = [Bool](repeating: false, count: base.count)
+        var added: [Taken] = []
+        for run in grown {
+            var inside: [Int] = []
+            var fits = true
+            for entity in run.entities where runOf[entity] >= 0 {
+                let position = Int(runOf[entity])
+                if inside.last == position { continue }
+                let other = base[position]
+                var lineOverArc = false
+                if case .line = run.shape, case .arc = other.shape { lineOverArc = true }
+                guard !lineOverArc, other.entities.lowerBound >= run.entities.lowerBound,
+                    other.entities.upperBound <= run.entities.upperBound
+                else {
+                    fits = false
+                    break
+                }
+                inside.append(position)
+            }
+            guard fits else { continue }
+            for position in inside { replaced[position] = true }
+            var run = run
+            if inside.count == 1 {
+                let only = base[inside[0]]
+                var sameShape = false
+                switch (run.shape, only.shape) {
+                case (.line, .line), (.arc, .arc): sameShape = true
+                default: break
+                }
+                if sameShape, only.first == run.first, run.count - only.count == run.points {
+                    run.pattern = only.pattern
+                    run.name = only.name
+                }
+            }
+            added.append(run)
+        }
+        return (base.indices.filter { !replaced[$0] }.map { base[$0] } + added)
+            .sorted { $0.first < $1.first }
+    }
+
     /// Whether the dashes of `run` end free: fewer than half of the stroke ends inside it have
     /// geometry of another entity within `tolerance` that does not lie along the run's own line
     /// or circle (a second line drawn over the first, or a solid line under the dashes, is
@@ -234,11 +334,10 @@ struct DashedLineRecovery {
         switch run.shape {
         case .line(let line):
             let first = line.strokes[0]
-            let last = line.strokes[line.strokes.count - 1]
             lines.append(
                 PDF.DashedLine(
                     entities: range, start: DXF.Point(first.start.x, first.start.y),
-                    end: DXF.Point(last.end.x, last.end.y), strokes: strokes,
+                    end: DXF.Point(line.end.x, line.end.y), strokes: strokes,
                     dashes: line.dashes, gap: run.pattern.gap, measured: run.pattern.measured,
                     pattern: pattern, lineType: run.name, lineWidth: first.stroke.style.width))
         case .arc(let arc):
@@ -280,9 +379,8 @@ struct DashedLineRecovery {
         switch run.shape {
         case .line(let line):
             let first = line.strokes[0]
-            let last = line.strokes[line.strokes.count - 1]
             return .line(
-                a: DXF.Point(first.start.x, first.start.y), b: DXF.Point(last.end.x, last.end.y),
+                a: DXF.Point(first.start.x, first.start.y), b: DXF.Point(line.end.x, line.end.y),
                 layer: first.stroke.style.layer, color: first.stroke.style.colour)
         case .arc(let arc):
             let style = arc.dashes[0].strokes[0].style

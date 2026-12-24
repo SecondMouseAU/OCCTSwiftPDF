@@ -19,12 +19,20 @@ extension PDF {
         /// put in place of what the file drew; this is its report, and it has no ``ArcFit``.
         public var entities: Range<Int>
         /// The start of the first stroke and the end of the last, in millimetres on the paper.
+        ///
+        /// Where a stroke of no length past the last dash ends the line
+        /// (``DashRecovery/zeroLengthStrokes``), that point is the end.
         public var start: DXF.Point
         public var end: DXF.Point
         /// The identity of each stroke, in order, as the drawing names it where nothing is
         /// recovered from dashes: what the line replaced, where it is merged.
         public var strokes: [DXF.Identity]
-        /// The length of each stroke along the line, in order, in millimetres on the paper.
+        /// The length of each dash along the line, in order, in millimetres on the paper.
+        ///
+        /// A dash is a stroke. A stroke of no length is a dash of length 0 where it stands a
+        /// gap from its neighbours, and no dash where it lies on the end of one or ends the
+        /// line (``DashRecovery/zeroLengthStrokes``), so there can be fewer dashes than
+        /// ``strokes``.
         public var dashes: [Double]
         /// The gap between two strokes, the mean of them, in millimetres on the paper.
         public var gap: Double
