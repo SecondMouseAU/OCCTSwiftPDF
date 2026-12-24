@@ -78,7 +78,13 @@
             rest.remove(at: at)
             options.smoothChords = false
         }
-        if let value = take("--continuation-curvature") { options.continuationCurvature = value }
+        if let value = take("--continuation-curvature") {
+            guard value.isFinite, value >= 0 else {
+                print("--continuation-curvature needs a fraction of 0 or more")
+                exit(2)
+            }
+            options.continuationCurvature = value
+        }
         if let at = rest.firstIndex(of: "--continuation") {
             guard at + 1 < rest.count,
                 let mode = PDF.ArcFitting.Continuation(rawValue: rest[at + 1])

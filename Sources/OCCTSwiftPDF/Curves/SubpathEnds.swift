@@ -27,12 +27,18 @@ struct SubpathEnds: Sendable {
 
     private var cells: [SIMD2<Int>: [End]] = [:]
 
-    private static func key(_ point: SIMD2<Double>) -> SIMD2<Int> {
-        SIMD2(Int((point.x / cell).rounded(.down)), Int((point.y / cell).rounded(.down)))
+    /// The cell a point falls in, or `nil` for a point that is not finite or is too far out for
+    /// the grid (beyond a billion cells from the origin): such a point meets nothing.
+    private static func key(_ point: SIMD2<Double>) -> SIMD2<Int>? {
+        let x = (point.x / cell).rounded(.down)
+        let y = (point.y / cell).rounded(.down)
+        guard x.isFinite, y.isFinite, abs(x) < 1e9, abs(y) < 1e9 else { return nil }
+        return SIMD2(Int(x), Int(y))
     }
 
     mutating func add(_ end: End) {
-        cells[Self.key(end.point), default: []].append(end)
+        guard let key = Self.key(end.point) else { return }
+        cells[key, default: []].append(end)
     }
 
     /// The curves that start or end within `distance` (at most ``cell``) of `point`, other than
@@ -40,7 +46,7 @@ struct SubpathEnds: Sendable {
     func meeting(
         _ point: SIMD2<Double>, within distance: Double, path: Int, subpath: Int, atStart: Bool
     ) -> [End] {
-        let centre = Self.key(point)
+        guard let centre = Self.key(point) else { return [] }
         var found: [End] = []
         for dx in -1...1 {
             for dy in -1...1 {

@@ -3,7 +3,7 @@ type: experiment
 title: Typed recovery against synthetic pairs
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [pdf, typed-geometry, synthetic, dxf, measurement]
-description: On 336 synthetic PDF and DXF pairs fittedDrawing() reads every line and circle as such, but 45 per cent of elliptical-arc length and, on the chord producers, half or less of the spline length arrived as the right kind. Three recovery defects found there are fixed (a spline that left its chords, elliptical arcs cut at every joint, single Beziers taken for arcs); the last is an option, because on real drawings it trades 236 true arcs for 118 false ones. A fourth reading (a run a circle fits that another curve carries on is a piece of that curve, not an arc) lifts arc precision on the Bezier writers by up to 25 points and is also an option, off by default: on real drawings it loses 52 or 379 matched arcs for 72 or 185 unmatched fits.
+description: On 336 synthetic PDF and DXF pairs fittedDrawing() reads every line and circle as such, but 45 per cent of elliptical-arc length and, on the chord producers, half or less of the spline length arrived as the right kind. Three recovery defects found there are fixed (a spline that left its chords, elliptical arcs cut at every joint, single Beziers taken for arcs); the last is an option, because on real drawings it trades 236 true arcs for 118 false ones. A fourth reading (a run a circle fits that another curve carries on is a piece of that curve, not an arc) lifts arc precision on the Bezier writers by up to 25 points and is also an option, off by default: on real drawings it loses 52 or 371 matched arcs for 69 or 182 unmatched fits.
 timestamp: 2026-12-24
 ---
 
@@ -397,34 +397,49 @@ default. TECS `arc-pairs --exclude-layer ADD_LINE`, 326 pairs, the same placemen
 
 | | before | `changing` | `always` |
 |---|---|---|---|
-| all: fits | 257,730 | 257,606 | 257,166 |
-| all: matched | 246,229 | 246,177 | 245,850 |
-| all: unmatched | 3,661 | 3,589 | 3,476 |
+| all: fits | 257,730 | 257,609 | 257,177 |
+| all: matched | 246,229 | 246,177 | 245,858 |
+| all: unmatched | 3,661 | 3,592 | 3,479 |
 | Distiller: matched / unmatched | 190,702 / 2,074 | 190,680 / 2,074 | 190,526 / 2,072 |
-| MicroArts: matched / unmatched | 26,212 / 520 | 26,194 / 448 | 26,137 / 337 |
-| Ghostscript (one file): matched / unmatched | 255 / 21 | the same | 203 / 21 |
-| PDF-XChange (one file): matched / unmatched | 290 / 29 | 278 / 29 | 214 / 29 |
+| MicroArts: matched / unmatched | 26,212 / 520 | 26,194 / 451 | 26,137 / 340 |
+| Ghostscript (one file): matched / unmatched | 255 / 21 | the same | 208 / 21 |
+| PDF-XChange (one file): matched / unmatched | 290 / 29 | 278 / 29 | 217 / 29 |
 | PDFWriter: matched / unmatched | 28,770 / 1,017 | the same | the same |
 
-`changing` loses 52 matched arcs (0.02 per cent) and removes 72 unmatched fits (2.0 per cent):
+`changing` loses 52 matched arcs (0.02 per cent) and removes 69 unmatched fits (1.9 per cent):
 22 in 15 Distiller files (one or two a file), 18 in 4 MicroArts files (12 in one), 12 in the one
 PDF-XChange file. They are small (median radius 0.6 mm, sweep 65 degrees), 35 of the 52 are one
 curve, and the Bezier curves they are drawn with do not have one curvature: from the largest at
 an end of a curve to the smallest it falls by 24 per cent or more, and for 44 of the 52 by more
 than half. The reference has an arc within the matching bound of each; for 32 of them its radius
-or centre is more than 5 per cent of the radius (or 0.03 mm) from the fit. `always` loses 379 matched arcs net (425 gone, 46 new ones where a longer run
-took the place of a released one) and removes 185 unmatched fits. Most of what it loses is two
+or centre is more than 5 per cent of the radius (or 0.03 mm) from the fit. `always` loses 371 matched arcs net (425 gone, 54 new ones where another run
+took the place of a released one) and removes 182 unmatched fits. What it loses is of two kinds. One is two
 arcs that meet with one tangent and nearly one radius: the Ghostscript file draws a circle as
 arcs of 269 and 87 degrees whose radii differ by 3 per cent (1.801 and 1.854 mm), and each then
-carries the other on off its own circle. Asking for a neighbour that is no arc itself
-would keep those; it was simulated on the tables, not built, and still loses about 49 matched arcs
-(45 MicroArts arcs that run into a transition curve with the same curvature at the joint).
+carries the other on off its own circle. The other is a true arc that a curve of the same
+curvature at the joint runs on from, a transition curve or a blend: nothing at the joint tells
+that arc from a piece of the curve. Asking for a neighbour that is no arc itself would keep the
+first kind; it was simulated on the tables, not built, and still loses about 49 matched arcs (45
+MicroArts arcs of the second kind) while removing about 5 unmatched fits, a worse trade than
+`changing`, so it was not taken. Asking that the run's own curvature change is `changing`.
+
+Of arcs joined across strokes only the stroke that is carried on is given back, and the others
+are joined again without it: in these drawings that keeps 3 arcs under `changing` and 11 under
+`always` that giving the whole joined arc back would lose. The curve that carries a run on is
+not asked for the run's layer or colour (a curve is cut where it turns from visible to hidden).
+Asking for them, as the joining of arcs does, was measured under `changing`: not one fit changes,
+in the TECS pairs or in the synthetic ones.
 
 In the PDFs folder, which has no reference, `changing` takes 5 of 15,255 arcs and makes 797
-chains of curves where there were 796; `always` was not run there. `pdfprobe arcs` over that
+chains of curves where there were 796; `always` takes 31 and makes 808. `pdfprobe arcs` over that
 folder (47 files) takes the same time before, at `never` and at `changing` (15.5 to 16.2 s of
 processor time in two runs of each, on a busy machine), and at `never` the index of subpath ends
 is not built and the output is the same byte for byte.
+
+A subpath closed on its own first point is read through the closing point: its last curve can
+carry its first on. Where the close adds a line, that line ends the run. A curve drawn with `v`
+or `y` has no handle at one end and so no curvature there (it grows without limit towards that
+end), and nothing is read at such a joint.
 
 `--continuation never|changing|always` and `--continuation-curvature <fraction>` in `pdfprobe
 arcs`, `arc-pairs`, `arc-misses` and `typed` set it.

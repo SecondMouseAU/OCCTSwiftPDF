@@ -120,7 +120,9 @@ let arcsOnly = PDF.ArcFitting(
 
 // For a writer that draws ellipses and splines as Bezier curves: a short piece of one that a
 // circle fits is given back to the curve that carries it on, and is no arc. Off by default,
-// because on real drawings it also gives back some true arcs (the experiment page has the counts).
+// because on real drawings it also gives back true arcs: under .always an arc that a curve of the
+// same curvature runs on from (a transition curve, a blend), and arcs of one circle whose radii
+// do not quite agree; under .changing fewer, small ones (the experiment page has the counts).
 let pieces = PDF.ArcFitting(curveContinuation: .changing)   // or .always
 
 // Only when asked: text a writer drew as shapes, recovered by OCR where it agrees with the shapes.

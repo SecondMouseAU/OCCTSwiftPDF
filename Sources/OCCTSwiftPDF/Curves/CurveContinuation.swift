@@ -24,7 +24,12 @@ enum CurveContinuation {
 
     /// `element` at its start or its end, read going forward along it, or backward where
     /// `forward` is false; `nil` for a straight segment and for a curve whose handle at that end
-    /// has no length (its curvature there is not defined).
+    /// has no length, as the `v` operator leaves at the start and `y` at the end.
+    ///
+    /// Such a curve has a tangent there (towards the next control point) and no curvature: with
+    /// the first two points one, the curvature a parameter `t` from the end is the cross product
+    /// of the two other legs over `12 t` times the cube of the first, which has no limit as `t`
+    /// goes to nothing. Nothing with a curvature carries it on, so nothing is read there.
     ///
     /// The curvature of a cubic Bezier curve at its start is two thirds of the cross product of
     /// its first two legs over the cube of the first, and likewise at its end.
@@ -59,7 +64,9 @@ enum CurveContinuation {
     /// one curvature (within ``PDF/ArcFitting/continuationCurvature`` of the larger, and what the
     /// rounding does to it), and `other` must leave the circle by more than `tolerance`. Where
     /// the rounding leaves the curvature unknown to within ``undecided`` of itself, nothing is
-    /// said and the answer is no.
+    /// said and the answer is no, as it is where the fraction allowed is negative or no number.
+    /// The layer, colour and width of the two are not asked: a curve is cut where it turns from
+    /// a visible line to a hidden one, and the two strokes differ in just those.
     static func carriesOn(
         piece: ArcElement, pieceAtStart: Bool, other: ArcElement, otherAtStart: Bool,
         circle: Circle, tolerance: Double, grid: Double, _ options: PDF.ArcFitting
@@ -79,7 +86,7 @@ enum CurveContinuation {
         guard turn <= min(explained, options.cornerDeg * .pi / 180) else { return false }
         let larger = max(abs(from.curvature), abs(onto.curvature))
         let slack = curvatureSlack(from, grid: grid) + curvatureSlack(onto, grid: grid)
-        guard larger > 0, slack <= undecided * larger,
+        guard larger > 0, slack <= undecided * larger, options.continuationCurvature >= 0,
             abs(from.curvature - onto.curvature)
                 <= options.continuationCurvature * larger + slack
         else { return false }
@@ -127,6 +134,8 @@ enum CurveContinuation {
         ends: SubpathEnds, grid: Double, _ options: PDF.ArcFitting
     ) -> Bool {
         guard !range.isEmpty, options.curveContinuation != .never else { return false }
+        // A caller that says the coordinates have no noise still reads a file of six decimals.
+        let grid = max(grid, CoordinateNoise.floor * 12.0.squareRoot())
         if options.curveContinuation == .changing,
             !curvatureChanges(elements[range], grid: grid)
         {

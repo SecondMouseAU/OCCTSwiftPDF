@@ -78,8 +78,9 @@ timestamp: 2026-12-11
     `continuationCurvature`, 5 per cent, and what the rounding does) and leaves its circle
     (`CurveContinuation`). `changing` also asks that the curvature at the ends of the run's own
     curves change by 15 per cent or more, as that of a curve drawn as an arc does not; `always`
-    does not ask. The run then goes to the chain it belongs to, in arc recovery and in the circle
-    test of chains. Both lift the precision of arcs on the synthetic pairs and lose arcs the
+    does not ask. The run then goes to the curves of its subpath, in arc recovery and in the
+    circle test of chains; of arcs joined across strokes only the stroke carried on goes, and the
+    rest are joined again. A curve with no handle at the joint (`v`, `y`) carries nothing on. Both lift the precision of arcs on the synthetic pairs and lose arcs the
     reference has on real drawings, which is why it is off; the numbers are on the same page.
     A run of chords also needs at least 8 of them, each subtending at most 24 degrees,
     the largest no more than 1.5 times the smallest, and the polyline must not carry on in the

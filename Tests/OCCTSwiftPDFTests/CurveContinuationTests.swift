@@ -39,6 +39,27 @@ struct CurveContinuationTests {
     static let changing = PDF.ArcFitting(curveContinuation: .changing)
     static let always = PDF.ArcFitting(curveContinuation: .always)
 
+    /// `elements` drawn the other way; anything but a curve in them is an issue.
+    static func backward(_ elements: [ArcElement]) -> [ArcElement] {
+        elements.reversed().map {
+            guard case .curve(let a, let b, let c, let d) = $0 else {
+                Issue.record("a curve was expected")
+                return $0
+            }
+            return .curve(d, c, b, a)
+        }
+    }
+
+    /// The curve that leaves the circle of `radius` about ``centre`` where its angle is 0, going
+    /// counterclockwise, with the circle's tangent and curvature there: a piece of an ellipse
+    /// whose curvature at that vertex is the circle's.
+    static func leaving(radius: Double) -> [ArcElement] {
+        let a = radius * radius / (radius * 1.6)
+        return JointPrecisionTests.ellipticalArc(
+            centre: P(centre.x + radius - a, centre.y), a: a, b: radius / 1.6.squareRoot(),
+            from: 0, sweep: 40, curves: 1)
+    }
+
     /// A page that strokes each of `subpaths` on its own.
     static func fitted(
         strokes subpaths: [[ArcElement]], _ options: PDF.ArcFitting = PDF.ArcFitting()
@@ -93,11 +114,7 @@ struct CurveContinuationTests {
     @Test("it is one spline whichever way the chain is drawn, and on rounded coordinates")
     func reversedAndRounded() throws {
         let chain = Self.piece + Self.next
-        let reversed: [ArcElement] = chain.reversed().map {
-            guard case .curve(let a, let b, let c, let d) = $0 else { return $0 }
-            return .curve(d, c, b, a)
-        }
-        let back = try SplineChainTests.fitted(reversed, Self.changing)
+        let back = try SplineChainTests.fitted(Self.backward(chain), Self.changing)
         #expect(back.fits.isEmpty && back.chains.count == 1)
         let rounded = try SplineChainTests.fitted(
             JointPrecisionTests.rounded(chain, to: 0.001), Self.changing)
@@ -119,8 +136,14 @@ struct CurveContinuationTests {
     @Test("a piece too even to show a change is an arc still, and is given back only when asked")
     func evenPiece() throws {
         let chain = Self.even + Self.evenNext
+        let alone = try SplineChainTests.fitted(chain, Self.alone)
         let changing = try SplineChainTests.fitted(chain, Self.changing)
-        #expect(changing.fits.count >= 1)
+        // The piece is an arc as it was; the curve that carries it on, whose own curvature
+        // changes by more, is given back to it.
+        #expect(alone.fits.count == 2)
+        #expect(changing.fits.count == 1)
+        #expect(changing.fits.first?.sources == alone.fits.first?.sources)
+        #expect(changing.fits.first?.radius == alone.fits.first?.radius)
         let asked = try SplineChainTests.fitted(chain, Self.always)
         #expect(asked.fits.isEmpty)
         #expect(asked.chains.count == 1)
@@ -149,22 +172,27 @@ struct CurveContinuationTests {
 
     @Test("the stroke that carries it on may be drawn towards it")
     func acrossStrokesMeetingEndToEnd() throws {
-        guard case .curve(let a, let b, let c, let d) = Self.next[0] else { return }
         let fitted = try Self.fitted(
-            strokes: [Self.piece, [.curve(d, c, b, a)]], Self.changing)
+            strokes: [Self.piece, Self.backward(Self.next)], Self.changing)
         #expect(fitted.fits.isEmpty)
         #expect(fitted.drawing.counts.spline == 2)
     }
 
     @Test("a stroke that ends somewhere else changes nothing")
     func apartStaysAnArc() throws {
-        let moved = Self.next.map { element -> ArcElement in
+        let by = P(0.5, 0)
+        let moved = Self.backward(Self.backward(Self.next)).map { element -> ArcElement in
             guard case .curve(let a, let b, let c, let d) = element else { return element }
-            let by = P(0.5, 0)
             return .curve(a + by, b + by, c + by, d + by)
         }
-        let fitted = try Self.fitted(strokes: [Self.piece, moved], Self.changing)
-        #expect(fitted.fits.count >= 1)
+        let alone = try Self.fitted(strokes: [Self.piece, moved], Self.alone)
+        for options in [Self.changing, Self.always] {
+            let fitted = try Self.fitted(strokes: [Self.piece, moved], options)
+            #expect(fitted.fits.count == 1)
+            #expect(
+                FittedDrawingTests.described(fitted.drawing)
+                    == FittedDrawingTests.described(alone.drawing))
+        }
     }
 
     // MARK: What stays an arc
@@ -216,14 +244,144 @@ struct CurveContinuationTests {
     func circleStays() throws {
         let circle = ArcShapes.bezierArc(centre: Self.centre, radius: 50, curves: 4)
         // A curve that leaves the circle at its start with the circle's tangent and curvature.
-        let leaving = JointPrecisionTests.ellipticalArc(
-            centre: P(Self.centre.x + 50 - 50 * 50 / 80.0, Self.centre.y), a: 50 * 50 / 80.0,
-            b: 50 * (50 / 80.0).squareRoot(), from: 0, sweep: 40, curves: 1)
-        let fitted = try Self.fitted(strokes: [circle, leaving], Self.always)
+        let fitted = try Self.fitted(strokes: [circle, Self.leaving(radius: 50)], Self.always)
         #expect(fitted.fits.contains { $0.shape == .circle })
     }
 
-    @Test("the option is on by default and can be turned off")
+    @Test("two arcs whose radii are nearly one are told apart by the curvature allowed")
+    func nearlyOneRadius() throws {
+        // Radii 3 per cent apart are within the 5 per cent allowed, and 8 per cent apart are not.
+        func compound(_ second: Double) -> [ArcElement] {
+            let inner = ArcShapes.point(Self.centre, 100 - second, 60)
+            return ArcShapes.bezierArc(
+                centre: Self.centre, radius: 100, from: 0, sweep: 60, curves: 1)
+                + ArcShapes.bezierArc(centre: inner, radius: second, from: 60, sweep: 60, curves: 1)
+        }
+        func arcs(_ second: Double, _ allowed: Double) throws -> Int {
+            try SplineChainTests.fitted(
+                compound(second),
+                PDF.ArcFitting(curveContinuation: .always, continuationCurvature: allowed)
+            ).fits.count
+        }
+        #expect(try arcs(97, 0.05) == 0)
+        #expect(try arcs(97, 0.01) == 2)
+        #expect(try arcs(92, 0.05) == 2)
+        #expect(try arcs(92, 0.12) == 0)
+        // Each has one curvature from end to end, so `changing` keeps both whatever is allowed.
+        let changing = try SplineChainTests.fitted(
+            compound(97), PDF.ArcFitting(curveContinuation: .changing, continuationCurvature: 0.5))
+        #expect(changing.fits.count == 2)
+    }
+
+    @Test("a curve that bends the other way carries nothing on")
+    func oppositeBend() throws {
+        // Two arcs of one radius on either side of their common tangent: an S.
+        let first = ArcShapes.bezierArc(
+            centre: Self.centre, radius: 50, from: 0, sweep: 60, curves: 1)
+        let other = ArcShapes.point(Self.centre, 100, 60)
+        let second = Self.backward(
+            ArcShapes.bezierArc(centre: other, radius: 50, from: 180, sweep: 60, curves: 1))
+        #expect(
+            hypot(second[0].start.x - first[0].end.x, second[0].start.y - first[0].end.y) < 1e-9)
+        for options in [Self.changing, Self.always] {
+            #expect(try SplineChainTests.fitted(first + second, options).fits.count == 2)
+            #expect(try Self.fitted(strokes: [first, second], options).fits.count == 2)
+        }
+    }
+
+    @Test("of an arc drawn in three strokes only the one carried on is given back")
+    func joinedRun() throws {
+        let arc = ArcShapes.bezierArc(
+            centre: Self.centre, radius: 50, from: -120, sweep: 120, curves: 3)
+        let strokes = arc.map { [$0] } + [Self.leaving(radius: 50)]
+        // Its curvature does not change, so `changing` keeps the whole arc.
+        let changing = try Self.fitted(strokes: strokes, Self.changing)
+        #expect(changing.fits.count == 1)
+        if let fit = changing.fits.first { #expect(abs(fit.sweepDeg - 120) < 0.01) }
+        // `always` gives the last stroke back, and the other two are still one arc.
+        let always = try Self.fitted(strokes: strokes, Self.always)
+        #expect(always.fits.count == 1)
+        if let fit = always.fits.first { #expect(abs(fit.sweepDeg - 80) < 0.01) }
+    }
+
+    // MARK: Ends of a subpath
+
+    @Test("a closed subpath's last curve carries its first on, through the closing point")
+    func closedSubpath() throws {
+        // The subpath starts with the piece and ends, where it began, with the curve of the same
+        // ellipse that comes before it.
+        let before = JointPrecisionTests.ellipticalArc(
+            centre: Self.centre, a: 25, b: 20, from: 0, sweep: 30, curves: 1)
+        let elements: [ArcElement] =
+            Self.piece + [.line(Self.piece[0].end, before[0].start)] + before
+        let alone = try SplineChainTests.fitted(elements, Self.alone, close: true)
+        #expect(alone.fits.count == 2)
+        // Under `changing` the piece goes and the flatter curve before it is an arc still.
+        let changing = try SplineChainTests.fitted(elements, Self.changing, close: true)
+        #expect(changing.fits.count == 1)
+        #expect(changing.fits.first?.radius == alone.fits.last?.radius)
+        let always = try SplineChainTests.fitted(elements, Self.always, close: true)
+        #expect(always.fits.isEmpty)
+    }
+
+    @Test("a curve drawn with v or y has no handle at one end, and nothing is read there")
+    func noHandleOperators() throws {
+        // The curvature of such a curve has no limit at that end, so the arc beside it is an arc.
+        let arc = ArcShapes.bezierArc(
+            centre: Self.centre, radius: 50, from: 0, sweep: 60, curves: 1)
+        let (start, end) = (arc[0].start, arc[0].end)
+        func n(_ p: P) -> String {
+            "\(FittedDrawingTests.number(p.x)) \(FittedDrawingTests.number(p.y))"
+        }
+        let after = "\(n(P(end.x - 30, end.y + 30))) \(n(P(end.x - 60, end.y + 10))) v"
+        let ahead = "\(n(P(start.x + 20, start.y - 60))) m \(n(start)) \(n(start)) y"
+        let tail = FittedDrawingTests.operators(arc).split(separator: "m", maxSplits: 1)[1]
+        for options in [Self.alone, Self.changing, Self.always] {
+            let withV = try FittedDrawingTests.page(
+                FittedDrawingTests.operators(arc) + " " + after + " S"
+            ).fittedDrawing(options)
+            #expect(withV.fits.count == 1)
+            let withY = try FittedDrawingTests.page(ahead + String(tail) + " S")
+                .fittedDrawing(options)
+            #expect(withY.fits.count == 1)
+        }
+    }
+
+    @Test("a coordinate too large for the index of ends meets nothing, and nothing traps")
+    func hugeCoordinate() throws {
+        var ends = SubpathEnds()
+        for point in [P(.nan, 0), P(.infinity, 0), P(1e30, -1e30)] {
+            ends.add(
+                SubpathEnds.End(
+                    path: 0, subpath: 0, atStart: true,
+                    element: .curve(point, point, point + P(1, 1), point + P(2, 0))))
+            #expect(ends.meeting(point, within: 0.01, path: 1, subpath: 0, atStart: true).isEmpty)
+        }
+        // On a page: a curve scaled out of any sheet, beside a piece that is carried on.
+        let scale = "1000000000000000000000 0 0 1000000000000000000000 0 0 cm"
+        let far = "q \(scale) \(scale) \(FittedDrawingTests.operators(Self.piece)) S Q"
+        let near = [Self.piece, Self.next].map { FittedDrawingTests.operators($0) + " S" }
+            .joined(separator: "\n")
+        for options in [Self.changing, Self.always] {
+            let fitted = try FittedDrawingTests.page(near + "\n" + far).fittedDrawing(options)
+            #expect(fitted.fits.isEmpty)
+        }
+    }
+
+    // MARK: The option
+
+    @Test("a noise of nothing, said by the caller, is read as the least noise a file has")
+    func noNoise() throws {
+        // A file keeps six decimals at best, so a joint is never exact to the last bit.
+        let chain = Self.piece + Self.next
+        let exact = PDF.ArcFitting(coordinateNoise: 0, curveContinuation: .changing)
+        #expect(try SplineChainTests.fitted(chain, exact).fits.isEmpty)
+        let rounded = try SplineChainTests.fitted(
+            JointPrecisionTests.rounded(chain, to: 0.001), exact)
+        #expect(rounded.fits.isEmpty)
+    }
+
+    @Test("the option is off by default")
     func option() {
         #expect(PDF.ArcFitting().curveContinuation == .never)
         #expect(PDF.ArcFitting().continuationCurvature == 0.05)
