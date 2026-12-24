@@ -388,13 +388,35 @@ bound given as 0.5 mm below is `arc-pairs`' default):
   Arcs that still meet on one circle but were not joined (698 pairs over the corpus, mostly the
   strokes of text drawn as shapes) have more than one neighbour, another layer or colour, or no
   circle that fits them all.
+- A join stops at a change of dash pattern (2026-12-24, issue #36). The key was layer and colour
+  alone, so a circle drawn partly solid and partly dashed, visible and hidden, came back as one
+  `CIRCLE` and the hidden part could not be told from the rest. With the dash in the key
+  (`StrokeStyle`), over the 507 files 67 entities in 12 files become 145: 60,635 circles and
+  225,873 arcs before, 60,616 and 225,970 after, with the curves and lines replaced unchanged
+  (the parts are held to the minimum sweep by the whole they make; without that, 31 parts of
+  under 25 degrees went back to curves). Six of the files have a reference DXF (`tr211`, `tr23`,
+  `tr41c`, `tr47`, `tr50`, `tr53`, all MicroArts at 1:30). None of their 53 joined entities is an
+  entity of the reference; of the 116 parts that replace them, 115 are a reference `ARC` with the
+  same centre (within 0.05 mm on the paper) and ends (within 1.5 degrees), 58 of them `DASHED1`
+  where the part is dashed and 57 `CONTINUOUS` where it is solid, with none the other way round.
+  The last is two solid strokes that meet, joined as before. In `tr50` the reference circle of
+  radius 28 about (2371.25, 1935.00) is a `CONTINUOUS` arc from 212.39 to 327.61 degrees and a
+  `DASHED1` arc from 327.61 to 212.39; the read gave one circle and now gives a solid arc from
+  212.38 to 327.62 and a dashed one from 327.61 to 212.39. The other six files have no reference
+  (five Fowler sheets and one iText file): each of their 13 circles is now a solid arc and a
+  dashed arc, and one arc of three strokes is two solid arcs and the dashed one between them,
+  which is what the pages draw. Nothing that a reference draws as one entity was split, and
+  strokes of one pattern still join. The width stays out of the key: with it, 12 more circles in
+  6 files come apart (the Fowler sheets' two pens). 1,046 of
+  the 286,586 fits, in 41 files, are dashed (`PDF.ArcFit.dash`).
 
 Not done here: ellipses and elliptical arcs were not recovered when this was written (see "Typed
 recovery" below, which does), though an ellipse that is nearly round is cut into circular arcs where
 it is round to the tolerance in pieces of 25 degrees or more (a 150 by 140 ellipse of twelve curves
 gives several arcs of different radii, each within the tolerance of the curve, where the 45 degree
 floor gave fewer; three to one gives none); a circle drawn as
-two strokes of different layers or colours is not joined (the corpus has none: a join that ignored
+two strokes of different layers or colours is not joined, nor, since 2026-12-24, one of
+different dash patterns, which is two entities on purpose (the corpus has none: a join that ignored
 layer and colour changed nothing over 589 files, so the key stays); a flattened arc with an odd
 chord at an end is taken without that chord, which stays a line (not for a run the grid
 allowance took, see the next section); a run that starts with many

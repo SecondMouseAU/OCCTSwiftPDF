@@ -111,6 +111,7 @@ for page in document.pages where page.kind == .vector {   // see "What it does n
 // `drawing()` above is the unrecovered read: a spline for each curve, lines for each chord.
 let fitted = page.fittedDrawing()
 for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fit.decidedBy) }
+// A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
 for ellipse in fitted.ellipses { print(ellipse.semiMajor, ellipse.ratio, ellipse.sweep) }
 for chain in fitted.chains { print(chain.input, chain.curves, chain.controlPoints) }
 
