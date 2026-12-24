@@ -1200,8 +1200,8 @@ were compared on the first page only.
   ([#49](https://github.com/SecondMouseAU/OCCTSwiftPDF/issues/49)). One dimensioned section, a
   1058 pixel wide page image with text about 12 pixels high, traced to filled outlines with potrace
   1.16: 241 shapes, 43 clusters, 5 accepted (`153`, `127`, `130` right; `716` for 71.6 and `RIS`
-  for R15 wrong), 38 refused, 6 of them as `inconsistent`, each a string that was wrong at one size
-  (`(49)` then `(44)`, `11 40` for 1:40, `RAO` for R80). The decimal point of 71.6 is two pixels,
+  for R15 wrong), 38 refused, 6 of them as `inconsistent`, where the readings did not agree
+  (`(49)` then `(44)`; `RAO` then `RIO` for R80; `NA`, right twice, then nothing). The decimal point of 71.6 is two pixels,
   which potrace drops as a speck by default, so the file's shapes draw `716` and all three readings
   agree on it. Traced with specks kept (`-t 0`) the point is a fourth shape, the readings are
   `71.6` at 40 pixels and `71.0` at 64, and the cluster is refused. `RIS` is Vision's own reading
