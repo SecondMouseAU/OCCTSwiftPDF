@@ -234,16 +234,19 @@ extension PDF {
         /// this of each other are not told from one curve. A negative value, or one that is
         /// no number, carries nothing on.
         public var continuationCurvature: Double
-        /// Whether a dashed line that the writer drew dash by dash is taken for one dashed line.
+        /// Whether a dashed line, circle or arc that the writer drew dash by dash is taken for
+        /// the one dashed entity it is.
         ///
         /// Such a line is short solid strokes with no dash array. The option says whether a run
         /// of them is recovered, and whether its strokes are then marked with its line type or
-        /// made one `LINE` (``DashRecovery``). Off by default.
+        /// made one `LINE`, `CIRCLE` or `ARC` (``DashRecovery``). Off by default.
         ///
         /// The Acrobat printer drivers write every dashed line so. On the TECS pairs the
-        /// recovery gives a dashed line type to 118,282 of the 164,889 entities that lie on a
-        /// dashed reference entity, and to 315 that lie on a solid one, which is why it is an
-        /// option: the experiment page lists them ("Dashed lines drawn as strokes").
+        /// recovery gives a dashed line type to about four in five of the 164,889 entities that
+        /// lie on a dashed reference entity, and to a few hundred that lie on a solid one,
+        /// which is why it is an option: the experiment page has the counts and lists the
+        /// cases ("Dashed lines drawn as strokes" and "Dashed circles and arcs drawn as
+        /// strokes").
         public var dashedLines: DashRecovery
 
         public init(
@@ -435,6 +438,13 @@ extension PDF {
         /// One per dashed line recovered from short solid strokes, in the order of their
         /// entities; empty unless ``ArcFitting/dashedLines`` asks for them.
         public var dashedLines: [DashedLine] = []
+        /// One per dashed circle or arc recovered from short solid strokes, in the order of their
+        /// entities; empty unless ``ArcFitting/dashedLines`` asks for them.
+        ///
+        /// They are not in ``fits``: a fit is a run of one stroke or of strokes that meet, and
+        /// reports what an arc recovered from dashes has not (a step ratio, the segments
+        /// replaced), while this reports the strokes and the pattern as ``dashedLines`` does.
+        public var dashedArcs: [DashedArc] = []
 
         /// The fit behind the entity at `index`, or `nil` when that entity was drawn as it is.
         public func fit(atEntity index: Int) -> ArcFit? {

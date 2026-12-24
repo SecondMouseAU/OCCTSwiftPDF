@@ -945,8 +945,8 @@ entities there are solid too, so they add nothing to either side of the dashed c
   (3.20 mm) are dashes of reference `LINE` 215, `CENTER1`; in `c10.pdf` the polylines
   `p1:op3523:0`, `p1:op3531:0` and `p1:op3539:0` (0.08 to 0.13 mm, a few chords each) are dashes
   of reference `CIRCLE` 1017, `DASHED1`. By default each stays the short `Continuous` line it is
-  in the file; "Dashed lines drawn as strokes" below measures the recovery that is an option
-  (issue 41).
+  in the file; "Dashed lines drawn as strokes" and "Dashed circles and arcs drawn as strokes"
+  below measure the recovery that is an option (issues 41 and 44).
 - **Without a reference** the same thing is counted by `DashRuns` in `pdfprobe line-types`: four
   or more `LINE` entities that follow one another along one straight line with even gaps. Over
   the corpus 271 of 953 files have such a run (12,429 runs, 112,952 mm, 1.00 per cent of the
@@ -1082,9 +1082,9 @@ more than the shipped code) sorts what it leaves so:
 | straight stroke in a run that was refused | `ARC` or `CIRCLE` | 458 | 71 mm |
 | spline or fitted arc | any | 30 | 30 mm |
 
-So the dashes of circles and arcs are about 24,800 of what is left and are not attempted: a
-dash of a curve is a chord or a short polyline, and telling a dashed circle from a ring of short
-lines needs its own measurements. The 12,812 strokes on a `LINE` that are in no run of three are most of the length (53 m, 4 mm
+So the dashes of circles and arcs are about 24,800 of what is left. The straight recovery does
+not attempt them: a dash of a curve is a chord or a short polyline, and telling a dashed circle
+from a ring of short lines needs its own measurements, which the next section has. The 12,812 strokes on a `LINE` that are in no run of three are most of the length (53 m, 4 mm
 a stroke): a dashed line of one or two strokes, or dashes with something drawn between them. One
 period fitted to a short segment can be two strokes, and two strokes with a gap show nothing
 that a broken line does not; how the 12,812 divide between the two was not counted. The
@@ -1148,14 +1148,201 @@ synthetic pairs' writers use the dash operator, so they test only that nothing t
 A dashed line in a form XObject or under a transform that shears was not tried. Multi-page files
 were compared on the first page only.
 
+### Dashed circles and arcs drawn as strokes (2026-12-24)
+
+The same option now takes the dashes of a circle or an arc for the one `CIRCLE` or `ARC` they
+are (issue 44). The pairs, the comparison and the reading of "dashed on solid" are those of the
+section above, and the option is still off by default. `arc-pairs --dashes merged` adds the
+second measure: each circle or arc recovered from dashes against the reference's circles and
+arcs, by centre, radius and ends.
+
+**How a dash of an arc is written (measured first).** Of the 46,607 entities the straight
+recovery leaves solid on a dashed reference, those on a reference `ARC` or `CIRCLE` are a `LINE`
+or an open `POLYLINE` of chords on the page's grid, about two in three a polyline of three to
+eight vertices; 14 are a `SPLINE` and none is an `ARC` the arc recovery fitted, since a dash of
+a few degrees is under what it takes for an arc. The dashes of one arc are entities one after
+another, as a line's are, with equal gaps, and the pattern is again one period to a segment
+(`L s L`, chains). Of the circles and arcs recovered below, the radius has a median of 2.0 mm
+and a twentieth are 0.25 mm or less, so a dash is often a few grid steps long and says nothing
+about its circle: the circle has to come from the run. Distiller draws a circle in pieces and cuts the dash across each seam into
+two strokes that meet at one point (a gap of exactly nothing); joined, they are the dash the
+pattern has (0.36 and 0.157 mm make the 0.52 mm long dash). PDFWriter's 116 pairs give no arc:
+none of its strokes is recovered as one.
+
+**What was tried and what the bounds are from.** A first version took three dashes, as a line
+needs, and did not join the strokes at a seam: it recovered 3,427 circles and arcs, 294 of them
+(8.6 per cent) matching no reference circle or arc, and put 31 on solid reference geometry. Of
+the 480 it made of three strokes, 104 matched nothing, and 26 of the 31 on solid were of three
+strokes: three chords lie on many circles. So a circle or arc needs four dashes
+(`minimumArcDashes`). With four and the seams joined (2,544 circles and arcs, 160 matching
+nothing), the unmatched went by how well the run says what its circle is. By the standard error
+of the radius over the radius: 2 per cent unmatched under 0.005, 4 from 0.005 to 0.01, 9 from
+0.01 to 0.02, 19 from 0.02 to 0.05 and 68 above. So the radius must be known to 2 per cent
+(`maximumArcRadiusError`). Among the runs that pass that, 15 of the 35 that rise between two
+and three tolerances off their chord match nothing and 4 of the 48 between three and four; 15
+of the 31 with a radius under three tolerances and 2 of the 30 between three and four. So the
+rise and the radius must each be three tolerances. Run again with three dashes under these
+bounds, the recovery makes 181 more arcs, of which 63 match nothing and 26 are on solid
+reference geometry, so four stays.
+
+Three things were changed after review, and the tables below are with them. A run that is no
+circle's whole is tried again without a dash or two at its ends that are off the circle of its
+middle (a stroke is taken on a looser test than the run must pass, so the first dashes of a
+line an arc runs into could spoil the run). A segment counts as lying along a run's circle, and
+so as not meeting a dash's end, only where its middle is on the circle as well as its ends,
+which a flat between two lands of a round is not. Together they add 38 circles and arcs, 25 of
+them matching a reference circle or arc and 13 not, and take 7 away, 6 of which matched
+nothing; which of the two took each away was not separated. And the bound for a whole circle was
+measured: with what may be left open after the last dash set to 1, 1.5, 2 and 3 gaps, 1.5 and 2
+give the same result, at 1 six circles of the reference (25 or 26 dashes each in `es15.pdf`,
+left 1.57 gaps open) become arcs, and at 3 seven arcs of the reference (in `el06.pdf`,
+`en24.pdf`, `en26.pdf` and `en52.pdf`, the nearest left 2.44 gaps open) become circles. It
+stays at two; an arc truly open by between one and two gaps would be taken for a circle, and
+the pairs have none.
+
+**Result, in entities** (`line-type-pairs`; "before" is the straight recovery alone, which
+`--no-dashed-arcs` still gives to the byte).
+
+| | `.marked` before | `.marked` | `.merged` before | `.merged` |
+|---|---|---|---|---|
+| entities | 1,548,657 | 1,548,657 | 1,443,477 | 1,425,440 |
+| matched to a reference entity | 1,454,787 | 1,454,787 | 1,367,691 | 1,351,751 |
+| both solid | 1,287,586 | 1,287,584 | 1,287,586 | 1,287,584 |
+| both dashed | 120,279 | 137,698 | 33,433 | 34,914 |
+| of those, the same kind of pattern | 113,767 | 131,190 | 31,640 | 33,424 |
+| solid on a dashed reference | 46,607 | 29,188 | 46,607 | 29,188 |
+| that, in length | 79,185 mm, 1.86 % | 71,744 mm, 1.69 % | 79,185 mm, 1.83 % | 71,744 mm, 1.66 % |
+| dashed on a solid reference | 315 (324 mm) | 317 (325 mm) | 65 (315 mm) | 65 (315 mm) |
+| ambiguous | 72,083 | 72,083 | 55,265 | 53,235 |
+| partial | 59 | 59 | 60 | 60 |
+| unmatched | 21,728 | 21,728 | 20,461 | 20,394 |
+| pairs with an entity solid on dashed | 260 | 260 | 260 | 260 |
+
+2,230 circles and arcs are recovered (625 circles, 1,605 arcs) from 21,508 strokes, every one in
+Distiller's sheets, whose solid on dashed goes from 45,624 to 28,205 entities (2.84 to 2.57 per
+cent of its matched length). Of the strokes, 9,723 lie on a dashed reference `CIRCLE`, 7,767 on
+a dashed `ARC`, 1,671 on a dashed `LINE`, 2,269 are ambiguous, 76 unmatched and 2 on a solid
+`LINE`. The dashed lines are 35,786 from 139,725 strokes where they were 36,401 from 141,581:
+615 lines (1,856 strokes) were pieces of an arc and are now in it, and no other line changed
+(those with an entity on solid reference geometry are still 124). With the option
+off, 164,889 entities were solid on a dashed reference; 135,701 of them now have a dashed line
+type (82 per cent, from 72).
+
+**Against the reference's circles and arcs** (`arc-pairs --dashes merged`, bound 0.5 mm on the
+paper).
+
+| | before | after |
+|---|---|---|
+| fits (circles and arcs the arc recovery makes) | 257,793 | 257,793 |
+| fits matched | 246,292 | 246,292 |
+| circles on a reference point | 7,840 | 7,840 |
+| unmatched fits | 3,661 | 3,661 |
+| circles and arcs from dashes | 0 | 2,230 |
+| of those, matching a reference circle or arc in centre and radius | | 2,143 |
+| of those, in shape and ends as well | | 1,959 |
+| of those, matching nothing | | 87 |
+| reference circles and arcs with nothing matching, of 364,776 | 124,323 | 122,295 |
+
+Of the 2,143 that match, the radius is off by a median of 0.0021 mm (0.028 at nine in ten, 0.50
+at most) and the centre by 0.014 mm (0.042, 0.48); 1,962 are within 0.05 mm in both and 2,081
+within 0.1. 618 are a circle on a reference circle, 1,460 an arc on a reference arc, 62 an arc
+on a reference circle and 3 a circle on a reference arc. Of the 1,460, both ends are within the
+bound of the reference's in 1,341 (within a gap and 0.05 mm in 1,309; median 0.025 mm; an arc
+stops at its last dash, so it may be a gap short); the other 119 are a piece of a longer
+reference arc (31.9 mm short at most, in `rinjikus.pdf`), where the run was broken and only a
+part showed a pattern. So 1,959 of 2,230 (88 per cent) are the reference's circle or arc in
+centre, radius, shape and ends, 184 more are on its circle and cover a part of it or differ in
+kind (the 119, the 62 and the 3), and 87 match no reference circle or arc. No fit is made or lost: the fits line of
+`arc-pairs` is the same with and without the dashes.
+
+**The 87 that match nothing, and the one on solid: every case.** None was looked at as a
+picture; each is what the reference holds at those coordinates.
+
+- *The reference holds the curve as dashed lines* (70 arcs: 60 whose strokes lie on three or
+  more reference `LINE`s, 3 on two and 7 on one). The strokes are dashed in the reference too,
+  so the line type agrees and the shape is not confirmed: the reference has no circle there.
+  15 are in `el38.pdf` (one mark repeated: four or five strokes sweeping 185 to 208 degrees of a
+  radius of 0.12 to 0.13 mm) and 16 in `es18.pdf` (four to eight strokes sweeping 35 to 103
+  degrees of radii of 1.3 to 6.4 mm); the rest are one to six a sheet in 19 others. A curve the
+  reference draws as lines may be an ellipse or a spline in the original, and a short piece of
+  either fits a circle within the tolerance. These are the false positives in the sense of
+  shape, 3.1 per cent of the 2,230, and the recovery cannot tell them from an arc.
+- *Every stroke ambiguous* (3): `en27.pdf` `p1:op8157:20` and `et06.pdf` `p1:op1667:10` and
+  `p1:op1797:10`, five or six strokes sweeping 109 to 122 degrees of radii of 0.39 to 0.50 mm.
+  Each stroke lies along more than one reference entity, so the reference settles neither the
+  line type nor the shape.
+- *On a reference arc, but not its circle within 0.5 mm* (7): six wide flat arcs
+  (`en02.pdf` `p1:op6146:4`, `en09.pdf` `p1:op18573:41`, `en10.pdf` `p1:op14055:34`, `en11.pdf`
+  `p1:op19163:37`, `rinjikus.pdf` `p1:op10339:0` and `p1:op14986:0`: four to nine strokes
+  sweeping 12 to 24 degrees of radii of 11 to 107 mm, with a radius error of 0.2 to 0.7 mm by
+  their own account, inside the 2 per cent allowed) and a circle of seven strokes in `et05.pdf`
+  (`p1:op2794:7`, radius 0.15 mm). For the six the arc is right and its radius is loose;
+  `radiusSigma` says by how much.
+- *The reference pairs poorly with the sheet* (7): four in `ec33.pdf` and three in `ec34.pdf`,
+  with no reference geometry along them at all. One of them is the only circle or arc with a
+  stroke on solid reference geometry: `ec33.pdf` `p1:op2605:44`, a circle of 27 strokes of
+  radius 2.647 mm, 2 of them on a `CONTINUOUS` reference `LINE` and 25 on nothing. Those two
+  strokes are the whole of the change in "dashed on a solid reference" (315 to 317).
+
+**What is still solid on a dashed reference (29,188 entities, 71,744 mm).** 20,822 lie on a
+reference `LINE`, 7,517 on an `ARC` and 849 on a `CIRCLE`. Of the 8,366 on arcs and circles,
+4,797 are on a reference arc with one, two or three such strokes left (2,702 arcs: fewer dashes
+than a run needs, or what is left of an arc whose run was broken), 2,720 on an arc with four or
+more (425 arcs), and 849 on 159 circles. 914 of the 3,286 reference arcs and circles that still hold a
+solid stroke also hold dashed ones, so they were recovered in part. Why each of the others was
+refused was sorted only on the first version, of the 7,793 strokes it left on arcs and
+circles: the pattern or the free ends for about a third (most of those in three-stroke runs
+such as a cut dash, a short one and a long one), unequal gaps or a gap of nothing for nearly
+half (the seams, which are now joined), and the fit for under a tenth.
+
+**Guards, and what stands against each thing that is not a dashed arc.** Marks that stand
+across a circle (the centre marks of a ring of holes, the lines of a knurl or a hatch) are not
+within the tolerance of one circle, vertex and chord middle; marks along a pitch circle, one to
+a hole, are further apart than 1.5 of their length; the sides of a polygon end on its circle
+and their middles do not; the lands of a round with flats have their ends met by the flats,
+which are chords of their circle; the tips of gear teeth have their ends met by the flanks; a dotted
+line whose dots are strokes of no length is no stroke; text is not strokes. Each has a test on
+a hand-built PDF. None of them was found on the pairs, which is not evidence that the guards
+are enough: the pairs are one family of sheets.
+
+**Reads that must not change.** With the option off, `pdfprobe digest` over the 953 files gives
+the same output to the byte as before the change, and so do `line-type-pairs` and `arc-pairs`
+over the 326 pairs. With the option on and `--no-dashed-arcs`, `line-type-pairs` (`.marked` and
+`.merged`) and `arc-pairs --dashes merged` are the same to the byte as before, so the straight
+recovery is what it was. On the 364 synthetic PDF and DXF pairs, whose writers use the dash
+operator, `line-type-pairs` is the same to the byte with and without `--dashes merged` as
+before (no line, circle or arc recovered; 44,839 dashed on dashed, no disagreement), and
+`pdfprobe typed` prints the same tables apart from its timings.
+
+Not verified. No case was looked at as a picture. The bounds (four dashes, a rise and a radius
+of three tolerances, the radius known to 2 per cent, two dashes at most left out at a run's
+ends, a circle where two gaps or less are left)
+were chosen on these pairs: one family of sheets, one drawing application, and in effect one
+writer, since every recovered arc is Distiller's. The corpus outside the pairs has no reference.
+Over the first three pages of each of its 953 files that can be read (one cannot) the recovery
+makes 2,763 circles and arcs: 2,701 in Distiller's files, 17 in PDFWriter's, 40 in two files written by iText and 5 in one from an
+AutoCAD plot driver. Those of the three other writers were not checked against anything. In
+one of the iText files 24 arcs lie on one radius in two sets, the dashes of each as long as
+the gaps of the other (2.09 and 2.47 mm), which is what a band drawn in two alternating colours
+would give as well as two dashed arcs; which it is was not looked at.
+The synthetic pairs' writers use the dash operator, so they show only that nothing there is
+taken. Not tried: a dashed arc in a form XObject or under a transform that shears (a sheared
+circle is an ellipse and is not attempted) and a writer that draws a dash as a Bezier curve.
+Against a reference only the first page of each pair was compared; the count over three pages
+above has no reference. The search is greedy, so a stroke that happens to precede a dashed arc
+on its circle, in its style and at its gap is taken with it; no case was looked for. Where a
+line run and an arc run share strokes and the line reaches past the arc, the arc is dropped
+whole, where dropping one stroke might have kept it; how often that happens was not counted.
+
 ### Known limits of the spike reader
 
 - A dashed line is a line type only where the writer used the dash operator, unless
   `PDF.ArcFitting.dashedLines` is set. The two Acrobat printer drivers draw each dash as a solid
   stroke, which by default stays a short `Continuous` line (273 of their 289 pairs, "Line types"
-  above). The option recovers the straight ones of three dashes or more (72 per cent of those
-  entities on the pairs) and no dashed circle or arc ("Dashed lines drawn as strokes"). A dash or
-  a line width set through `gs` is not read (issue 40).
+  above). The option recovers the straight ones of three dashes or more and the circles and
+  arcs of four or more (82 per cent of those entities on the pairs; "Dashed lines drawn as
+  strokes" and "Dashed circles and arcs drawn as strokes"), and no dashed ellipse or spline. A
+  dash or a line width set through `gs` is not read (issue 40).
 - Clipping paths and a form's bounding box are not applied, so geometry a printer would clip away
   is still in the drawing.
 - Layers the document turns off by default are read like the others; `Document.layersOff` lists
