@@ -118,6 +118,13 @@ for chain in fitted.chains { print(chain.input, chain.curves, chain.controlPoint
 let arcsOnly = PDF.ArcFitting(
     coordinateNoise: 0.01, splineChains: false, ellipses: false, smoothChords: false)
 
+// For a writer that draws ellipses and splines as Bezier curves: a short piece of one that a
+// circle fits is given back to the curve that carries it on, and is no arc. Off by default,
+// because on real drawings it also gives back true arcs: under .always an arc that a curve of the
+// same curvature runs on from (a transition curve, a blend), and arcs of one circle whose radii
+// do not quite agree; under .changing fewer, small ones (the experiment page has the counts).
+let pieces = PDF.ArcFitting(curveContinuation: .changing)   // or .always
+
 // Only when asked: text a writer drew as shapes, recovered by OCR where it agrees with the shapes.
 let recovery = try document.recoveringShapeText()
 let report = recovery.reports[1]            // regions found, accepted, rejected and why
@@ -249,7 +256,9 @@ swift run -c release pdfprobe typed [--tsv <dir>] <folder>   # kinds of fittedDr
 typed readings of curves as `--noise <mm>` (a value replaces the noise the reader takes from the file: the grid the subpath's
 coordinates lie on, else the page's, else the writer's, else exact; `--noise producer` is the same
 as leaving it out), `--corner <deg>`, `--single-curve <noises>` (hold a single Bezier curve
-to the error of a drawn arc and that many noises; off by default), and `--no-spline-chains`, `--no-chain-circles`,
+to the error of a drawn arc and that many noises; off by default), `--continuation never|changing|always`
+(give a run of curves that one circle fits back to the longer curve that carries it on; `never` by
+default) with `--continuation-curvature <fraction>`, and `--no-spline-chains`, `--no-chain-circles`,
 `--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near a reference circle must be, on the paper, to
 match) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
 placements between runs.

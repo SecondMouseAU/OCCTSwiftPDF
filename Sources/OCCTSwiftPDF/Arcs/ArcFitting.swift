@@ -183,6 +183,57 @@ extension PDF {
         /// (236 of 246,228 matched arcs in the TECS pairs, with 118 false fits): the experiment
         /// page has the numbers, and this is why it is off.
         public var singleCurveNoises: Double?
+        /// When a run of Bezier curves that one circle fits is given back to the curve it is a
+        /// piece of, and is no arc.
+        public enum Continuation: String, Sendable {
+            /// Never: a run is judged alone, by the tolerances.
+            case never
+            /// Where another curve carries the run on, and the run's own curvature changes along
+            /// it.
+            case changing
+            /// Wherever another curve carries the run on.
+            case always
+        }
+
+        /// When a run of Bezier curves that one circle fits is left to the curve it is a piece
+        /// of, and is no arc.
+        ///
+        /// A writer draws an ellipse or a spline as several Bezier curves, and a short one of
+        /// them lies within ``tolerance`` of a circle as easily as an arc does. An arc ends at a
+        /// corner, on a line, or on a curve of another curvature; a piece of a longer curve is
+        /// carried on, by the next curve of its subpath or by one of another subpath that ends
+        /// where it does, with the same tangent and the same curvature
+        /// (``continuationCurvature``), off its circle. Such a run is given back to the curves
+        /// of its subpath, which with it may be one ellipse or one spline where they were
+        /// several pieces; pieces in different subpaths stay a curve each. A whole circle is
+        /// never given back, and of arcs joined across strokes only the one carried on is.
+        ///
+        /// ``Continuation/changing`` also asks that the curvature of the run's own curves change
+        /// along it, by 15 per cent or more: a curve drawn as an arc has one curvature from end
+        /// to end. ``Continuation/always`` does not ask, and so also gives back a piece too short
+        /// to show a change. With it go true arcs: an arc that a curve of the same curvature at
+        /// the joint runs on from (a transition curve, a blend, the next piece of a spiral), and
+        /// the arcs of a writer that draws one circle in arcs that do not quite agree.
+        ///
+        /// It is ``Continuation/never`` by default. On the synthetic pairs `changing` lifts the
+        /// precision of arcs for the writers of Bezier curves by 2 to 9 points and `always` by 4
+        /// to 25, with no arc of the truth lost; on real drawings both also give back arcs the
+        /// reference has (52 and 371 of 246,229 matched arcs in the TECS pairs, with 69 and 182
+        /// unmatched fits). The experiment page has the numbers.
+        ///
+        /// A joint is read on the noise of the file's coordinates, and on the least a file has
+        /// where ``coordinateNoise`` says there is none. A curve with no handle at the joint (the
+        /// `v` and `y` operators) has no curvature there and carries nothing on.
+        public var curveContinuation: Continuation
+        /// How far apart the curvatures of two curves may be where they meet, as a fraction of the
+        /// larger, for one to carry the other on (``curveContinuation``), beyond what the
+        /// rounding of the file's coordinates does to them.
+        ///
+        /// Two pieces of one curve have one curvature where they meet; two arcs that meet with
+        /// one tangent have the curvatures of their two radii, so arcs whose radii are within
+        /// this of each other are not told from one curve. A negative value, or one that is
+        /// no number, carries nothing on.
+        public var continuationCurvature: Double
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,
@@ -201,7 +252,8 @@ extension PDF {
             smoothChords: Bool = true,
             minimumSmoothChords: Int = 24,
             minimumSmoothTurnDeg: Double = 20, smoothChordTolerance: Double = 3,
-            singleCurveNoises: Double? = nil
+            singleCurveNoises: Double? = nil, curveContinuation: Continuation = .never,
+            continuationCurvature: Double = 0.05
         ) {
             self.tolerance = tolerance
             self.relativeTolerance = relativeTolerance
@@ -235,6 +287,8 @@ extension PDF {
             self.minimumSmoothTurnDeg = minimumSmoothTurnDeg
             self.smoothChordTolerance = smoothChordTolerance
             self.singleCurveNoises = singleCurveNoises
+            self.curveContinuation = curveContinuation
+            self.continuationCurvature = continuationCurvature
         }
 
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or

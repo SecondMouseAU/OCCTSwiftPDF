@@ -94,7 +94,7 @@ extension PDF.Page {
     /// dropped.
     func arcPlan(
         _ options: PDF.ArcFitting, grids: [[Double]], searched searchedSubpaths: [[Bool]],
-        noise: CoordinateNoise
+        noise: CoordinateNoise, ends: SubpathEnds? = nil
     ) -> ArcPlan {
         struct Candidate {
             var arc: RecoveredArc
@@ -208,9 +208,41 @@ extension PDF.Page {
         plan.owner = paths.map { path in
             path.subpaths.map { [Int32](repeating: -1, count: $0.segments.count) }
         }
+        // A run of curves that another curve carries on off its circle is a piece of that curve.
+        func isPiece(_ member: Int, on circle: Circle, of ends: SubpathEnds) -> Bool {
+            let candidate = candidates[member]
+            let key = SIMD2(candidate.path, candidate.subpath)
+            return CurveContinuation.isPiece(
+                searched[key] ?? [], range: candidate.arc.range, circle: circle,
+                path: candidate.path, subpath: candidate.subpath, ends: ends,
+                grid: noise.jointGrid(grid: gridOf[key] ?? 0), options)
+        }
+        func mayBePiece(_ run: Run) -> Bool {
+            run.arc.curves > 0 && run.arc.lines == 0 && !run.arc.isCircle
+        }
+        // Of arcs joined across strokes only the one carried on is given back: the others are
+        // joined again without it, and that is asked again of what they make.
+        if let ends {
+            for _ in 0..<4 {
+                var pieces = Set<Int>()
+                for run in runs where run.members.count > 1 && mayBePiece(run) {
+                    pieces.formUnion(
+                        run.members.filter { isPiece($0, on: run.arc.circle, of: ends) })
+                }
+                if pieces.isEmpty { break }
+                candidates = candidates.indices.filter { !pieces.contains($0) }
+                    .map { candidates[$0] }
+                runs = joined()
+            }
+        }
         for run in runs {
             let floor = run.arc.lines == 0 ? curveMinimum : minimum
             if run.arc.curves > 0 && abs(run.arc.sweep) < floor { continue }
+            if let ends, mayBePiece(run),
+                run.members.contains(where: { isPiece($0, on: run.arc.circle, of: ends) })
+            {
+                continue
+            }
             var sources: [PDF.Source] = []
             var segments = 0
             for member in run.members {

@@ -3,8 +3,8 @@ type: experiment
 title: Typed recovery against synthetic pairs
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [pdf, typed-geometry, synthetic, dxf, measurement]
-description: On 336 synthetic PDF and DXF pairs fittedDrawing() reads every line and circle as such, but 45 per cent of elliptical-arc length and, on the chord producers, half or less of the spline length arrived as the right kind. Three recovery defects found there are fixed (a spline that left its chords, elliptical arcs cut at every joint, single Beziers taken for arcs); the last is an option, because on real drawings it trades 236 true arcs for 118 false ones.
-timestamp: 2026-12-22
+description: On 336 synthetic PDF and DXF pairs fittedDrawing() reads every line and circle as such, but 45 per cent of elliptical-arc length and, on the chord producers, half or less of the spline length arrived as the right kind. Three recovery defects found there are fixed (a spline that left its chords, elliptical arcs cut at every joint, single Beziers taken for arcs); the last is an option, because on real drawings it trades 236 true arcs for 118 false ones. A fourth reading (a run a circle fits that another curve carries on is a piece of that curve, not an arc) lifts arc precision on the Bezier writers by up to 25 points and is also an option, off by default: on real drawings it loses 52 or 371 matched arcs for 69 or 182 unmatched fits.
+timestamp: 2026-12-24
 ---
 
 # Typed recovery against synthetic pairs
@@ -12,7 +12,8 @@ timestamp: 2026-12-22
 **Status: measured 2026-12-18 on the typed recovery of commit `2f1fa8e`; three defects it found
 were fixed on 2026-12-22 (the sections "A spline between its vertices", "Joints of curves" and
 "Single Bezier curves as arcs"). The tables up to "Why recall falls" are from before the fixes, on
-the 336-pair snapshot; the sections that follow give the before and after of each fix.**
+the 336-pair snapshot; the sections that follow give the before and after of each fix. "A piece of
+a longer curve as an arc" was added on 2026-12-24, on the pairs as regenerated that day.**
 
 The question: how well does `fittedDrawing()` turn a PDF back into the typed geometry of the DXF it
 was made from?
@@ -337,6 +338,111 @@ Measured on the 364 synthetic pairs with the bound on, and not on the real drawi
   chord and Bezier writers (it stays 96.3 to 100), and costs 0.5 points of spline recall. No truth
   corner is rounded off. Whether the real drawings give back the false ellipses that the 100 degree
   floor was set against is not measured.
+
+## A piece of a longer curve as an arc
+
+Issue #26: on the writers of Bezier curves one smooth curve comes back as several pieces, some of
+them arcs. The false arcs were looked at one by one, with what stands at each end of the run. Most
+of them are Bezier curves of an elliptical arc or a spline that the next curve carries on: for
+CoreGraphics, of 4,488 mm of false arc, 2,575 mm has at one end a curve that meets it with the same
+tangent and the same curvature (within 5 per cent and the rounding) and then leaves the arc's
+circle. That curve is the next of the subpath or, as often, the first of another subpath that
+ends at the same point: these writers stroke each entity of the drawing on its own and cut a curve
+where it turns from visible to hidden. Of the 3,983 mm of true arc, none has such a neighbour: an
+arc ends at a corner, on a line, or on a curve of another radius. Part of the rest is single
+curves between lines, which nothing at their ends tells from a fillet; that is what
+`singleCurveNoises` is for.
+
+So the judgment is one of context, and `curveContinuation` makes it. A run of curves that one
+circle fits, and that is no whole circle, is given back to the curve it is a piece of where a curve
+carries it on off its circle (`CurveContinuation`, with `SubpathEnds` for the curves other subpaths
+start and end with). It then joins the chain it belongs to, which becomes one ellipse or one spline.
+There are two strengths. `always` is the rule as said. `changing` also asks that the curvature at
+the ends of the run's own Bezier curves change by 15 per cent or more along the run: a curve drawn
+as an arc has its circle's curvature at both ends.
+
+Measured on the 364 pairs as regenerated on 2026-12-24 (the truth now has the circles and arcs of
+four solids as CIRCLE and ARC where it had SPLINE, so these figures are not to be compared with the
+tables above), before (main at 37e20fb, and `never`, which gives the same output byte for byte)
+and with each strength. Per cent of length:
+
+| | before | `changing` | `always` |
+|---|---|---|---|
+| arc precision, CoreGraphics | 46.7 | 53.0 | 67.6 |
+| arc precision, cairo | 45.6 | 54.4 | 70.0 |
+| arc precision, Inkscape | 41.8 | 50.6 | 66.6 |
+| arc precision, LibreOffice | 24.8 | 26.9 | 28.4 |
+| spline recall, CoreGraphics | 76.2 | 78.5 | 91.6 |
+| spline recall, cairo | 76.0 | 78.5 | 91.5 |
+| spline recall, Inkscape | 75.9 | 78.2 | 90.8 |
+| spline recall, LibreOffice | 76.0 | 76.6 | 77.8 |
+| spline on an ellipse, recall, the same four | 82.7, 80.4, 81.5, 77.8 | 83.2, 80.8, 82.1, 77.8 | 93.0, 93.0, 93.0, 83.5 |
+| spline precision, the same four | 94.1, 95.6, 92.7, 69.9 | 94.3, 92.2, 89.0, 64.5 | 94.8, 92.9, 90.5, 61.3 |
+| arc recall, the same four | 99.2, 99.2, 93.7, 99.2 | the same | the same |
+| elliptical arc recall, the same four | 70.1, 70.1, 70.0, 47.2 | the same | the same |
+| line, circle and ellipse recall; elliptical arc precision | | the same | the same |
+| `occtswift` (both), every figure | | the same | the same |
+| recovered arcs, CoreGraphics (entities; the truth has 1,227) | 3,920 | 2,988 | 2,760 |
+| truth corners rounded off | 0 | 0 | 0 |
+
+The splines lose precision where a chain of curves on an elliptical arc under the 100 degree floor
+is now one spline and was arcs (the same effect as in the section above). On the drawing the issue
+names (`revolved-spline/first-std-plain`, CoreGraphics; 12 truth splines since the truth was put
+right, 16 before): 41 splines, 31 arcs and 3 elliptical arcs before; 40, 28 and 3 with `changing`;
+24, 10 and 3 with `always`. What is left there is splines cut at small real kinks (#34) and
+elliptical arcs cut across strokes (#33).
+
+On the real drawings both lose arcs the reference has, which is why the option is `never` by
+default. TECS `arc-pairs --exclude-layer ADD_LINE`, 326 pairs, the same placements:
+
+| | before | `changing` | `always` |
+|---|---|---|---|
+| all: fits | 257,730 | 257,609 | 257,177 |
+| all: matched | 246,229 | 246,177 | 245,858 |
+| all: unmatched | 3,661 | 3,592 | 3,479 |
+| Distiller: matched / unmatched | 190,702 / 2,074 | 190,680 / 2,074 | 190,526 / 2,072 |
+| MicroArts: matched / unmatched | 26,212 / 520 | 26,194 / 451 | 26,137 / 340 |
+| Ghostscript (one file): matched / unmatched | 255 / 21 | the same | 208 / 21 |
+| PDF-XChange (one file): matched / unmatched | 290 / 29 | 278 / 29 | 217 / 29 |
+| PDFWriter: matched / unmatched | 28,770 / 1,017 | the same | the same |
+
+`changing` loses 52 matched arcs (0.02 per cent) and removes 69 unmatched fits (1.9 per cent):
+22 in 15 Distiller files (one or two a file), 18 in 4 MicroArts files (12 in one), 12 in the one
+PDF-XChange file. They are small (median radius 0.6 mm, sweep 65 degrees), 35 of the 52 are one
+curve, and the Bezier curves they are drawn with do not have one curvature: from the largest at
+an end of a curve to the smallest it falls by 24 per cent or more, and for 44 of the 52 by more
+than half. The reference has an arc within the matching bound of each; for 32 of them its radius
+or centre is more than 5 per cent of the radius (or 0.03 mm) from the fit. `always` loses 371 matched arcs net (425 gone, 54 new ones where another run
+took the place of a released one) and removes 182 unmatched fits. What it loses is of two kinds. One is two
+arcs that meet with one tangent and nearly one radius: the Ghostscript file draws a circle as
+arcs of 269 and 87 degrees whose radii differ by 3 per cent (1.801 and 1.854 mm), and each then
+carries the other on off its own circle. The other is a true arc that a curve of the same
+curvature at the joint runs on from, a transition curve or a blend: nothing at the joint tells
+that arc from a piece of the curve. Asking for a neighbour that is no arc itself would keep the
+first kind; it was simulated on the tables, not built, and still loses about 49 matched arcs (45
+MicroArts arcs of the second kind) while removing about 5 unmatched fits, a worse trade than
+`changing`, so it was not taken. Asking that the run's own curvature change is `changing`.
+
+Of arcs joined across strokes only the stroke that is carried on is given back, and the others
+are joined again without it: in these drawings that keeps 3 arcs under `changing` and 11 under
+`always` that giving the whole joined arc back would lose. The curve that carries a run on is
+not asked for the run's layer or colour (a curve is cut where it turns from visible to hidden).
+Asking for them, as the joining of arcs does, was measured under `changing`: not one fit changes,
+in the TECS pairs or in the synthetic ones.
+
+In the PDFs folder, which has no reference, `changing` takes 5 of 15,255 arcs and makes 797
+chains of curves where there were 796; `always` takes 31 and makes 808. `pdfprobe arcs` over that
+folder (47 files) takes the same time before, at `never` and at `changing` (15.5 to 16.2 s of
+processor time in two runs of each, on a busy machine), and at `never` the index of subpath ends
+is not built and the output is the same byte for byte.
+
+A subpath closed on its own first point is read through the closing point: its last curve can
+carry its first on. Where the close adds a line, that line ends the run. A curve drawn with `v`
+or `y` has no handle at one end and so no curvature there (it grows without limit towards that
+end), and nothing is read at such a joint.
+
+`--continuation never|changing|always` and `--continuation-curvature <fraction>` in `pdfprobe
+arcs`, `arc-pairs`, `arc-misses` and `typed` set it.
 
 ## The arc fits `arc-pairs` leaves unmatched
 
