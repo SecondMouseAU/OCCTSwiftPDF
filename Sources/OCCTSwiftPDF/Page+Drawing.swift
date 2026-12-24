@@ -43,6 +43,14 @@ extension PDF.Page {
     /// `skipped` by layer, not drawn. Content in no optional content group is on layer `0`, and
     /// each group is on a layer of its own, named as ``PDF/Document/layers`` says.
     ///
+    /// Each stroked entity has a line type in `entityLineTypes`, index for index with `entities`
+    /// as `identities` is: ``PDF/continuousLineType`` for a solid stroke, and for a dashed one the
+    /// name ``PDF/lineTypeName(ofDash:)`` makes of its pattern, the same on every page and in
+    /// every read. `lineTypes` has a record for each name in use, with the pattern in
+    /// millimetres on the paper (a dash positive, a gap negative): there is no line type scale
+    /// to apply. A text has no line type. The dash phase is not read, and a dashed line that a
+    /// writer draws as short solid strokes is `Continuous`, stroke by stroke.
+    ///
     /// Text recovered from shapes by OCR (``PDF/TextDecoding/ocr``, only on a page from
     /// ``PDF/Document/recoveringShapeText(options:)``) is drawn like any other, and its entity's
     /// identity ends in `:ocr` and its place among the OCR text (`p1:op5:ocr0`), so a consumer can
@@ -70,7 +78,9 @@ extension PDF.Page {
     /// not `:4`). Each circle or arc has a ``PDF/ArcFit`` with its radius, centre and residual,
     /// each ellipse a ``PDF/EllipseFit``, and each spline a ``PDF/CurveChain``, all tagged
     /// `FITTED`, and the entity's identity locator ends in `:FITTED`. Each kind can be turned off
-    /// on ``PDF/ArcFitting``.
+    /// on ``PDF/ArcFitting``. Line types are as ``drawing()`` gives them: a recovered entity has
+    /// that of the strokes it replaced, which all have one dash pattern, and its report has the
+    /// pattern in `dash`.
     public func fittedDrawing(_ fitting: PDF.ArcFitting = PDF.ArcFitting()) -> PDF.FittedDrawing {
         build(fitting: fitting)
     }
@@ -101,6 +111,10 @@ extension PDF.Page {
         var ellipses: [PDF.EllipseFit] = []
         var entities: [DXF.Entity] = []
         var identities: [DXF.Identity] = []
+        // One line type name for each entity, as `identities` has one identity: that of the
+        // stroke's dash pattern, and none for a text.
+        var lineTypes: [String?] = []
+        var table = LineTypeTable()
         var counts = DXF.Drawing.Counts()
         var skipped: [String: Int] = [:]
         var skippedByLayer: [String: [String: Int]] = [:]
@@ -124,9 +138,10 @@ extension PDF.Page {
         // `p1:op5:ocr0`: the first shape it was drawn with, and its place among the OCR text.
         func add(
             _ entity: DXF.Entity, _ source: PDF.Source, piece: Int? = nil, fitted: Bool = false,
-            recovered: Int? = nil
+            recovered: Int? = nil, lineType: String? = nil
         ) {
             entities.append(entity)
+            lineTypes.append(lineType)
             let locator =
                 "p\(source.page):op\(source.operatorIndex)" + (piece.map { ":\($0)" } ?? "")
                 + (recovered.map { ":ocr\($0)" } ?? "")
@@ -148,9 +163,14 @@ extension PDF.Page {
                 continue
             }
             let colour = Self.aci(path.strokeColour)
+            // Every entity of a path is stroked with the path's one dash pattern, so each takes
+            // its line type, and a recovered one reports the pattern too. A recovery that reads
+            // across paths (the joining of arcs) joins only strokes of one pattern.
+            let dash = LineTypeTable.millimetres(of: path.dash)
+            let lineType = table.name(ofDash: dash)
             var piece = 0
             func addPiece(_ entity: DXF.Entity, fitted: Bool = false) {
-                add(entity, path.source, piece: piece, fitted: fitted)
+                add(entity, path.source, piece: piece, fitted: fitted, lineType: lineType)
                 piece += 1
             }
             for (subpathIndex, subpath) in path.subpaths.enumerated() {
@@ -163,6 +183,7 @@ extension PDF.Page {
                     if isText {
                         entities.removeSubrange(mark.0...)
                         identities.removeSubrange(mark.1...)
+                        lineTypes.removeSubrange(mark.0...)
                         counts = mark.2
                         skip("OCR TEXT", layer)
                     }
@@ -206,7 +227,7 @@ extension PDF.Page {
                             var fit = Self.fit(of: placed, entityIndex: entities.count)
                             // Arcs are joined only within one dash pattern, so this path's,
                             // the stroke of the run drawn first, is that of every stroke of it.
-                            fit.dash = StrokeStyle.pattern(of: path.dash).map { $0 * 25.4 / 72 }
+                            fit.dash = dash
                             fits.append(fit)
                             let entity = Self.entity(for: placed.arc, layer: layer, colour: colour)
                             addPiece(entity, fitted: true)
@@ -228,6 +249,7 @@ extension PDF.Page {
                         case .spline(let chain):
                             var report = chain.report
                             report.entityIndex = entities.count
+                            report.dash = dash
                             addPiece(
                                 .spline(
                                     DXF.Spline(
@@ -239,7 +261,8 @@ extension PDF.Page {
                             chains.append(report)
                             counts.spline += 1
                         case .ellipse(let placed):
-                            let fit = Self.ellipseFit(of: placed, entityIndex: entities.count)
+                            var fit = Self.ellipseFit(of: placed, entityIndex: entities.count)
+                            fit.dash = dash
                             addPiece(
                                 .ellipse(
                                     center: fit.center, majorAxis: fit.majorAxis,
@@ -304,8 +327,9 @@ extension PDF.Page {
             skippedByLayer: skippedByLayer,
             layers: layerNames.map {
                 DXF.Layer(name: $0, identity: DXF.Identity(locator: "LAYER:\($0)"))
-            })
+            }, lineTypes: table.records(for: lineTypes))
         drawing.identities = identities
+        drawing.entityLineTypes = lineTypes
         return PDF.FittedDrawing(
             drawing: drawing, fits: fits, curvesReplaced: curvesReplaced,
             linesReplaced: linesReplaced, chains: chains, ellipses: ellipses)

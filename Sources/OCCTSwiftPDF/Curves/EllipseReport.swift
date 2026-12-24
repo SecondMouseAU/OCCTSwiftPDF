@@ -63,6 +63,12 @@ extension PDF {
         public var sources: [Source]
         /// The width the path was stroked with, in millimetres on the paper.
         public var lineWidth: Double
+        /// The dash pattern the stretch was stroked with, in millimetres on the paper, as the
+        /// lengths of one period, drawn then skipped; empty for a solid line.
+        ///
+        /// A stretch lies in one subpath, so it has one pattern, read as ``ArcFit/dash`` is. The
+        /// entity's line type in the drawing is ``PDF/lineTypeName(ofDash:)`` of it.
+        public var dash: [Double] = []
 
         /// The minor axis over the major, from 0 to 1.
         public var ratio: Double { semiMinor / semiMajor }
