@@ -118,10 +118,14 @@ struct DashRun {
                 search.close()
                 continue
             }
-            if let last = search.run.last, last.stroke.style == stroke.style,
-                !Self.interrupted(
-                    interruptions, after: (last.joined.last ?? last.stroke).order,
-                    before: stroke.order)
+            // The style and the place in the file of the run's last stroke, and not the stroke
+            // itself: a copy of it held here would share the points joined to it, and each one
+            // more joined would copy them all.
+            let last = search.run.last.map {
+                (style: $0.stroke.style, order: ($0.joined.last ?? $0.stroke).order)
+            }
+            if let last, last.style == stroke.style,
+                !Self.interrupted(interruptions, after: last.order, before: stroke.order)
             {
                 if search.take(stroke) { continue }
                 // Two strokes and a third that does not carry them on: the second may still be
@@ -266,8 +270,13 @@ struct DashRun {
             if next.isPoint, DashStroke.distance(near, end) <= ArcDashRun.meeting {
                 // On the end of the run: more of its last dash.
                 if run.count == 1 {
-                    run[0] = first
-                    held = true
+                    if !held {
+                        run[0] = first
+                        held = true
+                    }
+                    // `first` lets go of the points it shares with the stroke, so that the
+                    // one more is added in place and a row of them costs no copy of the rest.
+                    first.joined = []
                 }
                 run[run.count - 1].joined.append(next)
                 return true

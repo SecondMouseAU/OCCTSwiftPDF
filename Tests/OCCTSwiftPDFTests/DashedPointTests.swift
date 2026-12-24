@@ -191,6 +191,12 @@ struct DashedPointTests {
         // A dash, a point and a dash: a short dash rounded to nothing between two long ones.
         let between = try Self.fitted(DashedLineTests.strokes([6, 0, 6], gaps: [3]))
         #expect(between.dashedLines.first?.lineType == "PDF_2100_1100_0_1100")
+        // Two dashes and a point on the end of the second, or nearer than their gap past it:
+        // the point is not a third stroke of the pattern, and two strokes are not a run.
+        try DashedLineTests.expectSolid(
+            DashedLineTests.strokes([6, 6, 0], gaps: [3, 0]), entities: 3)
+        try DashedLineTests.expectSolid(
+            DashedLineTests.strokes([6, 6, 0], gaps: [3, 1]), entities: 3)
         // A long and a short dash and a point show no length twice, as three lengths do not.
         try DashedLineTests.expectSolid(
             DashedLineTests.strokes([12, 3, 0], gaps: [3]), entities: 3)
@@ -602,5 +608,18 @@ struct DashedPointTests {
         #expect(arcs.count == 1)
         #expect(arcs.first?.count == count && arcs.first?.solidDashes == count / 2)
         #expect(ArcDashRun.find(round, tolerance: 0.02, options: .merged).isEmpty)
+    }
+
+    @Test(
+        "points in a row on the end of one stroke are passed in time linear in the points",
+        .timeLimit(.minutes(1)))
+    func pointsOnOneStrokeAreLinear() {
+        // One dash from 0 to 1 and every stroke after it a point on its end: no run, since
+        // one stroke has length, and each point joined to the dash without copying the rest.
+        let count = 300_000
+        let strokes: [DashStroke?] = (0..<count).map {
+            $0 == 0 ? Self.dash(0, from: 0, to: 1) : Self.point($0, at: 1)
+        }
+        #expect(DashRun.find(strokes, tolerance: 0.02, options: .merged, points: true).isEmpty)
     }
 }

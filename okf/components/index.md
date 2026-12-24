@@ -415,9 +415,11 @@ timestamp: 2026-12-24
         carries it on, and the merged `LINE` or `ARC` reaches to the point (for an arc only
         where the point is within the tolerance of the fitted circle and further round than
         the last dash).
-      It starts no run. A line needs two strokes that have length, so two dashes and the point
-      that ends them are a dashed line, and a row of points is not one, with or without a
-      stroke at its start. A circle or arc needs `minimumArcDashes` dashes that have length,
+      It starts no run. A line needs two strokes that have length and three strokes of the
+      pattern, so two dashes and a point their gap past them are a dashed line; two dashes
+      with a point on the end of the second, or nearer than their gap past it, are not, since
+      such a point is no stroke of the pattern; and a row of points is not one, with or
+      without a stroke at its start. A circle or arc needs `minimumArcDashes` dashes that have length,
       and is a circle or an arc by what is left open after its last dash that has length. The
       recovery searches twice, without such strokes and with them (`DashedLineRecovery.extended`):
       a run found with them is taken only where every run found without them that shares an
@@ -447,7 +449,8 @@ timestamp: 2026-12-24
       keeps only `[PDF.DashedLine]` has dashed entities with no report and should read
       `dashedArcs` too. `arcs: false` gives what 0.6.0 gave, to the byte on the pairs. With
       the option off nothing changes.
-    - **Not recovered:** a dashed line of one stroke, or of two with no point to end them, and
+    - **Not recovered:** a dashed line of one stroke, or of two with no point their gap past
+      them, and
       a dashed circle or arc of fewer than four dashes, a dashed ellipse or spline (its dashes stay strokes), a dash
       drawn as a curve and not as chords (a `SPLINE`, or an `ARC` the arc recovery made of it),
       dashes that go round a circle more than once,

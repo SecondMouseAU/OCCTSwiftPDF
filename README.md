@@ -295,9 +295,12 @@ for arc in fitted.dashedArcs {        // one for each dashed circle or arc recov
   gap ahead, or on the start of the first dash, it is where the line or arc ends, the run ends
   there, and a merged `LINE` or `ARC` reaches to it. `.merged` replaces it with the other
   strokes and `.marked` gives it the line type. It starts no run and a row of such strokes is
-  not a line: a run needs two strokes that have length (so two dashes and the point that ends
-  them are a dashed line), and a circle or arc four dashes that have length.
-- Not recovered: a dashed line of one stroke, or of two with no point to end them, and a dashed
+  not a line: a run needs two strokes that have length and three strokes of the pattern (so two
+  dashes and a point their gap past them are a dashed line, and two dashes with a point on the
+  end of the second, or nearer than their gap past it, are not), and a circle or arc four
+  dashes that have length.
+- Not recovered: a dashed line of one stroke, or of two with no point their gap past them, and
+  a dashed
   circle or arc of fewer than four dashes, a dashed ellipse or spline, a dash drawn as a curve
   and not as chords, dashes with something else painted between them in the file or in more
   than one Form XObject, and a dotted line whose every dot is a stroke of no length.

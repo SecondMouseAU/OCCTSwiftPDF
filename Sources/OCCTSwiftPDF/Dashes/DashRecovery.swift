@@ -60,10 +60,11 @@ extension PDF {
     /// recovery has already made an arc by itself, and a row of strokes of no length alone.
     ///
     /// A stroke of no length (a move and a line to one point) is part of a run it follows
-    /// where ``zeroLengthStrokes`` is `true`, as it is by default: on the run's end or its
-    /// start, or nearer than the run's gap ahead of it, it is where the line or arc ends, and
-    /// the run ends there; the run's gap ahead it is a dash of no length, a dot of the line
-    /// type or a dash that the page's grid rounded to nothing.
+    /// where ``zeroLengthStrokes`` is `true`, as it is by default: on the end of the run's
+    /// last dash it is more of that dash, and the run goes on; on the run's start, or nearer
+    /// than the run's gap ahead of it, it is where the line or arc ends, and the run ends
+    /// there; the run's gap ahead it is a dash of no length, a dot of the line type or a dash
+    /// that the page's grid rounded to nothing.
     ///
     /// The tolerance goes by the grid the page shows or its producer is known for, never by
     /// ``ArcFitting/coordinateNoise``.
