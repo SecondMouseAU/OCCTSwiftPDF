@@ -121,7 +121,8 @@ extension PDF.Document {
     {
         guard let page = pages.first(where: { $0.number == number }) else { return nil }
         let wanted = (area ?? page.cropBox).standardized
-        guard !wanted.isNull, !wanted.isInfinite,
+        let least = PDF.PageRaster.minimumSide
+        guard !wanted.isNull, !wanted.isInfinite, wanted.width >= least, wanted.height >= least,
             let width = PDF.PageRaster.pixels(wanted.width, at: pixelsPerUnit),
             let height = PDF.PageRaster.pixels(wanted.height, at: pixelsPerUnit)
         else { return nil }

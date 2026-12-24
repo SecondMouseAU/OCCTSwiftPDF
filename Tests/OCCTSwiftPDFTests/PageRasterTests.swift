@@ -213,6 +213,8 @@ struct PageRasterTests {
         #expect(try document.raster(ofPage: 2, pixelsPerUnit: 1) == nil)
         #expect(try document.raster(ofPage: 1, area: .zero, pixelsPerUnit: 1) == nil)
         #expect(try document.raster(ofPage: 1, pixelsPerUnit: 0) == nil)
+        let sliver = CGRect(x: 0, y: 0, width: 1e-9, height: 100)
+        #expect(try document.raster(ofPage: 1, area: sliver, pixelsPerUnit: 1) == nil)
         // 612 by 792 units at 12 pixels each is 69.8 million pixels.
         #expect(try document.raster(ofPage: 1, pixelsPerUnit: 12) == nil)
         for density in [1e18, 1e300, .infinity, .nan, -1] {
