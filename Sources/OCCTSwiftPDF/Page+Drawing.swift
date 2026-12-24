@@ -221,6 +221,9 @@ extension PDF.Page {
                 var run: [DXF.Point] = [point(subpath.start)]
                 var previous = subpath.start
                 func flush(closed: Bool) {
+                    // The typed read has no entity for a point the subpath's own geometry
+                    // starts or ends on (issue 56).
+                    if fitting != nil, Self.isOnePoint(run), hasLength(subpath) { return }
                     if run.count == 2 && !closed {
                         addPiece(.line(a: run[0], b: run[1], layer: layer, color: colour))
                         counts.line += 1
@@ -388,6 +391,26 @@ extension PDF.Page {
             drawing: drawing, fits: fits, curvesReplaced: curvesReplaced,
             linesReplaced: linesReplaced, chains: chains, ellipses: ellipses,
             dashedLines: dashedLines, dashedArcs: dashedArcs)
+    }
+
+    /// Whether a run of vertices is one point written again: a `lineto` to where the pen is.
+    static func isOnePoint(_ run: [DXF.Point]) -> Bool {
+        guard let first = run.first, run.count >= 2 else { return false }
+        return run.allSatisfy { $0 == first }
+    }
+
+    /// Whether a subpath draws anything but one point: it has a curve, or a line that ends
+    /// somewhere else on the paper than it starts.
+    func hasLength(_ subpath: PDF.Subpath) -> Bool {
+        let transform = toPaper
+        var from = subpath.start.applying(transform)
+        for segment in subpath.segments {
+            guard case .line(let end) = segment else { return true }
+            let to = end.applying(transform)
+            if to != from { return true }
+            from = to
+        }
+        return false
     }
 
     /// The subpaths that text recovered by OCR was drawn with, by path: ``drawing()`` leaves them
