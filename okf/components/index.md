@@ -726,7 +726,16 @@ timestamp: 2026-12-25
   - `PDF.compareArcs(_:with:placedBy:within:)` (spike tooling) matches a `FittedDrawing`'s circles
     and arcs with the reference's, placed by that transform: each fit to the reference circle or
     arc nearest in centre and radius within the bound (angles overlapping, for arcs), with the
-    radius, centre and endpoint errors; the circles centred on a reference `POINT` (Jw_cad prints
+    radius, centre and endpoint errors. Where the reference holds several arcs of that circle
+    (centres and radii within 0.000001 mm on the paper), the fit is paired with the one whose
+    angles correspond best to its own, measured as the angles in both over the angles in either
+    (`PDF.ArcSpan`, internal), and with the first in the file of those that correspond alike; a
+    circle counts as 360 degrees, so a fitted circle takes a reference circle before an arc of
+    it. A fit has one reference; a reference arc that several fits lie on is matched by each,
+    and each one's endpoint error is measured against the whole reference arc, so a piece of a
+    longer arc reports what it leaves uncovered (issue 68: before, the first arc in the file
+    was taken, and an endpoint error could be another arc's length). It also gives
+    the circles centred on a reference `POINT` (Jw_cad prints
     points as small circles); the fits with no reference circle or arc; the reference's that no
     fit matched; and for each fit the fraction of its length within 0.1 mm of any reference
     geometry.
@@ -948,7 +957,7 @@ timestamp: 2026-12-25
   `--look <pdf> --refs <n,...>` prints the geometry round chosen arcs instead; a fit row has the
   `grid` step of its subpath). A miss row has a
   `shadowed` column: how many fits lie on that reference arc (centre and radius within the bound,
-  angles overlapping) but were matched to a nearer reference arc, as happens where a reference is
+  angles overlapping) but were paired with another reference arc, as happens where a reference is
   drawn twice or arcs are concentric; `Scripts/arc-misses-summary.py misses` gives the table
   without them;
     `pdfprobe curve-study [<file>]` writes the synthetic study of how far a circle is told from an

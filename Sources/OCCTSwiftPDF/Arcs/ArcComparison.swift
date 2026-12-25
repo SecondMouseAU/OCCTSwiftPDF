@@ -4,7 +4,8 @@
 // Spike tooling: how the circles and arcs recovered from a PDF compare with the circles and arcs
 // of a reference drawing of the same sheet (a DXF, or a JWW read as one), by coordinates: the
 // reference is placed on the paper by the same similarity `compare` fitted, and each fit is matched
-// to the reference circle or arc nearest it in centre and radius.
+// to the reference circle or arc nearest it in centre and radius, and of the arcs of that circle to
+// the one whose angles it shares most of.
 
 import Foundation
 import SwiftDXF
@@ -68,9 +69,13 @@ extension PDF {
     /// placed on the paper.
     ///
     /// A fit matches the reference circle or arc whose centre and radius are nearest, if both are
-    /// within `bound` millimetres on the paper and, where both are arcs, the angles overlap. The
-    /// matching is not one to one: a reference arc that two fits share is matched by both. Every
-    /// fit is tried against every reference circle and arc, so the cost is the product of their
+    /// within `bound` millimetres on the paper and, where both are arcs, the angles overlap. Where
+    /// the reference holds several arcs of that circle, the fit is paired with the one whose
+    /// angles correspond best to its own (the angles in both over the angles in either), and with
+    /// the first in the file of those that correspond alike. Each fit has one reference; the
+    /// matching is not one to one the other way: a reference arc that two fits lie on is matched
+    /// by both, and each one's end error is measured against the whole reference arc. Every fit
+    /// is tried against every reference circle and arc, so the cost is the product of their
     /// numbers: this is spike tooling, not for a sheet of tens of thousands.
     public static func compareArcs(
         _ fitted: FittedDrawing, with reference: DXF.Drawing, placedBy location: Placement,
@@ -134,13 +139,30 @@ extension PDF {
                 startDeg: $0.startDeg, sweepDeg: $0.sweepDeg, in: index)
         }
 
+        /// For two arcs, the larger distance between their starts and between their ends.
+        func endError(_ fit: ArcFit, _ round: Round) -> Double? {
+            guard fit.shape == .arc, let span = round.span else { return nil }
+            let fitStart = endPoint(of: fit, fit.startDeg)
+            let fitEnd = endPoint(of: fit, fit.endDeg)
+            let refStart = endPoint(round.centre, round.radius, span.start)
+            let refEnd = endPoint(round.centre, round.radius, span.end)
+            return max(fitStart.distance(to: refStart), fitEnd.distance(to: refEnd))
+        }
+        /// How well the angles of `fit` and `round` correspond, from 0 to 1.
+        func correspondence(_ fit: ArcFit, _ round: Round) -> Double {
+            let fitSpan = fit.shape == .arc ? ArcSpan(from: fit.startDeg, to: fit.endDeg) : .whole
+            let span = round.span.map { ArcSpan(from: $0.start, to: $0.end) } ?? .whole
+            return fitSpan.correspondence(with: span)
+        }
+
         var matches: [ArcMatch] = []
         var unmatched: [Int] = []
         var markers: [Int] = []
         var matchedReference = Set<Int>()
         for (position, fit) in fitted.fits.enumerated() {
             let centre = DXF.Point2(fit.center.x, fit.center.y)
-            var best: (round: Round, score: Double)?
+            var candidates: [Round] = []
+            var nearest: (round: Round, score: Double)?
             for round in rounds {
                 let centreError = centre.distance(to: round.centre)
                 let radiusError = abs(fit.radius - round.radius)
@@ -150,10 +172,11 @@ extension PDF {
                 {
                     continue
                 }
+                candidates.append(round)
                 let score = centreError + radiusError
-                if score < (best?.score ?? .infinity) { best = (round, score) }
+                if score < (nearest?.score ?? .infinity) { nearest = (round, score) }
             }
-            guard let (round, _) = best else {
+            guard let nearest else {
                 if fit.shape == .circle,
                     points.contains(where: { $0.distance(to: centre) <= bound })
                 {
@@ -163,15 +186,24 @@ extension PDF {
                 }
                 continue
             }
-            matchedReference.insert(round.index)
-            var endpointError: Double?
-            if fit.shape == .arc, let span = round.span {
-                let fitStart = endPoint(of: fit, fit.startDeg)
-                let fitEnd = endPoint(of: fit, fit.endDeg)
-                let refStart = endPoint(round.centre, round.radius, span.start)
-                let refEnd = endPoint(round.centre, round.radius, span.end)
-                endpointError = max(fitStart.distance(to: refStart), fitEnd.distance(to: refEnd))
+            // The reference may hold several arcs of the nearest circle: the fit stands for the
+            // one whose angles correspond best to its own, and for the first in the file of those
+            // that correspond alike.
+            var round = nearest.round
+            var best = correspondence(fit, round)
+            for other in candidates
+            where other.index != nearest.round.index
+                && other.centre.distance(to: nearest.round.centre) <= Self.sameCircleTolerance
+                && abs(other.radius - nearest.round.radius) <= Self.sameCircleTolerance
+            {
+                let its = correspondence(fit, other)
+                if its > best || (its == best && other.index < round.index) {
+                    round = other
+                    best = its
+                }
             }
+            matchedReference.insert(round.index)
+            let endpointError = endError(fit, round)
             matches.append(
                 ArcMatch(
                     fit: position, reference: round.index,
@@ -190,6 +222,11 @@ extension PDF {
             },
             bound: bound)
     }
+
+    /// How far apart, in millimetres on the paper, the centres and the radii of two reference
+    /// circles or arcs may be for ``compareArcs(_:with:placedBy:within:)`` to take them as arcs
+    /// of one circle.
+    static let sameCircleTolerance = 1e-6
 
     /// The fraction of points every 0.1 mm along the arc from `startDeg` for `sweepDeg` that lie
     /// within 0.1 mm of the geometry in `index`.
