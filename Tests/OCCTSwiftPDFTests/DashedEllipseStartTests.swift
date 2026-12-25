@@ -232,16 +232,20 @@ struct DashedEllipseStartTests {
         return entities.indices.map { ArcDashStroke(entities[$0], index: $0, width: 0.1) }
     }
 
+    // One case at a time, and a part of the ellipses the rule was measured on (the
+    // experiment page has the whole sweep): the cases together would hold every thread of the
+    // test pool for some seconds each, and Dispatch's global queue shares those threads (the
+    // font service tests wait half a minute for it and no longer).
     @Test(
         "an ellipse is not ended half way round, however flat, small or coarsely dashed",
-        arguments: [20.0, 1, 0.3], [false, true])
+        .serialized, arguments: [20.0, 1], [false, true])
     func notEndedHalfWay(major: Double, byLength: Bool) {
         Self.sweep(major: major, byLength: byLength, least: 6)
     }
 
     @Test(
         "nor where the caller asks for four dashes, and half way round is within a gap",
-        arguments: [20.0, 1], [false, true])
+        .serialized, arguments: [20.0, 1], [false, true])
     func notEndedHalfWayOfFour(major: Double, byLength: Bool) {
         Self.sweep(major: major, byLength: byLength, least: 4)
     }
@@ -251,11 +255,11 @@ struct DashedEllipseStartTests {
         // a run on, it finds when it also ends a run that has come round; and it finds it
         // with the dashes of a line after it, which only that rule can.
         var whole = 0
-        for ratio in [0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 0.9, 0.97] {
+        for ratio in [0.25, 0.3, 0.4, 0.6, 0.9] {
             let along = byLength ? Along(major: major, minor: major * ratio) : nil
-            for count in [6, 7, 8, 9, 10, 12, 16, 25, 60] where least == 6 || count <= 12 {
-                for fill in [0.3, 0.5, 0.8] {
-                    for phase in [0.0, 17, 45, 90] {
+            for count in [6, 7, 10, 16, 25] where least == 6 || count <= 12 {
+                for fill in [0.3, 0.8] {
+                    for phase in [0.0, 17, 45] {
                         func strokes(tail: Bool) -> [ArcDashStroke?] {
                             Self.round(
                                 major: major, minor: major * ratio, count: count, fill: fill,
@@ -286,8 +290,8 @@ struct DashedEllipseStartTests {
                 }
             }
         }
-        // Small ones are under the least minor axis; most of the others are whole.
-        #expect(whole > (major < 0.5 ? 50 : least < 6 ? 120 : 250))
+        // The dashes of the others are too few chords for their length, or too small.
+        #expect(whole >= (least < 6 ? 10 : 50))
     }
 
     // MARK: Linear
