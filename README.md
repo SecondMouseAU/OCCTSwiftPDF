@@ -133,6 +133,8 @@ for chain in fitted.chains { print(chain.input, chain.curves, chain.controlPoint
 // Each kind can be turned off, and the noise of the file's coordinates replaced.
 let arcsOnly = PDF.ArcFitting(
     coordinateNoise: 0.01, splineChains: false, ellipses: false, smoothChords: false)
+// An arc of chords has seven of them or more (a point the subpath repeats is no chord).
+let eightOrMore = PDF.ArcFitting(minimumLineSegments: 8)
 
 // For a writer that draws ellipses and splines as Bezier curves: a short piece of one that a
 // circle fits is given back to the curve that carries it on, and is no arc. Off by default,
@@ -400,7 +402,8 @@ swift run -c release pdfprobe typed [--tsv <dir>] <folder>   # kinds of fittedDr
 ```
 
 `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`,
-`--relative`, `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
+`--relative`, `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`
+(the fewest chords of an arc of chords, 7 by default),
 `--max-ratio`, `--min-radius`, `--max-radius`, `--grid-line-tolerance`, `--grid-min-step`,
 `--grid-max-step`, `--grid-radius`, `--grid-chord`, `--grid-max-chord` and `--grid-end-chords 0|1`
 (the allowance for a writer's coordinate grid, `--grid-line-tolerance 0` is off), and the

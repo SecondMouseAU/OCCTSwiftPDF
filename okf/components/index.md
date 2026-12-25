@@ -89,7 +89,8 @@ timestamp: 2026-12-25
     circle test of chains; of arcs joined across strokes only the stroke carried on goes, and the
     rest are joined again. A curve with no handle at the joint (`v`, `y`) carries nothing on. Both lift the precision of arcs on the synthetic pairs and lose arcs the
     reference has on real drawings, which is why it is off; the numbers are on the same page.
-    A run of chords also needs at least 8 of them, each subtending at most 24 degrees,
+    A run of chords also needs at least 7 of them (`minimumLineSegments`; 8 until issue 65),
+    each subtending at most 24 degrees,
     the largest no more than 1.5 times the smallest, and the polyline must not carry on in the
     same curve past either end: that keeps ellipses, spirals and freehand curves from being cut
     into arcs. Arcs that meet end to start on one circle, in one layer, colour and dash pattern, are joined
@@ -189,9 +190,15 @@ timestamp: 2026-12-25
     (`gridMinimumChord` in `ArcRecovery.verdict`, one grid step in
     `CurveClassifier.chordCircles`), the points between its chords count as chords, since a
     vertex written twice is a chord the rounding left no length and the vertices that remain
-    are never under a step apart. The least number of chords (`minimumLineSegments`) counts
-    the chords that have length, so a run of six or seven chords with a doubled end vertex,
-    which was taken while the point counted as a segment, is no arc. A circle or arc has in
+    are never under a step apart. The least number of chords (`minimumLineSegments`, 7)
+    counts the chords that have length, so a run of six chords with a doubled end vertex,
+    which was taken while the point counted as a segment and eight was the least, is no arc.
+    The search from a start still tries a run of eight chords first where there are eight
+    (`ArcRecovery.firstRun`), since a run that does not fit is taken not to fit at any
+    greater length and the circle of the first seven chords of a small circle on a coarse
+    grid is not the circle of them all; only where those eight do not fit is a run of seven
+    tried, and a run of seven that is found so gives way to a longer arc that starts on one
+    of its chords. A circle or arc has in
     its range the points between its segments and next to it, an ellipse or a spline those
     between its segments, and what carries a run of curves on (`CurveContinuation.isPiece`) is asked of its end
     curves, past the points. The points no run has are left out where `Page+Drawing.swift`

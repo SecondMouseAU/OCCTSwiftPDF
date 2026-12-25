@@ -38,7 +38,7 @@ extension PDF {
         /// The most straight segments in a row, in one piece, that lie on the circle.
         public var longestRun: Int
         /// How that run of segments stands against the gates of arc recovery and against the
-        /// circle test, or `nil` when it has fewer than eight segments.
+        /// circle test, or `nil` when it has fewer than seven segments.
         public var run: RunStats?
     }
 
@@ -347,16 +347,18 @@ extension PDF {
         return missed
     }
 
-    /// The measures of a run of vertices of chords, or `nil` for fewer than eight segments.
+    /// The measures of a run of vertices of chords, or `nil` for fewer than seven segments, the
+    /// fewest an arc of chords has by default (``PDF/ArcFitting/minimumLineSegments``) and the
+    /// fewest points the circle test reads.
     ///
     /// A vertex that repeats the one before it makes a step of no length: it is left out, and the
     /// segments are counted without it, so a run is read as the chords it really has.
     private static func runStats(
         _ vertices: [DXF.Point2], referenceRadius: Double, noise: Double
     ) -> RunStats? {
-        guard vertices.count >= 9 else { return nil }
+        guard vertices.count >= 8 else { return nil }
         let (points, coincident) = DistinctPoints.of(vertices.map { SIMD2<Double>($0.x, $0.y) })
-        guard points.count >= 9, let circle = Circle.fitting(points) else { return nil }
+        guard points.count >= 8, let circle = Circle.fitting(points) else { return nil }
         var worst = 0.0
         var squares = 0.0
         for p in points {
