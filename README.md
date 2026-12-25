@@ -114,6 +114,10 @@ for page in document.pages where page.kind == .vector {   // see "What it does n
 // or an elliptical arc becomes an ELLIPSE; a chain of Bezier curves, or a long smooth run of
 // chords, that is neither becomes ONE spline; the rest stays lines. Each is tagged FITTED.
 // `drawing()` above is the unrecovered read: a spline for each curve, lines for each chord.
+// A `lineto` to where the pen already is, in a subpath that draws more, is no entity here
+// (`drawing()` has a LINE of no length for one beside a curve) and no segment of a circle, arc,
+// ellipse or chain, which is fitted across it as if the vertex were written once; a point drawn
+// as a subpath of its own (`m` and `l` to one place) is a LINE of no length in both.
 let fitted = page.fittedDrawing()
 for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fit.decidedBy) }
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.

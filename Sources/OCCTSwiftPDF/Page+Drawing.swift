@@ -77,7 +77,13 @@ extension PDF.Page {
     /// A corner ends any of them, and a real polyline stays lines. Everything else is as
     /// ``drawing()`` has it, except that the pieces of a path after a recovered run are numbered
     /// from where it left off (a circle of four curves is one piece, so a line after it is `:1`,
-    /// not `:4`). Each circle or arc has a ``PDF/ArcFit`` with its radius, centre and residual,
+    /// not `:4`), and that a point a subpath repeats (a `lineto` to where the pen already is, in
+    /// a subpath that also draws a line or a curve) is no entity and takes no number, where
+    /// ``drawing()`` has a `LINE` of no length for one that lies beside a curve. Such a point is
+    /// a vertex written twice: a circle, arc, ellipse or spline is fitted across it as if it
+    /// were written once, and it is no segment of the run. A stroke of no length that is a
+    /// subpath of its own is an entity in both.
+    /// Each circle or arc has a ``PDF/ArcFit`` with its radius, centre and residual,
     /// each ellipse a ``PDF/EllipseFit``, and each spline a ``PDF/CurveChain``, all tagged
     /// `FITTED`, and the entity's identity locator ends in `:FITTED`. Each kind can be turned off
     /// on ``PDF/ArcFitting``. Line types are as ``drawing()`` gives them: a recovered entity has
@@ -221,6 +227,9 @@ extension PDF.Page {
                 var run: [DXF.Point] = [point(subpath.start)]
                 var previous = subpath.start
                 func flush(closed: Bool) {
+                    // The typed read has no entity for a point the subpath's own geometry
+                    // starts or ends on (issue 56).
+                    if fitting != nil, Self.isOnePoint(run), hasLength(subpath) { return }
                     if run.count == 2 && !closed {
                         addPiece(.line(a: run[0], b: run[1], layer: layer, color: colour))
                         counts.line += 1
@@ -298,9 +307,9 @@ extension PDF.Page {
                             ellipses.append(fit)
                             counts.ellipse += 1
                             if placed.input == .curves {
-                                curvesReplaced += placed.range.count
+                                curvesReplaced += placed.segments
                             } else {
-                                linesReplaced += placed.range.count
+                                linesReplaced += placed.segments
                             }
                         }
                         previous = segments[item.range.upperBound - 1].end
@@ -390,6 +399,31 @@ extension PDF.Page {
             drawing: drawing, fits: fits, curvesReplaced: curvesReplaced,
             linesReplaced: linesReplaced, chains: chains, ellipses: ellipses,
             dashedLines: dashedLines, dashedArcs: dashedArcs, dashedEllipses: dashedEllipses)
+    }
+
+    /// Whether a run of vertices is one point written again: a `lineto` to where the pen is.
+    static func isOnePoint(_ run: [DXF.Point]) -> Bool {
+        guard let first = run.first, run.count >= 2 else { return false }
+        return run.allSatisfy { $0 == first }
+    }
+
+    /// Whether a subpath draws anything but one point.
+    ///
+    /// It does where it has a line or a curve that goes somewhere else on the paper than the
+    /// subpath starts. A curve whose controls and end are all on that start has no length.
+    func hasLength(_ subpath: PDF.Subpath) -> Bool {
+        let transform = toPaper
+        let start = subpath.start.applying(transform)
+        for segment in subpath.segments {
+            switch segment {
+            case .line(let end):
+                if end.applying(transform) != start { return true }
+            case .curve(let control1, let control2, let end):
+                let points = [control1, control2, end].map { $0.applying(transform) }
+                if points.contains(where: { $0 != start }) { return true }
+            }
+        }
+        return false
     }
 
     /// The subpaths that text recovered by OCR was drawn with, by path: ``drawing()`` leaves them

@@ -360,7 +360,8 @@ extension PDF {
         /// The largest sweep of one segment over the smallest, near 1 for a circle cut in equal
         /// steps.
         public var stepRatio: Double
-        /// The number of segments (lines and curves) the run replaced.
+        /// The number of segments (lines and curves) the run replaced: those that have length,
+        /// so a point a subpath repeats among them is none.
         public var segments: Int
         /// The operators that drew them, in order, each once.
         public var sources: [Source]
