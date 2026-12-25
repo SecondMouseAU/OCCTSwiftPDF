@@ -222,6 +222,77 @@ struct LongerArcTests {
         #expect(fits.first?.shape == .circle && fits.first?.segments == 28)
     }
 
+    @Test("two short runs are joined though the arc before them cannot be joined with both")
+    func shortRunsJoinedFirst() throws {
+        // Three strokes on one circle: ten chords of 10 degrees each, then seven of 16 and
+        // seven more of 16. No arc is all three, whose chords are too unlike, so with the ten
+        // in one join neither short run was joined to anything. They are joined with one
+        // another first, and are one arc beside the ten.
+        let centre = FittedDrawingTests.centre
+        func stroke(from start: Double, step: Double, chords: Int) -> String {
+            FittedDrawingTests.operators(
+                ArcShapes.flattened(
+                    centre: centre, radius: 30, from: start, sweep: step * Double(chords),
+                    segments: chords)) + " S"
+        }
+        let ten = stroke(from: 0, step: 10, chords: 10)
+        let first = stroke(from: 100, step: 16, chords: 7)
+        let second = stroke(from: 212, step: 16, chords: 7)
+        let page = try FittedDrawingTests.page([ten, first, second].joined(separator: " "))
+        var eight = PDF.ArcFitting()
+        eight.minimumLineSegments = 8
+        #expect(page.fittedDrawing(eight).fits.map(\.segments) == [10])
+        #expect(page.fittedDrawing().fits.map(\.segments).sorted() == [10, 14])
+    }
+
+    @Test("with five as the least, a run of five gives way to one of seven from its second chord")
+    func shorterGivesWay() {
+        // Chords of one circle in steps of 7, 10, 10, 10, 13.5, 19, 19 and 19 degrees, where
+        // a chord may be twice another. The seven and the six from the first are too
+        // unevenly cut, the five from it are an arc that the eighth chord does not carry
+        // on, and the seven from the second chord are an arc too: the longer one stands.
+        var options = PDF.ArcFitting()
+        options.minimumLineSegments = 5
+        options.maximumStepRatio = 2
+        var degrees = [0.0]
+        for step in [7, 10, 10, 10, 13.5, 19, 19, 19] {
+            degrees.append(degrees[degrees.count - 1] + step)
+        }
+        let chords = zip(degrees, degrees.dropFirst()).map {
+            ArcElement.line(
+                ArcShapes.point(P(200, 200), 30, $0), ArcShapes.point(P(200, 200), 30, $1))
+        }
+        let free = [Bool](repeating: false, count: chords.count)
+        #expect(ArcRecovery.shortRuns(chords, options, taken: free).map(\.range) == [1..<8])
+        #expect(ArcRecovery.recover(chords, options).map(\.range) == [1..<8])
+        // Alone, the first five are the arc.
+        let five = Array(chords.prefix(5))
+        #expect(ArcRecovery.recover(five, options).map(\.range) == [0..<5])
+    }
+
+    @Test("no piece of a run the test refused is put to it again as a short run")
+    func refusedRun() throws {
+        // The oval of 73 chords of `2120.pdf` `p1:op35567`: two arcs along its sides, and
+        // at its end a run of chords one circle fits that the test does not take. Seven of
+        // those chords are an arc for the test, a quarter the radius of the sides.
+        let vertices: [(Int, Int)] = [
+            (0, 0), (0, 0), (0, 1), (0, 2), (-1, 2), (-1, 3), (-2, 4), (-3, 5), (-4, 6), (-5, 7),
+            (-7, 8), (-8, 8), (-10, 9), (-12, 9), (-13, 10), (-15, 10), (-17, 11), (-19, 11),
+            (-21, 11), (-23, 11), (-25, 11), (-27, 11), (-29, 10), (-31, 10), (-33, 10), (-35, 9),
+            (-36, 9), (-38, 8), (-39, 7), (-41, 7), (-42, 6), (-43, 5), (-44, 4), (-44, 3),
+            (-45, 2), (-45, 1), (-45, 0), (-46, -1), (-45, -2), (-45, -3), (-45, -4), (-44, -5),
+            (-43, -6), (-42, -6), (-41, -7), (-40, -8), (-38, -9), (-37, -9), (-35, -10),
+            (-33, -11), (-32, -11), (-30, -11), (-28, -12), (-26, -12), (-24, -12), (-22, -12),
+            (-20, -12), (-18, -12), (-16, -11), (-14, -11), (-12, -11), (-11, -10), (-9, -9),
+            (-7, -9), (-6, -8), (-5, -7), (-4, -7), (-3, -6), (-2, -5), (-1, -4), (-1, -3),
+            (0, -2), (0, -1), (0, 0),
+        ]
+        let page = try FittedDrawingTests.page(LeastChordsTests.path(vertices))
+        let atEight = Self.found(page, least: 8)
+        #expect(atEight.count == 2)
+        #expect(Self.found(page) == atEight)
+    }
+
     @Test("a short run takes no chord that is marked as another arc's")
     func marked() {
         let chords = ArcShapes.flattened(centre: P(200, 200), radius: 20, sweep: 90, segments: 7)

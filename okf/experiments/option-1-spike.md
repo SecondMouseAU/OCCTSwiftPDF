@@ -2345,10 +2345,15 @@ of about thirty chords, no search takes it whole.
   circle evenly, or fewer than eight are left in the stretch. The rule that a short run
   gives way to a longer arc is gone, and with it the fall back to seven inside the search
   for the longest run.
-- Short runs that meet on one circle are joined with one another, and a short run that
-  carries on an arc the tolerances took is joined to that arc, which is fitted again over
-  both. Two arcs of the read with 8 are joined only through a short run between them.
-  Nothing else that was found is looked at again.
+- Short runs that meet on one circle are joined with one another first, and what they
+  make is then joined to an arc the tolerances took that it carries on, which is fitted
+  again over both. Two arcs of the read with 8 are joined only through a short run between
+  them: a join that would put two of them end to end is left out. Nothing else that was
+  found is looked at again.
+- Where the least is six or under, a short run of fewer than seven chords gives way to a
+  run of more chords that starts on one of its chords, as a run under eight did to a
+  longer arc before this change (a second review found the rule gone with nothing in its
+  place: five chords stood where seven from the second of them are an arc).
 
 So every circle, arc and ellipse of the read with 8 is in the read with 7 as it is there,
 by construction, but for an arc that a short run is joined to, which is a longer arc on
@@ -2456,8 +2461,21 @@ pairs has a short run joined to a longer arc, so that join is shown by the hand-
 strokes alone, and by four of the synthetic pairs, where an arc of 276 degrees and a run
 of seven chords that carries it on are one arc of 356 degrees, as before the change. The
 splines were compared between the two forms only by their number on each sheet, and not
-between 7 and 8. A least of 6 or under was not measured: the short runs are then tried
-from seven chords down, and what that finds was not read.
+between 7 and 8. The joins left out for putting two arcs of the read with 8 end to end
+have no case built for them.
+
+**With 6 as the least** (`--min-lines 6`, the same binary): fits 262,205, matched 250,622,
+unmatched 3,741, references with no fit 120,102, where the release of issue 65 had
+262,196, 250,613, 3,741 and 120,117. The check holds against 8: 0 of the 257,745 circles
+and arcs of the read with 8 are without their arc at 6. It does not hold against 7: 7 of
+the 261,728 arcs of the read with 7 are a shorter arc of another radius at 6 (`2120.pdf`
+4, `h15b.pdf` 3; `2120.pdf` `p1:op19261`, 88.2 degrees at 0.774 mm, is 66.5 degrees at
+0.878 mm). That is the defect of this issue one chord down, among the short runs
+themselves, and it was not traced: the tolerances' short runs are all found before the
+test's, so a run of six by the tolerances may stand on the chords of a run of seven the
+test would take. The rule that a short run gives way to a longer one from one of its
+chords changes no arc on the pairs at 6, and none at 7, where no run is under the most a
+short run has. A least under 6 was not measured.
 
 ### Known limits of the spike reader
 

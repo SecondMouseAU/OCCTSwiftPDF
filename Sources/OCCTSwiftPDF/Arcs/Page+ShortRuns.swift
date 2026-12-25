@@ -16,10 +16,11 @@ extension PDF.Page {
     /// can undo none of it (issue 78).
     ///
     /// Short runs that meet on one circle are joined, as the arcs before them were
-    /// (``ArcJoining``), and so is a short run with an arc of `plan` that it carries on, where
-    /// that is an arc the tolerances took: the arc is then fitted again over both, which is
+    /// (``ArcJoining``), and then what they make with an arc of `plan` that it carries on,
+    /// where that is an arc the tolerances took: the arc is fitted again over both, which is
     /// the one way an arc of that read is another arc here, and it is a longer one on its
-    /// circle. Two arcs of `plan` are joined only through a short run between them.
+    /// circle. Two arcs of `plan` are joined only through a short run between them, never
+    /// end to end.
     func planShortRuns(
         _ options: PDF.ArcFitting, arcs plan: inout ArcPlan, taken: [[[Bool]]], grids: [[Double]],
         searched: [[Bool]], noise: CoordinateNoise
@@ -69,18 +70,30 @@ extension PDF.Page {
             let style = StrokeStyle(of: paths[pathIndex])
             keyOf[pathIndex] = style.key(dashClass: dashes.index(of: style.dash))
         }
-        let pool = shorts.map(\.arc) + anchors.map { plan.arcs[Int($0)].arc }
+        // Short runs are joined with one another first, so that no arc of the plan stands
+        // between two of them and what they make: each run, or each join of runs, is one unit.
+        let shortKeys = shorts.map { keyOf[$0.path] ?? "" }
+        var units: [(arc: RecoveredArc, shorts: [Int])] = ArcJoining.join(
+            shorts.map(\.arc), keys: shortKeys, options
+        ).map { ($0.arc, $0.members) }
+        let together = Set(units.flatMap(\.shorts))
+        units += shorts.indices.filter { !together.contains($0) }.map { (shorts[$0].arc, [$0]) }
+        // Then the units with the arcs of the plan. A join that would put two of those arcs
+        // end to end is left out: the plan did not join them, and a short run is no reason to.
+        let pool = units.map(\.arc) + anchors.map { plan.arcs[Int($0)].arc }
         let keys =
-            shorts.map { keyOf[$0.path] ?? "" }
-            + anchors.map { keyOf[home[$0]?.x ?? 0] ?? "" }
-        let joins = ArcJoining.join(pool, keys: keys, options).filter {
-            $0.members.contains { $0 < shorts.count }
+            units.map { shortKeys[$0.shorts[0]] } + anchors.map { keyOf[home[$0]?.x ?? 0] ?? "" }
+        let joins = ArcJoining.join(pool, keys: keys, options).filter { join in
+            let isAnchor = join.members.map { $0 >= units.count }
+            guard isAnchor.contains(false), isAnchor.contains(true) else { return false }
+            let ring = join.arc.isCircle ? isAnchor + [isAnchor[0]] : isAnchor
+            return !zip(ring, ring.dropFirst()).contains { $0 && $1 }
         }
 
         // Where each arc of `plan` that a short run carries on took its segments.
         let carried = Set(
-            joins.flatMap(\.members).filter { $0 >= shorts.count }
-                .map { anchors[$0 - shorts.count] })
+            joins.flatMap(\.members).filter { $0 >= units.count }
+                .map { anchors[$0 - units.count] })
         var places: [Int32: [(key: SIMD2<Int>, range: Range<Int>)]] = [:]
         if !carried.isEmpty {
             for (pathIndex, subpaths) in plan.owner.enumerated() {
@@ -106,53 +119,45 @@ extension PDF.Page {
             return DistinctPoints.of([elements[first].start] + range.map { elements[$0].end })
                 .points
         }
-        func take(_ short: Short, as id: Int32) {
-            for index in short.arc.range { plan.owner[short.path][short.subpath][index] = id }
-        }
-        func radiusSigma(_ arc: RecoveredArc, _ points: [SIMD2<Double>]) -> Double? {
-            RadiusUncertainty.of(
-                arc.circle, points: DistinctPoints.of(points).points,
-                sigma: noise.sigma(grid: arc.grid).value)?.radius
-        }
-        var joined = Set<Int>()
-        for join in joins {
-            let members = join.members.filter { $0 < shorts.count }.map { shorts[$0] }
-            let others = join.members.filter { $0 >= shorts.count }
-                .map { anchors[$0 - shorts.count] }
-            joined.formUnion(join.members.filter { $0 < shorts.count })
+        // Puts `arc` in the plan for `parts`, in order along it: each a short run, or an arc
+        // of the plan.
+        func place(_ arc: RecoveredArc, _ parts: [(short: Int?, other: Int32?)]) {
+            let members = parts.compactMap(\.short)
+            let others = parts.compactMap(\.other)
             var sources: [PDF.Source] = []
             var segments = 0
             var points: [SIMD2<Double>] = []
-            for member in join.members {
-                if member < shorts.count {
-                    let short = shorts[member]
-                    let source = paths[short.path].source
-                    if !sources.contains(source) { sources.append(source) }
-                    segments += short.arc.lines
-                    points += vertices(SIMD2(short.path, short.subpath), short.arc.range)
-                } else {
-                    let id = anchors[member - shorts.count]
+            for part in parts {
+                if let id = part.other {
                     for source in plan.arcs[Int(id)].sources where !sources.contains(source) {
                         sources.append(source)
                     }
                     segments += plan.arcs[Int(id)].segments
                     for place in places[id] ?? [] { points += vertices(place.key, place.range) }
+                } else if let short = part.short.map({ shorts[$0] }) {
+                    let source = paths[short.path].source
+                    if !sources.contains(source) { sources.append(source) }
+                    segments += short.arc.lines
+                    points += vertices(SIMD2(short.path, short.subpath), short.arc.range)
                 }
             }
             // The width is that of the stroke drawn first, which is also where the entity goes.
-            let firstShort = members.min { ($0.path, $0.subpath) < ($1.path, $1.subpath) }
-            let firstOther = others.min {
-                guard let a = home[$0], let b = home[$1] else { return false }
-                return (a.x, a.y) < (b.x, b.y)
+            var drawn: (path: Int, subpath: Int, width: Double)?
+            func offer(_ path: Int, _ subpath: Int, _ width: Double) {
+                if let first = drawn, (first.path, first.subpath) <= (path, subpath) { return }
+                drawn = (path, subpath, width)
             }
-            var width = firstShort.map { paths[$0.path].lineWidth * 25.4 / 72 } ?? 0
-            if let firstOther, let place = home[firstOther] {
-                let before = firstShort.map { ($0.path, $0.subpath) < (place.x, place.y) }
-                if before != true { width = plan.arcs[Int(firstOther)].lineWidth }
+            for id in others {
+                if let at = home[id] { offer(at.x, at.y, plan.arcs[Int(id)].lineWidth) }
+            }
+            for short in members.map({ shorts[$0] }) {
+                offer(short.path, short.subpath, paths[short.path].lineWidth * 25.4 / 72)
             }
             let placed = ArcPlan.Placed(
-                arc: join.arc, sources: sources, lineWidth: width, segments: segments,
-                radiusSigma: radiusSigma(join.arc, points))
+                arc: arc, sources: sources, lineWidth: drawn?.width ?? 0, segments: segments,
+                radiusSigma: RadiusUncertainty.of(
+                    arc.circle, points: DistinctPoints.of(points).points,
+                    sigma: noise.sigma(grid: arc.grid).value)?.radius)
             // An arc of the plan that is carried on keeps its place there, and takes what the
             // others of the join had.
             let id: Int32
@@ -170,18 +175,23 @@ extension PDF.Page {
                 id = Int32(plan.arcs.count)
                 plan.arcs.append(placed)
             }
-            for short in members { take(short, as: id) }
+            for short in members.map({ shorts[$0] }) {
+                for index in short.arc.range { plan.owner[short.path][short.subpath][index] = id }
+            }
         }
-        for (index, short) in shorts.enumerated() where !joined.contains(index) {
-            let id = Int32(plan.arcs.count)
-            plan.arcs.append(
-                ArcPlan.Placed(
-                    arc: short.arc, sources: [paths[short.path].source],
-                    lineWidth: paths[short.path].lineWidth * 25.4 / 72,
-                    segments: short.arc.lines,
-                    radiusSigma: radiusSigma(
-                        short.arc, vertices(SIMD2(short.path, short.subpath), short.arc.range))))
-            take(short, as: id)
+        var carrying = Set<Int>()
+        for join in joins {
+            carrying.formUnion(join.members.filter { $0 < units.count })
+            place(
+                join.arc,
+                join.members.flatMap { member -> [(short: Int?, other: Int32?)] in
+                    member < units.count
+                        ? units[member].shorts.map { ($0, nil) }
+                        : [(nil, anchors[member - units.count])]
+                })
+        }
+        for (index, unit) in units.enumerated() where !carrying.contains(index) {
+            place(unit.arc, unit.shorts.map { ($0, nil) })
         }
     }
 }

@@ -25,7 +25,9 @@ extension ArcRecovery {
     /// only with a chord too unlike the others, or the stretch has fewer left. Where they fit
     /// evenly the run is the first search's to judge, and a run of fewer chords from there
     /// would be a piece of it. The run tried is otherwise the longest of under ``firstRun``
-    /// chords, down to the fewest an arc may have, that fits and is cut evenly. (The short
+    /// chords, down to the fewest an arc may have, that fits and is cut evenly; where that is
+    /// fewer than the most a short run has (the options allow an arc of six chords or under),
+    /// it gives way to a run of more chords that starts on one of its chords. (The short
     /// run is fitted first and the ``firstRun`` chords only where it stands, which is one fit
     /// a chord where there is none.) It ends where its stretch does, though the chords past
     /// that are still read to tell whether the curve carries on there. A point the subpath
@@ -79,6 +81,16 @@ extension ArcRecovery {
             }
             return candidate
         }
+        // Whether a run of more chords than `arc` has starts on one of its chords past the
+        // first. Only a run of fewer chords than the most a short run has is asked.
+        func givesWay(_ arc: RecoveredArc, to bound: Int) -> Bool {
+            let length = arc.range.count
+            guard length < firstRun - 1 else { return false }
+            return ((arc.range.lowerBound + 1)..<arc.range.upperBound).contains { start in
+                bound - start > length
+                    && (run(from: start, to: bound).map { $0.range.count > length } ?? false)
+            }
+        }
         var found: [RecoveredArc] = []
         var first = 0
         while first < elements.count {
@@ -89,7 +101,7 @@ extension ArcRecovery {
             var bound = first + 1
             while bound < elements.count, isFree(bound) { bound += 1 }
             while bound - first >= least {
-                if let arc = run(from: first, to: bound) {
+                if let arc = run(from: first, to: bound), !givesWay(arc, to: bound) {
                     found.append(arc)
                     first = arc.range.upperBound
                 } else {

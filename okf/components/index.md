@@ -209,16 +209,19 @@ timestamp: 2026-12-25
     arc (issue 78: the first or last seven chords of an arc ten steps in radius fit a circle
     a tenth larger within the grid's tolerance, and taking them left the test a shorter arc
     of another radius, or none). There is one exception, and it makes an arc longer: short
-    runs that meet on one circle are joined with one another, as arcs are, and a short run
-    that carries on an arc the tolerances took is joined to that arc, which is then fitted
-    again over both (a stroke of ten chords and one of seven on its circle are one arc of
-    seventeen). Two arcs of the read with 8 are joined only through a short run between
-    them, and a short run changes nothing else that was found: no join of that read is
+    runs that meet on one circle are joined with one another first, as arcs are, and what
+    they make is then joined to an arc the tolerances took that it carries on, which is
+    fitted again over both (a stroke of ten chords and one of seven on its circle are one
+    arc of seventeen). Two arcs of the read with 8 are joined only through a short run
+    between them (a join that would put two of them end to end is left out), and a short
+    run changes nothing else that was found: no join of that read is
     undone, no ellipse is refused for it, and no run with a curve keeps chords it gave up.
     What the two reads may differ in beyond that is the splines, since a short run takes
     chords that a spline of chords would have had. A short run is tried from a
     chord only where the eight from there do not fit one circle evenly, or the stretch has
-    fewer left: where they do, the run is the first search's to judge. A circle or arc has in
+    fewer left: where they do, the run is the first search's to judge. Where the least is
+    six or under, a short run of fewer than seven chords gives way to one of more chords
+    that starts on one of its chords. A circle or arc has in
     its range the points between its segments and next to it, an ellipse or a spline those
     between its segments, and what carries a run of curves on (`CurveContinuation.isPiece`) is asked of its end
     curves, past the points. The points no run has are left out where `Page+Drawing.swift`

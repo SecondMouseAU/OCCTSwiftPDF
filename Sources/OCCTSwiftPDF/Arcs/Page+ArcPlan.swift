@@ -31,6 +31,7 @@ extension PDF.Page {
         /// For each path, each subpath and each segment of it: the arc that takes the segment, or
         /// `-1`.
         var owner: [[[Int32]]] = []
+
         /// Gives up all that the arcs `ids` took of a subpath, their segments and the points it
         /// repeats among and next to them: the arcs no longer take them.
         mutating func release(arcs ids: Set<Int32>, path: Int, subpath: Int) {
@@ -135,10 +136,10 @@ extension PDF.Page {
             where searchedSubpaths[pathIndex][subpathIndex] {
                 let elements = self.elements(of: subpath)
                 let grid = grids[pathIndex][subpathIndex]
-                let runs = ArcRecovery.recover(
+                for arc in ArcRecovery.recover(
                     elements, options, curveSweepDeg: curveSweepDeg, grid: grid,
                     sigma: noise.sigma(grid: grid).value)
-                for arc in runs {
+                {
                     candidates.append(
                         Candidate(
                             arc: arc, path: pathIndex, subpath: subpathIndex,
