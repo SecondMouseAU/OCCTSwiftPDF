@@ -97,7 +97,10 @@ extension PDF.Page {
     /// the strokes become one `LINE`, `CIRCLE` or `ARC` with a line type named from the
     /// measured pattern, or keep their entities and take that line type, and
     /// ``PDF/FittedDrawing/dashedLines`` and ``PDF/FittedDrawing/dashedArcs`` list each
-    /// (``PDF/DashRecovery`` says what is taken for one).
+    /// (``PDF/DashRecovery`` says what is taken for one). A dashed ellipse is in
+    /// ``PDF/FittedDrawing/dashedEllipses``, and a run of dashes that takes a line type and no
+    /// shape in ``PDF/FittedDrawing/dashedStrokes``, so that every entity whose line type was
+    /// read from its strokes, and not stated by the file, is in one of the four lists.
     public func fittedDrawing(_ fitting: PDF.ArcFitting = PDF.ArcFitting()) -> PDF.FittedDrawing {
         build(fitting: fitting)
     }
@@ -393,6 +396,7 @@ extension PDF.Page {
         var dashedLines: [PDF.DashedLine] = []
         var dashedArcs: [PDF.DashedArc] = []
         var dashedEllipses: [PDF.DashedEllipse] = []
+        var dashedStrokes: [PDF.DashedStrokes] = []
         if let recovery = fitting?.dashedLines, recovery.mode != .off {
             interruptions += texts.map(\.source.operatorIndex)
             interruptions += images.map(\.source.operatorIndex)
@@ -407,6 +411,7 @@ extension PDF.Page {
             dashedLines = pass.lines
             dashedArcs = pass.arcs
             dashedEllipses = pass.ellipses
+            dashedStrokes = pass.strokes
             for index in fits.indices {
                 fits[index].entityIndex = pass.moved[fits[index].entityIndex]
             }
@@ -429,7 +434,8 @@ extension PDF.Page {
         return PDF.FittedDrawing(
             drawing: drawing, fits: fits, curvesReplaced: curvesReplaced,
             linesReplaced: linesReplaced, chains: chains, ellipses: ellipses,
-            dashedLines: dashedLines, dashedArcs: dashedArcs, dashedEllipses: dashedEllipses)
+            dashedLines: dashedLines, dashedArcs: dashedArcs, dashedEllipses: dashedEllipses,
+            dashedStrokes: dashedStrokes)
     }
 
     /// Whether a run of vertices is one point written again: a `lineto` to where the pen is.

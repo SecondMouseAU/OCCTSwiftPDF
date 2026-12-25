@@ -86,7 +86,8 @@ extension PDF {
     /// test for solid curves asks by default (``ArcFitting/ellipseImprovement``). It is then
     /// a piece of an ellipse, or dashes that run from one curve on to the next. Its strokes
     /// are dashes all the same: they take the run's line type and stay the entities they are,
-    /// in either mode, and nothing is reported for them.
+    /// in either mode, and the run is reported as a ``DashedStrokes``
+    /// (``FittedDrawing/dashedStrokes``), with no shape to its name.
     ///
     /// Lengths are compared within ``tolerance``, or ``gridSteps`` steps of the grid the page's
     /// coordinates are rounded to where that is more, plus three per cent of the longer.
@@ -179,7 +180,8 @@ extension PDF {
         /// With it, dashes that go all the way round one ellipse are a ``DashedEllipse`` (an
         /// `ELLIPSE` where merged), and a run that one circle fits within the tolerance but an
         /// ellipse fits markedly better is no ``DashedArc``: its strokes take the line type
-        /// and stay strokes. Nothing is looked for where ``arcs`` is `false`.
+        /// and stay strokes, and the run is a ``DashedStrokes``. Nothing is looked for where
+        /// ``arcs`` is `false`.
         public var ellipses: Bool
         /// The fewest dashes that make a dashed ellipse.
         ///

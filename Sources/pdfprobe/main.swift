@@ -417,6 +417,7 @@ import Foundation
         printArcPairSummary(results)
         printDashedArcSummary(results)
         printDashedEllipseSummary(results)
+        printDashedStrokesSummary(results)
     case "arc-misses" where arguments.count >= 2:
         var (options, rest) = arcOptions(Array(arguments.dropFirst()))
         var bound = 0.5

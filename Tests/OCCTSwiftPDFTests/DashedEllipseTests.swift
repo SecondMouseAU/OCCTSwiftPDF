@@ -309,9 +309,11 @@ struct DashedEllipseTests {
         if let arc = before.dashedArcs.first {
             #expect(arc.maxResidual > 0.005 && arc.maxResidual < 0.02)
         }
-        // With it they stay six strokes, in either mode, each with the line type.
+        // With it they stay six strokes, in either mode, each with the line type, and are
+        // reported as dashes with no shape (`DashedStrokesTests`).
         for options in [Self.merged, Self.marked] {
             let fitted = page.fittedDrawing(options)
+            #expect(fitted.dashedStrokes.map(\.entities) == [0..<6])
             #expect(fitted.dashedArcs.isEmpty && fitted.dashedEllipses.isEmpty)
             #expect(fitted.dashedLines.isEmpty)
             #expect(fitted.drawing.counts.arc == 0 && fitted.drawing.counts.ellipse == 0)

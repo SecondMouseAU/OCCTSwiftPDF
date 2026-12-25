@@ -1469,8 +1469,9 @@ took for a circle or arc and that are not inside a recovered ellipse:
   against 0.200, 215 degrees against 180, 0.088). Each runs past the end of its reference arc
   into the next curve, so the circle through all of it is neither.
 
-Their strokes keep the line type and stay strokes, with no report: they are dashes of
-something, and the reader no longer says of what. That costs 3 arcs that matched, with their
+Their strokes keep the line type and stay strokes: they are dashes of something, and the
+reader no longer says of what. From 0.9.0 to 0.10.1 they had no report; each is a `PDF.DashedStrokes` in
+`FittedDrawing.dashedStrokes` since ("The refused runs are reported", below). That costs 3 arcs that matched, with their
 ends 0.2 to 1.8 mm off, for 8 circles and arcs that are not in the drawing.
 
 **What is left: 35 that match nothing.** 15 marks in `el38.pdf` (radius 0.12 mm, four or five
@@ -1503,6 +1504,62 @@ of 6 and 7 dashes with semi-axes near 0.18 by 0.10 and 0.23 by 0.10 mm, each wit
 reference ends within 0.05 mm of it. That bound is half their semi-minor axis, so it confirms
 little, and the floor was left where the circles have it. Their strokes stay dashed lines and
 arcs as in 0.8.0, or plain strokes.
+
+**The refused runs are reported (issue 72, 2026-12-25).** From 0.9.0 to 0.10.1 the 11 runs were the one
+case of a line type that the recovery wrote on an entity that was in no report, so a caller
+could not tell it from a line type the file states, nor which strokes were one run. Each is
+now a `PDF.DashedStrokes` in `FittedDrawing.dashedStrokes`: the strokes, the pattern, the
+circle that was refused and the reason, with no shape claimed. No entity, identity, count or
+line type changes, in either mode. On the folder of the pairs (460 first pages, the 326 with
+a reference among them), read with the option off, `.marked` and `.merged`: 163,327
+entities have a line type in `.marked` that the read with the option off does not give the
+entity of that identity, and 38,191 in `.merged`. Without the new list 74 of them, in each
+mode, are in no report. With it none is, none is in two reports, no entity in a report has
+the line type the file states, and each of the 11 runs names the strokes at its `entities`
+(35,876 lines, 2,185 circles and arcs, 56 ellipses and the 11 runs).
+
+The 11 are on 8 sheets and hold 74 strokes. Three things were weighed.
+
+- *Recovering each as an arc of an ellipse* was measured and left: the reference does not
+  bear it out. For each run an ellipse was fitted to its distinct vertices, and the ends of
+  the reference's lines within 0.1 mm of its strokes were measured from that ellipse and
+  from the circle refused (the reference holds a dashed ellipse as short lines):
+
+  | sheet | run | strokes | degrees round the circle | axis ratio of the ellipse | reference ends | within 0.05 mm of the ellipse | of the circle |
+  |---|---|---|---|---|---|---|---|
+  | `ec10.pdf` | `p1:op2062:44` | 10 | 137 | 0.38 | 4 | 4 | 4 |
+  | `ec10.pdf` | `p1:op2320:12` | 10 | 137 | 0.38 | 4 | 4 | 4 |
+  | `ec20.pdf` | `p1:op2604:19` | 10 | 142 | 0.32 | 4 | 4 | 4 |
+  | `el18.pdf` | `p1:op5139:2` | 4 | 45 | 0.62 | 0 | | |
+  | `es08.pdf` | `p1:op3050:11` | 6 | 67 | 0.51 | 9 | 9 | 9 |
+  | `es11.pdf` | `p1:op3306:26` | 5 | 55 | 0.61 | 1 | 1 | 1 |
+  | `es11.pdf` | `p1:op3523:23` | 4 | 215 | 0.76 | 3 | 2 | 2 |
+  | `et03.pdf` | `p1:op2176:45` | 7 | 360 | 0.67 | 36 | 36 | 33 |
+  | `et05.pdf` | `p1:op2794:7` | 7 | 360 | 0.56 | 36 | 36 | 31 |
+  | `et06.pdf` | `p1:op1797:10` | 5 | 109 | 0.51 | 25 | 24 | 20 |
+  | `et06.pdf` | `p1:op1797:23` | 6 | 132 | 0.52 | 28 | 26 | 24 |
+
+  Six runs have four reference ends or fewer, which confirm nothing, and three of those are
+  the runs that go past the end of a reference arc into the next curve. Where there are
+  nine or more, most of the ends lie within the same bound of the circle too, each run of
+  `et06.pdf` has an end 0.06 to 0.07 mm off its ellipse, and the two that go all the way
+  round are ellipses with a semi-minor axis of 0.13 and 0.10 mm, under the floor the search
+  has, where 0.05 mm is a third to a half of that axis. So of the runs that are a piece of an ellipse only `es08.pdf` `p1:op3050:11` has every
+  end near its ellipse and enough of them, and there the circle has them all as well: no
+  run is confirmed as an arc of one ellipse.
+- *Leaving the strokes `Continuous`* would take a line type from 74 strokes that 0.8.0 and
+  every release since gave one, and they are dashes: `line-type-pairs` finds none of the 11 with
+  an entity on solid reference geometry.
+- *A report with no shape* changes no entity and gives the caller the list that was
+  missing, so that is what was done.
+
+Reads that did not change, by `pdfprobe` built from the commit before and from this one,
+over the 326 pairs: `digest`, and `line-type-pairs` and `arc-pairs --detail` with the option
+off, are the same to the byte; `arc-pairs --detail --dashes merged` and `line-type-pairs
+--detail` with `--dashes marked` and `--dashes merged` are the same to the byte once the new
+counts and lines are taken out (`dashes with no shape`, which both commands now print: 11
+runs in 8 files from 74 strokes). One writer and one family of sheets, as for the rest of
+this section; the hand-built PDFs of the tests are the only other case.
 
 **Reads that must not change.** With the option off, `pdfprobe digest` over the corpus,
 `line-type-pairs` and `arc-pairs` with its table over the 326 pairs give the same output to
