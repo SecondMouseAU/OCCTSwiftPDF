@@ -86,7 +86,7 @@ struct FittedDrawingTests {
             locator.hasPrefix("p1:op") && locator.hasSuffix(":0") && !locator.contains("FITTED"))
     }
 
-    @Test("with nothing to recover, fittedDrawing is exactly drawing()")
+    @Test("with nothing to recover and no point a subpath repeats, fittedDrawing is drawing()")
     func nothingRecovered() throws {
         // A rectangle, a zigzag, one curve of an ellipse and a line.
         var content = "10 10 100 50 re S "

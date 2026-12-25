@@ -4,7 +4,7 @@ title: Option 1 spike, Apple's frameworks only
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [spike, pdf, cgpdfscanner, pdfkit, vector]
 description: CoreGraphics' PDF scanner with this package's own font decoding reads CAD-exported vector PDFs into DXF.Drawing, matching 289 of 321 TECS pairs to hundredths of a millimetre; PDFium is not needed. Text drawn as shapes, which has no text to read, is recovered by opt-in OCR where it agrees with the geometry; the first piece of the raster path.
-timestamp: 2026-12-24
+timestamp: 2026-12-25
 ---
 
 # Option 1 spike: Apple's frameworks only
@@ -1359,7 +1359,7 @@ around it:
 | On the end of the stroke before it | 785 | The end point of the entity, drawn again after its last dash |
 | Within 10 mm past the stroke before, on its line or circle | 2,918 | The end point of a dashed entity whose pattern stopped in a gap or whose last dash was cut to nothing; for PDFWriter (145) also a dash that the grid rounded to nothing |
 | On an end of the stroke after it, or before it | 101 | The start point of an entity, drawn first |
-| Beside an arc or curve the typed read made of its own path | 492 | Mostly the same end points, the dashes there being fitted arcs; 139 are not drawn by the file at all (below) |
+| Beside an arc or curve the typed read made of its own path | 492 | Mostly the same end points, the dashes there being fitted arcs; 154 are no stroke of the file's (139 by the first count; "Points a subpath repeats" below) |
 | Apart from anything | 18 | Not sorted |
 
 So nearly all of them are one thing: the writer draws the END POINT of a dashed entity as a
@@ -1519,11 +1519,12 @@ or less for 1,988 of the 2,143 arcs that match and for 13 of these 70 (with the 
 be in millimetres on one writer's grid and would cost 23 right arcs for 30 wrong shapes, so
 none was set: no behaviour changes for these.
 
-**A separate defect, not fixed here.** 139 of the 4,300 `LINE`s of no length (120 Distiller,
-19 PDFWriter) come from a path that draws no subpath of no length: `fittedDrawing` leaves
-them, where a path repeats a point and the rest of it became an arc or a curve (`2120.pdf`
-`p1:op19261:0`, `ec05.pdf` `p1:op9615:39`). They were told by the path having no such subpath;
-where in the typed read they arise was not traced.
+**A separate defect, fixed since (issue 56).** 139 of the 4,300 `LINE`s of no length (120
+Distiller, 19 PDFWriter) come from a path that draws no subpath of no length: `fittedDrawing`
+left them, where a path repeats a point and the rest of it became an arc or a curve
+(`2120.pdf` `p1:op19261:0`, `ec05.pdf` `p1:op9615:39`). They were told by the path having no
+such subpath, which misses 15 more. "Points a subpath repeats" below has the cause and what
+was done; the counts of this section are as they were measured, before it.
 
 **Reads that must not change.** With the option off, `pdfprobe digest` over the corpus,
 `line-type-pairs` and `arc-pairs` over the 326 pairs give the same output to the byte as
@@ -1542,6 +1543,104 @@ through the arcs' end errors, not for lines. A dotted line whose dots are stroke
 with dashes between them (a chain line drawn so) was not found in the pairs: the rule takes
 it by the same test as a dash rounded to nothing, and only a hand-built PDF shows that. Rows
 of real points were not found either. The first page of each pair was compared.
+
+### Points a subpath repeats (2026-12-25)
+
+Issue 56: `fittedDrawing()` left `LINE`s of no length that are no stroke of the file's.
+
+**Measured first** (the first page of each of the 326 pairs; an entity of no length is a `LINE`
+whose ends are one point or a polyline of one repeated vertex; each was traced to its subpath).
+
+| | `drawing()` | `fittedDrawing()` before | after |
+|---|---|---|---|
+| A subpath that is only the point (`m` and `l` to one place) | 4,160 | 4,160 | 4,160 |
+| A `lineto` to where the pen is, in a subpath that draws more | 40,205 | 154 | 0 |
+| All | 44,365 | 4,314 | 4,160 |
+| Sheets with any | 185 | 183 | 181 |
+
+So the unrecovered read has them too, and far more of them: 40,115 from Distiller, 48 from
+PDF-XChange Viewer and 42 from Ghostscript. The file does write them. Distiller puts a `lineto`
+to the current point between the two halves of a circle (two curves, the point, two curves:
+38,444 of the 40,205 are in a subpath of that shape) and before a curve (`m`, `l` to the same
+place, `c`); PDFWriter writes the first and the last vertex of a flattened circle twice. In
+`drawing()` a curve ends the run of vertices before it, so a point beside a curve is a run of
+two equal vertices and becomes a `LINE` of no length; a vertex doubled among chords stays in
+its polyline and is no entity. The typed read had 154 and not 40,205 because the arc that
+takes a run usually takes the point with it, as a chord of no length. The 154 (135 Distiller,
+19 PDFWriter) are 139 in a path with no subpath of no length, which is how the issue counted,
+and 15 in a path that also draws such a subpath elsewhere. The 19 from PDFWriter are not among
+the 40,205: each is a vertex doubled among chords, no entity in `drawing()`, and became one only
+in the typed read, where the arc took the chords and left the doubled vertex behind.
+
+**Where the 154 arose**, each shown on a hand-built PDF (`RepeatedPointTests`):
+
+| The point is | Count | Why nothing owned it |
+|---|---|---|
+| Before a curve that stays one spline | 74 | Nothing is fitted there; `drawing()` has the same `LINE` |
+| Beside one or two curves that became an arc alone | 44 | A run with a chord in it needs `minimumSweepDeg` (45 degrees); under it the run gives up its chords and the curves are an arc alone |
+| Between two spline chains | 17 | A line ends a stretch of curves, so the two halves are typed apart |
+| Before a flattened circle or arc, PDFWriter's doubled first vertex | 19 | The search from the doubled vertex fails and goes on from the next segment |
+
+The last is a property of the arc search: the first eight segments from the doubled vertex are
+seven chords with that vertex in the fit twice, their circle comes out under the ten grid
+steps the grid's tolerance asks for (`gridMinimumRadius`), the run is held to 0.003 mm and
+fails, and a run that fails is taken to fail at every greater length too. In `2120.pdf`
+`p1:op19261` the first eleven chords fit a circle of 10.08 steps without the doubled vertex and
+of 9.95 with it. For the 44 beside an arc of curves alone, only the case of the sweep under 45
+degrees was built by hand; how many of them the circle test took instead was not counted.
+
+**What was done.** Where `Page+Drawing.swift` puts a run of vertices in the drawing, the typed
+read leaves out a run that is one point repeated in a subpath that has length (a curve, or a
+line that ends somewhere else). That is one rule in the one place every case passes through;
+the arc plan and the searches are as they were. A subpath that is only the point stays a
+`LINE` of no length, which is what the dash recovery reads, and `drawing()` is unchanged.
+
+**Result.** All 154 are gone and nothing else is: the typed read of the first page of each of
+the folder's 456 PDFs that have a reference (the 326 are those the placement finds), hashed
+without its entities of no length (every other entity, its line type and the line type
+table, with `dashedLines` off, `.marked` and `.merged`), is the same before and after, as are
+the numbers of fits, chains, ellipses, dashed lines and dashed arcs and of curves and lines
+replaced. The entities of no length are 4,160 where they were 4,314, and 2,879 for 3,033
+with `.merged`. Against the baseline (`main` before the change):
+
+- `pdfprobe digest` over the corpus (954 files, one of which does not open): the same to the
+  byte, so `drawing()` did not move.
+- `arc-pairs` with `--dashes` off, `marked` and `merged`, its tables and the table of dashed
+  circles and arcs: the same to the byte.
+- `line-type-pairs --detail` with `--dashes` off, `marked` and `merged`: the same to the byte.
+  It counts no entity of no length, no run gained or lost a stroke, and none of the 154 was
+  part of a run. So the 1,281 strokes of no length that are part of a run are the same 1,281,
+  and those still plain are 2,879 where they were 3,033.
+- `pdfprobe typed` on the 364 synthetic pairs: every score the same. LibreOffice's PDFs
+  repeat points in the same way (`m`, `l` to the same place, `c`): the typed read of their 42
+  pairs had 2,916 `LINE`s of no length and 259 polylines of one vertex and has none now, and
+  the lines found on their views are 5,919 where they were 9,353, which is the number the
+  truth has. The entity numbers in the tables written with `--tsv` move with that, for
+  LibreOffice's rows only.
+
+What a caller sees: 154 fewer `LINE`s on these sheets, and in a path that had one the pieces
+after it are numbered one lower (`p1:op9615:39` was the point; the arc after it was `:40` and
+is `:39`), so an identity kept from an earlier read of such a path names another piece.
+
+**Found on the way, not changed.**
+
+- `drawing()` has the 40,205 above. It is the unrecovered read and its identities are what
+  the digest holds still, so it was left; whether it should drop them is a separate question.
+- The arc search can start an arc one segment late, or miss it, where a vertex is written
+  twice: the doubled vertex is a point of the fit twice and one of the segments counted
+  (above). 19 arcs and circles of the pairs start one segment late for it; whether any arc is
+  lost to it was not measured.
+- A point repeated between two halves splits what would be one entity: two curves, the point
+  and two curves of an ellipse are two `ELLIPSE` halves (hand-built), and the 17 above are
+  two spline chains each. A circle is not split, since the arc recovery takes the point as a
+  chord.
+
+Not verified. No case was looked at as a picture. The rule was measured on one family of
+sheets, in effect one writer (135 of the 154 are Distiller's), and on LibreOffice's synthetic
+PDFs; a writer that means a visible dot by a `lineto` of no length inside a longer subpath
+would lose it in the typed read, and none was looked for. Only the first page of each pair
+was read. The corpus outside the pairs was checked through `digest` alone, which reads
+`drawing()`; its typed read was not compared before and after.
 
 ### Known limits of the spike reader
 
