@@ -241,7 +241,7 @@ extension PDF.Page {
                 work.elements, sigma: work.sigma, grid: work.grid, options)
         else { return }
         arcs.release(arcs: Set(inside.keys), path: work.pathIndex, subpath: work.subpathIndex)
-        place(circle, work, &arcs)
+        place(circle, work, &arcs, closed: true)
     }
 
     /// Takes the circles and arcs the test finds in the chords still unclaimed, and gives the
@@ -316,11 +316,17 @@ extension PDF.Page {
     }
 
     /// Takes a circle or arc the test found.
-    private func place(_ found: CurveCircle, _ work: SubpathWork, _ arcs: inout ArcPlan) {
+    ///
+    /// With `closed` it is a whole subpath that ends where it starts, and that vertex is one
+    /// measurement of the radius, not two.
+    private func place(
+        _ found: CurveCircle, _ work: SubpathWork, _ arcs: inout ArcPlan, closed: Bool = false
+    ) {
         let range = found.arc.range
-        let vertices = DistinctPoints.of(
+        var vertices = DistinctPoints.of(
             [work.elements[range.lowerBound].start] + range.map { work.elements[$0].end }
         ).points
+        if closed, vertices.count > 1 { vertices.removeLast() }
         let radiusSigma = RadiusUncertainty.of(
             found.arc.circle, points: vertices, sigma: work.sigma)?.radius
         arcs.add(

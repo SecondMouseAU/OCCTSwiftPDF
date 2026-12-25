@@ -2588,79 +2588,150 @@ best circle of all thirty is within 0.59 of a step of every vertex).
   between them, their radii differ by a tenth, and an arc of the tolerances and an arc of
   the test are not put to it together.
 
-**What was done.** A subpath of chords that ends where it starts is asked whole, before the
-test's search and with no search (`CurveClassifier.closedChordCircle`, called from
-`curvePlan` after the ellipses). It is one circle where the whole passes what a run of the
-test's search passes (one circle within 3.5 noises of every vertex, once round one way,
-eight chords or more that average a grid step, the test), and two things a whole turn
-allows:
+**What was done.** A subpath of chords that ends where it starts is asked whole, after the
+tolerances' arcs and the ellipses, before the test's search and with no search
+(`CurveClassifier.closedChordCircle`, called from `curvePlan`). It is one circle where the
+whole passes what a run of the test's search passes (one circle within 3.5 noises of every
+vertex, once round one way, chords that average a grid step, the test), and where a whole
+turn allows two things:
 
 - The largest step. The mean step of a whole turn is the turn over the number of chords,
   which the rounding does not change, so the mean is held to 24 degrees (15 chords or
-  more) and one chord to 24 degrees and what two ends moved by the tolerance add to its
-  angle, as the tolerances read a chord under the grid's tolerance.
-- The second harmonic (`CircleTest.ovality`). An oval leaves its best circle twice a turn,
-  which the cubic and quartic terms of the test see little of over a whole turn. The sum
-  of the residuals times the cosine and the sine of twice the angle is a chi square of two
-  degrees of freedom, held to the 1 per cent point the test uses. On closed ellipses
-  rounded to the grid of 300 to the inch (twenty placements each), without this check the
-  whole of one of 6 steps by 5.1 was a circle in 7 of 20 and of 6 by 4.8 in 5; with it in 1
-  and 0. Circles of 6 to 20 steps pass in 20 of 20 either way.
+  more) and each chord to 24 degrees and what two ends moved by the tolerance add to its
+  angle, as the tolerances read a chord under the grid's tolerance. That allowance is every
+  chord's and not one chord's, and it is wide on a small circle: 22 degrees more at 5.3
+  steps of radius and 29 more at 4.
+- What a whole turn shows (`CircleTest.WholeTurn`). With the step that wide, a closed stroke
+  that is no circle passes all of the above (the study below), so three statistics of the
+  vertices are asked, each a chi square under the noise the test assumes and each held to
+  its 1 per cent point. (1) The second, third and fourth harmonics of what the vertices
+  leave over, together: six degrees of freedom. An oval leaves its best circle twice a
+  turn, a rounded triangle three times and a rounded square four, and the cubic and
+  quartic terms of the test see little of any over a whole turn. (2) The sum of the squares
+  of what they leave over: the vertices less three degrees. (3) What the vertices are off an
+  even division of the turn, along the circle, the phase and the first harmonic taken out:
+  the vertices less three degrees. The third says more than "a circle": it says a driver
+  cut it evenly, and it is what the rule costs (below).
 
-The arcs the tolerances took of the subpath are released, as an ellipse releases them,
-where each lies wholly in it. This is in the read with eight as the least, so the reads
-with 7 and with 8 both have it.
+The circle is fitted to the vertices once each. The last vertex of a closed stroke is its
+first again, and the search's fit, the test and the radius's sigma counted it twice; the
+tolerances' own circles did not. The arcs the tolerances took of the
+subpath are released, as an ellipse releases them, where each lies wholly in it. This is
+in the read with eight as the least, so the reads with 7 and with 8 both have it.
 
-**Result** (326 pairs, release binaries of the commit before and of the change, dash
-recovery off; `arc-pairs --exclude-layer ADD_LINE`).
+**Strokes that are no circle** (the pre-PR review's finding). Hand-built closed strokes,
+rounded to the grid of 300 to the inch at 40 random placements each (the square once
+upright and once turned at random), put to the rule. "Before" is the rule with the second
+harmonic alone, as first written; the last column is the test's own search on the same
+stroke, which this change does not touch.
+
+| Stroke (grid steps) | Chords | Before | After | The search |
+|---|---|---|---|---|
+| Square, half-side 5, corners 3.0 | 18 to 20 | 15 and 4 | 0 and 0 | 0 |
+| Square, half-side 5, corners 3.5 | 20 | 40 and 40 | 0 and 0 | 0 |
+| Square, half-side 6, corners 3.0 | 24 to 28 | 18 and 9 | 0 and 0 | 0 |
+| Square, half-side 6, corners 4.0 | 23 to 24 | 37 and 33 | 0 and 0 | 0 |
+| Square, half-side 7, corners 5.0 | 27 to 28 | 40 and 31 | 0 and 0 | 0 |
+| Square, half-side 8, corners 6.0 | 36 | 31 and 34 | 0 and 0 | 31 and 31 |
+| Square, half-side 10, corners 7.0 | 44 | 32 and 11 | 0 and 0 | 30 and 10 |
+| Square, half-side 3, sharp, 4 chords a side | 16 | 40 | 0 | 0 |
+| Triangle, corners 4.0 about a circumradius of 2 | 18 | 26 | 0 | 0 |
+| Triangle, corners 6.0 about 3 | 21 | 2 | 0 | 0 |
+| Hexagon, corners 4.0 about 2 | 24 | 39 | 34 | 25 |
+| Hexagon, corners 4.0 about 3 | 24 | 39 | 0 | 0 |
+| Hexagon, corners 4.0 about 4 | 24 | 38 | 0 | 0 |
+| Hexagon, corners 6.0 about 4 | 30 | 40 | 0 | 1 |
+| Hexagon, corners 6.0 about 6 | 36 | 36 | 0 | 34 |
+| Hexagon, corners 2.0 about 6 | 23 to 24 | 32 | 0 | 0 |
+| Hexagon, sharp, circumradius 8, 3 chords a side | 18 | 21 | 0 | 2 |
+| Circle, radius 5.0 | 16 | 37 | 40 | 0 |
+| Circle, radius 6.5 | 20 | 39 | 39 | 15 |
+| Circle, radius 8.0 | 25 | 40 | 40 | 40 |
+| Circle, radius 9.4 | 30 | 38 | 39 | 40 |
+| Circle, radius 12.0 | 38 | 40 | 39 | 40 |
+| Circle, radius 20.0 | 63 | 40 | 40 | 40 |
+
+- The finding is confirmed with the reader's own code: a square of half-side 5 with
+  corners of 3.5 was a circle 40 times in 40, and a square of three steps a side in
+  sixteen chords 40 in 40.
+- The harmonics and the sum of squares are not enough. A square of half-side 5 with
+  corners of 3.5 is 0.31 of a step off its best circle, the rounding being half a step
+  either way: with those two alone it still passed 40 in 40 (79 of 80 with the turned
+  ones), and half-side 6 with corners of 4 passed 26 and 27 in 40. The sharp square is
+  what the sum of squares takes out (40 to 0). What tells the rest is along the circle: a
+  side is one long chord between runs of short ones (26 to 41 degrees between 7 to 23 for
+  half-side 5 with corners of 3.5), and the evenness of the rounded squares is 1.7 to 8
+  times its limit. The margin is not wide: the circles of the pairs that fail it are at 1.0
+  to 1.8 times, and one at 3.3 (below).
+- One shape still passes: a hexagon whose corners of 4 steps stand about a circumradius of
+  2 is 0.13 of a step off a circle, with steps of 13 to 17 degrees. The grid does not
+  tell it from a circle, and the search took 25 of the 40 before this change.
+- The search after the rule still takes the larger rounded squares and hexagons, whose
+  chords are all under 24 degrees (the last column). That is the read as it was, and is
+  issue 89 with more shapes than its oval.
+- On closed ellipses at twenty placements each, the whole of one of 6 steps by 5.4 is a
+  circle in 11 of 20 and of 6 by 5.1 in none (8 by 7.2: 1; 10 by 9: none); circles of 6 to
+  20 steps pass 20 in 20.
+
+**Result** (326 pairs, release binaries of the commit before the rule and of the change,
+dash recovery off; `arc-pairs --exclude-layer ADD_LINE`).
 
 | | Fits | Matched | Unmatched | Reference with no fit |
 |---|---|---|---|---|
 | All, before | 261,728 | 250,151 | 3,737 | 120,500 |
-| All, after | 261,724 | 250,147 | 3,737 | 120,474 |
+| All, after | 261,723 | 250,146 | 3,737 | 120,475 |
 | PDFWriter (116), before | 36,172 | 32,630 | 1,093 | 67,522 |
-| PDFWriter, after | 36,168 | 32,626 | 1,093 | 67,496 |
+| PDFWriter, after | 36,167 | 32,625 | 1,093 | 67,497 |
 | Distiller (173), before and after | 196,576 | 190,701 | 2,074 | 46,526 |
 | MicroArts (35), before and after | 28,385 | 26,275 | 520 | 6,402 |
 | Ghostscript (1), before and after | 276 | 255 | 21 | 21 |
 | PDF-XChange (1), before and after | 319 | 290 | 29 | 29 |
 | All with `--min-lines 8`, before | 257,745 | 246,242 | 3,663 | 124,364 |
-| All with `--min-lines 8`, after | 257,748 | 246,245 | 3,663 | 124,335 |
+| All with `--min-lines 8`, after | 257,747 | 246,244 | 3,663 | 124,336 |
 
 The fits and the matched are fewer because two or three arcs on one reference circle are one
-circle; the references with a fit are 26 more (29 with 8 as the least). The rows before are
+circle; the references with a fit are 25 more (28 with 8 as the least). The rows before are
 this run's, of the commit before: they differ by one to three from the table of the section
 above in the matched and the unmatched, which was not traced.
 
-- Four sheets differ, all PDFWriter's: `2120.pdf` (39 circles), `h15a.pdf` (11),
-  `h15b.pdf` (15) and `oh60.pdf` (1, on the grid of 600 to the inch). The other 322 have
-  the same fits row for row.
-- 66 circles are new, of 15 to 557 chords and 0.30 to 15.0 mm (4.6 to 177 steps): 22 of
-  the first kind and 44 of the second. 64 match a reference circle (one of them an `ARC`
-  of 359.8 degrees), with a median radius error of 0.003 mm and none over 0.012.
-- 70 arcs are gone, in 40 of those 66 strokes, and each is replaced by the circle of its
+- Three sheets differ, all PDFWriter's: `2120.pdf` (39 circles), `h15a.pdf` (10) and
+  `h15b.pdf` (15). The other 323 have the same fits row for row.
+- 64 circles are new, of 15 to 224 chords and 0.38 to 6.0 mm (4.5 to 71 steps). 63 match
+  a reference circle, with a median radius error of 0.003 mm and none over 0.012.
+- 69 arcs are gone, in 39 of those 64 strokes, and each is replaced by the circle of its
   stroke. 68 matched: 67 the reference circle the new circle matches, and one, eight
   chords of `h15a.pdf` `p1:op17239` fitted at 0.970 mm, the circle beside it (centre 0.17
   mm off), which its own stroke `p1:op17206` still matches. Their median radius error was
-  0.026 mm, 17 were over 0.05 and the worst 0.150. The other 2 were unmatched arcs of 359
-  and 348 degrees (`h15a.pdf` `p1:op19421`, `h15b.pdf` `p1:op18915`) and are unmatched
-  circles: the reference has nothing there.
-- 26 circles of the reference have a fit that had none. No fit that matched is without a
+  0.026 mm, 17 were over 0.05 and the worst 0.150. The other was an unmatched arc of 348
+  degrees (`h15b.pdf` `p1:op18915`) and is an unmatched circle: the reference has nothing
+  there.
+- 11 circles that the test's search already found whole are fitted again with the closing
+  vertex once (`2120.pdf` 6, `h15a.pdf` 3, `h15b.pdf` 2; 18 to 24 chords). Their radii move
+  by 0.05 to 1.4 micrometres and each matches the reference circle it matched. The 64 new
+  circles moved as little against the first form of the rule, which counted the vertex
+  twice: their median radius error is 0.0031 mm and the largest 0.0118, as it was.
+- 25 circles of the reference have a fit that had none. No fit that matched is without a
   fit on the same reference circle, and no fit is newly unmatched.
-- By kind, the typed read of the 326 first pages differs on the four sheets only: 66
-  circles more, 70 arcs, 60 polylines and 5 lines fewer, and 559 more chords replaced. The
-  ellipses and the splines are the same on every sheet.
-- With `--min-lines 8` the same 66 circles are new, row for row, and 63 arcs are gone (the
-  7 others were short runs). Every row of the table of fits with 8 is a row of the table
-  with 7.
-- `pdfprobe typed` on the 364 synthetic pairs: the three tables (`truth.tsv`, `conics.tsv`,
-  `fits.tsv`) are the same to the byte, and the report but for its lines of times: no fit
-  of a synthetic pair moved.
+- What the evenness costs: of the closed strokes on the six sheets that hold them, the
+  first form of the rule would take 150 if asked, and this one 131. The harmonics and the
+  sum of squares refuse none of the 150; the evenness does. 17 of the 19 are circles of
+  ten steps or more that the tolerances or the search read anyway, as before, many
+  closed by one chord of half the step of the others. Two were circles of the first form of the rule and are again what
+  they were before it: `oh60.pdf` `p1:op20122` (25 chords at 0.30 mm on the grid of 600
+  to the inch, cut in steps of 7 to 32 degrees; the reference has it, as an `ARC` of 359.8
+  degrees, and the read has no fit for it), and `h15a.pdf` `p1:op19421` (557 chords at
+  15.0 mm, an unmatched arc of 358.7 degrees again).
+- With `--min-lines 8` the same 64 circles are new and the same 11 fitted again, row for
+  row, and 62 arcs are gone (the 7 others were short runs). Every row of the table of fits
+  with 8 is a row of the table with 7.
+- `pdfprobe typed` on the 364 synthetic pairs: the three tables (`truth.tsv`,
+  `conics.tsv`, `fits.tsv`) are the same to the byte as the commit before the rule gives,
+  and the report but for its lines of times: no fit of a synthetic pair moved.
 - Time: `pdfprobe arcs` over PDFWriter's 116 sheets ran 163.5 and 163.7 thousand million
-  instructions before and 163.5 and 164.0 after (two runs each; 16.3 and 16.6 s of processor
-  time before, 16.0 and 16.6 after), and over the other 210 sheets 335.2 before and 335.0
-  after. The rule costs one circle fit and one pass over a closed subpath of chords, of
-  which the pairs have 541, and is not seen in the totals.
+  instructions before the rule and 163.5 and 163.6 with it (two runs each; 16.3 and 16.6 s
+  of processor time before, 16.5 and 16.7 after), and over the other 210 sheets 335.2
+  before and 334.4 and 335.5 after. The rule costs two circle fits and a few passes over a
+  closed subpath of chords, of which the pairs have 541, and is not seen in the totals.
 
 **Issue 74** is closed for a subpath that closes and not for an open run. What remains was
 measured on the change: in the chords the search for eight or more leaves, every start and
@@ -2672,22 +2743,32 @@ fifth) off the nearest reference arc, and 6 match nothing. So on these pairs a s
 without the flaw adds no arc the reference confirms to a tenth of a millimetre, and the
 search was left as it is.
 
-**Limits.** The rule is measured on four sheets of one writer and one family of drawings;
+**Limits.** The rule is measured on three sheets of one writer and one family of drawings;
 the 15 chords and the 3.5 noises are not tuned on them (they are the largest step and the
-test's tolerance, which were there), but nothing else has been tried against them.
+test's tolerance, which were there), and the three statistics have no number of their own
+but the 1 per cent point. Nothing else has been tried against them.
+
+- A circle fails one of three tests at 1 per cent some 3 times in 100, and is then read as
+  it was before the rule. One that the driver did not cut evenly fails the third always
+  (`oh60.pdf` above).
+- A shape within a fifth of a step of a circle whose vertices divide the turn evenly is
+  read as that circle (the hexagon above).
 
 - A closed oval within a grid step of a circle is still read as a circle by the test's
   search that comes after, where its chords are all under 24 degrees, as before this
   change: on the same placements, 17 of 20 for 8 steps by 7.6, 7 for 8 by 7.2 and 2 for 8 by
-  6.8. The check on the second harmonic is in the new rule only. Filed apart.
+  6.8. The three statistics are in the new rule only (issue 89).
 - A circle of under 15 chords is not asked whole: 361 closed strokes of 7 to 14 chords and
   2.1 to 4.6 steps in radius on `2120.pdf`, `h15a.pdf` and `h15b.pdf` would pass with the
   step read this way, and for 12 of them (nine chords, steps of up to 55 degrees) the
-  reference has an arc and no circle. They stay as they were (no fit).
+  reference has an arc and no circle. They stay as they were (no fit; issue 90).
 - An arc of the subpath that is also drawn in another subpath (joined across strokes)
-  keeps the subpath as it was read. No sheet of the pairs has one.
+  keeps the subpath as it was read. No sheet of the pairs has one; a test builds one.
+- A subpath an ellipse took chords of is left as read, and no case was built for a test:
+  the ellipse test took none of 1,055 closed strokes of chords within three steps of a
+  circle (semi-axes of 6 to 40 steps), so no stroke was found that both would take.
 
-**Not this issue.** 23 circles of the reference on 16 sheets of PDFWriter's (`mn60-1.pdf`
+**Not this issue** (issue 88). 23 circles of the reference on 16 sheets of PDFWriter's (`mn60-1.pdf`
 to `mn60-4.pdf`, `ohf60.pdf`, `ohf61.pdf`, `ohn36.pdf` with five, `ohn61-1.pdf`,
 `ohn61-2.pdf`, `ohy61.pdf`, `ohyn61-1.pdf`, `ohyn61-2.pdf` with two, `ohyn63.pdf`,
 `syn60.pdf`, `syn61-1.pdf` and `syn61-2.pdf`) are two strokes that each draw half: 21 of 29

@@ -48,7 +48,9 @@ struct ClosedChordCircleTests {
             #expect(fit.shape == .circle && fit.segments == 30 && fit.decidedBy == .test)
             #expect(fitted.linesReplaced == 30)
             // 9.41 steps of 0.0847 mm: under the ten the grid's tolerance asks for.
-            #expect(abs(fit.radius - 0.7969) < 0.0005)
+            // The closing vertex is counted once, in the fit and in what it is known to.
+            #expect(abs(fit.radius - 0.7959) < 0.0005)
+            #expect(abs((fit.radiusSigma ?? 0) - 0.00446) < 0.0001)
             #expect(fit.maxResidual < 0.6 * fit.gridStep)
         }
         // The same chords in the unrecovered read are one polyline.
@@ -82,7 +84,7 @@ struct ClosedChordCircleTests {
         #expect(RepeatedPointTests.kinds(fitted.drawing) == ["CIRCLE"])
         let fit = try #require(fitted.fits.first)
         #expect(fit.shape == .circle && fit.segments == 20 && fit.decidedBy == .test)
-        #expect(abs(fit.radius - 0.5506) < 0.0005)
+        #expect(abs(fit.radius - 0.5517) < 0.0005)
         // The rounding left a chord of more than the largest step a chord may have, which is
         // what the search stops at: the mean step is 18 degrees.
         let (elements, _) = Self.elements(Self.twenty)
@@ -125,7 +127,7 @@ struct ClosedChordCircleTests {
         #expect(!fitted.fits.contains { $0.shape == .circle })
     }
 
-    @Test("a closed stroke with a vertex two steps off its circle is not a circle")
+    @Test("a closed stroke with a vertex four steps off its circle is not a circle")
     func dented() throws {
         var vertices = Self.thirty
         // The eighth vertex, at the top of the circle, pushed in by four steps.
@@ -158,7 +160,7 @@ struct ClosedChordCircleTests {
         #expect(!fitted.fits.contains { $0.shape == .circle })
     }
 
-    @Test("a closed oval a grid step off its best circle is told from one by its second harmonic")
+    @Test("a closed oval a grid step off its best circle is told from one by its harmonics")
     func nearOval() throws {
         // Semi-axes of 6.5 and 5.5 steps in twenty chords: every vertex is within the
         // tolerance of one circle and the test takes the run, as it takes the circle of six
@@ -183,59 +185,83 @@ struct ClosedChordCircleTests {
         arc.grid = grid
         #expect(arc.isCircle)
         #expect(CurveClassifier.chordCircle(arc, elements, sigma: sigma, grid: grid) != nil)
-        let points = Array(arc.points.dropLast())
-        let ovality = CircleTest.ovality(of: points, about: arc.circle, sigma: sigma)
-        #expect(ovality > CircleTest.chiSquareLimit)
+        let turn = try Self.turn(vertices)
+        #expect(turn.harmonics > CircleTest.WholeTurn.limit(degrees: 6), "\(turn)")
         #expect(
             CurveClassifier.closedChordCircle(elements, sigma: sigma, grid: grid, options) == nil)
         // The read of the page is not asked here: the search that comes after has no such
         // check, and takes an oval whose chords are all under the largest step for a circle,
-        // as it did before this rule.
-        // The circles of the paired sheets are well under the limit.
+        // as it did before this rule (issue 89).
+        // The circles of the paired sheets are under all three limits.
         for circle in [Self.thirty, Self.twentyNine, Self.twenty] {
-            let (chords, _) = Self.elements(circle)
-            let found = try #require(
-                CurveClassifier.closedChordCircle(chords, sigma: sigma, grid: grid, options))
-            let once = Array(DistinctPoints.of(found.arc.points).points.dropLast())
-            let value = CircleTest.ovality(of: once, about: found.arc.circle, sigma: sigma)
-            #expect(value < CircleTest.chiSquareLimit / 2, "\(value)")
+            let turn = try Self.turn(circle)
+            #expect(turn.isRound, "\(turn)")
+            #expect(turn.harmonics < CircleTest.WholeTurn.limit(degrees: 6) / 2, "\(turn)")
         }
     }
 
-    @Test("the second harmonic of an exact circle is nothing, and of an ellipse what its axes say")
-    func ovality() {
+    /// What the whole turn of `vertices`, a closed stroke in grid steps, says of its circle.
+    static func turn(_ vertices: [(Int, Int)]) throws -> CircleTest.WholeTurn {
+        let (elements, grid) = Self.elements(vertices)
+        let once = elements.filter { !$0.isPoint }.map(\.start)
+        let circle = try #require(Circle.fitting(once))
+        return try #require(
+            CircleTest.WholeTurn.of(once, about: circle, sigma: grid / 12.0.squareRoot()))
+    }
+
+    @Test("a harmonic of an exact circle is nothing, and of an ellipse what its axes say")
+    func harmonics() throws {
         let centre = P(3, 4)
-        let circle = (0..<24).map { ArcShapes.point(centre, 2, Double($0) * 15) }
-        let round = CircleTest.ovality(
-            of: circle, about: Circle(centre: centre, radius: 2), sigma: 0.01)
-        #expect(round < 1e-12)
+        let circle = Circle(centre: centre, radius: 2)
+        func read(_ points: [P]) -> (residuals: [Double], angles: [Double]) {
+            (
+                points.map { circle.deviation(of: $0) },
+                points.map { atan2($0.y - centre.y, $0.x - centre.x) }
+            )
+        }
+        let round = read((0..<24).map { ArcShapes.point(centre, 2, Double($0) * 15) })
+        for order in CircleTest.WholeTurn.orders {
+            #expect(
+                CircleTest.WholeTurn.harmonic(order, of: round.residuals, at: round.angles) < 1e-20)
+        }
         // Semi-axes of 2.05 and 1.95 are 0.05 off the circle of 2 at the cosine of twice the
-        // angle: the sums are 24 / 2 times 0.05, so the statistic is 2 (0.6)^2 / (24 sigma^2).
+        // angle: the power of the second harmonic is 24 times 0.05 squared over 2.
         let ellipse = (0..<24).map { index -> P in
             let t = Double(index) * .pi / 12
             return P(centre.x + 2.05 * cos(t), centre.y + 1.95 * sin(t))
         }
-        let oval = CircleTest.ovality(
-            of: ellipse, about: Circle(centre: centre, radius: 2), sigma: 0.01)
-        #expect(abs(oval - 2 * 0.36 / (24 * 0.0001)) < 0.02 * oval)
-        // Too few points say nothing.
+        let oval = read(ellipse)
+        let second = CircleTest.WholeTurn.harmonic(2, of: oval.residuals, at: oval.angles)
+        #expect(abs(second - 24 * 0.0025 / 2) < 0.02 * second)
+        #expect(CircleTest.WholeTurn.harmonic(3, of: oval.residuals, at: oval.angles) < 1e-12)
         #expect(
-            CircleTest.ovality(
-                of: Array(ellipse.prefix(4)), about: Circle(centre: centre, radius: 2), sigma: 0.01)
-                == 0)
+            CircleTest.WholeTurn.harmonic(4, of: oval.residuals, at: oval.angles) < 0.01 * second)
+        // At noise of 0.01 that is a chi square of 300, and the whole is no circle.
+        let turn = try #require(CircleTest.WholeTurn.of(ellipse, about: circle, sigma: 0.01))
+        #expect(abs(turn.harmonics - 300) < 10 && !turn.isRound && turn.points == 24)
+        // Eight points leave the fourth harmonic unread.
+        #expect(
+            CircleTest.WholeTurn.of(Array(ellipse.prefix(8)), about: circle, sigma: 0.01) == nil)
+        // The 1 per cent points, against the tabulated ones.
+        for (degrees, tabulated) in [(6, 16.81), (12, 26.22), (17, 33.41), (27, 46.96)] {
+            let limit = CircleTest.WholeTurn.limit(degrees: degrees)
+            #expect(abs(limit - tabulated) < 0.003 * tabulated, "\(degrees): \(limit)")
+        }
     }
 
-    @Test("the whole is asked only of chords, on a coarse grid, and of eight or more")
+    @Test("the whole is asked only of chords, on a coarse grid, and of enough of them")
     func asked() throws {
         let (elements, grid) = Self.elements(Self.thirty)
         let sigma = grid / 12.0.squareRoot()
-        let options = PDF.ArcFitting()
+        var options = PDF.ArcFitting()
         let found = try #require(
             CurveClassifier.closedChordCircle(elements, sigma: sigma, grid: grid, options))
         // The vertex written twice is in the range and is no chord.
         #expect(elements.count == 31 && found.arc.range == 0..<31)
         #expect(found.arc.lines == 30 && found.arc.isCircle && found.test.isCircular)
         #expect(found.arc.grid == grid)
+        // The closing vertex is one measurement: the test read thirty points, not thirty-one.
+        #expect(found.test.points == 30)
         // On Distiller's grid of 1200 to the inch the test is not run on chords.
         #expect(
             CurveClassifier.closedChordCircle(elements, sigma: sigma, grid: grid / 4, options)
@@ -247,12 +273,42 @@ struct ClosedChordCircleTests {
         }
         #expect(
             CurveClassifier.closedChordCircle(mixed, sigma: sigma, grid: grid, options) == nil)
-        // A closed stroke of seven chords is left to the search for short runs.
-        let seven = ArcShapes.flattened(centre: P(5, 5), radius: 10 * grid, segments: 7)
-        var closed = seven
-        if case .line(let a, _) = seven[6] { closed[6] = .line(a, seven[0].start) }
+        // Its thirty chords are as many as an arc must have, or it is not asked.
+        options.minimumLineSegments = 30
         #expect(
-            CurveClassifier.closedChordCircle(closed, sigma: sigma, grid: grid, options) == nil)
+            CurveClassifier.closedChordCircle(elements, sigma: sigma, grid: grid, options) != nil)
+        options.minimumLineSegments = 31
+        #expect(
+            CurveClassifier.closedChordCircle(elements, sigma: sigma, grid: grid, options) == nil)
+    }
+
+    @Test("a closed stroke whose arc is joined to one in another stroke is left as it was read")
+    func joined() throws {
+        // The tolerances take eight chords of the thirty as an arc ten steps in radius. A
+        // second stroke carries that arc on round its circle from where it ends, and the two
+        // are joined: the arc is no longer the closed stroke's alone, so the whole is not
+        // asked and the stroke stays the pieces it was.
+        let second: [(Int, Int)] = [
+            (-12, -9), (-10, -9), (-8, -9), (-6, -9), (-4, -8), (-3, -7), (-1, -6), (0, -4),
+            (1, -3),
+        ]
+        let content = LeastChordsTests.path(Self.thirty) + " " + LeastChordsTests.path(second)
+        let fitted = try FittedDrawingTests.page(content).fittedDrawing()
+        let across = try #require(fitted.fits.first { $0.sources.count == 2 })
+        #expect(across.shape == .arc && across.segments == 16 && across.decidedBy == .gates)
+        #expect(!fitted.fits.contains { $0.shape == .circle })
+        // Alone, the closed stroke passes: it is the join that holds the rule off.
+        let (elements, grid) = Self.elements(Self.thirty)
+        #expect(
+            CurveClassifier.closedChordCircle(
+                elements, sigma: grid / 12.0.squareRoot(), grid: grid, PDF.ArcFitting()) != nil)
+        // And with the second stroke a step away from the arc's end, so that nothing joins,
+        // the closed stroke is a circle again.
+        let apart = second.map { ($0.0 + 40, $0.1) }
+        let other = try FittedDrawingTests.page(
+            LeastChordsTests.path(Self.thirty) + " " + LeastChordsTests.path(apart)
+        ).fittedDrawing()
+        #expect(other.fits.contains { $0.shape == .circle && $0.segments == 30 })
     }
 
     @Test("a circle the tolerances already read whole is left as they read it")

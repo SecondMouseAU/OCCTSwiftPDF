@@ -48,6 +48,12 @@ extension PDF {
         /// in another stroke, or past a gap in its own: the two are joined, as arcs that meet
         /// on one circle are, so that arc is a longer one here, fitted over both. A spline of
         /// chords may differ too, where a run of fewer took chords it had.
+        ///
+        /// The read with 8 is not what releases up to 0.11.0 gave with 8. With
+        /// ``chainCircles`` on, a stroke of chords alone that closes on itself, on a grid of
+        /// 0.04 to 0.09 mm, is asked whole whether it is one circle, at any value of this
+        /// option, and where it is the read has one circle in place of the arcs of its pieces
+        /// (the experiment page, "A closed run of chords, asked whole").
         public var minimumLineSegments: Int
         /// The largest sweep of one chord of a run of chords over the smallest.
         public var maximumStepRatio: Double
