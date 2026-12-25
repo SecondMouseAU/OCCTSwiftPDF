@@ -260,11 +260,29 @@ enum ArcRecovery {
     /// `drawn` is where those elements came from, for a search made in them: it says how many
     /// points were between two, which only the length of a driver's chords is read from
     /// (``verdict(_:_:curveSweepDeg:sigma:repeats:)``).
+    ///
+    /// Where an arc of chords may have fewer than ``firstRun`` of them, the arcs are those the
+    /// search finds when it may not, and then the shorter runs in the chords those left
+    /// (``shortRuns(_:_:taken:grid:count:)``): a short run never takes a chord of an
+    /// arc that the search for the longer ones found.
     static func recover(
         _ elements: [ArcElement], _ options: PDF.ArcFitting, curveSweepDeg: Double? = nil,
         grid: Double = 0, sigma: Double = CoordinateNoise.floor, count: SearchCount? = nil,
         maximumRun: Int = ArcRecovery.defaultMaximumRun, drawn given: DrawnElements? = nil
     ) -> [RecoveredArc] {
+        if options.minimumLineSegments < firstRun {
+            var longer = options
+            longer.minimumLineSegments = firstRun
+            let long = recover(
+                elements, longer, curveSweepDeg: curveSweepDeg, grid: grid, sigma: sigma,
+                count: count, maximumRun: maximumRun)
+            var taken = [Bool](repeating: false, count: elements.count)
+            for arc in long {
+                for index in arc.range { taken[index] = true }
+            }
+            let short = shortRuns(elements, options, taken: taken, grid: grid, count: count)
+            return (long + short).sorted { $0.range.lowerBound < $1.range.lowerBound }
+        }
         if given == nil, let drawn = DrawnElements(elements) {
             let found = recover(
                 drawn.elements, options, curveSweepDeg: curveSweepDeg, grid: grid, sigma: sigma,
@@ -299,22 +317,7 @@ enum ArcRecovery {
                 from: first, elements, samples, options, curveSweepDeg: curveSweepDeg,
                 grid: grid, sigma: sigma, count: count, maximumRun: maximumRun, hint: hint,
                 drawn: given)
-            if var best {
-                // A run under `firstRun` chords was taken where the first run did not fit. It
-                // may be the end of something else and the start of an arc that is longer from
-                // a later start: that one is the arc.
-                if best.curves == 0, best.lines < firstRun {
-                    for later in (first + 1)..<best.range.upperBound {
-                        let (other, _, _) = longest(
-                            from: later, elements, samples, options, curveSweepDeg: curveSweepDeg,
-                            grid: grid, sigma: sigma, count: count, maximumRun: maximumRun,
-                            hint: 0, drawn: given)
-                        if let other, other.range.count > best.range.count {
-                            best = other
-                            break
-                        }
-                    }
-                }
+            if let best {
                 found.append(best)
                 first = best.range.upperBound
                 hint = 0
@@ -342,22 +345,15 @@ enum ArcRecovery {
         count: SearchCount?, maximumRun: Int, hint: Int, drawn: DrawnElements?
     ) -> (RecoveredArc?, skip: Int, reach: Int) {
         let limit = min(elements.count, first + maximumRun)
-        // A run of straight segments is tested from `firstRun` chords, or from the fewest an arc
-        // may have where that is more or the run has no more: a few points of a finely
-        // flattened arc are too close to straight for their circle to mean anything, and on a
-        // coarse grid the circle of a few chords of a small one is not the circle of them all.
+        // A run of straight segments is tested from the fewest chords an arc may have, which
+        // here is `firstRun` or more: a few points of a finely flattened arc are too close to
+        // straight for their circle to mean anything, and on a coarse grid the circle of a few
+        // chords of a small one is not the circle of them all.
         var length = 1
         let wanted = max(1, options.minimumLineSegments)
-        let start = max(wanted, firstRun)
-        // Whether a run under `start` chords is still to be tried, should that one not fit.
-        var shorter = false
-        func straight(_ count: Int) -> Bool {
-            first + count <= limit && !elements[first..<(first + count)].contains(where: \.isCurve)
-        }
-        if straight(start) {
-            length = start
-            shorter = wanted < start
-        } else if straight(wanted) {
+        if first + wanted <= limit,
+            !elements[first..<(first + wanted)].contains(where: \.isCurve)
+        {
             length = wanted
         }
         var good = 0
@@ -367,7 +363,6 @@ enum ArcRecovery {
             good = hint - first
             length = good + 1
             step = 1
-            shorter = false
         }
         var arcs: [Int: RecoveredArc] = [:]
         var bad: Int?
@@ -391,15 +386,6 @@ enum ArcRecovery {
                 length = min(good + step, limit - first)
             } else {
                 bad = length
-                break
-            }
-        }
-        if shorter, bad == start, good == 0 {
-            // The first run does not fit: one of the fewest chords an arc may have, or of a
-            // few more, may.
-            for fewer in stride(from: start - 1, through: wanted, by: -1) where probe(fewer) {
-                good = fewer
-                bad = nil
                 break
             }
         }
@@ -449,14 +435,17 @@ enum ArcRecovery {
     /// greater length, so what the first run is decides what is found. Eight is what the
     /// tolerances were measured with: with fewer, a circle of forty chords ten grid steps in
     /// radius is not found, since its first seven fit a smaller circle that the grid's
-    /// tolerance does not reach.
+    /// tolerance does not reach. It is also what parts the two searches of
+    /// ``recover(_:_:curveSweepDeg:grid:sigma:count:maximumRun:drawn:)``: the arcs of this
+    /// many chords or more are found first, as if an arc could have no fewer, and a run of
+    /// fewer is looked for only in the chords they left.
     static let firstRun = 8
 
     /// The most elements one run is tried over, which bounds the work on a long polyline.
     static let defaultMaximumRun = 65_536
 
     /// How a run that fits stands as an arc.
-    private enum Verdict {
+    enum Verdict {
         case taken
         /// Too little sweep, or too few chords: any shorter run is too.
         case tooShort
@@ -469,7 +458,7 @@ enum ArcRecovery {
     /// Those are chords the driver cut that the rounding left no length, so the length of its
     /// chords, which says whether the grid's tolerance may be what lets the run through, is
     /// read with them. They count nowhere else.
-    private static func verdict(
+    static func verdict(
         _ arc: RecoveredArc, _ options: PDF.ArcFitting, curveSweepDeg: Double?, sigma: Double,
         repeats: Int
     ) -> Verdict {
@@ -520,7 +509,7 @@ enum ArcRecovery {
     /// way past either end: a piece of an ellipse, a spiral or a freehand curve is locally round,
     /// and so is the polyline's whole run of them, but an arc ends where the polyline does, at a
     /// corner, or on a line that leaves it tangent (which turns by half a step, not a whole one).
-    private static func carriesOn(_ elements: [ArcElement], _ arc: RecoveredArc) -> Bool {
+    static func carriesOn(_ elements: [ArcElement], _ arc: RecoveredArc) -> Bool {
         // A whole circle that the polyline goes on round is still a circle.
         guard arc.curves == 0, arc.lines > 0, !arc.isCircle else { return false }
         let direction: Double = arc.sweep >= 0 ? 1 : -1

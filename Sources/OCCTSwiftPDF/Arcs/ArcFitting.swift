@@ -41,7 +41,9 @@ extension PDF {
         /// A chord is one that has length: a point the subpath repeats is none. The default is
         /// 7, which is what a driver at 300 to the inch cuts a quarter circle of a third of a
         /// millimetre into; the experiment page has what 8, 7 and 6 find on the paired sheets
-        /// ("The least number of chords").
+        /// ("The least number of chords"). The arcs of eight chords or more are found first and
+        /// a run of fewer only in the chords they left, so every arc of the read with 8 here is
+        /// an arc of the read with less ("A longer arc before a run of seven").
         public var minimumLineSegments: Int
         /// The largest sweep of one chord of a run of chords over the smallest.
         public var maximumStepRatio: Double

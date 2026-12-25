@@ -14,10 +14,11 @@ extension ArcRecovery {
     /// left, which the step ratio rejects: the arc is taken without that chord and ends a chord
     /// early. Only a chord that no other arc took, that is a straight segment, that keeps the
     /// run going the same way round, that leaves the run short of a full circle, and that moves
-    /// the radius by no more than the grid's step is taken.
+    /// the radius by no more than the grid's step is taken. A chord `taken` marks is another
+    /// arc's, though that arc is not among `found`.
     static func absorbingEndChords(
         _ found: [RecoveredArc], _ elements: [ArcElement], _ samples: [[SIMD2<Double>]],
-        _ options: PDF.ArcFitting, grid: Double
+        _ options: PDF.ArcFitting, grid: Double, taken: [Bool]? = nil
     ) -> [RecoveredArc] {
         var arcs = found
         func length(_ element: ArcElement) -> Double { distance(element.start, element.end) }
@@ -29,7 +30,7 @@ extension ArcRecovery {
             for atEnd in [true, false] {
                 let next = atEnd ? current.range.upperBound : current.range.lowerBound - 1
                 guard next >= 0, next < elements.count, case .line = elements[next],
-                    length(elements[next]) <= longest,
+                    length(elements[next]) <= longest, taken?[next] != true,
                     !arcs.contains(where: { $0.range.contains(next) })
                 else { continue }
                 let range =

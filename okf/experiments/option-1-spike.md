@@ -2215,7 +2215,8 @@ was also the first run tried; those are two things.
   tried (of the least, down from eight).
 - A run of under eight chords found so gives way to a longer arc that starts on one of its
   chords, if the search from there finds one: the seven may be the end of something else
-  and the first chords of an arc.
+  and the first chords of an arc. (Issue 78 took this rule out again: the arcs of eight
+  chords or more are now found first. See "A longer arc before a run of seven".)
 - `ArcMisses.runStats`, which measures the run of chords along a reference arc no fit
   matched, read runs of eight chords or more. It reads seven, the fewest an arc has and the
   fewest points the circle test takes.
@@ -2292,6 +2293,126 @@ run of eight back undid. The typed read of
 the corpus outside the pairs was not compared. `gridMinimumChord`, `gridMaximumChord` and
 the sweep minimum take the count as it is given and hold no number of chords; they were read
 and not varied.
+
+### A longer arc before a run of seven (2026-12-25)
+
+Issue 78: with seven as the least number of chords, 27 arcs that the read with eight fits
+over 8 to 17 chords were a shorter arc of another radius, on three of PDFWriter's sheets
+(`2120.pdf` 5, `h15a.pdf` 8, `h15b.pdf` 14). The pair totals did not show it, since a
+shorter arc on the reference's circle still counts as matched.
+
+**The check.** Every circle and arc of `fittedDrawing()` with `minimumLineSegments: 8`
+must have, in the read with 7, a circle or arc in the same path whose centre and radius are
+within a tenth of its radius and which covers its sweep to 2 degrees. On the 326 pairs the
+release of issue 65 fails it for 26 arcs (the 27 of the issue, of which one, an arc of
+8 chords in `h15b.pdf` `p1:op17308`, has an arc of 11 chords at 7 that this check lets
+through).
+
+**The cause**, traced arc by arc. The arcs come from two searches, one after the other: the
+tolerances (`ArcRecovery`, with the grid's tolerance and the limit on unlike chords), and
+then the calibrated test on the runs of chords those left (`CurveClassifier.chordRuns`,
+a wider tolerance and no limit on unlike chords). Each of the 26 is an arc or a piece of a
+circle some ten grid steps in radius (0.70 to 0.93 mm); where the stroke is a whole circle
+of about thirty chords, no search takes it whole.
+
+- 25 of the 26 are arcs the test takes at 8, of chords the tolerances left. At 7 the
+  tolerances take seven of those chords first, as an arc a tenth larger (`h15b.pdf`
+  `p1:op7030`: ten chords the test reads as 114 degrees at 0.779 mm, of which the first
+  seven are 69 degrees at 0.941 mm within the grid's tolerance). The test is then asked of
+  what is left, under seven chords or a shorter run, and finds a shorter arc or none.
+- For 20 of the 25 that was a run of seven taken where the eight chords from its first do
+  not fit, or are not there. For 5
+  it was the rule that let such a run give way to a longer arc from one of its chords: the
+  search made again from there has no hint from the start before it, and finds arcs of
+  eight chords that the search at 8 does not (`h15b.pdf` `p1:op10459`, chords 5 to 12,
+  which the search at 8 reaches with a hint and never tries as eight).
+- The last one is an arc the tolerances take at 8 (`2120.pdf` `p1:op36294`, ten chords
+  from the fifteenth) that the same rule displaced by one of eight chords from the eighth.
+
+**What was done.** The order of the read with 8 is kept, and the short runs come last.
+
+- `ArcRecovery.recover` finds the arcs as if eight were the least, then the runs of fewer
+  chords in the stretches of chords those arcs left (`ArcRecovery.shortRuns`).
+- For a page, the test is asked for its runs of eight chords or more between the two
+  (`SubpathArcs`): what it takes is kept for its turn and no short run takes a chord of
+  it. What it refuses keeps the test's own short runs off its chords, which would
+  otherwise put a piece of a refused run to the test (one unmatched arc on `2120.pdf`
+  where this was left out).
+- A short run is tried from a chord only where the eight chords from there do not fit one
+  circle evenly, or fewer than eight are left in the stretch. The rule that a short run
+  gives way to a longer arc is gone, and with it the fall back to seven inside the search
+  for the longest run.
+
+So every arc of the read with 8 is an arc of the read with 7 by construction, but for two
+things that were not seen on the pairs: an ellipse found at 8 and not at 7, or two arcs
+joined at 8 that a short run beside them keeps apart at 7.
+
+**Result** (326 pairs, release binaries of the commit before and of the change; dash
+recovery off).
+
+| | Fits | Matched | Unmatched | Reference with no fit |
+|---|---|---|---|---|
+| All, before | 261,729 | 250,151 | 3,736 | 120,503 |
+| All, after | 261,728 | 250,150 | 3,736 | 120,502 |
+| PDFWriter (116), before | 36,173 | 32,631 | 1,093 | 67,523 |
+| PDFWriter, after | 36,172 | 32,630 | 1,093 | 67,522 |
+| Distiller (173), before and after | 196,576 | 190,698 | 2,075 | 46,527 |
+| MicroArts (35), before and after | 28,385 | 26,278 | 517 | 6,402 |
+| Ghostscript (1), before and after | 276 | 255 | 21 | 21 |
+| PDF-XChange (1), before and after | 319 | 289 | 30 | 30 |
+
+- The check: 0 arcs of the read with 8 are without their arc at 7, where 26 were, and all
+  257,745 circles and arcs of the read with 8 are in the read with 7 with the same centre,
+  radius and angles as printed (to 0.001 mm and 0.1 degree).
+- With `--min-lines 8` the table of fits is that of the commit before to the byte, and so
+  are the arcs of all 326 first pages.
+- At 7 the table differs on `2120.pdf`, `h15a.pdf` and `h15b.pdf` and on no other sheet:
+  30 fits are gone and 29 are new, all 59 matched. The 30 are arcs of 7 to 11 chords (221
+  chords, 2,477 degrees between them) with a median radius error of 0.063 mm on the paper
+  and 8 over 0.1; the 29 are arcs of 7 to 17 chords (291 chords, 3,497 degrees) with a
+  median of 0.026 and 4 over 0.1. One reference arc more is matched.
+- The one matched fit fewer is two arcs made one. `h15a.pdf` `p1:op9595` had arcs of 7
+  and 8 chords on one reference circle that are the arc of 17 chords the read with 8 has;
+  `2120.pdf` `p1:op36294` three that are two again and `h15b.pdf` `p1:op8915` two that
+  are one again. Against that, `h15b.pdf` `p1:op17308` is the arcs of 9 and 8 chords of
+  the read with 8, where it was one of 11 that left six chords as lines, and `2120.pdf`
+  `p1:op36339` has an arc of seven chords it had not. No matched arc is lost without a
+  longer one on its chords.
+- The other 113 sheets of PDFWriter's have the same fits row for row, so the fits of
+  seven chords that issue 65 added are kept: 3,983 of its 4,005, of which 3,909 match
+  where 3,931 did. 23 that stood on the chords of a longer arc are gone. Two more differ
+  because a short run is now tried from every chord, where the search as it was went on
+  from where the start before had reached: the new one in `p1:op36339`, and one in
+  `2120.pdf` `p1:op25944` that starts 36 degrees earlier on its circle (radius 0.008 mm
+  off the reference where it was 0.020).
+- By kind, the typed read of the 326 first pages differs on the three sheets only (21
+  polylines and 5 lines fewer, one arc fewer, 70 more chords replaced); the ellipses and
+  splines are the same on every sheet.
+- `pdfprobe typed` on the 364 synthetic pairs: the report and its tables are the same to
+  the byte, so no recall moved.
+- Time: `fittedDrawing()` of PDFWriter's 116 sheets runs 17 per cent more instructions
+  (140 to 164 thousand million for the 116 reads, the parsing with them; some 12.3 s of
+  processor time to 14.2 on a machine busy with other work). All of it is the two
+  searches for short runs, by the tolerances and by the test, at one circle fit a chord
+  each. On the other 210 sheets nothing shows (29.4 s before and after, two runs each),
+  and with 8 as the least nothing is added (12.2 s and 12.2 s on the 116).
+
+Issue 74 (a run that does not fit is taken not to fit at any greater length) is not fixed
+by this. What is gone of it: the give way rule it names, and its remaining case
+(`2120.pdf` `p1:op28653`, arcs of 9 and 12 chords that were two of 7). What remains is in
+the search for the arcs of eight chords or more, which this change leaves as it is so that
+the read with 8 does not move: a first run of eight that does not fit still rules out the
+longer runs from that start, and a start reached with a hint from the one before never
+tries its first eight chords at all (the arc of chords 5 to 12 above). None of these small
+circles is read as one circle: `h15b.pdf` `p1:op10459` is thirty chords read as arcs of
+153, 91 and 109 degrees.
+
+Not verified. No case was looked at as a picture. The check was run on the first page of
+each pair, not on the corpus outside the pairs. `arc-pairs` with dash recovery on,
+`line-type-pairs`, `smooth-census` and `arc-misses` were not run again. The two exceptions
+to "by construction" above were reasoned and not built as cases. A least of 6 or under was
+not measured: the short runs are then tried from seven chords down, and what that finds
+was not read.
 
 ### Known limits of the spike reader
 

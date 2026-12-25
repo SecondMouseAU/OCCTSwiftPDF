@@ -178,13 +178,33 @@ extension PDF.Page {
     private func planChordCircles(
         _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: inout ArcPlan, _ plan: CurvePlan
     ) {
+        // Where an arc may have fewer chords than the first run tried, the test was asked for
+        // the runs of that many or more before any short run was looked for (`SubpathArcs`).
+        // What it took is placed where no ellipse has the chords since, and what is asked for
+        // now is the short runs in the chords left, off those of a longer run it refused.
+        var refused: [Bool]?
+        if options.minimumLineSegments < ArcRecovery.firstRun {
+            let early = arcs.tested[SIMD2(work.pathIndex, work.subpathIndex)]
+            let free = owners(work, arcs, plan)
+            for found in early?.circles ?? []
+            where found.arc.range.allSatisfy({ free[$0] < 0 }) {
+                place(found, work, &arcs)
+            }
+            var marks = [Bool](repeating: false, count: work.elements.count)
+            for range in early?.refused ?? [] {
+                for index in range { marks[index] = true }
+            }
+            refused = marks
+        }
         for run in CurveRuns.chords(
             work.elements, owners: owners(work, arcs, plan), minimum: options.minimumLineSegments)
         {
-            for found in CurveClassifier.chordCircles(
-                work.elements, range: run.range, sigma: work.sigma, grid: work.grid, options)
+            for found in CurveClassifier.chordRuns(
+                work.elements, range: run.range, sigma: work.sigma, grid: work.grid, options,
+                shortBeside: refused)
             {
-                place(found, work, &arcs)
+                guard let circle = found.circle else { continue }
+                place(circle, work, &arcs)
             }
         }
     }

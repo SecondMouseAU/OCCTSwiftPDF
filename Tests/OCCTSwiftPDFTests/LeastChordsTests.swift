@@ -5,8 +5,8 @@ import Testing
 @testable import OCCTSwiftPDF
 
 /// The fewest chords an arc of chords has (issue 65): seven by default, which is what a driver
-/// at 300 to the inch cuts a quarter circle of seven of its steps into, and the search still
-/// tries eight first, as it did when eight was the least.
+/// at 300 to the inch cuts a quarter circle of seven of its steps into, and the arcs of eight
+/// chords or more are found first, as they were when eight was the least.
 @Suite("Least chords")
 struct LeastChordsTests {
     typealias P = ArcShapes.P
@@ -85,7 +85,7 @@ struct LeastChordsTests {
     }
 
     @Test(
-        "a flattened circle of forty chords is found whatever the least is: the search tries eight first",
+        "a flattened circle of forty chords is found whatever the least is: the first search is of eight",
         arguments: [8, 7, 6, 5])
     func firstRun(least: Int) throws {
         // Ten grid steps in radius: its first seven chords fit a circle under ten steps, which
@@ -109,11 +109,12 @@ struct LeastChordsTests {
         (-19, 4), (-19, 3), (-20, 2), (-20, -2),
     ]
 
-    @Test("seven chords that fit give way to the longer arc that starts on one of them")
+    @Test("seven chords that fit do not stand where a longer arc starts on one of them")
     func longerArc() throws {
         // The first eight chords do not fit one circle and the first seven do, as a circle of
         // another radius. From the next chords on the whole half circle is found, as it was
-        // when eight was the least: that is the arc.
+        // when eight was the least: that is the arc, since the arcs of eight chords or more
+        // are found before a run of seven is looked for (`LongerArcTests`).
         let page = try FittedDrawingTests.page(Self.path(Self.half))
         let fitted = page.fittedDrawing()
         #expect(fitted.fits.count == 1)

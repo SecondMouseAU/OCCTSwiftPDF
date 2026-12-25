@@ -31,6 +31,9 @@ extension PDF.Page {
         /// For each path, each subpath and each segment of it: the arc that takes the segment, or
         /// `-1`.
         var owner: [[[Int32]]] = []
+        /// By path and subpath: what the calibrated test was asked before the runs of few
+        /// chords were looked for (``SubpathArcs/tested``), for when its turn comes.
+        var tested: [SIMD2<Int>: SubpathArcs.Tested] = [:]
 
         /// Gives up all that the arcs `ids` took of a subpath, their segments and the points it
         /// repeats among and next to them: the arcs no longer take them.
@@ -123,6 +126,7 @@ extension PDF.Page {
         // The elements of each subpath that has a candidate, by path and subpath.
         var searched: [SIMD2<Int>: [ArcElement]] = [:]
         var gridOf: [SIMD2<Int>: Double] = [:]
+        var tested: [SIMD2<Int>: SubpathArcs.Tested] = [:]
         var dashes = DashClasses()
         for (pathIndex, path) in paths.enumerated() where path.paint != .fill {
             let style = StrokeStyle(of: path)
@@ -130,10 +134,11 @@ extension PDF.Page {
             where searchedSubpaths[pathIndex][subpathIndex] {
                 let elements = self.elements(of: subpath)
                 let grid = grids[pathIndex][subpathIndex]
-                for arc in ArcRecovery.recover(
+                let runs = SubpathArcs.find(
                     elements, options, curveSweepDeg: curveSweepDeg, grid: grid,
                     sigma: noise.sigma(grid: grid).value)
-                {
+                if !runs.tested.isEmpty { tested[SIMD2(pathIndex, subpathIndex)] = runs.tested }
+                for arc in runs.arcs {
                     candidates.append(
                         Candidate(
                             arc: arc, path: pathIndex, subpath: subpathIndex,
@@ -237,6 +242,7 @@ extension PDF.Page {
         }
 
         var plan = ArcPlan()
+        plan.tested = tested
         plan.owner = paths.map { path in
             path.subpaths.map { [Int32](repeating: -1, count: $0.segments.count) }
         }

@@ -565,10 +565,18 @@ struct ArcRecoveryTests {
         // tried and is carried on past, so it is no arc, and the search steps over it.
         let chords = ArcShapes.ellipse(
             centre: Self.centre, a: 300, b: 299.9, from: 0, sweep: 60, segments: 3_000)
+        // The search for arcs of eight chords or more, which is the one that grows a run.
+        var eight = Self.options
+        eight.minimumLineSegments = 8
         let count = SearchCount()
-        #expect(ArcRecovery.recover(chords, Self.options, count: count, maximumRun: 300).isEmpty)
+        #expect(ArcRecovery.recover(chords, eight, count: count, maximumRun: 300).isEmpty)
         // One search a start would be 3,000 searches of about a dozen fits each.
         #expect(count.fits < 400, "\(count.fits) fits")
+        // With seven as the least the short runs are looked for after it: one fit of eight
+        // chords a start, which fit evenly here, and nothing more.
+        let both = SearchCount()
+        #expect(ArcRecovery.recover(chords, Self.options, count: both, maximumRun: 300).isEmpty)
+        #expect(both.fits <= count.fits + chords.count, "\(both.fits) fits")
     }
 
     @Test("chords of two arcs with different steps are not one circle when joined")

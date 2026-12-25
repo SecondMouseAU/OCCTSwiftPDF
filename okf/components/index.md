@@ -188,17 +188,25 @@ timestamp: 2026-12-25
     long the driver's chords were. Where a run of chords is asked whether its chords are long
     enough against the grid for the grid's tolerance or the calibrated test to apply
     (`gridMinimumChord` in `ArcRecovery.verdict`, one grid step in
-    `CurveClassifier.chordCircles`), the points between its chords count as chords, since a
+    `CurveClassifier.chordRuns`), the points between its chords count as chords, since a
     vertex written twice is a chord the rounding left no length and the vertices that remain
     are never under a step apart. The least number of chords (`minimumLineSegments`, 7)
     counts the chords that have length, so a run of six chords with a doubled end vertex,
     which was taken while the point counted as a segment and eight was the least, is no arc.
-    The search from a start still tries a run of eight chords first where there are eight
-    (`ArcRecovery.firstRun`), since a run that does not fit is taken not to fit at any
-    greater length and the circle of the first seven chords of a small circle on a coarse
-    grid is not the circle of them all; only where those eight do not fit is a run of seven
-    tried, and a run of seven that is found so gives way to a longer arc that starts on one
-    of its chords. A circle or arc has in
+    The arcs of eight chords or more are found first, as if eight were the least
+    (`ArcRecovery.firstRun`): the search from a start grows a run from eight chords and takes
+    one that does not fit not to fit at any greater length, and the circle of the first seven
+    chords of a small circle on a coarse grid is not the circle of them all. Then come the
+    circles and arcs of eight chords or more that the calibrated test takes among the chords
+    left (`CurveClassifier.chordRuns`, asked early for this and placed in its turn,
+    `SubpathArcs`), and only then the runs of fewer chords, in the stretches of chords that
+    neither took (`ArcRecovery.shortRuns`). So every arc of the read with
+    `minimumLineSegments: 8` is an arc of the read with 7, and a run of seven chords never
+    stands on the chords of a longer arc (issue 78: the first or last seven chords of an arc
+    ten steps in radius fit a circle a tenth larger within the grid's tolerance, and taking
+    them left the test a shorter arc of another radius, or none). A short run is tried from a
+    chord only where the eight from there do not fit one circle evenly, or the stretch has
+    fewer left: where they do, the run is the first search's to judge. A circle or arc has in
     its range the points between its segments and next to it, an ellipse or a spline those
     between its segments, and what carries a run of curves on (`CurveContinuation.isPiece`) is asked of its end
     curves, past the points. The points no run has are left out where `Page+Drawing.swift`

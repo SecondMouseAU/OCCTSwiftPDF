@@ -133,7 +133,8 @@ for chain in fitted.chains { print(chain.input, chain.curves, chain.controlPoint
 // Each kind can be turned off, and the noise of the file's coordinates replaced.
 let arcsOnly = PDF.ArcFitting(
     coordinateNoise: 0.01, splineChains: false, ellipses: false, smoothChords: false)
-// An arc of chords has seven of them or more (a point the subpath repeats is no chord).
+// An arc of chords has seven of them or more (a point the subpath repeats is no chord). The arcs
+// of eight or more are found first, so with 8 the read has the same arcs without the short ones.
 let eightOrMore = PDF.ArcFitting(minimumLineSegments: 8)
 
 // For a writer that draws ellipses and splines as Bezier curves: a short piece of one that a

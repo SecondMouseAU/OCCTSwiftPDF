@@ -148,8 +148,9 @@ enum CurveClassifier {
     /// matched in the corpus), and it is not run there.
     static let chordGrids = 0.04...0.09
 
-    /// The circles and arcs in the run of straight segments `range` of `elements` that the test
-    /// takes for circles, where the tolerances of arc recovery did not.
+    /// Each run of the straight segments `range` of `elements` that the search for a circle
+    /// finds where the tolerances of arc recovery found none, and the circle or arc it is if
+    /// the test takes it for one.
     ///
     /// Only on a coarse grid (``chordGrids``), and only where the chords are at least one grid
     /// step long: shorter than that, what the rounding does to a vertex is as large as the chord
@@ -159,11 +160,18 @@ enum CurveClassifier {
     /// arc recovery's, from the left, for the longest run one circle fits, with its tolerance
     /// widened to 3.5 sigma and its limit on the unevenness of the chords taken off; each run it
     /// finds is then held to the test, which reads what the circle leaves over against the noise
-    /// and does not mind the chords' unevenness.
-    static func chordCircles(
+    /// and does not mind the chords' unevenness. A run the test does not take comes back with
+    /// no circle.
+    ///
+    /// With `refused`, one flag for each of `elements`, the search is only that for the runs
+    /// of fewer chords than ``ArcRecovery/firstRun``, in the chords it does not mark
+    /// (``ArcRecovery/shortRuns(_:_:taken:grid:count:)``): the caller has asked for the longer
+    /// runs already, before any short run was taken, and marks those the test did not take
+    /// (``SubpathArcs``).
+    static func chordRuns(
         _ elements: [ArcElement], range: Range<Int>, sigma: Double, grid: Double,
-        _ options: PDF.ArcFitting
-    ) -> [CurveCircle] {
+        _ options: PDF.ArcFitting, shortBeside refused: [Bool]? = nil
+    ) -> [(arc: RecoveredArc, circle: CurveCircle?)] {
         guard chordGrids.contains(grid) else { return [] }
         var wide = options
         wide.lineTolerance = max(options.lineTolerance, 3.5 * sigma)
@@ -171,8 +179,15 @@ enum CurveClassifier {
         wide.gridLineTolerance = 0
         wide.gridAbsorbEndChords = false
         let base = range.lowerBound
-        var found: [CurveCircle] = []
-        for arc in ArcRecovery.recover(Array(elements[range]), wide, grid: 0) {
+        var found: [(arc: RecoveredArc, circle: CurveCircle?)] = []
+        let chords = Array(elements[range])
+        let arcs =
+            if let refused {
+                ArcRecovery.shortRuns(chords, wide, taken: Array(refused[range]))
+            } else {
+                ArcRecovery.recover(chords, wide, grid: 0)
+            }
+        for arc in arcs {
             var placed = arc
             placed.range = (arc.range.lowerBound + base)..<(arc.range.upperBound + base)
             placed.grid = grid
@@ -192,8 +207,11 @@ enum CurveClassifier {
                 let test = CircleTest.run(
                     points: arc.points, positions: positions, length: length, sigma: sigma),
                 test.isCircular
-            else { continue }
-            found.append(CurveCircle(arc: placed, test: test))
+            else {
+                found.append((placed, nil))
+                continue
+            }
+            found.append((placed, CurveCircle(arc: placed, test: test)))
         }
         return found
     }
