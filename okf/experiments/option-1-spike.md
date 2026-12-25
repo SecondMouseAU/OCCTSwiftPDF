@@ -1568,7 +1568,9 @@ two equal vertices and becomes a `LINE` of no length; a vertex doubled among cho
 its polyline and is no entity. The typed read had 154 and not 40,205 because the arc that
 takes a run usually takes the point with it, as a chord of no length. The 154 (135 Distiller,
 19 PDFWriter) are 139 in a path with no subpath of no length, which is how the issue counted,
-and 15 in a path that also draws such a subpath elsewhere.
+and 15 in a path that also draws such a subpath elsewhere. The 19 from PDFWriter are not among
+the 40,205: each is a vertex doubled among chords, no entity in `drawing()`, and became one only
+in the typed read, where the arc took the chords and left the doubled vertex behind.
 
 **Where the 154 arose**, each shown on a hand-built PDF (`RepeatedPointTests`):
 

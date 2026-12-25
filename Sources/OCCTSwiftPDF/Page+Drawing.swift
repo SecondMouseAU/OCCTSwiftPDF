@@ -403,16 +403,21 @@ extension PDF.Page {
         return run.allSatisfy { $0 == first }
     }
 
-    /// Whether a subpath draws anything but one point: it has a curve, or a line that ends
-    /// somewhere else on the paper than it starts.
+    /// Whether a subpath draws anything but one point.
+    ///
+    /// It does where it has a line or a curve that goes somewhere else on the paper than the
+    /// subpath starts. A curve whose controls and end are all on that start has no length.
     func hasLength(_ subpath: PDF.Subpath) -> Bool {
         let transform = toPaper
-        var from = subpath.start.applying(transform)
+        let start = subpath.start.applying(transform)
         for segment in subpath.segments {
-            guard case .line(let end) = segment else { return true }
-            let to = end.applying(transform)
-            if to != from { return true }
-            from = to
+            switch segment {
+            case .line(let end):
+                if end.applying(transform) != start { return true }
+            case .curve(let control1, let control2, let end):
+                let points = [control1, control2, end].map { $0.applying(transform) }
+                if points.contains(where: { $0 != start }) { return true }
+            }
         }
         return false
     }

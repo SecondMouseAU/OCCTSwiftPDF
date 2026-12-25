@@ -107,14 +107,18 @@ struct RepeatedPointTests {
     func betweenEllipses() throws {
         let ellipse = ArcShapes.ellipseCurves(centre: Self.centre, a: 90, b: 60)
         let content = FittedDrawingTests.operators(Self.repeating(ellipse, at: 2)) + " S"
-        let fitted = try FittedDrawingTests.page(content).fittedDrawing()
+        let page = try FittedDrawingTests.page(content)
+        let fitted = page.fittedDrawing()
         #expect(Self.kinds(fitted.drawing) == ["ELLIPSE", "ELLIPSE"])
         #expect(fitted.ellipses.map(\.entityIndex) == [0, 1])
+        #expect(Self.points(in: fitted.drawing) == 0)
+        // The unrecovered read has the point as a line of no length between the curves.
+        #expect(Self.points(in: page.drawing()) == 1)
     }
 
     /// A circle of `count` chords with its vertices on a grid of 0.24 units, as Acrobat PDFWriter
-    /// writes one at 300 to the inch, the first vertex written twice if `doubled`.
-    static func gridCircle(count: Int = 40, doubled: Bool) -> String {
+    /// writes one at 300 to the inch, the first vertex written twice if `doubled` and the last if `last`.
+    static func gridCircle(count: Int = 40, doubled: Bool, last: Bool = false) -> String {
         let step = 0.24
         var content = ""
         for index in 0...count {
@@ -123,6 +127,7 @@ struct RepeatedPointTests {
             let y = ((300 + 2.4 * sin(angle)) / step).rounded() * step
             content += String(format: "%.2f %.2f %@ ", x, y, index == 0 ? "m" : "l")
             if index == 0 && doubled { content += String(format: "%.2f %.2f l ", x, y) }
+            if index == count && last { content += String(format: "%.2f %.2f l ", x, y) }
         }
         return content + "S"
     }
@@ -143,6 +148,10 @@ struct RepeatedPointTests {
         #expect(plain.fits.first?.radius == fitted.fits.first?.radius)
         // The unrecovered read has the doubled vertex in its polyline, and no entity for it.
         #expect(Self.kinds(page.drawing()) == ["POLYLINE"])
+        // The last vertex written twice too, as PDFWriter does: one circle still.
+        let both = try FittedDrawingTests.page(Self.gridCircle(doubled: true, last: true))
+        // Its radius is not asserted: the fit counts a doubled vertex twice (issue 61).
+        #expect(Self.kinds(both.fittedDrawing().drawing) == ["CIRCLE"])
     }
 
     @Test("a stroke of no length that is a subpath of its own stays, beside an arc or a curve")
@@ -167,10 +176,26 @@ struct RepeatedPointTests {
         let twice = try FittedDrawingTests.page(
             FittedDrawingTests.operators(arc) + " 50 50 m 50 50 l 50 50 l S")
         #expect(Self.kinds(twice.fittedDrawing().drawing) == ["ARC", "POLYLINE"])
-        // And the dash recovery still has the points to read.
+        // With the dash recovery on they are entities still. That it reads them is shown by
+        // `DashedPointTests`, whose points are subpaths of their own as these are.
         var options = PDF.ArcFitting()
         options.dashedLines = PDF.DashRecovery(mode: .marked)
         #expect(Self.points(in: page.fittedDrawing(options).drawing) == 3)
+    }
+
+    @Test("a subpath of no length stays whole: closed, a rectangle of no size, a curve to itself")
+    func noLengthKept() throws {
+        // Each subpath is one place on the paper, so none of it is a point repeated beside
+        // something drawn, and the typed read has what the unrecovered read has.
+        for content in [
+            "100 100 m 100 100 l h S", "100 100 0 0 re S",
+            "100 100 m 100 100 l 100 100 100 100 100 100 c S",
+        ] {
+            let page = try FittedDrawingTests.page(content)
+            let plain = FittedDrawingTests.described(page.drawing())
+            #expect(!plain.isEmpty)
+            #expect(FittedDrawingTests.described(page.fittedDrawing().drawing) == plain)
+        }
     }
 
     @Test("a vertex repeated in a polyline with no fitted neighbour stays in the polyline")
