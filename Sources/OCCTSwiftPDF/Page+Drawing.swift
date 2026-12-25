@@ -77,7 +77,11 @@ extension PDF.Page {
     /// A corner ends any of them, and a real polyline stays lines. Everything else is as
     /// ``drawing()`` has it, except that the pieces of a path after a recovered run are numbered
     /// from where it left off (a circle of four curves is one piece, so a line after it is `:1`,
-    /// not `:4`). Each circle or arc has a ``PDF/ArcFit`` with its radius, centre and residual,
+    /// not `:4`), and that a point a subpath repeats (a `lineto` to where the pen already is, in
+    /// a subpath that also draws a line or a curve) is no entity and takes no number, where
+    /// ``drawing()`` has a `LINE` of no length for one that lies beside a curve. A stroke of no
+    /// length that is a subpath of its own is an entity in both.
+    /// Each circle or arc has a ``PDF/ArcFit`` with its radius, centre and residual,
     /// each ellipse a ``PDF/EllipseFit``, and each spline a ``PDF/CurveChain``, all tagged
     /// `FITTED`, and the entity's identity locator ends in `:FITTED`. Each kind can be turned off
     /// on ``PDF/ArcFitting``. Line types are as ``drawing()`` gives them: a recovered entity has

@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [index]
 description: Public modules and API surfaces exposed by OCCTSwiftPDF.
-timestamp: 2026-12-24
+timestamp: 2026-12-25
 ---
 
 # Components
@@ -169,6 +169,23 @@ timestamp: 2026-12-24
       whose spline would swing further stays chords. `maxError` bounds its distance from the
       chords over its whole length.
     A real polyline with corners stays lines, and a single Bezier curve stays one spline.
+    **A point a subpath repeats** (issue 56). Writers put a `lineto` to where the pen already
+    is inside a subpath that draws more: Distiller before a curve and between the two halves
+    of a circle, PDFWriter as the first and last vertex of a flattened circle written twice.
+    `drawing()` has a `LINE` of no length for one that lies beside a curve (a curve ends the
+    run of vertices it is in), and a doubled vertex in the polyline otherwise. In the typed
+    read the arc that takes the run usually owns it, as a chord of no length; it stayed a
+    `LINE` of no length where nothing did: before one curve that is an arc under
+    `minimumSweepDeg` (a run with a chord gives the chord up), before a curve that stays a
+    spline, between two spline chains or two halves of an ellipse (a line ends a stretch of
+    curves), and before a run of chords whose search starts one segment on (the doubled
+    vertex is in the fit twice and counts as a chord). So where `Page+Drawing.swift` puts a
+    run of vertices in the drawing, the typed read leaves out a run that is one point
+    repeated in a subpath that has length (`isOnePoint`, `hasLength`): it is no entity, takes
+    no piece number, and no count has it. A subpath that is only such a point (`m` and `l`
+    to one place) is still a `LINE` of no length in both reads, which is what "Strokes of no
+    length" below reads; a vertex doubled inside a polyline stays in the polyline; and
+    `drawing()` is unchanged.
     See [the experiment](../experiments/option-1-spike.md), "Typed recovery".
   - **Line types.** `drawing()` and `fittedDrawing()` give every stroked entity a line type name
     in `DXF.Drawing.entityLineTypes` (index for index with `entities`, as `identities` is), and
@@ -456,9 +473,12 @@ timestamp: 2026-12-24
       dashes that go round a circle more than once,
       dashes with something else painted between them in the file, a dashed line whose dashes
       are in more than one Form XObject, and a dotted line whose every dot is a stroke of no
-      length (a run needs two strokes that have length). 4,314 of the 1,548,657 entities of
-      the pairs are strokes of no length, in 183 of the 326 sheets; an earlier count of none
-      was wrong, having been read from a comparison that skips them.
+      length (a run needs two strokes that have length). 4,160 entities of the pairs are
+      strokes of no length, in 181 of the 326 sheets, beside the 1,548,657 `line-type-pairs`
+      counts, which leaves them out;
+      an earlier count of none was wrong, having been read from a comparison that skips
+      them. (They were 4,314 in 183 sheets until issue 56: 154 were points a subpath
+      repeats, which the typed read no longer has, and none of those was part of a run.)
   - `PDF.Page.recoveringDimensions(_:)` (opt-in, `drawing()` is unchanged) rebuilds the page's
     dimensions from its loose pieces, without any flag in the file, and infers the scale from the
     values against the drawn lengths. It returns a `PDF.DimensionRecovery`: the sheet's scale
