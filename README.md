@@ -264,6 +264,9 @@ for arc in fitted.dashedArcs {        // one for each dashed circle or arc recov
 for ellipse in fitted.dashedEllipses {    // one for each dashed ellipse recovered
     print(ellipse.center, ellipse.semiMajor, ellipse.semiMinor, ellipse.lineType)
 }
+for run in fitted.dashedStrokes {     // one for each run of dashes with a line type and no shape
+    print(run.entities, run.reason, run.lineType, run.strokes.count)
+}
 ```
 
 - `.merged` puts ONE `LINE` in place of the strokes, from the first dash's start to the last
@@ -310,7 +313,15 @@ for ellipse in fitted.dashedEllipses {    // one for each dashed ellipse recover
   the circle leaves what `ellipseImprovement` asks of a solid curve by default (25), and there
   are ten vertices or more. Such a run is a piece of an ellipse, or dashes that carry on from
   one curve to the next. Its strokes are dashes all the same: in either mode they stay the
-  entities they are and take the line type, and there is no report for them.
+  entities they are and take the line type, and the run has a `PDF.DashedStrokes` in
+  `dashedStrokes`: its `entities` (the strokes, in both modes) and their identities, the
+  `reason` (`.ellipseFitsBetter`, the only one there is), the pattern and line type as a
+  `DashedArc` has them, and the circle that was refused (`circleCenter`, `circleRadius`,
+  `circleResidual`), which the dash lengths are measured along and which is not offered as
+  the shape. No shape is claimed for it.
+- Every entity whose line type the recovery wrote is in ONE report of `dashedLines`,
+  `dashedArcs`, `dashedEllipses` or `dashedStrokes`. So a `PDF_` line type on an entity that
+  is in none of the four is the one the file states with its dash operator.
   `PDF.DashRecovery(mode: .merged, ellipses: false)` turns both of these off.
 - A run is taken only where the strokes are straight, solid, in one layer, colour and width and
   in one Form XObject or none, follow one another in the file along one line with nothing
@@ -379,9 +390,17 @@ for ellipse in fitted.dashedEllipses {    // one for each dashed ellipse recover
   another name (320 strokes); and 11 more runs that 0.8.0 reported as a circle or arc are no longer in
   `dashedArcs`, an ellipse fitting them markedly better: with `.merged` their strokes are back
   in the drawing in place of the `CIRCLE` or `ARC`, each with the line type it had. A dashed
-  entity can now have its report in `dashedEllipses` alone, or none (those 11). No stroke that
+  entity can now have its report in `dashedEllipses` alone, or up to 0.10.1 none (those 11,
+  which are in `dashedStrokes` since). No stroke that
   0.8.0 gave a line type loses it. `PDF.DashRecovery(mode: .marked, ellipses: false)` (or
   `.merged`) gives exactly what 0.8.0 gave. With the option off nothing changes.
+
+- **Upgrading from 0.10.1**, nothing in the drawing changes: no entity, identity, count or
+  line type, in either mode. `FittedDrawing.dashedStrokes` is new, and lists the runs that
+  0.9.0 to 0.10.1 gave a line type and no report (11 on the paired corpus, of 74 strokes, on 8 sheets).
+  A caller that
+  took a `PDF_` name on an entity in no list for one the file states should read
+  `dashedStrokes` as well as the other three; with it that rule has no exception.
 
 It is off by default; the experiment page ("Dashed lines drawn as strokes") has what it gains
 on the paired corpus and every case it takes that the reference draws solid.
@@ -494,6 +513,9 @@ references of the corpus hold a dashed ellipse as short lines, so an ellipse is 
 eight or more ends of reference lines that are chords of it (both ends within 0.05 mm of it)
 leaving no quarter of it bare, or by a reference `ELLIPSE` of the same centre and axes;
 `--detail` prints a line for each.
+The runs of dashes that have a line type and no shape (`dashedStrokes`) are counted by both
+commands, `arc-pairs` printing a line for each under `--detail` and `line-type-pairs` each one
+with an entity on solid reference geometry.
 `--no-dashed-arcs` recovers lines only, `--no-zero-length` has a stroke of no length end a run
 as it did up to 0.7.0, `--no-dashed-ellipses` leaves the dashes of an ellipse to the search for
 circles as up to 0.8.0, and `--min-arc-dashes <n>`, `--min-ellipse-dashes <n>` and

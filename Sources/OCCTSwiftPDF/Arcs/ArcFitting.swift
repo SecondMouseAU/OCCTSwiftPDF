@@ -473,6 +473,14 @@ extension PDF {
         /// A list of its own for the reason ``dashedArcs`` is; such an ellipse is not in
         /// ``ellipses``, which are the solid ones.
         public var dashedEllipses: [DashedEllipse] = []
+        /// One per run of dashes that was given a line type and no shape, in the order of
+        /// their entities; empty unless ``ArcFitting/dashedLines`` asks for them.
+        ///
+        /// Its strokes stay the entities they are in both modes. Every entity whose line type
+        /// the recovery of dashes wrote is in one report of ``dashedLines``, ``dashedArcs``,
+        /// ``dashedEllipses`` or this list, and in one only, so a line type on an entity that
+        /// is in none of them is the one the file states.
+        public var dashedStrokes: [DashedStrokes] = []
 
         /// The fit behind the entity at `index`, or `nil` when that entity was drawn as it is.
         public func fit(atEntity index: Int) -> ArcFit? {
