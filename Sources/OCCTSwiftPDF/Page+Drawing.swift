@@ -257,6 +257,22 @@ extension PDF.Page {
                 }
                 var hasCurve = false
                 let segments = subpath.segments
+                // Whether the subpath's first element that has length is a curve or part of a
+                // recovered entity: a run that comes back to the start then ends on that piece.
+                let startsOnPiece: Bool = {
+                    guard fitting != nil else { return false }
+                    var from = subpath.start
+                    for (place, segment) in segments.enumerated() {
+                        if let plan, plan.owner[pathIndex][subpathIndex][place] >= 0 { return true }
+                        switch segment {
+                        case .curve: return true
+                        case .line(let to):
+                            if to != from { return false }
+                            from = to
+                        }
+                    }
+                    return false
+                }()
                 var index = 0
                 while index < segments.count {
                     if let plan, case let id = plan.owner[pathIndex][subpathIndex][index], id >= 0 {
@@ -346,7 +362,10 @@ extension PDF.Page {
                     previous = segments[index].end
                     index += 1
                 }
-                flush(closed: subpath.isClosed && !hasCurve && run.count > 3)
+                let closed = subpath.isClosed && !hasCurve && run.count > 3
+                flush(
+                    closed: closed,
+                    beforePiece: !closed && startsOnPiece && run.last == point(subpath.start))
             }
         }
 

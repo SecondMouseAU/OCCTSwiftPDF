@@ -155,6 +155,29 @@ struct JointVertexTests {
         #expect(Self.pieces(fitted.drawing) == ["0", "1", "2"])
     }
 
+    @Test("lines that come back to the curve the subpath starts with meet it at one vertex")
+    func backToTheStart() throws {
+        // The joint is where the path began: the run of lines ends on the first curve.
+        let curve = Neighbour.curve.elements
+        let corner = P(400, 400)
+        let plain =
+            curve + [.line(curve[curve.count - 1].end, corner), .line(corner, curve[0].start)]
+        let written = RepeatedPointTests.repeating(plain, at: plain.count)
+        let fitted = try Self.typed(written)
+        #expect(RepeatedPointTests.kinds(fitted.drawing) == ["SPLINE", "POLYLINE"])
+        #expect(Self.vertices(fitted.drawing, at: 1)?.count == 3)
+        #expect(
+            RepeatedPointTests.entities(fitted.drawing)
+                == RepeatedPointTests.entities(try Self.typed(plain).drawing))
+        // Lines that come back to a start that is no curve's keep the vertex, as elsewhere.
+        let lines: [ArcElement] = [
+            .line(P(100, 100), P(300, 100)), .line(P(300, 100), corner),
+            .line(corner, P(100, 100)),
+        ]
+        let closing = try Self.typed(RepeatedPointTests.repeating(lines, at: lines.count))
+        #expect(Self.vertices(closing.drawing, at: 0)?.count == 5)
+    }
+
     @Test("the unrecovered read has the joint twice, as the file writes it")
     func unrecovered() throws {
         let curve = Neighbour.curve.elements
