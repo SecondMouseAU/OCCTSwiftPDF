@@ -101,10 +101,16 @@ extension PDF.Page {
     /// that still sweeps less than the general minimum gives up its chords, and its curves are
     /// searched again on their own; then arcs with curves that sweep less than their minimum are
     /// dropped.
+    ///
+    /// No arc of chords here has fewer than ``ArcRecovery/firstRun`` of them, whatever the
+    /// options allow: the page's ellipses and what the calibrated test takes come before a
+    /// shorter run, which ``curvePlan(_:arcs:grids:searched:noise:ends:)`` adds after them
+    /// (``planShortRuns(_:arcs:taken:grids:searched:noise:)``).
     func arcPlan(
-        _ options: PDF.ArcFitting, grids: [[Double]], searched searchedSubpaths: [[Bool]],
+        _ given: PDF.ArcFitting, grids: [[Double]], searched searchedSubpaths: [[Bool]],
         noise: CoordinateNoise, ends: SubpathEnds? = nil
     ) -> ArcPlan {
+        let options = given.longRunsOnly
         struct Candidate {
             var arc: RecoveredArc
             var path: Int

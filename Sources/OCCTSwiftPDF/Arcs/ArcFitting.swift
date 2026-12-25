@@ -41,7 +41,13 @@ extension PDF {
         /// A chord is one that has length: a point the subpath repeats is none. The default is
         /// 7, which is what a driver at 300 to the inch cuts a quarter circle of a third of a
         /// millimetre into; the experiment page has what 8, 7 and 6 find on the paired sheets
-        /// ("The least number of chords").
+        /// ("The least number of chords"). All that the read with 8 finds is found first, and a
+        /// run of fewer chords only in the chords that left, so every circle, arc and ellipse
+        /// of the read with 8 here is in the read with less, the same ("A longer arc before a
+        /// run of seven"). The one exception is an arc that a run of fewer chords carries on
+        /// in another stroke, or past a gap in its own: the two are joined, as arcs that meet
+        /// on one circle are, so that arc is a longer one here, fitted over both. A spline of
+        /// chords may differ too, where a run of fewer took chords it had.
         public var minimumLineSegments: Int
         /// The largest sweep of one chord of a run of chords over the smallest.
         public var maximumStepRatio: Double
@@ -314,6 +320,16 @@ extension PDF {
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or
         /// ``minimumSweepDeg`` where that is smaller.
         var curveFloorDeg: Double { min(minimumCurveSweepDeg, minimumSweepDeg) }
+
+        /// These options with no arc of fewer chords than ``ArcRecovery/firstRun``.
+        ///
+        /// They are those of the first search of a page: all that is found with them is found
+        /// before any run of fewer chords is looked for.
+        var longRunsOnly: PDF.ArcFitting {
+            var options = self
+            options.minimumLineSegments = max(minimumLineSegments, ArcRecovery.firstRun)
+            return options
+        }
     }
 
     /// A circle or arc recovered from a run of curves or of short lines, with how well it fits.

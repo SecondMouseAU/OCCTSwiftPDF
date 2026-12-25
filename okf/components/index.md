@@ -188,17 +188,40 @@ timestamp: 2026-12-25
     long the driver's chords were. Where a run of chords is asked whether its chords are long
     enough against the grid for the grid's tolerance or the calibrated test to apply
     (`gridMinimumChord` in `ArcRecovery.verdict`, one grid step in
-    `CurveClassifier.chordCircles`), the points between its chords count as chords, since a
+    `CurveClassifier.chordRuns`), the points between its chords count as chords, since a
     vertex written twice is a chord the rounding left no length and the vertices that remain
     are never under a step apart. The least number of chords (`minimumLineSegments`, 7)
     counts the chords that have length, so a run of six chords with a doubled end vertex,
     which was taken while the point counted as a segment and eight was the least, is no arc.
-    The search from a start still tries a run of eight chords first where there are eight
-    (`ArcRecovery.firstRun`), since a run that does not fit is taken not to fit at any
-    greater length and the circle of the first seven chords of a small circle on a coarse
-    grid is not the circle of them all; only where those eight do not fit is a run of seven
-    tried, and a run of seven that is found so gives way to a longer arc that starts on one
-    of its chords. A circle or arc has in
+    The arcs of eight chords or more are found first, as if eight were the least
+    (`ArcRecovery.firstRun`): the search from a start grows a run from eight chords and takes
+    one that does not fit not to fit at any greater length, and the circle of the first seven
+    chords of a small circle on a coarse grid is not the circle of them all. The whole read
+    with eight comes before any shorter run: those arcs with all that `arcPlan` does to them
+    (which is given no fewer than eight as the least, whatever the options say), then the
+    ellipses, then the circles and arcs the calibrated test takes in the chords left
+    (`CurveClassifier.chordRuns`). Only then does `curvePlan` look for the runs of fewer
+    chords, in the chords none of these took (`ArcRecovery.shortRuns`): by the tolerances
+    (`planShortRuns`), and then by the test, off the chords of a longer run it refused. The
+    splines come after all of these. Nothing found before a short run is looked at again, so
+    every circle, arc and ellipse of the read with `minimumLineSegments: 8` is in the read
+    with 7 as it is there, and a run of seven chords never stands on the chords of a longer
+    arc (issue 78: the first or last seven chords of an arc ten steps in radius fit a circle
+    a tenth larger within the grid's tolerance, and taking them left the test a shorter arc
+    of another radius, or none). There is one exception, and it makes an arc longer: short
+    runs that meet on one circle are joined with one another first, as arcs are, and what
+    they make is then joined to an arc the tolerances took that it carries on, which is
+    fitted again over both (a stroke of ten chords and one of seven on its circle are one
+    arc of seventeen). Two arcs of the read with 8 are joined only through a short run
+    between them (a join that would put two of them end to end is left out), and a short
+    run changes nothing else that was found: no join of that read is
+    undone, no ellipse is refused for it, and no run with a curve keeps chords it gave up.
+    What the two reads may differ in beyond that is the splines, since a short run takes
+    chords that a spline of chords would have had. A short run is tried from a
+    chord only where the eight from there do not fit one circle evenly, or the stretch has
+    fewer left: where they do, the run is the first search's to judge. Where the least is
+    six or under, a short run of fewer than seven chords gives way to one of more chords
+    that starts on one of its chords. A circle or arc has in
     its range the points between its segments and next to it, an ellipse or a spline those
     between its segments, and what carries a run of curves on (`CurveContinuation.isPiece`) is asked of its end
     curves, past the points. The points no run has are left out where `Page+Drawing.swift`
