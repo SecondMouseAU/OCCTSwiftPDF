@@ -81,7 +81,9 @@ extension PDF.Page {
     /// a subpath that also draws a line or a curve) is no entity and takes no number, where
     /// ``drawing()`` has a `LINE` of no length for one that lies beside a curve. Such a point is
     /// a vertex written twice: a circle, arc, ellipse or spline is fitted across it as if it
-    /// were written once, and it is no segment of the run. A stroke of no length that is a
+    /// were written once, and it is no segment of the run. Where it lies between a run of lines
+    /// and a curve or a recovered entity, the polyline of those lines has the joint as one
+    /// vertex, and is a `LINE` where one line is left. A stroke of no length that is a
     /// subpath of its own is an entity in both.
     /// Each circle or arc has a ``PDF/ArcFit`` with its radius, centre and residual,
     /// each ellipse a ``PDF/EllipseFit``, and each spline a ``PDF/CurveChain``, all tagged
@@ -226,10 +228,20 @@ extension PDF.Page {
                 }
                 var run: [DXF.Point] = [point(subpath.start)]
                 var previous = subpath.start
-                func flush(closed: Bool) {
+                // Whether the run starts where a curve or a recovered entity ended.
+                var followsPiece = false
+                func flush(closed: Bool, beforePiece: Bool = false) {
+                    defer { followsPiece = true }
                     // The typed read has no entity for a point the subpath's own geometry
                     // starts or ends on (issue 56).
                     if fitting != nil, Self.isOnePoint(run), hasLength(subpath) { return }
+                    // Nor a second vertex where the run meets a curve or a recovered entity:
+                    // the joint is a vertex once (issue 67).
+                    var run = run
+                    if fitting != nil {
+                        let once = Self.joined(run, after: followsPiece, before: beforePiece)
+                        if once.count < run.count, hasLength(subpath) { run = once }
+                    }
                     if run.count == 2 && !closed {
                         addPiece(.line(a: run[0], b: run[1], layer: layer, color: colour))
                         counts.line += 1
@@ -249,7 +261,7 @@ extension PDF.Page {
                 while index < segments.count {
                     if let plan, case let id = plan.owner[pathIndex][subpathIndex][index], id >= 0 {
                         // A circle or arc takes this segment and those after it that it owns.
-                        flush(closed: false)
+                        flush(closed: false, beforePiece: true)
                         hasCurve = true
                         var end = index
                         while end < segments.count,
@@ -278,7 +290,7 @@ extension PDF.Page {
                     if !curvePlan.items.isEmpty,
                         let item = curvePlan.items[pathIndex][subpathIndex][index]
                     {
-                        flush(closed: false)
+                        flush(closed: false, beforePiece: true)
                         hasCurve = true
                         switch item {
                         case .spline(let chain):
@@ -322,7 +334,7 @@ extension PDF.Page {
                         run.append(point(to))
                     case .curve(let c1, let c2, let to):
                         hasCurve = true
-                        flush(closed: false)
+                        flush(closed: false, beforePiece: true)
                         let spline = DXF.Spline(
                             degree: 3, flags: 8,
                             controlPoints: [point(previous), point(c1), point(c2), point(to)],
@@ -403,6 +415,27 @@ extension PDF.Page {
     static func isOnePoint(_ run: [DXF.Point]) -> Bool {
         guard let first = run.first, run.count >= 2 else { return false }
         return run.allSatisfy { $0 == first }
+    }
+
+    /// A run of vertices without the copies of its first vertex that follow it, where the run
+    /// starts on the end of a curve or a recovered entity (`after`), and without those of its
+    /// last, where one starts on its end (`before`).
+    ///
+    /// Such a copy is a `lineto` to where the pen is, at the joint of the run and its neighbour:
+    /// the joint written twice. A run that is one point throughout comes back as it is.
+    static func joined(_ run: [DXF.Point], after: Bool, before: Bool) -> [DXF.Point] {
+        var run = run[...]
+        if after {
+            while run.count > 2, run[run.startIndex + 1] == run[run.startIndex] {
+                run = run.dropFirst()
+            }
+        }
+        if before {
+            while run.count > 2, run[run.endIndex - 2] == run[run.endIndex - 1] {
+                run = run.dropLast()
+            }
+        }
+        return Array(run)
     }
 
     /// Whether a subpath draws anything but one point.

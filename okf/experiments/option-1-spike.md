@@ -1772,6 +1772,58 @@ synthetic PDFs. `SubpathEnds` does not look past a repeated point at the start o
 subpath, and `CoordinateGrid.step` counts repeated points among the points it needs; neither
 showed an effect on these sheets and neither was changed.
 
+### A repeated point at a joint (2026-12-25)
+
+Issue 67: in the typed read a run of lines that meets a curve or a recovered entity at a point
+the subpath repeats had that point twice, as the first or the last two vertices of its
+polyline. The section above took the point out of the fits; the run of lines beside a fit
+still had it.
+
+**Not measured on the corpus.** The folder of drawings was not available where this change
+was made, so how many polylines of the typed read start or end on a doubled vertex, or have
+one inside, is not counted, and `arc-pairs`, `line-type-pairs` and `digest` were not run
+before and after. What follows is from hand-built PDFs (`JointVertexTests`), which show what
+the rule does and not that a real drawing needs it.
+
+**Where it arises.** A path of the shape, a `lineto` to its end, and two lines; and the same
+with the lines first:
+
+| The lines meet | Typed read before | after |
+|---|---|---|
+| An arc of two curves, or of 24 chords | 3 vertices | 3 |
+| An ellipse of three curves, or of 60 chords | 4, the joint twice | 3 |
+| A chain of four curves (one spline) | 4, the joint twice | 3 |
+| One curve that stays a spline | 4, the joint twice | 3 |
+
+An arc or a circle never had it: its range takes the points next to it
+(`ArcRecovery.recover`), so the run after it starts on a vertex written once. An ellipse and
+a spline take only the points between their segments, and a curve that stays as it is takes
+none, so the point was left to the lines. With one line where the table has two, the typed
+read had a polyline of three vertices and has a `LINE`: three vertices of which two are the
+joint are two, and a run of two vertices is a `LINE`, which is what the same path gives where
+it writes the joint once. `counts` has a line more and a polyline fewer for it.
+
+**What was done.** Where `Page+Drawing.swift` puts a run of vertices in the drawing
+(`flush`), the typed read drops the copies of the run's first vertex where the run starts on
+the end of a curve or a recovered entity, and those of its last where one starts on its end
+(`joined`), in a subpath that has length. It is the rule of issue 56 for a run with more in
+it than the point: there the run that is one point beside a curve is no entity, here the
+point beside a curve is no second vertex. In each case of the table, and with the point
+written twice over, the typed read is entity for entity that of the path with the joint
+written once, with the same piece numbers. `drawing()` has the joint twice, as before.
+
+**Left as it was.** A vertex doubled between two lines of a run, and one at the start or the
+end of a subpath with no curve beside it, stay in the polyline. PDFWriter writes such a
+vertex wherever two vertices of a flattened curve round to one place (264,524 among chords
+on the 456 first pages, above), and the chord length checks and the recovery of dashes read
+polylines that have them, so taking them out is a larger change than this one and needs the
+corpus to measure.
+
+Not verified. Nothing on the corpus, as said: no count of the cases, no comparison of the
+typed read before and after, and no run of the dash recovery over polylines that lose a
+vertex (a dash that was a polyline of three vertices and is a `LINE` is read by the same
+`DashStroke`, which was not exercised on a real sheet). No case was looked at as a picture.
+
 ### Known limits of the spike reader
 
 - A dashed line is a line type only where the writer used the dash operator, unless

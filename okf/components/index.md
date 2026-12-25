@@ -169,7 +169,7 @@ timestamp: 2026-12-25
       whose spline would swing further stays chords. `maxError` bounds its distance from the
       chords over its whole length.
     A real polyline with corners stays lines, and a single Bezier curve stays one spline.
-    **A point a subpath repeats** (issues 56, 61 and 62). Writers put a `lineto` to where the
+    **A point a subpath repeats** (issues 56, 61, 62 and 67). Writers put a `lineto` to where the
     pen already is inside a subpath that draws more: Distiller before a curve and between the
     two halves of a circle, PDFWriter wherever two vertices of a flattened curve round to one
     place on its grid, the first and last of a circle among them. `drawing()` has a `LINE` of
@@ -196,9 +196,15 @@ timestamp: 2026-12-25
     puts a run of vertices in the drawing: a run that is one point repeated in a subpath that
     has length (`isOnePoint`, `hasLength`) is no entity, takes no piece number, and no count
     has it. A subpath that is only such a point (`m` and `l` to one place) is still a `LINE`
-    of no length in both reads, which is what "Strokes of no length" below reads; a vertex
-    doubled inside a polyline that stays a polyline stays in it; and `drawing()` is
-    unchanged.
+    of no length in both reads, which is what "Strokes of no length" below reads. A run of
+    lines that has more than the point gives up the copies of it at a joint (`joined`): where
+    the run starts on the end of a curve or a recovered entity the copies of its first vertex
+    go, and where one starts on its end those of its last, so the polyline has the joint as
+    one vertex and three vertices of which two are the joint are a `LINE`, as they are in a
+    path that writes the joint once. An arc or a circle already has the points next to it in
+    its range; this is for an ellipse, a spline and a curve that stays as it is. A vertex
+    doubled anywhere else in a polyline (between two lines, or where the subpath starts or
+    ends with no curve beside it) stays in it, and `drawing()` is unchanged.
     See [the experiment](../experiments/option-1-spike.md), "Typed recovery".
   - **Line types.** `drawing()` and `fittedDrawing()` give every stroked entity a line type name
     in `DXF.Drawing.entityLineTypes` (index for index with `entities`, as `identities` is), and
