@@ -361,6 +361,7 @@ extension PDF.Page {
         // entity.
         var dashedLines: [PDF.DashedLine] = []
         var dashedArcs: [PDF.DashedArc] = []
+        var dashedEllipses: [PDF.DashedEllipse] = []
         if let recovery = fitting?.dashedLines, recovery.mode != .off {
             interruptions += texts.map(\.source.operatorIndex)
             interruptions += images.map(\.source.operatorIndex)
@@ -374,6 +375,7 @@ extension PDF.Page {
             counts = pass.counts
             dashedLines = pass.lines
             dashedArcs = pass.arcs
+            dashedEllipses = pass.ellipses
             for index in fits.indices {
                 fits[index].entityIndex = pass.moved[fits[index].entityIndex]
             }
@@ -396,7 +398,7 @@ extension PDF.Page {
         return PDF.FittedDrawing(
             drawing: drawing, fits: fits, curvesReplaced: curvesReplaced,
             linesReplaced: linesReplaced, chains: chains, ellipses: ellipses,
-            dashedLines: dashedLines, dashedArcs: dashedArcs)
+            dashedLines: dashedLines, dashedArcs: dashedArcs, dashedEllipses: dashedEllipses)
     }
 
     /// Whether a run of vertices is one point written again: a `lineto` to where the pen is.

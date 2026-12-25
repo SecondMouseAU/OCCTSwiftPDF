@@ -1341,6 +1341,195 @@ on its circle, in its style and at its gap is taken with it; no case was looked 
 line run and an arc run share strokes and the line reaches past the arc, the arc is dropped
 whole, where dropping one stroke might have kept it; how often that happens was not counted.
 
+### Dashed ellipses drawn as strokes (2026-12-25)
+
+Issue 57. Of the 2,240 circles and arcs that 0.8.0 recovers from dashes on the 326 pairs, 87
+match no reference circle or arc, and most of those lie on dashed reference lines that are
+themselves the dashes of an ellipse ("Strokes of no length among the dashes", below). Read
+again by coordinates on 0.8.0's 87: 74 have dashed reference lines under their strokes and 13
+have none (the issue counts 70 by the line-type match of each stroke, on 0.7.0's 87; that
+count was not reproduced to the number). The references hold such an ellipse as 36 short
+lines with a dashed line type, each a chord of 10 degrees of it, and never as an `ELLIPSE`:
+all 62 of their `ELLIPSE` entities are solid.
+
+**What the writer draws.** A dashed circle seen at an angle, dashed BEFORE it is squashed:
+the dashes and gaps are even round the circle of the major axis and shorten along the curve
+towards the ends of that axis by the axis ratio. On `es18.pdf` `p1:op1282:16` (semi-axes 3.78
+and 2.09 mm, 25 dashes) the long dashes measure 1.31 to 1.33 mm, the short ones 0.26 to 0.30
+and the gaps 0.35 to 0.41 as the parameter swept times the semi-major axis; along the strokes
+the same long dashes are 0.75 to 1.32 mm and the gaps 0.21 to 0.38. So a test of equal gaps
+along the curve refuses the run, and three or four dashes where it is flattest pass for an
+arc of a circle.
+
+**What is recovered** (`DashRecovery.ellipses`, on by default with the recovery; the rules
+are in the components page). Dashes that go all the way round one ellipse, which no circle
+fits within the tolerance, with a line type read in the parameter or, failing that, along the
+strokes. On the pairs, `arc-pairs --dashes merged`:
+
+| | without ellipses | with ellipses |
+| --- | --- | --- |
+| circles and arcs from dashes | 2,240 (632 circles), 22,160 strokes | 2,185 (630 circles), 21,837 strokes |
+| matching a reference circle or arc | 2,153 | 2,150 |
+| of those, in shape and ends | 1,971 | 1,970 |
+| matching none | 87 | 35 |
+| ellipses from dashes | 0 | 56, 837 strokes |
+| of those, with the reference's chords round them | | 56 |
+| lines from dashes (`line-type-pairs`) | 35,899, 140,650 strokes | 35,876, 140,579 strokes |
+
+The figures are with the repeated-point fixes in (issues 56, 61 and 62, "A point written
+twice inside a run"); without ellipses they are 0.8.0's but for the lines, which were 35,905
+from 140,668 strokes. As first measured, before the rules on where a run ends (below), the
+ellipses were 48 from 763 strokes and 36 circles and arcs matched nothing.
+
+The 56 ellipses are in 16 sheets, all Distiller's. Each has 36 distinct ends of reference
+chords on it (lines of the reference with both ends within 0.05 mm of the ellipse and no
+longer than its semi-minor axis), leaving no more than 12 degrees of it bare; those ends are
+0.010 mm from the recovered ellipse at the median of the medians and 0.039 mm at most. The
+semi-axes agree with the conic through the reference's ends to 0.005 mm (3.780 and 2.092
+against 3.779 and 2.091 on `es18.pdf`). Axis ratios are 0.44 to 0.63, semi-major axes 0.29 to
+4.55 mm, 7 to 25 dashes; the largest distance of a vertex from its ellipse is 0.016 mm, and
+the best circle through the same vertices is 0.07 mm or more from one of them (the tolerance
+is 0.047). 47 show their line type in the parameter and 9 only along the strokes (small ones
+of 8 to 10 strokes in `et05.pdf` and `et06.pdf`, where a step of the grid is a quarter of a
+gap). 18 of the 837 strokes are the stroke of no length a writer draws where the ellipse
+ends, on the start of its first dash.
+
+**What the ellipses replace.** 44 of 0.8.0's circles and arcs, none of which matched a
+reference circle or arc, and 23 of its lines (71 strokes), are pieces of the 56 and are gone;
+no recovered circle or arc that matched shares a stroke with an ellipse. Of the 837 strokes,
+517 have no line type without the ellipses (500 with length and 17 of no length) and 320 have
+another name, that of the piece they were taken for. Outside the ellipses no stroke's line
+type changes, none that has a line type without the ellipses is without one with them, and
+no stroke is in two reports (each entity of each first page read `.marked` with `ellipses`
+on and off, and counted).
+
+**Where a run ends** (the rules are in the components page, "Where a run starts and ends").
+A stroke joins a run by the gap before it alone, so as first written the search lost an
+ellipse whose run went on into the strokes that follow it in the file: 8 ellipses of
+`et06.pdf` (semi-axes 0.33 by 0.17 mm, 9 or 10 strokes each), which the rule that a run
+which has come round ends where the next dash leads away now gives. All 8 have 36 reference
+chord ends on them, 0.020 mm away at most. One was an arc of 6 strokes that matched nothing
+(`p1:op2483:37`) and one a run refused for a circle (`p1:op1667:10`); the other 48 ellipses
+are the same to the digit, and so is every other circle, arc and line from dashes. With
+that one rule off the read is again the earlier one to the byte, so the other rules of the
+review change nothing on these sheets: the retry from the last stroke of a run that was not
+kept, the bound of three dashes on what a cut-back run is fitted to, the dashes a cut-back
+run leaves to the next, and the settling of an ellipse against a line that lies under two
+arcs (no stroke was in two reports before it either, on the first pages of the 460 PDFs
+beside the references). Those four are shown by hand-built PDFs only.
+
+**Where a run starts** (second review, 2026-12-25). Four more rules, again shown by
+hand-built cases only: on the 326 pairs every output is the same to the byte as before them
+(`arc-pairs` and `line-type-pairs`, off, `.marked` and `.merged`, the two tables, and the
+digest), so the 56 ellipses and every other figure of this section stand.
+
+- A run that is no ellipse's is cut where the next shape begins: an ellipse drawn after a
+  dashed circle a matching gap away, or after three or more dashes of a line, was lost with
+  the run it had joined (after the circle at gaps of 5 and 7 points of the five tried, after
+  the line at four of the five headings tried). It is now found by the dash its last dash comes back to,
+  of two that are asked: the first of the last turn of the directions, and the dash after the
+  first corner.
+- "Come round" was judged by the distance to the start alone. Over 14,080 ellipses built by
+  rule (semi-major axis 0.3 to 20, axis ratio 0.25 to 0.97, 6 to 60 dashes filling 0.3 to
+  0.8 of their share, five places for the first dash, even in the parameter and along the
+  curve, with the tolerance of these sheets, 0.047), the search before this review returned
+  8,689 whole and 188 cut short or in two (a flat ellipse of 16 dashes comes within a gap of
+  its start after 7); with four dashes asked for and 12 dashes at most (7,680 ellipses),
+  3,985 whole and 611 cut. Now 8,690 and 4,000 are whole and none is cut: a run has come round only where the
+  directions have turned 1.1 half turns (the least over the whole ellipses of the sweep is
+  1.17), and a dash leads away only where its direction says so as well as its distance.
+- A run that was not kept leaves its last dash to the next, all its strokes, where it left
+  the last stroke.
+- A run that gave way to a run which then gave way itself keeps its strokes.
+
+Not covered, and pinned by a test: an ellipse between the dashes of two lines of its style,
+the first of which runs straight into its first dash (within 0.5 radians of its direction).
+
+**A circle refused for an ellipse** (`ArcDashRun.isBetterAnEllipse`). The other unmatched arcs
+are pieces of ellipses whose run does not go round, and for them the question is only whether
+the circle should be claimed. The measure is the one the solid curves have: an ellipse fitted
+to the run's vertices against the circle, as a chi square at 1.5 standard deviations of the
+page's noise. On 0.8.0's 2,240, counting the improvement alone: 49 of the 2,153 that match
+reach 25 and 2,064 stay under 5; of the 87 that match nothing, 45 reach 25. Nearly all of the
+49 are on the five sheets with a fine grid (`el38.pdf`, `el21.pdf`, `en43.pdf`, `el03.pdf`,
+`el02.pdf`), where the noise is the floor of 0.0005 mm and the vertices are 50 to 200 times
+further than that from circle and ellipse alike: flattening, not noise. So the ellipse must
+also leave no more than the noise does, and with that the rule refuses 11 runs that 0.8.0
+took for a circle or arc and that are not inside a recovered ellipse:
+
+- 8 that matched nothing: the circles `et03.pdf` `p1:op2176:45` and `et05.pdf`
+  `p1:op2794:7` (radius 0.17 and 0.15 mm; the reference ends under them lie on ellipses of
+  axis ratio 0.68 and 0.57, too small for the ellipse search), `es08.pdf` `p1:op3050:11` and
+  `et06.pdf` `p1:op1797:10` and `p1:op1797:23` (pieces of ellipses that are
+  not recovered whole), `ec10.pdf` `p1:op2062:44` and `p1:op2320:12`, and `ec20.pdf`
+  `p1:op2604:19`.
+- 3 that matched a reference arc, each badly: `el18.pdf` `p1:op5139:2` (radius 21.68 against
+  22.03, the end 1.85 mm off, a vertex 0.090 mm off the reference arc), `es11.pdf`
+  `p1:op3306:26` (8.45 against 8.54, the end 0.61 mm off, 0.065) and `p1:op3523:23` (0.219
+  against 0.200, 215 degrees against 180, 0.088). Each runs past the end of its reference arc
+  into the next curve, so the circle through all of it is neither.
+
+Their strokes keep the line type and stay strokes, with no report: they are dashes of
+something, and the reader no longer says of what. That costs 3 arcs that matched, with their
+ends 0.2 to 1.8 mm off, for 8 circles and arcs that are not in the drawing.
+
+**What is left: 35 that match nothing.** 15 marks in `el38.pdf` (radius 0.12 mm, four or five
+strokes, a fine grid; the reference ends under them lie on no one conic within 0.025 mm); 7
+in `ec33.pdf` and `ec34.pdf` with no reference geometry along them; 6 wide flat arcs
+(`en02.pdf`, `en09.pdf`, `en10.pdf`, `en11.pdf`, `rinjikus.pdf` twice: 12 to 24 degrees of a
+radius of 11 to 107 mm, no reference dash ends under them); 5 that are pieces of a reference
+ellipse and are still given as arcs of a circle, their own vertices not telling at the page's
+noise (`ec08.pdf` `p1:op5976:16`, `ec16.pdf` `p1:op2310:4`, `es05.pdf` `p1:op5702:26`,
+with axis ratios within 0.43 to 0.59 in the reference; `ec14.pdf`
+`p1:op2289:9` and `ec39.pdf` `p1:op4598:8`, with 0.93 and 0.91); and `ec39.pdf` `p1:op4727:7`
+and `en01.pdf` `p1:op2767:10`, undecided. A lower bound on the improvement would take more of
+the five and more of the 40 matching arcs that lie between 5 and 25, so 25 stays.
+
+**Arcs of ellipses are not recovered.** With them let in (a run that sweeps 100 degrees of the
+parameter or more) the search as first measured found 83 runs on one ellipse: 53 that go
+round, of which 48 were taken, 3 have dash ends that other geometry meets and 2 show no line type
+(`ec08.pdf` `p1:op5976:13`, `es08.pdf` `p1:op3050:11`: their gaps spread by more than the
+tolerance), and 30 arcs of 101 to 293 degrees, 9 of them with a line type. Of those 9, 4 are
+wrong (`en55.pdf` `p1:op1694:4` is a circular arc that matches its reference; `es03.pdf`
+`p1:op10238:17` and `es04.pdf` `p1:op10707:28` are a line running into a small arc;
+`ec13.pdf` `p1:op1729:44` is a polygon of lines), 2 in `ec27.pdf` are a quarter of a real
+ellipse with axes of 1.04 and 0.38 mm where the reference has 1.23 and 0.43, and 3 in
+`ec20.pdf` have five reference ends each, too few to say. So only the whole ellipse is taken,
+which the dashes fix all round.
+
+**Small ellipses are not recovered.** The minor axis must be three tolerances, as a circle's
+radius must: 0.14 mm on these sheets. At two tolerances 30 more are found, all in `et05.pdf`,
+of 6 and 7 dashes with semi-axes near 0.18 by 0.10 and 0.23 by 0.10 mm, each with 36
+reference ends within 0.05 mm of it. That bound is half their semi-minor axis, so it confirms
+little, and the floor was left where the circles have it. Their strokes stay dashed lines and
+arcs as in 0.8.0, or plain strokes.
+
+**Reads that must not change.** With the option off, `pdfprobe digest` over the corpus,
+`line-type-pairs` and `arc-pairs` with its table over the 326 pairs give the same output to
+the byte as 0.8.0. With the option on, the table of the fits from solid geometry is the same
+to the byte: no fit is made or lost. With the option on and `--no-dashed-ellipses`,
+`line-type-pairs` (`.marked` and `.merged`) and `arc-pairs --dashes merged` with both tables
+are the same to the byte as 0.8.0, so `ellipses: false` is 0.8.0. All of that was measured
+again with the repeated-point fixes merged in (issues 56, 61 and 62), against that branch
+without the ellipses, and holds to the byte; the figures that follow are from then. In
+`line-type-pairs` with the ellipses, `.marked`: 447 more entities are dashed on a dashed reference (137,951 to
+138,398), as many fewer are solid on one (28,935 to 28,488, 71,727 mm to 71,647), and those
+dashed on solid reference geometry stay 319; no ellipse has an entity on solid reference
+geometry. On the 364 synthetic PDF and DXF pairs, whose writers use the dash operator,
+`line-type-pairs` with and without `--dashes` and `pdfprobe typed` print what they printed
+before, apart from timings. The typed read of the two largest sheets with `--dashes merged`
+takes a tenth longer (0.92 to 1.01 s and 0.74 to 0.83 s of processor time): the strokes are
+gathered a third time and each run that ends is fitted with an ellipse.
+
+Not verified. No case was looked at as a picture. All 56 ellipses are on one family of
+sheets through one printer driver (Distiller), in effect one writer and one way of dashing an
+ellipse; whether another writer dashes along the curve, which the second measure is there
+for, is shown only by a hand-built PDF. The reference confirms an ellipse by the ends of its
+chords and not by an entity, and says nothing of the line type's period on an ellipse. The
+refusal of a circle was measured on the same sheets, where the noise is one grid's; on a page
+of another grid the bound of 25 was not measured. The corpus outside the pairs has no
+reference. The first page of each pair was compared.
+
 ### Strokes of no length among the dashes (2026-12-24)
 
 Issue 50. The two sections above say that no entity of the pairs is a `LINE` of no length.
@@ -1503,6 +1692,49 @@ run's middle does in part: at half a tolerance it keeps 33 of the 40 and drops 1
 of the 16 gave no value). That is seven right arcs for eleven whose strokes are rightly
 dashed either way, so nothing was changed. With the strokes of no length let in, the retry was
 not measured again by itself.
+
+**The arcs whose end got worse when it reached a stroke of no length** (issue 59; 0.8.0,
+`arc-pairs --dashes merged` against `--no-zero-length`, row by row of the two
+`--dashed-table`s). Of the arcs that match a reference arc both ways, the end error is the same
+for 1,090, smaller with the strokes of no length for 359 and larger for 11. Read one by one,
+none of the 11 is an arc that was taken past its end:
+
+- 5 are larger only because the comparison pairs the arc with ANOTHER reference arc
+  afterwards. The reference has two arcs of one centre and radius that meet at the point; the
+  recovered arc, now reaching the point, touches the second, the two score the same by centre
+  and radius, and the first in the file is taken. Against the reference arc it was paired
+  with before, the end error falls or stays: `en31.pdf` `p1:op2975:22` 0.148 to 0.007 mm (the
+  table says 0.15 to 2.90), `en32.pdf` `p1:op3057:48` 0.133 to 0.004 (0.13 to 2.21),
+  `en43.pdf` `p1:op2895:8` 0.262 and 0.262, its moved end from 0.049 to 0.022 (0.26 to 0.97),
+  `rinjikus.pdf` `p1:op2382:0` 4.434 and 4.434, its moved end from 0.456 to 0.015 (4.43 to
+  7.39), and `en32.pdf` `p1:op3133:9`, which is paired with a longer arc of its circle either
+  way (3.295 and 3.297). In each the point is 0.006 to 0.027 mm from an end of a reference
+  arc.
+- 4 (`el13.pdf` and `tr26.pdf`, two each) are a piece of a longer reference arc (76 to 80
+  degrees of one of 280, and 149 to 159 of one of 201): their errors are 3.6 and 2.0 mm with
+  and without, and move by 0.01 to 0.04 mm.
+- 2 move by 0.005 mm, under a step of the grid (`el05.pdf` 0.037 to 0.042, `el38.pdf`
+  `p1:op9942:6` 0.019 to 0.025).
+
+With each arc held to the reference arc it had before, the end is nearer for 361, further for
+6 and the same for 3. Over all 391 arcs whose end moved to a stroke of no length, 378 have a
+reference arc on their circle: the point is 0.014 mm from the nearest end of one at the median
+(0.024 at the 90th percentile, 0.182 at most, 376 within 0.05 mm), where the end of the last
+dash was 0.161 mm from it at the median (44 within 0.05 mm); the point is the nearer of the
+two for 375 and the further for 3, none by more than 0.05 mm. The other 13 have no reference
+arc on their circle. So the stroke of no length is the arc's own end as the reference has it,
+no condition on it (how far past the last dash it lies against the dash and the gap, or
+whether it also ends another run) was needed to tell a wrong one, and nothing was changed.
+For lines the same was read for the first time: 15 merged lines end on such a point and 9 of
+them have an end of a collinear reference line in reach, 7 within 0.05 mm of the point and 2
+not (`en02.pdf` `p1:op6383:13`, 2.59 mm from it at the last dash and 3.06 at the point;
+`ec05.pdf` `p1:op4042:20`, 0.239 and 0.319). Two of nine is too few to set a rule by.
+
+What this shows of the tooling: `PDF.compareArcs` pairs a fit with the first reference arc
+that has its centre and radius and shares an angle with it, so a fit that only touches the
+next arc of the same circle can be paired with that one, and its end error is then the
+length of the wrong arc. The end errors over 0.5 mm in the tables above include such pairs.
+It is the measure that is off and not the arc; it is not changed here.
 
 **The 70 arcs on dashed reference lines: is a circle the wrong shape?** (0.7.0's 70, with the
 reference `LINE`s under each arc's strokes read by coordinates.) For 60 every such line is a
@@ -1779,7 +2011,9 @@ showed an effect on these sheets and neither was changed.
   stroke, which by default stays a short `Continuous` line (273 of their 289 pairs, "Line types"
   above). The option recovers the straight ones of three dashes or more and the circles and
   arcs of four or more (82 per cent of those entities on the pairs; "Dashed lines drawn as
-  strokes" and "Dashed circles and arcs drawn as strokes"), and no dashed ellipse or spline. A
+  strokes" and "Dashed circles and arcs drawn as strokes"), and the ellipses whose dashes go
+  all the way round ("Dashed ellipses drawn as strokes"); no dashes along an arc of an
+  ellipse or along a spline. A
   dash or a line width set through `gs` is not read (issue 40).
 - Clipping paths and a form's bounding box are not applied, so geometry a printer would clip away
   is still in the drawing.

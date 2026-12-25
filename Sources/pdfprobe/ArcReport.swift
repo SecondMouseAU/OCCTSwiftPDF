@@ -96,6 +96,17 @@
             }
             options.dashedLines.minimumArcDashes = whole
         }
+        if let at = rest.firstIndex(of: "--no-dashed-ellipses") {
+            rest.remove(at: at)
+            options.dashedLines.ellipses = false
+        }
+        if let value = take("--min-ellipse-dashes") {
+            guard let whole = Int(exactly: value) else {
+                print("--min-ellipse-dashes needs a whole number")
+                exit(2)
+            }
+            options.dashedLines.minimumEllipseDashes = whole
+        }
         if let value = take("--arc-radius-error") {
             options.dashedLines.maximumArcRadiusError = value
         }
@@ -321,6 +332,8 @@
         /// The circles and arcs recovered from dashes, where the options ask for them and
         /// the page has one.
         var dashed: DashedArcPair?
+        /// The ellipses recovered from dashes, likewise.
+        var dashedEllipses: DashedEllipsePair?
         var matches: [PDF.ArcMatch] { comparison.matches }
     }
 
@@ -382,7 +395,9 @@
                 name: file, producer: producerName(document), scale: placement.scale,
                 fits: fitted.fits, comparison: comparison,
                 dashed: dashedArcPair(
-                    fitted, reference: reference, placement: placement, bound: bound))
+                    fitted, reference: reference, placement: placement, bound: bound),
+                dashedEllipses: dashedEllipsePair(
+                    fitted, reference: reference, placement: placement))
             results.append(result)
             if let dashed = result.dashed {
                 dashedRows += dashed.rows(
@@ -399,7 +414,8 @@
                     + "\tpoint markers \(comparison.pointMarkers.count)"
                     + "\tunmatched fits \(comparison.unmatchedFits.count)"
                     + "\tunmatched reference \(comparison.unmatchedReference.count)"
-                    + "\tfull-size radius error \(worst)" + (result.dashed?.line ?? ""))
+                    + "\tfull-size radius error \(worst)" + (result.dashed?.line ?? "")
+                    + (result.dashedEllipses?.line ?? ""))
             if table != nil {
                 var byFit: [Int: PDF.ArcMatch] = [:]
                 for match in comparison.matches { byFit[match.fit] = match }
@@ -421,6 +437,7 @@
                 }
             }
             if detail {
+                for line in result.dashedEllipses?.details ?? [] { print(line) }
                 for position in comparison.unmatchedFits {
                     print("    unmatched ", terminator: "")
                     printArcFit(fitted.fits[position])

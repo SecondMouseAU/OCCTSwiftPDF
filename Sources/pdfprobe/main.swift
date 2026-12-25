@@ -41,10 +41,11 @@
 // `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`, `--relative`,
 // `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
 // `--max-ratio`, `--min-radius` and `--max-radius`, and with `typed` and `line-type-pairs`
-// `--dashes off|marked|merged` (a dashed line, circle or arc drawn as short solid strokes, taken
-// as one), with `--no-dashed-arcs` (lines only), `--no-zero-length` (a stroke of no length ends a run, as
-// up to 0.7.0), `--min-arc-dashes <n>` and
-// `--arc-radius-error <fraction>` (`PDF.DashRecovery`).
+// `--dashes off|marked|merged` (a dashed line, circle, arc or ellipse drawn as short solid
+// strokes, taken as one), with `--no-dashed-arcs` (lines only), `--no-zero-length` (a stroke of
+// no length ends a run, as up to 0.7.0), `--no-dashed-ellipses` (the dashes of an ellipse are
+// left to the search for circles, as up to 0.8.0), `--min-arc-dashes <n>`,
+// `--min-ellipse-dashes <n>` and `--arc-radius-error <fraction>` (`PDF.DashRecovery`).
 // `PDFPROBE_PLACEMENTS=<file>` keeps the reference placements of `arc-pairs` and `arc-misses`
 // between runs.
 //
@@ -415,6 +416,7 @@ import Foundation
             bound: bound, table: table, dashedTable: dashedTable)
         printArcPairSummary(results)
         printDashedArcSummary(results)
+        printDashedEllipseSummary(results)
     case "arc-misses" where arguments.count >= 2:
         var (options, rest) = arcOptions(Array(arguments.dropFirst()))
         var bound = 0.5
