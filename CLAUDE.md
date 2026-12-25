@@ -77,6 +77,12 @@ One rule to hold while editing: `Process` is macOS only, so a use of it sits beh
   (issue 81). `FontServiceTests` waits through `Tests/.../BlockProgress.swift`, which gives up only
   when no block has started or ended for 30 s in a process that is itself idle, or after ten
   minutes (the rule is `StallWatch`).
+- Do not show that a search is linear with `.timeLimit`: it is the time on the clock, and a test
+  that takes 6.5 s alone took more than a minute in a full parallel run on a loaded machine (issue 85).
+  Measure with `Tests/.../CostGrowth.swift`: `CostGrowth.measure` runs the work on a small input
+  and on one sixteen times the size, takes the processor time of the calling thread for each, and
+  `isLinear` asks that the cost grows as less than the size to the power 1.5. Keep
+  `.timeLimit(CostGrowth.backstop)` on such a test, against a hang only.
 - Do not pair PDFKit text by `characterBounds(at:)`: it indexes PDFKit's own character list, not
   `PDFPage.string`, so it returns neighbouring characters. `TextPairing` goes through
   `selection(for:)` instead.

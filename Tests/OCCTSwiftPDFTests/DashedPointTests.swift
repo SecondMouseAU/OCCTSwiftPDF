@@ -582,44 +582,79 @@ struct DashedPointTests {
     }
 
     @Test(
-        "a million dashes and points in turn are one run, found in time linear in the strokes",
-        .timeLimit(.minutes(1)))
+        "dashes and points in turn are one run, found in time linear in the strokes",
+        .timeLimit(CostGrowth.backstop))
     func searchIsLinear() {
-        // A dash from 0 to 1, a point at 2, a dash from 3 to 4, a point at 5.
-        let strokes: [DashStroke?] = (0..<1_000_000).map {
-            let at = 3 * Double($0 / 2)
-            return $0 % 2 == 0 ? Self.dash($0, from: at, to: at + 1) : Self.point($0, at: at + 2)
+        // A dash from 0 to 1, a point at 2, a dash from 3 to 4, a point at 5, and sixteen times
+        // as many of them in the large run as in the small.
+        let (growth, runs) = CostGrowth.measure(
+            small: 25_000, large: 400_000,
+            input: { count -> [DashStroke?] in
+                (0..<count).map {
+                    let at = 3 * Double($0 / 2)
+                    return $0 % 2 == 0
+                        ? Self.dash($0, from: at, to: at + 1) : Self.point($0, at: at + 2)
+                }
+            },
+            work: { DashRun.find($0, tolerance: 0.02, options: .merged, points: true) })
+        #expect(growth.isLinear, "\(growth)")
+        for (found, count) in [(runs.small, 25_000), (runs.large, 400_000)] {
+            // The large input is not run where the growth to the small one is not linear.
+            guard let found else { continue }
+            #expect(found.count == 1)
+            #expect(found.first?.strokes.count == count)
         }
-        let runs = DashRun.find(strokes, tolerance: 0.02, options: .merged, points: true)
-        #expect(runs.count == 1)
-        #expect(runs.first?.strokes.count == 1_000_000)
-        // The same round a circle: dashes of one chord and points.
-        let count = 300_000
-        let unit = 240 / Double(count)
-        let round = (0..<count).map { index -> ArcDashStroke? in
-            let at = 3 * Double(index / 2) + (index % 2 == 0 ? 0 : 2)
-            let a = ArcShapes.point(P(0, 0), 20_000, at * unit)
-            let b = ArcShapes.point(P(0, 0), 20_000, (at + (index % 2 == 0 ? 1 : 0)) * unit)
-            return ArcDashStroke(
-                .line(a: DXF.Point(a.x, a.y), b: DXF.Point(b.x, b.y), layer: "0", color: 7),
-                index: index, width: 0.1)
+    }
+
+    @Test(
+        "dashes and points in turn round a circle are one arc, found in linear time",
+        .timeLimit(CostGrowth.backstop))
+    func arcSearchIsLinear() {
+        // Dashes of one chord and points, round two thirds of a circle that grows with them.
+        func round(_ count: Int) -> [ArcDashStroke?] {
+            let unit = 240 / Double(count)
+            return (0..<count).map { index -> ArcDashStroke? in
+                let at = 3 * Double(index / 2) + (index % 2 == 0 ? 0 : 2)
+                let a = ArcShapes.point(P(0, 0), Double(count) / 16, at * unit)
+                let b = ArcShapes.point(
+                    P(0, 0), Double(count) / 16, (at + (index % 2 == 0 ? 1 : 0)) * unit)
+                return ArcDashStroke(
+                    .line(a: DXF.Point(a.x, a.y), b: DXF.Point(b.x, b.y), layer: "0", color: 7),
+                    index: index, width: 0.1)
+            }
         }
-        let arcs = ArcDashRun.find(round, tolerance: 0.02, options: .merged, points: true)
-        #expect(arcs.count == 1)
-        #expect(arcs.first?.count == count && arcs.first?.solidDashes == count / 2)
-        #expect(ArcDashRun.find(round, tolerance: 0.02, options: .merged).isEmpty)
+        let sizes = (small: 20_000, large: 320_000)
+        let (growth, arcs) = CostGrowth.measure(
+            small: sizes.small, large: sizes.large, input: round,
+            work: { ArcDashRun.find($0, tolerance: 0.02, options: .merged, points: true) })
+        #expect(growth.isLinear, "\(growth)")
+        for (found, count) in [(arcs.small, sizes.small), (arcs.large, sizes.large)] {
+            // The large input is not run where the growth to the small one is not linear.
+            guard let found else { continue }
+            #expect(found.count == 1)
+            #expect(found.first?.count == count && found.first?.solidDashes == count / 2)
+        }
+        // Without the points each dash ends its run, and there is no arc.
+        let (without, none) = CostGrowth.measure(
+            small: sizes.small, large: sizes.large, input: round,
+            work: { ArcDashRun.find($0, tolerance: 0.02, options: .merged) })
+        #expect(without.isLinear, "\(without)")
+        #expect(none.small.isEmpty && none.large?.isEmpty != false)
     }
 
     @Test(
         "points in a row on the end of one stroke are passed in time linear in the points",
-        .timeLimit(.minutes(1)))
+        .timeLimit(CostGrowth.backstop))
     func pointsOnOneStrokeAreLinear() {
         // One dash from 0 to 1 and every stroke after it a point on its end: no run, since
         // one stroke has length, and each point joined to the dash without copying the rest.
-        let count = 300_000
-        let strokes: [DashStroke?] = (0..<count).map {
-            $0 == 0 ? Self.dash(0, from: 0, to: 1) : Self.point($0, at: 1)
-        }
-        #expect(DashRun.find(strokes, tolerance: 0.02, options: .merged, points: true).isEmpty)
+        let (growth, runs) = CostGrowth.measure(
+            small: 20_000, large: 320_000,
+            input: { count -> [DashStroke?] in
+                (0..<count).map { $0 == 0 ? Self.dash(0, from: 0, to: 1) : Self.point($0, at: 1) }
+            },
+            work: { DashRun.find($0, tolerance: 0.02, options: .merged, points: true) })
+        #expect(growth.isLinear, "\(growth)")
+        #expect(runs.small.isEmpty && runs.large?.isEmpty != false)
     }
 }
