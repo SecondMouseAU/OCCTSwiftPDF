@@ -2333,7 +2333,8 @@ before it).
   the 120,518 that `--min-lines 7` left before the change. The count is not exact: two runs
   of one binary gave 12,131 and 12,133, and differ in the measures of 190 rows, as two runs
   of main before these changes do on one sheet (`dt18.pdf`, 1 row in 108). Which run is
-  measured where several are as near depends on the order of a set.
+  measured where several are as near depends on the order of a set (fixed since, issue 73:
+  "The same rows from two runs" below).
 - `pdfprobe typed` on the 364 synthetic pairs, 7 against 8: the recall of arcs as arcs goes
   from 92.3 to 93.4 per cent of the truth length for the generator's PDFs at a chord
   tolerance of 0.1 mm and from 98.3 to 98.4 at 0.01, and from 97.1 to 97.3 over all
@@ -2662,6 +2663,55 @@ the same row for row; the fits table of `arc-misses` is the same to the byte.
 Not verified. The pairs moved were not looked at one by one beyond those named. No sheet
 outside the 326 pairs has a reference. Figures of earlier sections were not measured again
 on the readers they describe.
+
+### The same rows from two runs (2026-12-25)
+
+Issue 73: two runs of `pdfprobe arc-misses` on the same sheets wrote different run measures.
+`PDF.missedArcs` measures, for a reference arc no fit matched, the longest run of chords on
+its circle, and took the pieces of the page near the arc from a set. A set gives its members
+in an order that differs from one run of the program to the next, and of runs of one length
+the first met was the one measured, so where two pieces hold a run as long (a shape drawn
+twice, or two arcs of one circle) the measures were those of either. It is a defect of the
+measure: the reader's drawing was the same each time.
+
+The pieces are now taken in the order of the page's drawing, so of runs of one length the
+first drawn is measured.
+
+| Two runs of one binary | Before | After |
+|---|---|---|
+| The 326 pairs: rows of `--misses` that differ | 187 of 120,502 | 0 of 119,144 |
+| ... rows with run measures | 12,130 and 12,132 | 12,188 and 12,188 |
+| ... the `--fits` table | the same | the same |
+| 13 of the pairs: rows of `--misses` that differ | 11 of 2,928 | 0 of 2,894 |
+
+The rows that differed did so in the run columns alone (`runMax` to `runRadSigma`, and
+`runDup` in 9), and in no other. The counts of the two columns are not for the same rows:
+"after" has the pairing of issue 68 as well, which changes which references are missed.
+
+**The other subcommands, run twice** on 13 of the pairs (`dt18.pdf`, `en31.pdf` and eleven
+more), a release binary of main: `arc-pairs --detail --dashes merged` with both tables,
+`line-type-pairs --detail --dashes marked`, `digest`, `arcs --detail`, `line-types`,
+`dimensions`, `dimension-pairs`, `curve-census`, `ellipse-census` and `smooth-census` wrote
+the same bytes both times. Two did not:
+
+- `pairs` ends with the scales found, the most frequent first, and gave those found as often
+  in the order of a dictionary (`1:50 2, 1:100 2, 1:30 2` and `1:30 2, 1:100 2, 1:50 2`).
+  They are now in the order of their names, as `dimensions` had them. The lists of `compare`
+  (the uncovered geometry by layer and type) and of `typed` (the wrong landings and
+  outcomes by length) were ordered by value alone in the same way and are ordered by name
+  within a value as well; no difference was seen in them.
+- `typed` on the 364 synthetic pairs writes the same three tables both times, and its report
+  differs in the seconds it prints (the wall time and the slowest pair of each producer),
+  which are times and not measures.
+
+With the change every one of them, `arc-misses` and `pairs` included, wrote the same bytes
+twice, `typed` but for its seconds.
+
+Not verified. Two runs show a difference and do not show there is none: a sum of lengths
+taken in the order of a dictionary (`PairScore`'s totals in `typed`) can differ in its last
+digit from run to run and was not seen to, and `ocr` orders its reasons by count alone and
+was not run. The 326 pairs were run twice for `arc-misses` only; the other subcommands on
+the 13.
 
 ### Known limits of the spike reader
 

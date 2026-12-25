@@ -959,7 +959,9 @@ timestamp: 2026-12-25
   `shadowed` column: how many fits lie on that reference arc (centre and radius within the bound,
   angles overlapping) but were paired with another reference arc, as happens where a reference is
   drawn twice or arcs are concentric; `Scripts/arc-misses-summary.py misses` gives the table
-  without them;
+  without them. The run columns measure the longest run of chords on the arc's circle, and of
+  runs of one length the first in the page's drawing, so two runs of the command write the
+  same rows (issue 73);
     `pdfprobe curve-study [<file>]` writes the synthetic study of how far a circle is told from an
   ellipse (a row for each shape, sweep and grid); `pdfprobe ellipse-study [<file>]` the one of how
   often an ellipse, a circle and a squarer shape are taken for an ellipse; `pdfprobe

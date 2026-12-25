@@ -137,13 +137,14 @@ extension PDF {
             }
         }
 
-        /// The pieces in a cell next to a point along the arc, and the large ones.
+        /// The pieces in a cell next to a point along the arc, and the large ones, in the order
+        /// of the drawing.
         func near(centre: DXF.Point2, radius: Double, startDeg: Double, sweepDeg: Double)
-            -> Set<Int>
+            -> [Int]
         {
             var found = Set(large)
             let length: Double = sweepDeg * Double.pi / 180 * radius
-            guard length.isFinite else { return found }
+            guard length.isFinite else { return found.sorted() }
             let steps = max(2, Int(min(20_000, (length / (cell / 2)).rounded(.up))))
             for step in 0...steps {
                 let along: Double = Double(step) / Double(steps)
@@ -161,7 +162,9 @@ extension PDF {
                     }
                 }
             }
-            return found
+            // A set gives its members in an order that differs from run to run, and the longest
+            // run of chords is the first found of its length.
+            return found.sorted()
         }
     }
 
@@ -190,8 +193,10 @@ extension PDF {
     }
 
     /// What the pieces `candidates` of `pieces` hold on the circle, inside the arc's span.
+    ///
+    /// Of runs of chords of one length, the longest run is the first in `candidates`.
     private static func onCircle(
-        _ pieces: [FlatPiece], _ candidates: Set<Int>, centre: DXF.Point2, radius: Double,
+        _ pieces: [FlatPiece], _ candidates: [Int], centre: DXF.Point2, radius: Double,
         startDeg: Double, sweepDeg: Double, isCircle: Bool
     ) -> (
         covered: Double, curves: Int, lines: Int, widest: Double, longestRun: Int,
