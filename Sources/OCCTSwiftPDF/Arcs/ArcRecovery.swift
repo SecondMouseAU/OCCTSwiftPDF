@@ -299,7 +299,22 @@ enum ArcRecovery {
                 from: first, elements, samples, options, curveSweepDeg: curveSweepDeg,
                 grid: grid, sigma: sigma, count: count, maximumRun: maximumRun, hint: hint,
                 drawn: given)
-            if let best {
+            if var best {
+                // A run under `firstRun` chords was taken where the first run did not fit. It
+                // may be the end of something else and the start of an arc that is longer from
+                // a later start: that one is the arc.
+                if best.curves == 0, best.lines < firstRun {
+                    for later in (first + 1)..<best.range.upperBound {
+                        let (other, _, _) = longest(
+                            from: later, elements, samples, options, curveSweepDeg: curveSweepDeg,
+                            grid: grid, sigma: sigma, count: count, maximumRun: maximumRun,
+                            hint: 0, drawn: given)
+                        if let other, other.range.count > best.range.count {
+                            best = other
+                            break
+                        }
+                    }
+                }
                 found.append(best)
                 first = best.range.upperBound
                 hint = 0
@@ -327,11 +342,22 @@ enum ArcRecovery {
         count: SearchCount?, maximumRun: Int, hint: Int, drawn: DrawnElements?
     ) -> (RecoveredArc?, skip: Int, reach: Int) {
         let limit = min(elements.count, first + maximumRun)
-        // A run of straight segments is tested from the fewest an arc may have: a few points of a
-        // finely flattened arc are too close to straight for their circle to mean anything.
+        // A run of straight segments is tested from `firstRun` chords, or from the fewest an arc
+        // may have where that is more or the run has no more: a few points of a finely
+        // flattened arc are too close to straight for their circle to mean anything, and on a
+        // coarse grid the circle of a few chords of a small one is not the circle of them all.
         var length = 1
         let wanted = max(1, options.minimumLineSegments)
-        if first + wanted <= limit, !elements[first..<(first + wanted)].contains(where: \.isCurve) {
+        let start = max(wanted, firstRun)
+        // Whether a run under `start` chords is still to be tried, should that one not fit.
+        var shorter = false
+        func straight(_ count: Int) -> Bool {
+            first + count <= limit && !elements[first..<(first + count)].contains(where: \.isCurve)
+        }
+        if straight(start) {
+            length = start
+            shorter = wanted < start
+        } else if straight(wanted) {
             length = wanted
         }
         var good = 0
@@ -341,6 +367,7 @@ enum ArcRecovery {
             good = hint - first
             length = good + 1
             step = 1
+            shorter = false
         }
         var arcs: [Int: RecoveredArc] = [:]
         var bad: Int?
@@ -364,6 +391,15 @@ enum ArcRecovery {
                 length = min(good + step, limit - first)
             } else {
                 bad = length
+                break
+            }
+        }
+        if shorter, bad == start, good == 0 {
+            // The first run does not fit: one of the fewest chords an arc may have, or of a
+            // few more, may.
+            for fewer in stride(from: start - 1, through: wanted, by: -1) where probe(fewer) {
+                good = fewer
+                bad = nil
                 break
             }
         }
@@ -405,6 +441,16 @@ enum ArcRecovery {
         }
         return (nil, cut ? good : 1, first + good)
     }
+
+    /// The chords of the first run tried from a start, where the run has that many and an arc
+    /// may have no more.
+    ///
+    /// The search grows a run from here and a run that does not fit is taken not to fit at any
+    /// greater length, so what the first run is decides what is found. Eight is what the
+    /// tolerances were measured with: with fewer, a circle of forty chords ten grid steps in
+    /// radius is not found, since its first seven fit a smaller circle that the grid's
+    /// tolerance does not reach.
+    static let firstRun = 8
 
     /// The most elements one run is tried over, which bounds the work on a long polyline.
     static let defaultMaximumRun = 65_536

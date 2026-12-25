@@ -222,19 +222,31 @@ struct ArcRecoveryTests {
         let short = Self.recover(
             ArcShapes.bezierArc(centre: Self.centre, radius: 40, from: 0, sweep: 10, curves: 1))
         #expect(short.isEmpty)
-        // Seven chords of 8.5 degrees, between straight runs: any few points lie on a circle,
-        // so a run of lines needs eight or more segments to be tested.
-        var line: [ArcElement] = []
-        let arc = ArcShapes.flattened(
-            centre: Self.centre, radius: 20, from: 0, sweep: 60, segments: 7)
-        for k in 0..<6 {
-            let x: Double = 120 + Double(k) * 2
-            line.append(.line(P(x, -50), P(x + 2, -50)))
+        // Six chords of 10 degrees, between straight runs: any few points lie on a circle, so a
+        // run of lines needs seven or more segments to be an arc.
+        func between(_ arc: [ArcElement]) -> [ArcElement] {
+            var line: [ArcElement] = []
+            for k in 0..<6 {
+                let x: Double = 120 + Double(k) * 2
+                line.append(.line(P(x, -50), P(x + 2, -50)))
+            }
+            line.append(.line(P(132, -50), arc[0].start))
+            line.append(contentsOf: arc)
+            let end = arc[arc.count - 1].end
+            line.append(.line(end, P(end.x - 3, end.y + 10)))
+            return line
         }
-        line.append(.line(P(132, -50), arc[0].start))
-        line.append(contentsOf: arc)
-        line.append(.line(arc[6].end, P(arc[6].end.x - 3, arc[6].end.y + 10)))
-        #expect(Self.recover(line).isEmpty)
+        let six = between(
+            ArcShapes.flattened(centre: Self.centre, radius: 20, from: 0, sweep: 60, segments: 6))
+        #expect(Self.recover(six).isEmpty)
+        // Seven are the fewest that are one, and are none where eight are asked for.
+        let seven = between(
+            ArcShapes.flattened(centre: Self.centre, radius: 20, from: 0, sweep: 60, segments: 7))
+        let found = Self.recover(seven)
+        #expect(found.count == 1 && found.first?.lines == 7 && found.first?.range == 7..<14)
+        var options = Self.options
+        options.minimumLineSegments = 8
+        #expect(ArcRecovery.recover(seven, options).isEmpty)
         let eight = ArcShapes.flattened(
             centre: Self.centre, radius: 20, from: 0, sweep: 68, segments: 8)
         #expect(Self.recover(eight).count == 1)

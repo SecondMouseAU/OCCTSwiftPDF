@@ -37,6 +37,11 @@ extension PDF {
         /// The largest angle one chord may subtend at the circle's centre, in degrees.
         public var maximumLineStepDeg: Double
         /// The fewest chords a run with no curves may have.
+        ///
+        /// A chord is one that has length: a point the subpath repeats is none. The default is
+        /// 7, which is what a driver at 300 to the inch cuts a quarter circle of a third of a
+        /// millimetre into; the experiment page has what 8, 7 and 6 find on the paired sheets
+        /// ("The least number of chords").
         public var minimumLineSegments: Int
         /// The largest sweep of one chord of a run of chords over the smallest.
         public var maximumStepRatio: Double
@@ -253,7 +258,7 @@ extension PDF {
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,
             lineTolerance: Double = 0.003, minimumSweepDeg: Double = 45,
             minimumCurveSweepDeg: Double = 25, maximumLineStepDeg: Double = 24,
-            minimumLineSegments: Int = 8, maximumStepRatio: Double = 1.5,
+            minimumLineSegments: Int = 7, maximumStepRatio: Double = 1.5,
             minimumRadius: Double = 0.05, maximumRadius: Double = 2_000,
             gridLineTolerance: Double = 1, gridLineMinimumStep: Double = 0.04,
             gridLineMaximumStep: Double = 0.09, gridMinimumRadius: Double = 10,

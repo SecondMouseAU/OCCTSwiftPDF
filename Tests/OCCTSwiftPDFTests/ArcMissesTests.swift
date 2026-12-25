@@ -154,22 +154,29 @@ struct ArcMissesTests {
         #expect(run.radiusSigma > 0 && run.radiusSigma.isFinite)
     }
 
-    @Test("a run of fewer than eight distinct chords has no stats")
+    @Test("a run of fewer than seven distinct chords has no stats, and one of seven has")
     func shortRunHasNone() throws {
-        // Seven chords on the circle with two vertices repeated: nine segments in the run, but
-        // seven distinct chords.
-        let chords = ArcShapes.flattened(
-            centre: Self.centre, radius: Self.radius, from: 10, sweep: 20, segments: 7)
-        var elements = chords
-        elements.insert(.line(chords[3].end, chords[3].end), at: 4)
-        elements.insert(.line(chords[1].end, chords[1].end), at: 2)
-        let page = try FittedDrawingTests.page(FittedDrawingTests.operators(elements) + " S")
-        let reference = Self.reference(
-            from: 10, sweep: 20, startHeading: Self.backward(10), endHeading: Self.forward(30))
-        let found = Self.missed(page, reference)
-        try #require(found.count == 1)
-        #expect(found[0].longestRun == 9)
-        #expect(found[0].run == nil)
+        // Chords on the circle with two vertices repeated: two segments more in the run than
+        // it has distinct chords. Seven is the fewest an arc of chords has.
+        func run(chords count: Int) throws -> PDF.MissedArc {
+            let chords = ArcShapes.flattened(
+                centre: Self.centre, radius: Self.radius, from: 10, sweep: 20, segments: count)
+            var elements = chords
+            elements.insert(.line(chords[3].end, chords[3].end), at: 4)
+            elements.insert(.line(chords[1].end, chords[1].end), at: 2)
+            let page = try FittedDrawingTests.page(FittedDrawingTests.operators(elements) + " S")
+            let reference = Self.reference(
+                from: 10, sweep: 20, startHeading: Self.backward(10), endHeading: Self.forward(30))
+            let found = Self.missed(page, reference)
+            try #require(found.count == 1)
+            return found[0]
+        }
+        let six = try run(chords: 6)
+        #expect(six.longestRun == 8)
+        #expect(six.run == nil)
+        let seven = try run(chords: 7)
+        #expect(seven.longestRun == 9)
+        #expect(seven.run?.segments == 7 && seven.run?.coincident == 2)
     }
 
     @Test("the chords of the arc itself are not its neighbours")

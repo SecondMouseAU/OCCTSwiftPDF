@@ -2000,9 +2000,298 @@ change, where it was the same on all 456 sheets; with the two chord length check
 The tables of single fits come from a binary of the same library sources with a dump command
 that is not in the repository. Why each of the nine centre marks flips was traced for one.
 No whole ellipse across a point was found outside the hand-built tests and LibreOffice's
-synthetic PDFs. `SubpathEnds` does not look past a repeated point at the start or end of a
-subpath, and `CoordinateGrid.step` counts repeated points among the points it needs; neither
-showed an effect on these sheets and neither was changed.
+synthetic PDFs. `SubpathEnds` looks past a repeated point at the start or end of a subpath
+(the review of this change made it so, `RepeatedPointTests.acrossStrokes`), and
+`CoordinateGrid.step`, which counted repeated points among the points it needs, was changed
+for issue 66: "A repeated point among the points of a grid" below.
+
+### A repeated point at a joint (2026-12-25)
+
+Issue 67: in the typed read a run of lines that meets a curve or a recovered entity at a point
+the subpath repeats had that point twice, as the first or the last two vertices of its
+polyline. The section above took the point out of the fits; the run of lines beside a fit
+still had it.
+
+**Measured first** (the first page of each of the folder's 456 PDFs that have a reference;
+a polyline of the typed read that has a vertex equal to the one before it and is not one
+point throughout).
+
+| | Polylines | Sheets |
+|---|---|---|
+| With a doubled vertex anywhere | 18,370 | 277 |
+| At the start | 4,806 | |
+| At the end | 12,367 | |
+| Between two lines | 4,607 (240,090 copies) | |
+
+Most are no joint. 11,522 of those at the end are Distiller's with no entity of their path
+going on from that end: in the ones traced, a subpath of lines that writes its last point
+twice (`m`, `l`, `l` to the same place). 3,993 of those at the start are PDFWriter's with
+nothing before them, its doubled first vertex of a run of chords that stayed a polyline. The
+polylines with copies between two lines are 2,613 of Distiller's and 1,994 of PDFWriter's. The joints this issue is about are 61 in 53
+polylines on 33 sheets: 30 at the start of a run and 31 at its end, 41 of the polylines
+PDFWriter's (each beside the spline of a smooth run of chords) and 12 Distiller's (beside a
+chain, or a curve that stays one spline). The hand-built cases (`JointVertexTests`) show
+where it arises.
+
+**Where it arises.** A path of the shape, a `lineto` to its end, and two lines; and the same
+with the lines first:
+
+| The lines meet | Typed read before | after |
+|---|---|---|
+| An arc of two curves, or of 24 chords | 3 vertices | 3 |
+| An ellipse of three curves, or of 60 chords | 4, the joint twice | 3 |
+| A chain of four curves (one spline) | 4, the joint twice | 3 |
+| One curve that stays a spline | 4, the joint twice | 3 |
+
+An arc or a circle never had it: its range takes the points next to it
+(`ArcRecovery.recover`), so the run after it starts on a vertex written once. An ellipse and
+a spline take only the points between their segments, and a curve that stays as it is takes
+none, so the point was left to the lines. With one line where the table has two, the typed
+read had a polyline of three vertices and has a `LINE`: three vertices of which two are the
+joint are two, and a run of two vertices is a `LINE`, which is what the same path gives where
+it writes the joint once. `counts` has a line more and a polyline fewer for it.
+
+**What was done.** Where `Page+Drawing.swift` puts a run of vertices in the drawing
+(`flush`), the typed read drops the copies of the run's first vertex where the run starts on
+the end of a curve or a recovered entity, and those of its last where one starts on its end
+(`joined`), in a subpath that has length. It is the rule of issue 56 for a run with more in
+it than the point: there the run that is one point beside a curve is no entity, here the
+point beside a curve is no second vertex. In each case of the table, and with the point
+written twice over, the typed read is entity for entity that of the path with the joint
+written once, with the same piece numbers. `drawing()` has the joint twice, as before.
+
+**Result** (release binaries of `main` before the change and of the change; the 326 pairs
+for `arc-pairs` and `line-type-pairs`, the 456 first pages for the typed read).
+
+- The typed read differs on 33 of the 456 sheets, in those 53 polylines and nothing else:
+  61 vertices fewer, and 6 polylines of three vertices are `LINE`s (Distiller's line, point
+  and curve), so `counts` has 6 lines more and 6 polylines fewer. Every other entity, its
+  identity and its line type are the same, with `dashedLines` off, `.marked` and `.merged`.
+  18,364 polylines still have a doubled vertex, as the rule leaves them.
+- `arc-pairs` with `--dashes` off, `marked` and `merged`, its tables of fits and of dashed
+  circles and arcs: the same to the byte. No fit and no match moves.
+- `line-type-pairs --detail` with `--dashes` off, `marked` and `merged`: the same to the
+  byte, so no dashed line is gained or lost (35,899 from 140,650 strokes in both).
+- `pdfprobe digest` over the corpus (954 files): the same to the byte, so `drawing()` did not
+  move.
+- `pdfprobe typed` on the 364 synthetic pairs: every score and every table the same.
+
+**The wider rule, tried and not adopted.** A build of the same commit that drops every
+doubled vertex of a run in a subpath that has length (between two lines and at the ends of a
+subpath too) was measured the same way. All 18,364 polylines lose their doubled vertices, on
+277 of the 456 sheets, and 9,751 of them are then two vertices and so `LINE`s (5,334 with
+`.merged`, where the dashes among them are already one entity). Nothing else in the typed
+read moves. `arc-pairs` in the three modes, the tables of dashed circles and arcs, `digest`
+and the synthetic pairs are the same to the byte, and so is every count of
+`line-type-pairs`: the dashed lines recovered are 35,899 from 140,650 strokes in both. One
+figure of its report moves, the census of solid strokes on a dashed reference line that
+stand in a row (`DashRuns`), from 50,738 to 56,803 with the recovery off and from 511 to 617
+with it on: that census reads `LINE`s only, and counts the dashes that were polylines of
+three vertices before. So the trial lost nothing that is measured here. It is not in the
+change because the page above and `RepeatedPointTests.polylineUnchanged` say such a vertex
+stays, and it rewrites a polyline on six sheets in ten: that is a decision of its own.
+
+Not verified. No case was looked at as a picture. The count is of the first page of each
+file with a reference, and the references are one family of sheets from, in effect, two
+drivers. Where each of the 53 polylines lies was read from the entity beside it in the
+drawing, not traced to its subpath one by one; two of the polylines left with a doubled end
+before a spline were traced, and are the end of a subpath of their own. The typed read of
+the corpus outside the pairs was not compared.
+
+### A repeated point among the points of a grid (2026-12-25)
+
+Issue 66: `CoordinateGrid.step` reads a subpath's grid from 8 points or more, and counted a
+point the subpath repeats as one of them. (`SubpathEnds`, which the section before last names
+beside it, has looked past such a point since the review of that change:
+`RepeatedPointTests.acrossStrokes`.)
+
+**Whether it can matter.** A repeated point adds nothing to the step: its difference from
+the first point is that of the vertex before it, which the greatest common divisor already
+has. It can only make up the number. A run of chords never needed it, since an arc is 8
+chords at least and so nine points. A subpath of curves can: two curves are seven points
+(the controls count), and with one `lineto` to where the pen is they were eight. Such a
+subpath then had a grid of its own, where without the point it has none and takes its noise
+from the grid most subpaths of the page share, the producer's, or the least (0.0005 mm).
+
+**Shown by hand** (`GridPointCountTests`). Two curves of an ellipse with semi-axes 20 and 18
+units, every point rounded to 0.24 units, alone on a page of no known producer: seven points,
+no grid, the least noise, and the typed read has an `ELLIPSE`. With a point repeated before,
+between or after the curves the subpath showed a grid of 0.24 units (0.0847 mm, a noise of
+0.024 mm) and the typed read had one `SPLINE`. Other sizes went other ways on the same
+grid: semi-axes 8 and 7.5 were an `ELLIPSE` without the point and two `ARC`s with it, and 20
+and 19.5 a `SPLINE` and an `ARC` without it and two `ARC`s with it. So the read of a subpath
+depended on a point that draws nothing. Which of the two reads is the better one is not the
+question here and was not judged: the page has one subpath, so nothing says what its grid is.
+
+**What was done.** `CoordinateGrid.step` does not count a `lineto` to where the pen is. A
+vertex the path comes back to later is still a point of it. In the cases above the typed
+read is now the same, entity for entity, with the point and without.
+
+**Result on the pairs** (release binaries of the commit before and of the change).
+
+- The typed read of the 456 first pages is the same entity for entity, identities and line
+  types included, in the three dash modes. `arc-pairs` in the three modes is the same to the
+  byte, as are `line-type-pairs --detail` in the three modes, the table of dashed circles
+  and arcs, `digest` (954 files) and `pdfprobe typed` on the 364 synthetic pairs.
+- What moves is what 1,236 fits report, all Distiller's, on 135 of the 326 pairs: 947
+  circles of four curves, 272 arcs of two curves, 14 of one and 3 of four. Each lies in a
+  subpath that has eight points only with its repeated points counted. `ArcFit.gridStep` is 0 for them where it was 0.0212 mm (943, Distiller's
+  grid) or 0.00035 mm (293, a thousandth of a point, which is no grid). `ArcFit.radiusSigma`
+  moves for 1,202 of them: by a median of 0.016 per cent, since the page's grid is the one
+  the subpath showed, and by up to 11 times for the 293, which were read as exact (the
+  least noise) and now have the noise of the page. No fit is gained, lost, matched otherwise
+  or decided otherwise (`decidedBy` is `gates` for all 1,236 before and after).
+
+So on these sheets the count decided nothing but those two reported values. Where a
+difference in what is fitted could show, and did not here: a subpath of under 8 distinct
+points whose own step is not the page's (a few coordinates share a coarser step more easily
+than many), and the page's grid itself, which is the step most subpaths show and has such a
+subpath's vote no longer. `drawing()` reads no grid and cannot move.
+
+Not verified. No case was looked at as a picture, only the first page of each file was read,
+and the pairs are one family of sheets. None of the 1,236 subpaths was read operator by
+operator.
+
+### The least number of chords (2026-12-25)
+
+Issue 65: `PDF.ArcFitting.minimumLineSegments` was 8, and a lower least matched some 3,900
+more reference arcs on the chord writer's sheets. This is the measurement, and the change it
+led to: the default is 7, and the search for a run was changed so that 7 costs nothing that
+8 found.
+
+**8, 7 and 6 with the search as it was** (`arc-pairs --min-lines`, 326 pairs, a release
+binary of the commit before this change; fits, matched, unmatched, and the reference's
+circles and arcs with no fit).
+
+| | Fits | Matched | Unmatched | Reference with no fit |
+|---|---|---|---|---|
+| All, 8 | 257,745 | 246,241 | 3,662 | 124,366 |
+| All, 7 | 261,714 | 250,137 | 3,735 | 120,518 |
+| All, 6 | 262,182 | 250,608 | 3,732 | 120,120 |
+| PDFWriter (116), 8 | 32,189 | 28,721 | 1,019 | 71,386 |
+| PDFWriter, 7 | 36,158 | 32,617 | 1,092 | 67,538 |
+| PDFWriter, 6 | 36,626 | 33,088 | 1,089 | 67,140 |
+| Distiller (173), 8, 7 and 6 | 196,576 | 190,698 | 2,075 | 46,527 |
+| MicroArts (35), 8, 7 and 6 | 28,385 | 26,278 | 517 | 6,402 |
+
+Only PDFWriter's sheets move: every fit of the other writers is the same row for row, since
+they draw arcs as curves. What 7 adds is one thing, a quarter circle cut into seven chords:
+of the fits of seven chords, 3,192 in 4,005 sweep 90 degrees, the median radius is 0.298 mm
+(three and a half steps of the 300 dpi grid; a tenth are 0.597 mm, seven steps). Against
+the reference their radius is off
+by a median of 0.005 mm, where PDFWriter's matched arcs of eight or nine chords are off by
+0.039.
+
+**The fits 7 adds that the reference does not have**, read one by one (79 new and 6 gone
+with the search as it was, 74 and none with the search as changed; what follows is the 74).
+
+| Sheet | Fits | What they are |
+|---|---|---|
+| `dd20-1.pdf` | 71 | 63 are quarter circles of seven chords and 0.597 mm in the four quadrants, each a stroke of its own (`689.52 255.84 m` and seven `l`, the cut of a radius of seven steps); 8 are arcs of seven chords of 50 to 102 degrees and 0.61 to 0.88 mm. The reference cannot judge them: at 8 this sheet has 288 fits of which 23 match, so its reference is not this drawing as placed, and it holds 53 unmatched arcs of 0.596 mm |
+| `tm19000z.pdf` | 2 | Quarter circles of seven chords and 0.298 mm, each a stroke of its own; the reference has round geometry along part of each and no arc within the bound |
+| `ohyn61-2.pdf` | 1 | The same, with a reference arc of 0.300 mm whose centre is 0.71 mm away, past the bound of 0.5 |
+
+None is plainly false: each is the seven chords a driver cuts a quarter circle into, and no
+polygon corner, hexagon or text outline is among them. 71 of the 74 are on the one sheet
+whose reference does not fit it, so for those the reference says nothing either way.
+
+**What 7 cost with the search as it was.** 25 arcs that matched at 8 were not found at 7:
+11 arcs of 29 chords in `dd11a.pdf`, `dd11b.pdf`, `dd13r.pdf` and `dd16.pdf`, which became
+splines of smooth chords (12 more in `smooth-census`), and 14 of 8 to 64 chords in seven
+other sheets. 127 paths more had the same references matched by other fits, among them arcs
+cut shorter. And `RepeatedPointTests.chordCircle`, a hand-built circle of forty
+chords ten grid steps in radius, was no circle. The cause is one property of the search
+(`ArcRecovery.longest`): it tries a run of the least number of chords first, grows it, and
+takes a run that does not fit not to fit at any greater length. The circle of the first
+seven chords of a small circle on a coarse grid comes out under the ten steps the grid's
+tolerance asks for, so the run fails where the first eight pass. The least number of chords
+was also the first run tried; those are two things.
+
+**What was done.**
+
+- `minimumLineSegments` is 7 by default.
+- The first run tried from a start is of eight chords where there are eight
+  (`ArcRecovery.firstRun`), as it was. Only where those eight do not fit is a run of seven
+  tried (of the least, down from eight).
+- A run of under eight chords found so gives way to a longer arc that starts on one of its
+  chords, if the search from there finds one: the seven may be the end of something else
+  and the first chords of an arc.
+- `ArcMisses.runStats`, which measures the run of chords along a reference arc no fit
+  matched, read runs of eight chords or more. It reads seven, the fewest an arc has and the
+  fewest points the circle test takes.
+
+With `--min-lines 8` the binary of the change gives the table of fits of the commit before
+it to the byte, so nothing moves for a caller that asks for 8.
+
+**Result** (`arc-pairs`, 326 pairs, a release binary of the change against the commit
+before it).
+
+| | Fits | Matched | Unmatched | Reference with no fit |
+|---|---|---|---|---|
+| All, before (8) | 257,745 | 246,241 | 3,662 | 124,366 |
+| All, after (7) | 261,729 | 250,151 | 3,736 | 120,503 |
+| PDFWriter, before | 32,189 | 28,721 | 1,019 | 71,386 |
+| PDFWriter, after | 36,173 | 32,631 | 1,093 | 67,523 |
+| The same binary with `--min-lines 6`, all | 262,196 | 250,613 | 3,741 | 120,117 |
+
+- 3,910 matched fits more and 74 unmatched more, on 115 of PDFWriter's 116 sheets; no
+  sheet has fewer fits. 3,931 of the 4,005 fits of seven chords match.
+- Path by path against the run at 8: 3,912 references are matched that were not, and two
+  are no longer. In `h15b.pdf` `p1:op17308` two arcs of 8 and 9 chords on one reference
+  circle are one arc of 11, which is the better read and counts one match fewer. In
+  `2120.pdf` `p1:op28653` arcs of 9 and 12 chords are two of 7, one of them matched to
+  another reference with the radius 0.24 mm off: that one is worse. 19 paths have the same
+  references matched by other fits, where the search as it was had 127.
+- `smooth-census`: the same 2,844 stretches, so no run of chords moved between an arc and a
+  spline.
+- `arc-pairs` with `--dashes marked` and `merged`: the same counts as with it off, and the
+  tables of dashed circles and arcs are the same to the byte (2,240 from 22,160 strokes).
+- `line-type-pairs` with `--dashes` off, `marked` and `merged`: 39 entities more
+  (1,548,666 with it off, 1,425,276 merged), since an arc out of the middle of a polyline
+  leaves two pieces, and 42 more matched, all solid on solid. The dashed lines recovered
+  are the same 35,899 from 140,650 strokes, and no line type differs.
+- `pdfprobe digest` over the corpus (954 files): the same to the byte.
+- The typed read of the 456 first pages differs on the 115 sheets and no other: 3,984 arcs
+  more, 3,952 polylines fewer and 7 lines more, with `linesReplaced` up by 27,811.
+- `arc-misses`: 120,503 references with no fit where 8 has 124,366. Some 12,130 of them
+  have the measures of a run of chords; with the limit of eight chords they were 9,760 of
+  the 120,518 that `--min-lines 7` left before the change. The count is not exact: two runs
+  of one binary gave 12,131 and 12,133, and differ in the measures of 190 rows, as two runs
+  of main before these changes do on one sheet (`dt18.pdf`, 1 row in 108). Which run is
+  measured where several are as near depends on the order of a set.
+- `pdfprobe typed` on the 364 synthetic pairs, 7 against 8: the recall of arcs as arcs goes
+  from 92.3 to 93.4 per cent of the truth length for the generator's PDFs at a chord
+  tolerance of 0.1 mm and from 98.3 to 98.4 at 0.01, and from 97.1 to 97.3 over all
+  producers. The length recovered as arcs from the PDFs at 0.1 mm is 4,752 mm where it was
+  4,651, with 97.2 per cent of it on an arc of the truth where it was 97.1. One thing goes the other way: of the
+  truth's splines that are ellipses, the share that arrives as arcs is 0.5 per cent where
+  it was 0.2, for the PDFs at 0.1 mm only. With 6 every score is that of 7.
+
+**6 was not taken.** It adds 462 matched and 5 unmatched to 7 and was not read fit by fit.
+Two things change at six chords that do not at seven: a stroke of six chords is seven
+points, which is one short of what shows a subpath's grid (`CoordinateGrid.step`), so it is
+held to the tolerance without the grid's; and the circle test reads eight points or more
+(`CircleTest.run`), so it says nothing of such a run. On the synthetic pairs 6 adds nothing.
+
+What a caller sees: on a sheet from a driver that cuts curves into chords, small fillets of
+seven chords are `ARC`s where they were polylines (about 34 a sheet here), so the pieces
+after one in its path are numbered otherwise; `PDF.ArcFitting(minimumLineSegments: 8)` is
+the read as it was.
+
+Not verified. No case was looked at as a picture. The pairs are one family of sheets, and
+seven chords are, in effect, one driver at one resolution drawing one radius or two: nothing
+here says what another writer's seven chords are. A hand-built quarter circle of seven steps
+whose vertices are those of equal angles rounded to the grid, which is not how the driver
+cuts it, is read as an arc of 68 degrees and 0.77 mm where it is 90 degrees and 0.59 mm: at
+three to seven steps of radius the grid leaves little of the circle, and a chamfer drawn as
+five collinear pieces between two short lines would be taken the same way. None was looked
+for. The 3,931 matched were not read one by one, only the 74 unmatched. Why the search as
+it was lost each of the 25 was not traced: the cause given is what the hand-built circle and
+the half circle of thirteen chords in `LeastChordsTests` show, and what bringing the first
+run of eight back undid. The typed read of
+the corpus outside the pairs was not compared. `gridMinimumChord`, `gridMaximumChord` and
+the sweep minimum take the count as it is given and hold no number of chords; they were read
+and not varied.
 
 ### Known limits of the spike reader
 
