@@ -79,8 +79,10 @@ extension PDF.Page {
     /// from where it left off (a circle of four curves is one piece, so a line after it is `:1`,
     /// not `:4`), and that a point a subpath repeats (a `lineto` to where the pen already is, in
     /// a subpath that also draws a line or a curve) is no entity and takes no number, where
-    /// ``drawing()`` has a `LINE` of no length for one that lies beside a curve. A stroke of no
-    /// length that is a subpath of its own is an entity in both.
+    /// ``drawing()`` has a `LINE` of no length for one that lies beside a curve. Such a point is
+    /// a vertex written twice: a circle, arc, ellipse or spline is fitted across it as if it
+    /// were written once, and it is no segment of the run. A stroke of no length that is a
+    /// subpath of its own is an entity in both.
     /// Each circle or arc has a ``PDF/ArcFit`` with its radius, centre and residual,
     /// each ellipse a ``PDF/EllipseFit``, and each spline a ``PDF/CurveChain``, all tagged
     /// `FITTED`, and the entity's identity locator ends in `:FITTED`. Each kind can be turned off
@@ -305,9 +307,9 @@ extension PDF.Page {
                             ellipses.append(fit)
                             counts.ellipse += 1
                             if placed.input == .curves {
-                                curvesReplaced += placed.range.count
+                                curvesReplaced += placed.segments
                             } else {
-                                linesReplaced += placed.range.count
+                                linesReplaced += placed.segments
                             }
                         }
                         previous = segments[item.range.upperBound - 1].end

@@ -12,7 +12,10 @@ import Foundation
 extension PDF.Page {
     /// An ellipse or elliptical arc that replaces a stretch of segments.
     struct EllipsePlaced {
+        /// The segments it takes, the points the subpath repeats among them.
         var range: Range<Int>
+        /// The segments (lines or curves) it replaces: those that have length.
+        var segments: Int
         var found: StretchEllipse
         var input: PDF.ArcFit.Input
         var source: PDF.Source
@@ -140,7 +143,8 @@ extension PDF.Page {
             work.elements, owners: none, grid: work.grid, jointGrid: work.jointGrid,
             chordStepDeg: options.maximumLineStepDeg, options)
         {
-            let stretch = Array(work.elements[run.range])
+            // The points the subpath repeats between the stretch's elements are none of them.
+            let stretch = work.elements[run.range].filter { !$0.isPoint }
             let points: [SIMD2<Double>]
             if run.kind == .curves {
                 points = CurveClassifier.samples(stretch).points
@@ -151,18 +155,21 @@ extension PDF.Page {
                 let found = EllipseTest.run(
                     points: points, curves: run.kind == .curves, sigma: work.sigma, options)
             else { continue }
-            // An arc lies wholly in the stretch when it owns as many of its segments as it has.
+            // An arc lies wholly in the stretch when it owns as many of its segments as it has:
+            // the segments that have length, which are what an arc counts.
             var inside: [Int32: Int] = [:]
-            for id in arcs.owner[work.pathIndex][work.subpathIndex][run.range] where id >= 0 {
-                inside[id, default: 0] += 1
+            let owner = arcs.owner[work.pathIndex][work.subpathIndex]
+            for index in run.range where owner[index] >= 0 && !work.elements[index].isPoint {
+                inside[owner[index], default: 0] += 1
             }
             guard inside.allSatisfy({ arcs.arcs[Int($0.key)].segments == $0.value }) else {
                 continue
             }
-            arcs.release(range: run.range, path: work.pathIndex, subpath: work.subpathIndex)
+            arcs.release(
+                arcs: Set(inside.keys), path: work.pathIndex, subpath: work.subpathIndex)
             plan.items[work.pathIndex][work.subpathIndex][run.range.lowerBound] = .ellipse(
                 EllipsePlaced(
-                    range: run.range, found: found,
+                    range: run.range, segments: stretch.count, found: found,
                     input: run.kind == .curves ? .curves : .lines, source: work.path.source,
                     lineWidth: work.path.lineWidth * 25.4 / 72))
         }
@@ -216,7 +223,8 @@ extension PDF.Page {
         arcs.add(
             ArcPlan.Placed(
                 arc: found.arc, sources: [work.path.source],
-                lineWidth: work.path.lineWidth * 25.4 / 72, segments: range.count,
+                lineWidth: work.path.lineWidth * 25.4 / 72,
+                segments: found.arc.curves + found.arc.lines,
                 radiusSigma: radiusSigma, byTest: true),
             path: work.pathIndex, subpath: work.subpathIndex, range: range)
     }

@@ -16,7 +16,10 @@ extension PDF.Page {
             var sources: [PDF.Source]
             /// The width of the stroke drawn first, in millimetres on the paper.
             var lineWidth: Double
-            /// The segments (lines and curves) it replaces.
+            /// The segments (lines and curves) it replaces: those that have length.
+            ///
+            /// The points a subpath repeats among them and next to them are the arc's in
+            /// `owner` too, and are not counted here.
             var segments: Int
             /// The standard error of the radius.
             var radiusSigma: Double?
@@ -29,9 +32,13 @@ extension PDF.Page {
         /// `-1`.
         var owner: [[[Int32]]] = []
 
-        /// Gives up the segments `range` of a subpath: the arcs that took them no longer do.
-        mutating func release(range: Range<Int>, path: Int, subpath: Int) {
-            for index in range { owner[path][subpath][index] = -1 }
+        /// Gives up all that the arcs `ids` took of a subpath, their segments and the points it
+        /// repeats among and next to them: the arcs no longer take them.
+        mutating func release(arcs ids: Set<Int32>, path: Int, subpath: Int) {
+            for index in owner[path][subpath].indices
+            where ids.contains(owner[path][subpath][index]) {
+                owner[path][subpath][index] = -1
+            }
         }
 
         /// Adds an arc that takes the segments `range` of a subpath.
@@ -168,11 +175,13 @@ extension PDF.Page {
             }
             return points
         }
-        // The arcs of each unbroken stretch of curves in a candidate, its chords left out.
+        // The arcs of each unbroken stretch of curves in a candidate, its chords left out. A
+        // point the subpath repeats is no chord and breaks no stretch.
         func curvesAlone(_ candidate: Candidate) -> [Candidate] {
             let elements = searched[SIMD2(candidate.path, candidate.subpath)] ?? []
             var stretches: [Range<Int>] = []
-            for index in candidate.arc.range where elements[index].isCurve {
+            for index in candidate.arc.range
+            where elements[index].isCurve || elements[index].isPoint {
                 if let last = stretches.last, last.upperBound == index {
                     stretches[stretches.count - 1] = last.lowerBound..<(index + 1)
                 } else {
@@ -279,7 +288,7 @@ extension PDF.Page {
             for member in run.members {
                 let source = paths[candidates[member].path].source
                 if !sources.contains(source) { sources.append(source) }
-                segments += candidates[member].arc.range.count
+                segments += candidates[member].arc.curves + candidates[member].arc.lines
             }
             let id = Int32(plan.arcs.count)
             for member in run.members {
