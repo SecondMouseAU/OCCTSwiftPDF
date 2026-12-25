@@ -24,66 +24,64 @@ struct FontServiceTests {
     /// Dispatch's global queue stops at 64 threads, so this many blocks fill it.
     static let blocks = 128
 
-    /// How many of `blocks` blocks of `body` finish on the global queue within half a minute.
+    /// How long the blocks may go without one starting or ending, in a process that is idle.
+    static let idleLimit: TimeInterval = 30
+
+    /// Runs `body` in `blocks` blocks on the global queue and counts those that started and passed.
+    ///
+    /// The count is taken when every block has ended, or when the blocks have stalled: none has
+    /// started or ended for `idleLimit` and the process has done next to no work in that time
+    /// (``BlockProgress``). The stall this suite is for looks like that, a process at 0% CPU.
+    ///
+    /// A limit on the whole wait is not that test. In a full parallel run the tests of the other
+    /// suites keep every thread of Swift's pool busy, and while as many threads as the machine has
+    /// cores are running at the blocks' quality of service, Dispatch starts no thread for the
+    /// global queue. The blocks then wait unstarted for as long as those tests take: 42 to 70 s in
+    /// three of four runs on a 10-core Mac with a load average near 50, against 0.2 s for the
+    /// blocks themselves. A wait of 30 s from the time the blocks were queued failed in those
+    /// runs with no block started and nothing wrong.
     ///
     /// The test waits suspended, and a raw thread waits for the blocks. A test that waited on a
     /// thread of Swift's pool would hold one of the few threads a small machine gives it, and
     /// Dispatch hands the blocks no thread while those are all in waits of their own (as on a
     /// three-core CI runner, where two such tests and a Vision test stalled the whole run for the
     /// length of the wait). A raw thread is not one of them, and it gives up on a stuck queue.
-    static func finished(_ body: @escaping @Sendable () -> Bool) async -> Int {
-        let group = DispatchGroup()
-        let count = Counter()
-        let done = DispatchSemaphore(value: 0)
+    static func run(_ body: @escaping @Sendable () -> Bool) async -> BlockProgress.Counts {
+        let progress = BlockProgress()
         for _ in 0..<blocks {
-            DispatchQueue.global().async(group: group) {
-                if body() { count.add() }
+            DispatchQueue.global().async {
+                progress.started()
+                progress.ended(passed: body())
             }
         }
-        group.notify(queue: .global()) { done.signal() }
         return await withCheckedContinuation { continuation in
             Thread.detachNewThread {
-                _ = done.wait(timeout: .now() + 30)
-                continuation.resume(returning: count.value)
+                continuation.resume(
+                    returning: progress.wait(for: blocks, idleLimit: idleLimit))
             }
-        }
-    }
-
-    final class Counter: @unchecked Sendable {
-        private let lock = NSLock()
-        private var count = 0
-        func add() {
-            lock.lock()
-            count += 1
-            lock.unlock()
-        }
-        var value: Int {
-            lock.lock()
-            defer { lock.unlock() }
-            return count
         }
     }
 
     @Test("a read from every thread of Dispatch's global queue finishes")
     func readsOnDispatchQueue() async {
         let data = Self.rejectedFont()
-        let read = await Self.finished {
+        let counts = await Self.run {
             (try? PDF.read(data: data).pages.first?.texts.first?.text) == "ABC"
         }
-        #expect(read == Self.blocks)
+        #expect(counts.passed == Self.blocks, "\(counts)")
     }
 
     @Test("a page drawn from every thread of Dispatch's global queue finishes")
     func rendersOnDispatchQueue() async {
         let data = Self.rejectedFont()
-        let drawn = await Self.finished {
+        let counts = await Self.run {
             guard let provider = CGDataProvider(data: data as CFData),
                 let page = CGPDFDocument(provider)?.page(at: 1)
             else { return false }
             return ShapeTextRenderer.render(
                 page, area: CGRect(x: 90, y: 90, width: 40, height: 20), scale: 2) != nil
         }
-        #expect(drawn == Self.blocks)
+        #expect(counts.passed == Self.blocks, "\(counts)")
     }
 
     // A hang here does not fail, because a time limit needs the pool that is stuck. CI's step for
