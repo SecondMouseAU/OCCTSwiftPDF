@@ -242,7 +242,7 @@ does, and a page's `/UserUnit` (a unit is taken as 1/72 inch); no file of the co
 Some writers, the Acrobat printer drivers most of all, write no dash array: each dash of a hidden
 or centre line is a short solid stroke of its own, so by default it reads as many short
 `Continuous` lines, and each dash of a hidden circle as a chord or a few. `fittedDrawing` can take
-such a run for the one dashed line, circle or arc it is:
+such a run for the one dashed line, circle, arc or ellipse it is:
 
 ```swift
 let fitted = page.fittedDrawing(PDF.ArcFitting(dashedLines: .merged))
@@ -251,6 +251,9 @@ for line in fitted.dashedLines {      // one for each dashed line recovered
 }
 for arc in fitted.dashedArcs {        // one for each dashed circle or arc recovered
     print(arc.shape, arc.center, arc.radius, arc.sweepDeg, arc.lineType, arc.strokes.count)
+}
+for ellipse in fitted.dashedEllipses {    // one for each dashed ellipse recovered
+    print(ellipse.center, ellipse.semiMajor, ellipse.semiMinor, ellipse.lineType)
 }
 ```
 
@@ -274,6 +277,26 @@ for arc in fitted.dashedArcs {        // one for each dashed circle or arc recov
   enough to say what its circle is (under a quarter turn it rises more than three tolerances off its chord, its radius is three
   tolerances or more, and the standard error of the radius is at most 2 per cent of it,
   `maximumArcRadiusError`). `PDF.DashRecovery(mode: .merged, arcs: false)` recovers lines only.
+- Dashes all the way round one ellipse become ONE `ELLIPSE`, in the same two modes, with a
+  `PDF.DashedEllipse` in `dashedEllipses` (centre, major axis, semi-axes, the largest residual,
+  how far the best circle is from the vertices, the strokes and the pattern). A dashed circle
+  seen at an angle is drawn so, and a few of its dashes lie within the tolerance of one circle,
+  so up to 0.8.0 they came out as circular arcs that are not in the drawing. The run is taken
+  where one ellipse passes within the tolerance of every vertex and of the middle of every
+  chord and no circle does, its minor axis is between a quarter and 0.97 of its major and
+  three tolerances or more, there are at least six dashes (`minimumEllipseDashes`), each gap
+  is within half as much again of the gap before, and the dashes show a line type measured
+  round the circle the ellipse is a squashed copy of (`spacing` is `.parameter`: the dashes of
+  a squashed circle shorten towards the ends of the major axis) or, failing that, along the
+  strokes (`.length`). An arc of an ellipse is not taken. The arcs and lines that pieces of
+  the same strokes make are not kept beside the ellipse.
+- A run that one circle fits within the tolerance is not taken for a circle or arc where an
+  ellipse fits its vertices markedly better: the ellipse leaves no more than the page's noise,
+  the circle leaves what `ellipseImprovement` asks of a solid curve by default (25), and there
+  are ten vertices or more. Such a run is a piece of an ellipse, or dashes that carry on from
+  one curve to the next. Its strokes are dashes all the same: in either mode they stay the
+  entities they are and take the line type, and there is no report for them.
+  `PDF.DashRecovery(mode: .merged, ellipses: false)` turns both of these off.
 - A run is taken only where the strokes are straight, solid, in one layer, colour and width and
   in one Form XObject or none, follow one another in the file along one line with nothing
   painted between them (no fill, image or text either), have equal gaps, at least three of
@@ -301,7 +324,9 @@ for arc in fitted.dashedArcs {        // one for each dashed circle or arc recov
   dashes that have length.
 - Not recovered: a dashed line of one stroke, or of two with no point their gap past them, and
   a dashed
-  circle or arc of fewer than four dashes, a dashed ellipse or spline, a dash drawn as a curve
+  circle or arc of fewer than four dashes, dashes along an arc of an ellipse or along a spline,
+  a dashed ellipse of fewer than six dashes or whose minor axis is under three tolerances
+  (0.14 mm on a Distiller page), a dash drawn as a curve
   and not as chords, dashes with something else painted between them in the file or in more
   than one Form XObject, and a dotted line whose every dot is a stroke of no length.
 - `PDF.DashRecovery()` with no mode is `.off`: giving a bound alone turns nothing on.
@@ -329,6 +354,19 @@ for arc in fitted.dashedArcs {        // one for each dashed circle or arc recov
   stroke that 0.7.0 gave a line type loses it. `PDF.DashRecovery(mode: .marked,
   zeroLengthStrokes: false)` (or `.merged`) gives exactly what 0.7.0 gave. With the option off
   nothing changes.
+
+- **Upgrading from 0.8.0**, a caller that sets `.marked` or `.merged` gets the ellipses too,
+  since `ellipses` is `true` by default. What changes: `.merged` puts `ELLIPSE` entities in the
+  drawing (48 on the paired corpus, from 763 strokes) and `.marked` writes a line type on their
+  strokes, 455 of which were `Continuous`; the circles, arcs and lines that 0.8.0 made of
+  pieces of those ellipses are gone from `dashedArcs` and `dashedLines` (42 circles and arcs
+  and 23 lines), their strokes now part of the ellipse and carrying its line type, which is
+  another name (308 strokes); and 12 more runs that 0.8.0 reported as a circle or arc are no longer in
+  `dashedArcs`, an ellipse fitting them markedly better: with `.merged` their strokes are back
+  in the drawing in place of the `CIRCLE` or `ARC`, each with the line type it had. A dashed
+  entity can now have its report in `dashedEllipses` alone, or none (those 12). No stroke that
+  0.8.0 gave a line type loses it. `PDF.DashRecovery(mode: .marked, ellipses: false)` (or
+  `.merged`) gives exactly what 0.8.0 gave. With the option off nothing changes.
 
 It is off by default; the experiment page ("Dashed lines drawn as strokes") has what it gains
 on the paired corpus and every case it takes that the reference draws solid.
@@ -435,8 +473,14 @@ circles and arcs recovered and, under `--detail`, prints each one that has an en
 reference geometry. With it `arc-pairs` also compares the circles and arcs recovered from dashes
 with the reference's, counted apart from the fits (how many match one by centre and radius, and
 how many of those in shape and ends as well), and `--dashed-table <file>` writes a row for each.
+The ellipses recovered from dashes are counted with how many the reference confirms: the
+references of the corpus hold a dashed ellipse as short lines, so an ellipse is confirmed by
+eight or more ends of reference lines that are chords of it (both ends within 0.05 mm of it)
+leaving no quarter of it bare, or by a reference `ELLIPSE` of the same centre and axes;
+`--detail` prints a line for each.
 `--no-dashed-arcs` recovers lines only, `--no-zero-length` has a stroke of no length end a run
-as it did up to 0.7.0, and `--min-arc-dashes <n>` and
+as it did up to 0.7.0, `--no-dashed-ellipses` leaves the dashes of an ellipse to the search for
+circles as up to 0.8.0, and `--min-arc-dashes <n>`, `--min-ellipse-dashes <n>` and
 `--arc-radius-error <fraction>` set the two bounds of `PDF.DashRecovery` that are for arcs.
 
 `compare`, `pairs`, `line-type-pairs` and `dimension-pairs` take `--exclude-layer <name>` (repeatable) to leave a DXF

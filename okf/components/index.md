@@ -55,8 +55,8 @@ timestamp: 2026-12-24
     with each smooth stretch that is a circle, an arc, an ellipse or an elliptical arc, or a
     smooth curve, replaced by that one entity: a circle or an arc, an `ELLIPSE`, or ONE spline
     (the next paragraphs say how each is decided). It returns a `PDF.FittedDrawing`: the drawing,
-    `fits`, `chains` and `ellipses` (below), `dashedLines` and `dashedArcs` ("Dashed lines
-    drawn as strokes", both empty unless asked for), and the counts of curves and lines replaced. Each
+    `fits`, `chains` and `ellipses` (below), `dashedLines`, `dashedArcs` and `dashedEllipses`
+    ("Dashed lines drawn as strokes", all empty unless asked for), and the counts of curves and lines replaced. Each
     `PDF.ArcFit` is one circle or arc (shape, centre, radius, angles, the largest and RMS residual in
     millimetres on the paper, what the run was made of, the operators that drew it, the stroke
     width and, in `dash`, the dash pattern it was stroked with (that of the stroke drawn first, as
@@ -296,8 +296,8 @@ timestamp: 2026-12-24
       `via` and `blocks`, which are those of every stroke. `:FITTED` says what it says on any
       entity: the typed read put this in place of what the file drew. It does not say the
       entity has an `ArcFit`: a circle or arc has its report in `fits`, an ellipse in
-      `ellipses`, a spline in `chains`, a merged dashed line in `dashedLines` and a merged dashed
-      circle or arc in `dashedArcs`, each found by
+      `ellipses`, a spline in `chains`, a merged dashed line in `dashedLines`, a merged dashed
+      circle or arc in `dashedArcs` and a merged dashed ellipse in `dashedEllipses`, each found by
       its `entityIndex` or `entities`. The counts and the `entityIndex` of every fit, chain and
       ellipse follow the merge. This is what the
       reference drawing holds and what a kernel wants: one edge. Where the line ends in a gap
@@ -395,6 +395,80 @@ timestamp: 2026-12-24
         `ArcFit.Input`, a step ratio, the segments replaced) and is switched over by readers
         that take every case; `PDF.compareDashedArcs` compares them with a reference's circles
         and arcs by the same rules as `compareArcs`.
+    - **Dashed ellipses** (`DashRecovery.ellipses`, `true` by default, and nothing where
+      `arcs` is `false`; issue 57). A dashed circle seen at an angle is drawn as dashes round
+      an ellipse, and three or four of them lie within the tolerance of one circle, so the
+      search for circles alone gives circular arcs that are not in the drawing.
+      - *The search* (`EllipseDashRun.find`) gathers strokes that follow one another in the
+        file in one style with nothing painted between them, each starting within the longest
+        gap of the end of the one before and by a gap within `EllipseDashRun.gapGrowth` (1.5)
+        and the tolerance of the gap before it; a stroke that starts where the last ended is
+        more of its dash, and a stroke of no length ends the run. Whether the strokes lie on
+        one ellipse is asked once, when the run ends (and once more without up to
+        `ArcDashRun.shed` dashes at its ends that are off the ellipse of its middle), so the
+        search is linear in the vertices. `Ellipse.fitting`, the fit the solid curves use,
+        gives the ellipse.
+      - *A run is one ellipse's* (`EllipseDashRun.init`) where the ellipse passes within the
+        tolerance of every vertex and of the middle of every chord; the best circle through
+        the vertices does NOT (that run is the search for circles' to take); the minor axis
+        is between 0.25 and 0.97 of the major (`EllipseDashRun.ratios`) and
+        `ArcDashRun.leastRadius` (3) tolerances or more; and the vertices go one way round,
+        no further than once.
+      - *The pattern* is read from the lengths and gaps measured on the circle the ellipse is
+        a squashed copy of (the parameter swept times the semi-major axis;
+        `DashedEllipse.Spacing.parameter`), with the tolerance over the axis ratio, since a
+        vertex off by the tolerance is off by that much more there. A circle drawn dashed and
+        then scaled along one axis is even in this measure and not along the curve: its dashes
+        and gaps shorten towards the ends of the major axis by the axis ratio. Where that
+        shows no line type the lengths along the strokes are read (`.length`). The run must
+        have `minimumEllipseDashes` (6) dashes and go ALL the way round: what is left after
+        its last dash is no more than `DashedLineRecovery.circleGaps` gaps
+        (`DashedLineRecovery.isWhole`). An arc of an ellipse is not taken (below). The free
+        ends and the line type's name are as for a line.
+      - *Which run keeps a stroke* (`DashedLineRecovery.settled`, by
+        `Taken.Shape.rank`: a line 0, a circle or arc 1, an ellipse 2). An ellipse keeps its
+        strokes where every arc and line that shares one lies wholly within them, and those
+        are dropped; an arc or line that reaches past it is kept and the ellipse is not
+        taken. Then arcs against lines, as before. In the search with strokes of no length
+        (`extended`) a run of a lower rank never takes the place of one of a higher.
+      - *The stroke of no length* that follows the last dash in the file, on that dash's end
+        or on the start of the first dash, is an entity of the ellipse where
+        `zeroLengthStrokes` is on (`EllipseDashRun.closing`): the writer's mark of where the
+        entity ends.
+      - *Merged*, the strokes become ONE `.ellipse` entity, whole (parameters 0 to two pi),
+        with the identity, counts and line type as for a merged arc. *The report* is
+        `FittedDrawing.dashedEllipses`, one `PDF.DashedEllipse` each: `entities`, `center`,
+        `majorAxis`, `semiMajor`, `semiMinor`, `ratio`, `maxResidual`, `circleResidual` (how
+        far the best circle is from a vertex), `spacing`, and `strokes`, `dashes`, `gap`,
+        `measured`, `pattern`, `lineType` and `lineWidth` as a `DashedArc` has them, in the
+        measure `spacing` names; `point(atParameter:)` gives a point of it. It is a list of
+        its own for the reason `dashedArcs` is. `PDF.compareDashedEllipses` gives a
+        `PDF.DashedEllipseMatch` for each against a reference: the distinct ends of the
+        reference lines that are chords of the ellipse (both ends within 0.05 mm of it, no
+        longer than its semi-minor axis), their largest and median distance from it, the
+        widest stretch of its parameter with none, and the reference's own `ELLIPSE` of the
+        same centre and axes if it has one; `isConfirmed` is eight ends or more with no
+        stretch over 90 degrees bare, or such an `ELLIPSE`.
+      - *A circle refused* (`ArcDashRun.isBetterAnEllipse`). A run that the search for
+        circles takes is not a circle or arc where an ellipse fits its distinct vertices
+        markedly better: there are `ArcDashRun.ellipsePoints` (10) or more of them; the
+        ellipse leaves no more than the noise (the sum of squares over the square of
+        `EllipseTest.chordNoiseFactor` times the page's standard deviation is within three
+        standard deviations of its degrees of freedom); the circle leaves at least
+        `ArcDashRun.ellipseImprovement` (25, the default of `ArcFitting.ellipseImprovement`)
+        more in the same measure; and the ellipse's axis ratio is 0.97 or less. Such a run
+        is `Taken.Shape.dashes`: its strokes take the run's line type and stay the entities
+        they are in BOTH modes, nothing is put in their place and nothing is reported, since
+        the run is dashes of something and of no one circle. It ranks as an arc does against
+        lines and ellipses. Where the page's noise is the floor and the vertices are further
+        than that from any ellipse (a page on a fine grid with flattening error) the test
+        says nothing and the circle stands.
+      - *Why no arcs of ellipses.* With arcs let in on the pairs the search took 9 beside the
+        48 whole ellipses, and at least 4 of the 9 were wrong (a matched circular arc, two
+        runs of a line into a small arc, a polygon of lines) and 2 more had axes off the
+        reference's by 0.05 to 0.2 mm: five parameters through a few dashes of part of an
+        ellipse are not fixed by them. An arc would need its own bounds, and a reference
+        that confirms it.
     - **Strokes of no length** (`DashRecovery.zeroLengthStrokes`, `true` by default, issue 50).
       These writers draw a stroke of no length (`m` and `l` to one point; a `LINE` whose ends
       are one point in the drawing, or a polyline of one repeated vertex) where a dashed entity
@@ -427,6 +501,18 @@ timestamp: 2026-12-24
       arc, so every stroke that has a line type with `zeroLengthStrokes: false` has one with
       it `true`, in the same run or a longer one. A run that is one run of the first search
       and points after it keeps that run's pattern and name. Both searches are linear.
+    - **Upgrading from 0.8.0.** `ellipses` is `true` by default, so a caller that already sets
+      `.marked` or `.merged` sees this differently: `.merged` puts `ELLIPSE` entities in the
+      drawing (48 on the pairs, from 763 strokes) and `.marked` writes a line type on their
+      strokes, 455 of which were `Continuous`; the 42 circles and arcs and 23 lines that 0.8.0
+      made of pieces of those ellipses leave `dashedArcs` and `dashedLines`, their strokes now
+      part of the ellipse and carrying its line type, which is another name (308
+      strokes); 12 more runs that 0.8.0 gave as a circle or arc are not in `dashedArcs`, an
+      ellipse fitting them markedly better, and with `.merged` their strokes are in the
+      drawing again in place of the `CIRCLE` or `ARC`, with the line type; and a dashed
+      entity can have its report in `dashedEllipses` alone, or none. No stroke that had a
+      line type loses it. `ellipses: false` gives what 0.8.0 gave, to the byte on the pairs.
+      With the option off nothing changes.
     - **Upgrading from 0.7.0.** `zeroLengthStrokes` is `true` by default, so a caller that
       already sets `.marked` or `.merged` sees this differently: with `.marked` the strokes of
       no length that belong to a run carry its line type, where they were `Continuous`, and
@@ -451,7 +537,10 @@ timestamp: 2026-12-24
       the option off nothing changes.
     - **Not recovered:** a dashed line of one stroke, or of two with no point their gap past
       them, and
-      a dashed circle or arc of fewer than four dashes, a dashed ellipse or spline (its dashes stay strokes), a dash
+      a dashed circle or arc of fewer than four dashes, dashes along an arc of an ellipse or
+      along a spline (they stay strokes, with a line type where one circle fits them within
+      the tolerance), a dashed ellipse of fewer than six dashes or with a minor axis under
+      three tolerances, a dash
       drawn as a curve and not as chords (a `SPLINE`, or an `ARC` the arc recovery made of it),
       dashes that go round a circle more than once,
       dashes with something else painted between them in the file, a dashed line whose dashes
@@ -649,8 +738,11 @@ timestamp: 2026-12-24
   they arrive), `DashPattern` (the test of the lengths, and the
   period and its rounding), `DashedLineRecovery` (the pass `Page+Drawing.swift` runs over the
   finished entities: runs of both kinds, patterns, the free ends, which of a line and an arc
-  keeps a stroke, then marking or merging), `DashedLine` and `DashedArc` (the reports) and the
-  spike tooling `DashedArcComparison` (`PDF.compareDashedArcs`).
+  keeps a stroke, then marking or merging), `EllipseDashRun` (the strokes that follow one
+  another round one ellipse, and the search for them), `ArcDashRun+Ellipse` (whether a run on
+  one circle is better an ellipse), `DashedLine`, `DashedArc` and `DashedEllipse` (the reports)
+  and the spike tooling `DashedArcComparison` (`PDF.compareDashedArcs`),
+  `DashedEllipseComparison` (`PDF.compareDashedEllipses`) and `DashedEllipseMatch`.
 - **Curves** (`Curves/`, the curve spike): `BSpline2D` (a clamped cubic B-spline: points,
   derivatives, curvature, arc length), `BSplineFit` (a least-squares spline through ordered
   points by sampling, knots added where it is farthest off; the study uses it), `CircleTest`
@@ -751,9 +843,12 @@ timestamp: 2026-12-24
   `arc-pairs` also compares the circles and arcs recovered from dashes with the reference's
   (`DashedArcPairs.swift`: how many match one by centre and radius, how many of those in shape
   and ends, and the reference circles and arcs that neither a fit nor one of these matches),
-  with a row for each under `--dashed-table <file>`; `--no-dashed-arcs`, `--no-zero-length`,
-  `--min-arc-dashes <n>` and `--arc-radius-error <fraction>` set `DashRecovery.arcs`,
-  `zeroLengthStrokes`, `minimumArcDashes` and `maximumArcRadiusError`;
+  with a row for each under `--dashed-table <file>`, and the ellipses recovered from dashes
+  with the chords the reference has round each (`DashedEllipsePairs.swift`: how many are
+  confirmed, and under `--detail` a line for each); `--no-dashed-arcs`, `--no-zero-length`,
+  `--no-dashed-ellipses`, `--min-arc-dashes <n>`, `--min-ellipse-dashes <n>` and
+  `--arc-radius-error <fraction>` set `DashRecovery.arcs`, `zeroLengthStrokes`, `ellipses`,
+  `minimumArcDashes`, `minimumEllipseDashes` and `maximumArcRadiusError`;
   `pdfprobe digest` prints a
   hash of each page's `drawing()`, to show that a change left it alone;
   `pdfprobe compare <pdf> <dxf-or-zip>` and `pdfprobe pairs <folder>` compare PDFs with

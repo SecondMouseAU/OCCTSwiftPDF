@@ -1,8 +1,8 @@
 // DashRecovery.swift
 // OCCTSwiftPDF
 //
-// Whether, and how, the typed read takes a dashed line, circle or arc that a writer drew dash by
-// dash, as short solid strokes with no dash array, for the one dashed entity it is.
+// Whether, and how, the typed read takes a dashed line, circle, arc or ellipse that a writer drew
+// dash by dash, as short solid strokes with no dash array, for the one dashed entity it is.
 
 import Foundation
 
@@ -52,19 +52,52 @@ extension PDF {
     /// the strokes of such a run is a piece of the arc and is not kept as a line; a line that
     /// reaches past the run is kept, and the arc is not taken.
     ///
+    /// A run is taken for one dashed ellipse (unless ``ellipses`` or ``arcs`` is `false`) under
+    /// the same rules of style, order, lengths and free ends, and where:
+    ///
+    /// - ONE ellipse passes within the tolerance of every vertex of every stroke and of the
+    ///   middle of every chord, and no circle does;
+    /// - its minor axis is between a quarter and 0.97 of its major, and three tolerances or
+    ///   more;
+    /// - there are at least ``minimumEllipseDashes`` dashes, and they go all the way round it,
+    ///   once: an arc of an ellipse is not taken;
+    /// - each gap between two strokes is within half as much again of the gap before it (the
+    ///   gaps of a squashed circle shorten towards the ends of the major axis, and so are not
+    ///   all one);
+    /// - the lengths and gaps show a line type measured round the circle the ellipse is a
+    ///   squashed copy of (a circle drawn dashed and then scaled along one axis, whose dashes
+    ///   shorten towards the ends of the major axis) or, failing that, along the strokes
+    ///   (``DashedEllipse/Spacing``).
+    ///
+    /// It becomes an `ELLIPSE`. The circles, arcs and lines that the same strokes make in
+    /// pieces (a few dashes of an ellipse lie within the tolerance of one circle) are not
+    /// kept beside it; an arc or line that reaches past the ellipse's strokes is kept, and
+    /// the ellipse is not taken.
+    ///
+    /// A run that one circle fits within the tolerance is also not taken for a circle or arc
+    /// where ``ellipses`` is `true` and an ellipse fits its vertices markedly better: where
+    /// the ellipse leaves no more than the page's noise and the circle leaves what the ellipse
+    /// test for solid curves asks by default (``ArcFitting/ellipseImprovement``). It is then
+    /// a piece of an ellipse, or dashes that run from one curve on to the next. Its strokes
+    /// are dashes all the same: they take the run's line type and stay the entities they are,
+    /// in either mode, and nothing is reported for them.
+    ///
     /// Lengths are compared within ``tolerance``, or ``gridSteps`` steps of the grid the page's
     /// coordinates are rounded to where that is more, plus three per cent of the longer.
     ///
-    /// Not recovered: a dashed ellipse or spline (its dashes stay strokes, unless one circle
-    /// fits them all within the tolerance), a dash that was drawn as a curve or that the arc
-    /// recovery has already made an arc by itself, and a row of strokes of no length alone.
+    /// Not recovered: dashes along an arc of an ellipse or along a spline (they stay strokes,
+    /// unless one circle fits them all within the tolerance and no ellipse fits them markedly
+    /// better), a dash that was drawn as a curve or that the arc recovery has already made an
+    /// arc by itself, and a row of strokes of no length alone.
     ///
     /// A stroke of no length (a move and a line to one point) is part of a run it follows
     /// where ``zeroLengthStrokes`` is `true`, as it is by default: on the end of the run's
     /// last dash it is more of that dash, and the run goes on; on the run's start, or nearer
     /// than the run's gap ahead of it, it is where the line or arc ends, and the run ends
     /// there; the run's gap ahead it is a dash of no length, a dot of the line type or a dash
-    /// that the page's grid rounded to nothing.
+    /// that the page's grid rounded to nothing. Of a dashed ellipse it is part only where it
+    /// follows the last dash on that dash's end or on the start of the first: among the
+    /// dashes of an ellipse it ends the run, and the ellipse is not taken.
     ///
     /// The tolerance goes by the grid the page shows or its producer is known for, never by
     /// ``ArcFitting/coordinateNoise``.
@@ -77,7 +110,7 @@ extension PDF {
             /// The strokes stay as the entities they are, each with the line type of the run.
             case marked
             /// The strokes become ONE `LINE`, from the start of the first to the end of the last,
-            /// or ONE `CIRCLE` or `ARC`, with the line type of the run.
+            /// or ONE `CIRCLE`, `ARC` or `ELLIPSE`, with the line type of the run.
             case merged
         }
 
@@ -134,13 +167,27 @@ extension PDF {
         /// ``minimumArcDashes`` dashes with length), and every stroke that is part of a run
         /// without this is part of one with it, the same run or a longer one.
         public var zeroLengthStrokes: Bool
+        /// Whether the dashes of an ellipse are looked for; `false` leaves them to the search
+        /// for circles and arcs, as up to 0.8.0.
+        ///
+        /// With it, dashes that go all the way round one ellipse are a ``DashedEllipse`` (an
+        /// `ELLIPSE` where merged), and a run that one circle fits within the tolerance but an
+        /// ellipse fits markedly better is no ``DashedArc``: its strokes take the line type
+        /// and stay strokes. Nothing is looked for where ``arcs`` is `false`.
+        public var ellipses: Bool
+        /// The fewest dashes that make a dashed ellipse.
+        ///
+        /// 6 by default, where a circle needs 4: an ellipse has two more freedoms than a
+        /// circle to pass through a few strokes.
+        public var minimumEllipseDashes: Int
 
         public init(
             mode: Mode = .off, tolerance: Double = 0.02, gridSteps: Double = 2.2,
             minimumDashes: Int = 3, maximumGap: Double = 10, maximumDash: Double = 30,
             minimumGapRatio: Double = 0.12, maximumGapRatio: Double = 1.5, arcs: Bool = true,
             minimumArcDashes: Int = 4, maximumArcRadiusError: Double = 0.02,
-            zeroLengthStrokes: Bool = true
+            zeroLengthStrokes: Bool = true, ellipses: Bool = true,
+            minimumEllipseDashes: Int = 6
         ) {
             self.mode = mode
             self.tolerance = tolerance
@@ -154,13 +201,16 @@ extension PDF {
             self.minimumArcDashes = minimumArcDashes
             self.maximumArcRadiusError = maximumArcRadiusError
             self.zeroLengthStrokes = zeroLengthStrokes
+            self.ellipses = ellipses
+            self.minimumEllipseDashes = minimumEllipseDashes
         }
 
         /// Nothing is looked for.
         public static let off = DashRecovery(mode: .off)
         /// Each stroke of a run keeps its entity and takes the run's line type.
         public static let marked = DashRecovery(mode: .marked)
-        /// The strokes of a run become one `LINE`, `CIRCLE` or `ARC` with the run's line type.
+        /// The strokes of a run become one `LINE`, `CIRCLE`, `ARC` or `ELLIPSE` with the run's
+        /// line type.
         public static let merged = DashRecovery(mode: .merged)
 
         /// The tolerance on a page whose coordinates are rounded to a grid of `step` millimetres.
