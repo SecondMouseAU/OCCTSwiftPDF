@@ -95,16 +95,30 @@ extension PDF.Page {
 
     /// The ellipses, the circles and arcs (added to `arcs`) and the splines in the subpaths
     /// `arcs` left.
+    ///
+    /// The order is what keeps a longer arc from a run of few chords (issue 78). First, in
+    /// every subpath, the ellipses and the circles and arcs the calibrated test takes, as if no
+    /// arc of chords had fewer than ``ArcRecovery/firstRun`` (`arcs` is the plan of
+    /// ``arcPlan(_:grids:searched:noise:ends:)``, which has none either). That is
+    /// the whole read with that many as the least, as far as circles, arcs and ellipses go.
+    /// Only then, where the options allow fewer, the runs of fewer chords in what is left: by
+    /// the tolerances, and then by the test, off the chords of a longer run it refused. The
+    /// splines come last, in what all of these left.
     func curvePlan(
         _ options: PDF.ArcFitting, arcs: inout ArcPlan, grids: [[Double]], searched: [[Bool]],
         noise: CoordinateNoise, ends: SubpathEnds? = nil
     ) -> CurvePlan {
         var plan = CurvePlan()
         plan.items = paths.map { path in path.subpaths.map { _ in [:] } }
+        let short = options.minimumLineSegments < ArcRecovery.firstRun
         guard
             options.splineChains || options.chainCircles || options.ellipses
-                || options.smoothChords
+                || options.smoothChords || short
         else { return plan }
+        let long = options.longRunsOnly
+        var works: [SubpathWork] = []
+        // For each of `works`, the runs of chords one circle fits that the test did not take.
+        var refused: [[Range<Int>]] = []
         for (pathIndex, path) in paths.enumerated() where path.paint != .fill {
             for (subpathIndex, subpath) in path.subpaths.enumerated()
             where searched[pathIndex][subpathIndex] {
@@ -113,11 +127,32 @@ extension PDF.Page {
                     path: path, pathIndex: pathIndex, subpathIndex: subpathIndex,
                     elements: elements(of: subpath), grid: grid,
                     sigma: noise.sigma(grid: grid).value, jointGrid: noise.jointGrid(grid: grid))
-                if options.ellipses { planEllipses(work, options, &arcs, &plan) }
-                if options.chainCircles { planChordCircles(work, options, &arcs, plan) }
-                if options.smoothChords { planChordSplines(work, options, arcs, &plan) }
-                planCurves(work, options, &arcs, &plan, ends: ends)
+                if options.ellipses { planEllipses(work, long, &arcs, &plan) }
+                refused.append(
+                    options.chainCircles ? planChordCircles(work, long, &arcs, plan) : [])
+                works.append(work)
             }
+        }
+        if short {
+            var taken = arcs.owner.map { subpaths in subpaths.map { $0.map { $0 >= 0 } } }
+            for (pathIndex, subpaths) in plan.items.enumerated() {
+                for (subpathIndex, items) in subpaths.enumerated() {
+                    for item in items.values {
+                        for index in item.range { taken[pathIndex][subpathIndex][index] = true }
+                    }
+                }
+            }
+            planShortRuns(
+                options, arcs: &arcs, taken: taken, grids: grids, searched: searched, noise: noise)
+            if options.chainCircles {
+                for (work, declined) in zip(works, refused) {
+                    planShortChordCircles(work, options, &arcs, plan, refused: declined)
+                }
+            }
+        }
+        for work in works {
+            if options.smoothChords { planChordSplines(work, options, arcs, &plan) }
+            planCurves(work, options, &arcs, &plan, ends: ends)
         }
         return plan
     }
@@ -175,33 +210,47 @@ extension PDF.Page {
         }
     }
 
+    /// Takes the circles and arcs the test finds in the chords still unclaimed, and gives the
+    /// runs one circle fits that it did not take.
     private func planChordCircles(
         _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: inout ArcPlan, _ plan: CurvePlan
+    ) -> [Range<Int>] {
+        guard CurveClassifier.chordGrids.contains(work.grid) else { return [] }
+        var refused: [Range<Int>] = []
+        for run in CurveRuns.chords(
+            work.elements, owners: owners(work, arcs, plan), minimum: options.minimumLineSegments)
+        {
+            for found in CurveClassifier.chordRuns(
+                work.elements, range: run.range, sigma: work.sigma, grid: work.grid, options)
+            {
+                if let circle = found.circle {
+                    place(circle, work, &arcs)
+                } else {
+                    refused.append(found.arc.range)
+                }
+            }
+        }
+        return refused
+    }
+
+    /// Takes the circles and arcs of fewer chords than ``ArcRecovery/firstRun`` that the test
+    /// finds in the chords still unclaimed, off those of the longer runs it `refused`: a piece
+    /// of a run it did not take is not put to it again.
+    private func planShortChordCircles(
+        _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: inout ArcPlan, _ plan: CurvePlan,
+        refused: [Range<Int>]
     ) {
-        // Where an arc may have fewer chords than the first run tried, the test was asked for
-        // the runs of that many or more before any short run was looked for (`SubpathArcs`).
-        // What it took is placed where no ellipse has the chords since, and what is asked for
-        // now is the short runs in the chords left, off those of a longer run it refused.
-        var refused: [Bool]?
-        if options.minimumLineSegments < ArcRecovery.firstRun {
-            let early = arcs.tested[SIMD2(work.pathIndex, work.subpathIndex)]
-            let free = owners(work, arcs, plan)
-            for found in early?.circles ?? []
-            where found.arc.range.allSatisfy({ free[$0] < 0 }) {
-                place(found, work, &arcs)
-            }
-            var marks = [Bool](repeating: false, count: work.elements.count)
-            for range in early?.refused ?? [] {
-                for index in range { marks[index] = true }
-            }
-            refused = marks
+        guard CurveClassifier.chordGrids.contains(work.grid) else { return }
+        var marks = [Bool](repeating: false, count: work.elements.count)
+        for range in refused {
+            for index in range { marks[index] = true }
         }
         for run in CurveRuns.chords(
             work.elements, owners: owners(work, arcs, plan), minimum: options.minimumLineSegments)
         {
             for found in CurveClassifier.chordRuns(
                 work.elements, range: run.range, sigma: work.sigma, grid: work.grid, options,
-                shortBeside: refused)
+                shortBeside: marks)
             {
                 guard let circle = found.circle else { continue }
                 place(circle, work, &arcs)

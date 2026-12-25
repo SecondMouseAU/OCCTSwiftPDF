@@ -13,8 +13,9 @@ extension ArcRecovery {
     /// This is the second search of
     /// ``recover(_:_:curveSweepDeg:grid:sigma:count:maximumRun:drawn:)``.
     /// The first finds the arcs as if no arc had fewer chords than ``firstRun``, and a caller
-    /// may add to `taken` what else it found among the chords left (the circles and arcs the
-    /// calibrated test takes, which is asked after the tolerances). So a run of seven chords
+    /// may add to `taken` what else it found among the chords left: a page marks all that
+    /// its read with ``firstRun`` as the least took, the ellipses and the circles and arcs of
+    /// the calibrated test with the arcs of the tolerances. So a run of seven chords
     /// never stands where a longer arc over some of its chords was accepted: the seven are the
     /// first or the last chords of that arc as often as they are a fillet of their own, and one
     /// circle fits them either way.

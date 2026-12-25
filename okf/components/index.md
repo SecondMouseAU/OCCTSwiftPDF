@@ -196,15 +196,27 @@ timestamp: 2026-12-25
     The arcs of eight chords or more are found first, as if eight were the least
     (`ArcRecovery.firstRun`): the search from a start grows a run from eight chords and takes
     one that does not fit not to fit at any greater length, and the circle of the first seven
-    chords of a small circle on a coarse grid is not the circle of them all. Then come the
-    circles and arcs of eight chords or more that the calibrated test takes among the chords
-    left (`CurveClassifier.chordRuns`, asked early for this and placed in its turn,
-    `SubpathArcs`), and only then the runs of fewer chords, in the stretches of chords that
-    neither took (`ArcRecovery.shortRuns`). So every arc of the read with
-    `minimumLineSegments: 8` is an arc of the read with 7, and a run of seven chords never
-    stands on the chords of a longer arc (issue 78: the first or last seven chords of an arc
-    ten steps in radius fit a circle a tenth larger within the grid's tolerance, and taking
-    them left the test a shorter arc of another radius, or none). A short run is tried from a
+    chords of a small circle on a coarse grid is not the circle of them all. The whole read
+    with eight comes before any shorter run: those arcs with all that `arcPlan` does to them
+    (which is given no fewer than eight as the least, whatever the options say), then the
+    ellipses, then the circles and arcs the calibrated test takes in the chords left
+    (`CurveClassifier.chordRuns`). Only then does `curvePlan` look for the runs of fewer
+    chords, in the chords none of these took (`ArcRecovery.shortRuns`): by the tolerances
+    (`planShortRuns`), and then by the test, off the chords of a longer run it refused. The
+    splines come after all of these. Nothing found before a short run is looked at again, so
+    every circle, arc and ellipse of the read with `minimumLineSegments: 8` is in the read
+    with 7 as it is there, and a run of seven chords never stands on the chords of a longer
+    arc (issue 78: the first or last seven chords of an arc ten steps in radius fit a circle
+    a tenth larger within the grid's tolerance, and taking them left the test a shorter arc
+    of another radius, or none). There is one exception, and it makes an arc longer: short
+    runs that meet on one circle are joined with one another, as arcs are, and a short run
+    that carries on an arc the tolerances took is joined to that arc, which is then fitted
+    again over both (a stroke of ten chords and one of seven on its circle are one arc of
+    seventeen). Two arcs of the read with 8 are joined only through a short run between
+    them, and a short run changes nothing else that was found: no join of that read is
+    undone, no ellipse is refused for it, and no run with a curve keeps chords it gave up.
+    What the two reads may differ in beyond that is the splines, since a short run takes
+    chords that a spline of chords would have had. A short run is tried from a
     chord only where the eight from there do not fit one circle evenly, or the stretch has
     fewer left: where they do, the run is the first search's to judge. A circle or arc has in
     its range the points between its segments and next to it, an ellipse or a spline those

@@ -166,8 +166,7 @@ enum CurveClassifier {
     /// With `refused`, one flag for each of `elements`, the search is only that for the runs
     /// of fewer chords than ``ArcRecovery/firstRun``, in the chords it does not mark
     /// (``ArcRecovery/shortRuns(_:_:taken:grid:count:)``): the caller has asked for the longer
-    /// runs already, before any short run was taken, and marks those the test did not take
-    /// (``SubpathArcs``).
+    /// runs already, before any short run was taken, and marks those the test did not take.
     static func chordRuns(
         _ elements: [ArcElement], range: Range<Int>, sigma: Double, grid: Double,
         _ options: PDF.ArcFitting, shortBeside refused: [Bool]? = nil

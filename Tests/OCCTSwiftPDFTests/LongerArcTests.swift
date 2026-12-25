@@ -122,6 +122,106 @@ struct LongerArcTests {
         #expect(byDefault.first == atEight.first)
     }
 
+    /// A fit and an ellipse as sentences, to compare two reads by.
+    static func found(_ page: PDF.Page, least: Int? = nil) -> [String] {
+        var options = PDF.ArcFitting()
+        if let least { options.minimumLineSegments = least }
+        let fitted = page.fittedDrawing(options)
+        return fitted.fits.map {
+            String(
+                format: "%@ of %d, %.4f mm, %.2f to %.2f by %@", $0.shape.rawValue, $0.segments,
+                $0.radius, $0.startDeg, $0.endDeg, "\($0.decidedBy)")
+        }
+            + fitted.ellipses.map {
+                String(format: "ellipse %.3f by %.3f mm", $0.semiMajor, $0.semiMinor)
+            }
+    }
+
+    @Test("an arc the test takes beside an ellipse of chords is whole, as with eight")
+    func besideEllipse() throws {
+        // Half an ellipse of 48 chords, a corner, and an arc of ten chords eight steps in
+        // radius, in one stroke. The ellipse is found after the arcs: asked before it, the
+        // test was given the ellipse's chords too, started a run in them, and was left nine
+        // of the ten.
+        var vertices: [(Int, Int)] = (0...48).map {
+            let t = Double($0) * .pi / 48
+            return (Int((120 * cos(t)).rounded()) + 120, Int((60 * sin(t)).rounded()))
+        }
+        vertices += [
+            (-2, 0), (-3, 0), (-5, 0), (-6, 1), (-8, 2), (-9, 3), (-10, 5), (-10, 6), (-10, 8),
+            (-10, 10),
+        ]
+        let page = try FittedDrawingTests.page(LeastChordsTests.path(vertices))
+        let atEight = Self.found(page, least: 8)
+        #expect(atEight.count == 2)
+        #expect(atEight.contains { $0.hasPrefix("arc of 10") && $0.hasSuffix("test") })
+        #expect(atEight.contains { $0.hasPrefix("ellipse") })
+        #expect(Self.found(page) == atEight)
+    }
+
+    @Test("an arc the test takes of chords a run with a curve gave up is whole, as with eight")
+    func chordsGivenUp() throws {
+        // A curve of some forty degrees and the ten chords, in one stroke. The tolerances
+        // take the curve with the first chords as one run, which sweeps too little and gives
+        // its chords up; the test is asked after that, of all ten. Asked before, it had the
+        // chords the run left, and took nine.
+        let step = LeastChordsTests.step
+        func point(_ x: Int, _ y: Int) -> String {
+            String(format: "%.2f %.2f", 300 + Double(x) * step, 300 + Double(y) * step)
+        }
+        var content = "\(point(-1, -4)) m \(point(0, -3)) \(point(0, -1)) \(point(0, 0)) c "
+        for vertex in Shape.ten.vertices.dropFirst(2) {
+            content += "\(point(vertex.0, vertex.1)) l "
+        }
+        let page = try FittedDrawingTests.page(content + "S")
+        let atEight = Self.found(page, least: 8)
+        #expect(atEight.contains { $0.hasPrefix("arc of 10") && $0.hasSuffix("test") })
+        #expect(Self.found(page) == atEight)
+    }
+
+    @Test("a short run that carries a longer arc on in another stroke is joined to it")
+    func joinedToLonger() throws {
+        // Ten chords of 100 degrees, and seven of 70 that carry the circle on, as two
+        // strokes: the one way an arc of the read with eight is another arc by default, and
+        // then a longer one on its circle.
+        let centre = FittedDrawingTests.centre
+        let ten = ArcShapes.flattened(centre: centre, radius: 30, from: 0, sweep: 100, segments: 10)
+        let seven = ArcShapes.flattened(
+            centre: centre, radius: 30, from: 100, sweep: 70, segments: 7)
+        let page = try FittedDrawingTests.page(
+            FittedDrawingTests.operators(ten) + " S " + FittedDrawingTests.operators(seven) + " S")
+        var eight = PDF.ArcFitting()
+        eight.minimumLineSegments = 8
+        let atEight = page.fittedDrawing(eight).fits
+        let byDefault = page.fittedDrawing().fits
+        #expect(atEight.count == 1 && byDefault.count == 1)
+        if let long = atEight.first, let whole = byDefault.first {
+            #expect(long.segments == 10 && abs(long.sweepDeg - 100) < 0.01)
+            #expect(whole.segments == 17 && abs(whole.sweepDeg - 170) < 0.01)
+            #expect(whole.sources.count == 2)
+            #expect(abs(whole.radius - long.radius) < 1e-6)
+            #expect(abs(whole.startDeg - long.startDeg) < 0.01)
+            #expect(hypot(whole.center.x - long.center.x, whole.center.y - long.center.y) < 1e-6)
+        }
+    }
+
+    @Test("short runs that meet on one circle are joined with one another")
+    func shortRunsJoined() throws {
+        // A circle as four strokes of seven chords each.
+        let centre = FittedDrawingTests.centre
+        let content = (0..<4).map {
+            FittedDrawingTests.operators(
+                ArcShapes.flattened(
+                    centre: centre, radius: 30, from: Double($0) * 90, sweep: 90, segments: 7))
+                + " S"
+        }.joined(separator: " ")
+        let page = try FittedDrawingTests.page(content)
+        #expect(Self.found(page, least: 8).isEmpty)
+        let fits = page.fittedDrawing().fits
+        #expect(fits.count == 1)
+        #expect(fits.first?.shape == .circle && fits.first?.segments == 28)
+    }
+
     @Test("a short run takes no chord that is marked as another arc's")
     func marked() {
         let chords = ArcShapes.flattened(centre: P(200, 200), radius: 20, sweep: 90, segments: 7)
