@@ -482,7 +482,10 @@ struct DashedEllipseTests {
         // Strokes round one ellipse, sixteen times as many in the large run as in the small,
         // and the ellipse as much larger: a search that fitted the run again for each stroke
         // would take 256 times as long for them, not sixteen.
-        let sizes = (small: 2_000, large: 32_000)
+        // The sizes are large because a step of this search is costly: a copy of the run for
+        // each stroke, which is cheap beside it, is four times the rest of the cost only from
+        // about thirty thousand strokes, and shows as growth that is not linear only above that.
+        let sizes = (small: 8_000, large: 128_000)
         func oval(_ count: Int) -> Oval {
             Oval(major: Double(count) * 2 / 3, minor: Double(count) / 3, turn: 0, centre: P(0, 0))
         }

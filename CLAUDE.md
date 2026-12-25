@@ -82,7 +82,10 @@ One rule to hold while editing: `Process` is macOS only, so a use of it sits beh
   Measure with `Tests/.../CostGrowth.swift`: `CostGrowth.measure` runs the work on a small input
   and on one sixteen times the size, takes the processor time of the calling thread for each, and
   `isLinear` asks that the cost grows as less than the size to the power 1.5. Keep
-  `.timeLimit(CostGrowth.backstop)` on such a test, against a hang only.
+  `.timeLimit(CostGrowth.backstop)` on such a test, against a hang only. A square part of the
+  cost fails the test only where it is four times the linear part at the large size, so choose
+  the sizes by putting the fault the test names into the search and seeing the test fail: a cheap
+  copy for each stroke beside a costly step needed 128,000 strokes for the ellipse search.
 - Do not pair PDFKit text by `characterBounds(at:)`: it indexes PDFKit's own character list, not
   `PDFPage.string`, so it returns neighbouring characters. `TextPairing` goes through
   `selection(for:)` instead.

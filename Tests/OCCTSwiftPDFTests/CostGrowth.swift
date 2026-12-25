@@ -82,22 +82,72 @@ struct CostGrowth: Equatable, CustomStringConvertible {
         Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9
     }
 
-    /// Measures how the cost of `work` grows from an input of size `small` to one of size
-    /// `large`, on the calling thread.
+    /// Decides which sizes to run and how often, and reads the growth from the times they took.
     ///
-    /// The inputs are made before they are run and are not part of the measure. A time can only
-    /// be too long (the thread ran on a slower core, or its caches were cold), never too short,
-    /// so the least of a few runs is the measure of a size, and one run of the large input that
-    /// shows linear growth settles it: the large input is run until one does, ``repeats`` times
-    /// at most.
+    /// This is the whole rule of ``measure(small:large:input:work:)`` with the clock left out:
+    /// `time` runs the work once on the input of a size and says how long it took, so the rule
+    /// is tested with numbers alone (`CostGrowthTests`).
+    ///
+    /// A time can only be too long (the thread ran on a slower core, or its caches were cold),
+    /// never too short, so the least of a few runs is the measure of a size, and one run of the
+    /// large input that shows linear growth settles it: the large input is run until one does,
+    /// ``repeats`` times at most.
     ///
     /// A third input, as much smaller than `small` as `small` is than `large`, is measured
     /// first. Where the cost from it to `small` is already not linear, that growth is the
     /// answer and the large input is not run (unless the third took less than ``leastTime``).
     /// A search that fits its run again for each stroke is told there, where the large input
-    /// would take it hours; one whose square term is slight (a copy of the run for each stroke)
-    /// shows only at the large size, and can afford it. A cost that is not linear is run at the
-    /// size that shows it ``repeats`` times, or for ``patience``, before it fails.
+    /// would take it hours. No size is run again once its runs have taken ``patience``.
+    ///
+    /// What is told: with the large input sixteen times the small one, a cost with a linear
+    /// part and a square part fails where the square part is four times the linear part or
+    /// more at the larger of the two sizes compared. A square part slighter than that at
+    /// `large` (a cheap copy of the run for each stroke, beside a costly step for each) passes,
+    /// and the sizes of a test are chosen large enough that the faults it names do not.
+    ///
+    /// - Parameters:
+    ///   - small: The size of the smaller input.
+    ///   - large: The size of the larger input.
+    ///   - time: Runs the work once on the input of a size, and gives the time it took in
+    ///     seconds.
+    /// - Returns: The growth from `small` to `large`, or from the third size to `small` where
+    ///   that was not linear and the large input was not run.
+    static func growth(small: Int, large: Int, time: (Int) -> Double) -> CostGrowth {
+        /// The least time of `size` over its runs, which stop when `settled` says so.
+        func least(_ size: Int, until settled: (Double) -> Bool) -> Double {
+            var best = time(size)
+            var runs = 1
+            var used = best
+            while !settled(best), runs < repeats, used < patience {
+                let next = time(size)
+                best = min(best, next)
+                runs += 1
+                used += next
+            }
+            return best
+        }
+        let smallest = max(1, small / max(2, large / max(1, small)))
+        // The two smaller sizes are each the start of a growth, so neither is settled by one
+        // run: a start that is too long would hide a cost that is not linear.
+        let first = least(smallest) { _ in false }
+        let middle = least(small) { _ in false }
+        var growth = CostGrowth(
+            small: Sample(size: smallest, time: first), large: Sample(size: small, time: middle))
+        guard growth.isLinear || first < leastTime else { return growth }
+        growth = CostGrowth(
+            small: Sample(size: small, time: middle), large: Sample(size: large, time: .infinity))
+        growth.large.time = least(large) {
+            growth.large.time = $0
+            return growth.isLinear
+        }
+        return growth
+    }
+
+    /// Measures how the processor time of `work` grows from an input of size `small` to one of
+    /// size `large`, on the calling thread.
+    ///
+    /// The sizes run, and how often, are ``growth(small:large:time:)``'s. Each input is made
+    /// once, before it is first run, and making it is not part of the measure.
     /// `work` must do all its work on the thread that calls it.
     ///
     /// - Parameters:
@@ -111,47 +161,18 @@ struct CostGrowth: Equatable, CustomStringConvertible {
     static func measure<Input, Output>(
         small: Int, large: Int, input: (Int) -> Input, work: (Input) -> Output
     ) -> (growth: CostGrowth, outputs: (small: Output, large: Output?)) {
-        func time(_ input: Input) -> (time: Double, output: Output) {
+        var inputs: [Int: Input] = [:]
+        var outputs: [Int: Output] = [:]
+        let growth = growth(small: small, large: large) { size in
+            let made = inputs[size] ?? input(size)
+            inputs[size] = made
             let began = threadTime()
-            let output = work(input)
-            return (threadTime() - began, output)
+            let output = work(made)
+            let took = threadTime() - began
+            outputs[size] = output
+            return took
         }
-        /// Runs `input` until `settled` says its least time will do, `repeats` times at most
-        /// and for no longer than `patience`.
-        func least(
-            _ input: Input, until settled: (Double) -> Bool
-        ) -> (time: Double, output: Output) {
-            var best = time(input)
-            var runs = 1
-            var used = best.time
-            while !settled(best.time), runs < repeats, used < patience {
-                let next = time(input)
-                best = (min(best.time, next.time), next.output)
-                runs += 1
-                used += next.time
-            }
-            return best
-        }
-        let smallest = max(1, small / max(2, large / max(1, small)))
-        let inputs = (first: input(smallest), small: input(small))
-        // The two smaller sizes are each the start of a growth, so neither is settled by one
-        // run: a start that is too long would hide a cost that is not linear.
-        let first = least(inputs.first) { _ in false }
-        let middle = least(inputs.small) { _ in false }
-        var growth = CostGrowth(
-            small: Sample(size: smallest, time: first.time),
-            large: Sample(size: small, time: middle.time))
-        guard growth.isLinear || first.time < leastTime else {
-            return (growth, (middle.output, nil))
-        }
-        growth = CostGrowth(
-            small: Sample(size: small, time: middle.time),
-            large: Sample(size: large, time: .infinity))
-        let last = least(input(large)) {
-            growth.large.time = min(growth.large.time, $0)
-            return growth.isLinear
-        }
-        growth.large.time = last.time
-        return (growth, (middle.output, last.output))
+        // The rule always runs the small input, so the work is not run again here.
+        return (growth, (outputs[small] ?? work(input(small)), outputs[large]))
     }
 }
