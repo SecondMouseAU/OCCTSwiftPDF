@@ -172,11 +172,7 @@ enum CurveClassifier {
         _ options: PDF.ArcFitting, shortBeside refused: [Bool]? = nil
     ) -> [(arc: RecoveredArc, circle: CurveCircle?)] {
         guard chordGrids.contains(grid) else { return [] }
-        var wide = options
-        wide.lineTolerance = max(options.lineTolerance, 3.5 * sigma)
-        wide.maximumStepRatio = .infinity
-        wide.gridLineTolerance = 0
-        wide.gridAbsorbEndChords = false
+        let wide = chordSearch(options, sigma: sigma)
         let base = range.lowerBound
         var found: [(arc: RecoveredArc, circle: CurveCircle?)] = []
         let chords = Array(elements[range])
@@ -190,27 +186,7 @@ enum CurveClassifier {
             var placed = arc
             placed.range = (arc.range.lowerBound + base)..<(arc.range.upperBound + base)
             placed.grid = grid
-            var positions = [0.0]
-            for (a, b) in zip(arc.points, arc.points.dropFirst()) {
-                let d = b - a
-                positions.append(
-                    positions[positions.count - 1] + (d.x * d.x + d.y * d.y).squareRoot())
-            }
-            let length = positions[positions.count - 1]
-            // The chords as the driver cut them: a vertex written twice between two of them is
-            // a chord the rounding left no length, and it counts here, where the question is
-            // how long the chords were before they were rounded.
-            let written = elements[placed.range].drop(while: \.isPoint).reversed()
-                .drop(while: \.isPoint).count
-            guard length / Double(written) >= grid,
-                let test = CircleTest.run(
-                    points: arc.points, positions: positions, length: length, sigma: sigma),
-                test.isCircular
-            else {
-                found.append((placed, nil))
-                continue
-            }
-            found.append((placed, CurveCircle(arc: placed, test: test)))
+            found.append((placed, chordCircle(placed, elements, sigma: sigma, grid: grid)))
         }
         return found
     }

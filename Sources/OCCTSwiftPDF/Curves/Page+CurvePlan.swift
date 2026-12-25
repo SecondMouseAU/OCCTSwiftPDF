@@ -101,6 +101,8 @@ extension PDF.Page {
     /// arc of chords had fewer than ``ArcRecovery/firstRun`` (`arcs` is the plan of
     /// ``arcPlan(_:grids:searched:noise:ends:)``, which has none either). That is
     /// the whole read with that many as the least, as far as circles, arcs and ellipses go.
+    /// A subpath of chords that closes on itself is asked whole before the test searches it
+    /// (``CurveClassifier/closedChordCircle(_:sigma:grid:_:)``), which is part of that read.
     /// Only then, where the options allow fewer, the runs of fewer chords in what is left: by
     /// the tolerances, and then by the test, off the chords of a longer run it refused. The
     /// splines come last, in what all of these left.
@@ -128,6 +130,7 @@ extension PDF.Page {
                     elements: elements(of: subpath), grid: grid,
                     sigma: noise.sigma(grid: grid).value, jointGrid: noise.jointGrid(grid: grid))
                 if options.ellipses { planEllipses(work, long, &arcs, &plan) }
+                if options.chainCircles { planClosedChordCircle(work, long, &arcs, plan) }
                 refused.append(
                     options.chainCircles ? planChordCircles(work, long, &arcs, plan) : [])
                 works.append(work)
@@ -208,6 +211,37 @@ extension PDF.Page {
                     input: run.kind == .curves ? .curves : .lines, source: work.path.source,
                     lineWidth: work.path.lineWidth * 25.4 / 72))
         }
+    }
+
+    /// Takes a subpath of chords that closes on itself as one circle, where the test takes the
+    /// whole of it for one (``CurveClassifier/closedChordCircle(_:sigma:grid:_:)``).
+    ///
+    /// The arcs the tolerances took of its chords are released, as an ellipse releases those
+    /// in its stretch: they are pieces of the circle, each fitted to a few of its chords. It is
+    /// left as it was read where an arc of it is also drawn in another subpath (the arc was
+    /// joined across strokes), where an ellipse took chords of it, and where it is a circle
+    /// already.
+    private func planClosedChordCircle(
+        _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: inout ArcPlan, _ plan: CurvePlan
+    ) {
+        guard CurveClassifier.chordGrids.contains(work.grid),
+            plan.items[work.pathIndex][work.subpathIndex].isEmpty
+        else { return }
+        var inside: [Int32: Int] = [:]
+        let owner = arcs.owner[work.pathIndex][work.subpathIndex]
+        for index in owner.indices where owner[index] >= 0 && !work.elements[index].isPoint {
+            inside[owner[index], default: 0] += 1
+        }
+        guard
+            inside.allSatisfy({
+                let placed = arcs.arcs[Int($0.key)]
+                return placed.segments == $0.value && !placed.arc.isCircle
+            }),
+            let circle = CurveClassifier.closedChordCircle(
+                work.elements, sigma: work.sigma, grid: work.grid, options)
+        else { return }
+        arcs.release(arcs: Set(inside.keys), path: work.pathIndex, subpath: work.subpathIndex)
+        place(circle, work, &arcs)
     }
 
     /// Takes the circles and arcs the test finds in the chords still unclaimed, and gives the

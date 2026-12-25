@@ -157,6 +157,26 @@ timestamp: 2026-12-25
     - `chainCircles`: a run of chords on a coarse grid (0.04 to 0.09 mm), whose chords average at
       least one step, or a chain of curves, that `CircleTest` takes for a circle at the file's
       noise, becomes a circle or arc with `decidedBy == .test`.
+      **A subpath of chords that closes on itself** is asked first and whole, with no search
+      (`CurveClassifier.closedChordCircle`, issues 80 and 74): the run it would be is known. The
+      search grows a run from its first chords, and the tolerances before it take eight or so
+      chords of a circle under ten grid steps in radius as an arc of a larger one (the grid's
+      tolerance starts at ten steps of radius, and a piece of such a circle fits one of ten),
+      which cuts the stretch the test is given: thirty chords were arcs of 153, 91 and 109
+      degrees. The whole is one `CIRCLE` where one circle is within 3.5 noises of every vertex,
+      it goes once round one way, has eight chords or more that average a grid step, the test
+      takes it, and its second harmonic is not significant (`CircleTest.ovality`, a chi square
+      of two degrees of freedom held to the test's 1 per cent point: an oval leaves its best
+      circle twice a turn, which the cubic and quartic terms of the test do not see over a
+      whole turn). The largest step is read as the turn allows: the mean step, which the
+      rounding does not change, is held to `maximumLineStepDeg` (so the circle has 15 chords
+      or more at the default of 24 degrees), and one chord to that and what two ends moved by
+      the tolerance add to its angle, where the search holds every chord to 24 degrees and
+      reads a circle of 5.7 steps in radius, cut into eighteen chords of 20 degrees that the
+      rounding makes up to 28.6, as one or two arcs or none. The arcs the tolerances took of the subpath's chords are
+      released, as an ellipse releases them, provided each lies wholly in it. A subpath an
+      ellipse took chords of, one that is a circle already, one with a curve in it, and one
+      on a finer grid are left as they were read.
     - `splineChains`: each chain of two or more Bezier curves that no circle, arc or ellipse took,
       cut where a joint turns by more than `cornerDeg` (10) plus what the rounding explains, is ONE
       spline, exactly the curves (`BezierChain`: a double knot where two meet with one tangent;
@@ -883,7 +903,8 @@ timestamp: 2026-12-25
   derivatives, curvature, arc length), `BSplineFit` (a least-squares spline through ordered
   points by sampling, knots added where it is farthest off; the study uses it), `CircleTest`
   (the best circle through points, the cubic and quartic terms of what is left as chi square and as
-  a change of curvature, and the radius's sigma), `RadiusUncertainty` (the covariance of the
+  a change of curvature, and the radius's sigma; over a whole turn, the second harmonic of what
+  is left, which is what an oval shows), `RadiusUncertainty` (the covariance of the
   circle fit), `DistinctPoints` (a vertex that repeats the one before is taken out, before a fit
   or a test reads the chain), `BezierChain` (a chain of Bezier curves as one exact B-spline),
   `Ellipse` and `EllipseFit` (the ellipse, and its direct fit), `EllipseTest`, `CoordinateNoise`,

@@ -2534,6 +2534,176 @@ test would take. The rule that a short run gives way to a longer one from one of
 chords changes no arc on the pairs at 6, and none at 7, where no run is under the most a
 short run has. A least under 6 was not measured.
 
+### A closed run of chords, asked whole (2026-12-25)
+
+Issue 80: a small circle of about thirty chords on a coarse grid is read as two or three arcs
+of different radii, and not as one `CIRCLE`. Issue 74 is the search behind it: a run that does
+not fit is taken not to fit at any greater length.
+
+**The count** (326 pairs, the commit before; 7 as the least number of chords).
+
+- By the reference: 225 of its circles are read as two or more arcs that together cover 330
+  degrees or more of the circle. 165 are on Acrobat PDFWriter's sheets, 28 on the one of
+  Ghostscript and 32 on the one of PDF-XChange. Only 8 of them are one stroke of chords, which
+  is this issue (`2120.pdf` 7, `h15b.pdf` 1), and one more is a circle that `2120.pdf` draws
+  twice, each stroke an arc of 339 degrees. Another 23, on 16 sheets of PDFWriter's, are two
+  strokes of chords that each draw half a circle and are not joined (below, "Not this
+  issue"). The other 193 are arcs of curves, or of curves and chords, in several strokes, and
+  were not looked into.
+- By the strokes: the pairs hold 541 subpaths of seven chords or more, and nothing else, that
+  end where they start, on a grid of 0.04 to 0.09 mm; 532 of them are on five sheets
+  (`2120.pdf`, `h15a.pdf`, `h15b.pdf`, `dd12.pdf`, `ws1.pdf`). 85 are read as one circle. 22
+  more pass, whole, everything the calibrated test asks of a run of chords, and are not one
+  circle: 14 of 8.9 to 9.9 grid steps in radius are two or three arcs (4 and 10), and 8 of
+  10 steps or more are one arc of 339 to 359 degrees with a chord or two left over. A
+  further 44 fail one thing only, the largest step of a chord: circles of 15 to 21 chords
+  (one of 25) and 4.6 to 7.1 steps in radius, of which 12 are one arc, 6 are two arcs and 26
+  are not found at all. The count by the reference above sees 10 of these 66 strokes, since
+  it asks for two arcs that cover the circle.
+
+**The cause**, shown on `h15b.pdf` `p1:op10459` (thirty chords, 9.41 steps in radius; the
+best circle of all thirty is within 0.59 of a step of every vertex).
+
+- The tolerances cut it. The grid's tolerance of one step applies from a radius of ten steps
+  (`gridMinimumRadius`); under that a run of chords is held to 0.003 mm, which no chord run
+  on this grid meets. So the circle of 9.41 steps is no run for the tolerances, but eight of
+  its chords (the fourteenth to the twenty-first) fit a circle of 10.22 steps, which gets the
+  whole step, and are taken as an arc of 91 degrees. All 14 circles have one to three such
+  arcs, of 0.85 to 0.97 mm where the circle is 0.76 to 0.84.
+- The test then has two stretches and not the circle: it takes thirteen chords as 153
+  degrees at 0.827 mm and nine as 109 at 0.753. Put to it whole, the thirty are a circle
+  (chi square 0.27 where 9.21 is the limit).
+- For the 8 of ten steps or more it is issue 74 as it stands. The whole run passes the
+  tolerances as a circle, but the eight chords from its first vertex do not: their best
+  circle is under ten steps (9.07 to 9.94) or, for chords in a line, has no radius, so
+  there is no grid tolerance for them and the search gives the start up. On four of the
+  eight the next start goes the same way. The arc found starts a chord or two later and
+  runs to the end of the subpath, 339 to 359 degrees, with those chords left as lines.
+- For the 44 the search is the test's own, which holds every chord to
+  `maximumLineStepDeg` (24 degrees) and has no allowance for the grid there, since it is
+  made with the grid's tolerance off. A circle of 6.5 steps cut into twenty chords of 18
+  degrees has chords of up to 24.7 once they are rounded; one of 5.15 steps and sixteen
+  chords, up to 31.3. The run stops at the first such chord.
+- Joining (`ArcJoining`) is not what fails here: the pieces are in one subpath with chords
+  between them, their radii differ by a tenth, and an arc of the tolerances and an arc of
+  the test are not put to it together.
+
+**What was done.** A subpath of chords that ends where it starts is asked whole, before the
+test's search and with no search (`CurveClassifier.closedChordCircle`, called from
+`curvePlan` after the ellipses). It is one circle where the whole passes what a run of the
+test's search passes (one circle within 3.5 noises of every vertex, once round one way,
+eight chords or more that average a grid step, the test), and two things a whole turn
+allows:
+
+- The largest step. The mean step of a whole turn is the turn over the number of chords,
+  which the rounding does not change, so the mean is held to 24 degrees (15 chords or
+  more) and one chord to 24 degrees and what two ends moved by the tolerance add to its
+  angle, as the tolerances read a chord under the grid's tolerance.
+- The second harmonic (`CircleTest.ovality`). An oval leaves its best circle twice a turn,
+  which the cubic and quartic terms of the test see little of over a whole turn. The sum
+  of the residuals times the cosine and the sine of twice the angle is a chi square of two
+  degrees of freedom, held to the 1 per cent point the test uses. On closed ellipses
+  rounded to the grid of 300 to the inch (twenty placements each), without this check the
+  whole of one of 6 steps by 5.1 was a circle in 7 of 20 and of 6 by 4.8 in 5; with it in 1
+  and 0. Circles of 6 to 20 steps pass in 20 of 20 either way.
+
+The arcs the tolerances took of the subpath are released, as an ellipse releases them,
+where each lies wholly in it. This is in the read with eight as the least, so the reads
+with 7 and with 8 both have it.
+
+**Result** (326 pairs, release binaries of the commit before and of the change, dash
+recovery off; `arc-pairs --exclude-layer ADD_LINE`).
+
+| | Fits | Matched | Unmatched | Reference with no fit |
+|---|---|---|---|---|
+| All, before | 261,728 | 250,151 | 3,737 | 120,500 |
+| All, after | 261,724 | 250,147 | 3,737 | 120,474 |
+| PDFWriter (116), before | 36,172 | 32,630 | 1,093 | 67,522 |
+| PDFWriter, after | 36,168 | 32,626 | 1,093 | 67,496 |
+| Distiller (173), before and after | 196,576 | 190,701 | 2,074 | 46,526 |
+| MicroArts (35), before and after | 28,385 | 26,275 | 520 | 6,402 |
+| Ghostscript (1), before and after | 276 | 255 | 21 | 21 |
+| PDF-XChange (1), before and after | 319 | 290 | 29 | 29 |
+| All with `--min-lines 8`, before | 257,745 | 246,242 | 3,663 | 124,364 |
+| All with `--min-lines 8`, after | 257,748 | 246,245 | 3,663 | 124,335 |
+
+The fits and the matched are fewer because two or three arcs on one reference circle are one
+circle; the references with a fit are 26 more (29 with 8 as the least). The rows before are
+this run's, of the commit before: they differ by one to three from the table of the section
+above in the matched and the unmatched, which was not traced.
+
+- Four sheets differ, all PDFWriter's: `2120.pdf` (39 circles), `h15a.pdf` (11),
+  `h15b.pdf` (15) and `oh60.pdf` (1, on the grid of 600 to the inch). The other 322 have
+  the same fits row for row.
+- 66 circles are new, of 15 to 557 chords and 0.30 to 15.0 mm (4.6 to 177 steps): 22 of
+  the first kind and 44 of the second. 64 match a reference circle (one of them an `ARC`
+  of 359.8 degrees), with a median radius error of 0.003 mm and none over 0.012.
+- 70 arcs are gone, in 40 of those 66 strokes, and each is replaced by the circle of its
+  stroke. 68 matched: 67 the reference circle the new circle matches, and one, eight
+  chords of `h15a.pdf` `p1:op17239` fitted at 0.970 mm, the circle beside it (centre 0.17
+  mm off), which its own stroke `p1:op17206` still matches. Their median radius error was
+  0.026 mm, 17 were over 0.05 and the worst 0.150. The other 2 were unmatched arcs of 359
+  and 348 degrees (`h15a.pdf` `p1:op19421`, `h15b.pdf` `p1:op18915`) and are unmatched
+  circles: the reference has nothing there.
+- 26 circles of the reference have a fit that had none. No fit that matched is without a
+  fit on the same reference circle, and no fit is newly unmatched.
+- By kind, the typed read of the 326 first pages differs on the four sheets only: 66
+  circles more, 70 arcs, 60 polylines and 5 lines fewer, and 559 more chords replaced. The
+  ellipses and the splines are the same on every sheet.
+- With `--min-lines 8` the same 66 circles are new, row for row, and 63 arcs are gone (the
+  7 others were short runs). Every row of the table of fits with 8 is a row of the table
+  with 7.
+- `pdfprobe typed` on the 364 synthetic pairs: the three tables (`truth.tsv`, `conics.tsv`,
+  `fits.tsv`) are the same to the byte, and the report but for its lines of times: no fit
+  of a synthetic pair moved.
+- Time: `pdfprobe arcs` over PDFWriter's 116 sheets ran 163.5 and 163.7 thousand million
+  instructions before and 163.5 and 164.0 after (two runs each; 16.3 and 16.6 s of processor
+  time before, 16.0 and 16.6 after), and over the other 210 sheets 335.2 before and 335.0
+  after. The rule costs one circle fit and one pass over a closed subpath of chords, of
+  which the pairs have 541, and is not seen in the totals.
+
+**Issue 74** is closed for a subpath that closes and not for an open run. What remains was
+measured on the change: in the chords the search for eight or more leaves, every start and
+every length of 8 to 120 chords was put to the tolerances. 180 runs pass that the search
+does not find, all on PDFWriter's sheets. 150 are chords the read already has as one arc
+(the test, or a short run, took them). 30 are in no arc: 25 are one shape on 17 sheets,
+eight chords of 45.3 degrees and 22.2 steps in radius, whose radius is 0.17 to 0.37 mm (a
+fifth) off the nearest reference arc, and 6 match nothing. So on these pairs a search
+without the flaw adds no arc the reference confirms to a tenth of a millimetre, and the
+search was left as it is.
+
+**Limits.** The rule is measured on four sheets of one writer and one family of drawings;
+the 15 chords and the 3.5 noises are not tuned on them (they are the largest step and the
+test's tolerance, which were there), but nothing else has been tried against them.
+
+- A closed oval within a grid step of a circle is still read as a circle by the test's
+  search that comes after, where its chords are all under 24 degrees, as before this
+  change: on the same placements, 17 of 20 for 8 steps by 7.6, 7 for 8 by 7.2 and 2 for 8 by
+  6.8. The check on the second harmonic is in the new rule only. Filed apart.
+- A circle of under 15 chords is not asked whole: 361 closed strokes of 7 to 14 chords and
+  2.1 to 4.6 steps in radius on `2120.pdf`, `h15a.pdf` and `h15b.pdf` would pass with the
+  step read this way, and for 12 of them (nine chords, steps of up to 55 degrees) the
+  reference has an arc and no circle. They stay as they were (no fit).
+- An arc of the subpath that is also drawn in another subpath (joined across strokes)
+  keeps the subpath as it was read. No sheet of the pairs has one.
+
+**Not this issue.** 23 circles of the reference on 16 sheets of PDFWriter's (`mn60-1.pdf`
+to `mn60-4.pdf`, `ohf60.pdf`, `ohf61.pdf`, `ohn36.pdf` with five, `ohn61-1.pdf`,
+`ohn61-2.pdf`, `ohy61.pdf`, `ohyn61-1.pdf`, `ohyn61-2.pdf` with two, `ohyn63.pdf`,
+`syn60.pdf`, `syn61-1.pdf` and `syn61-2.pdf`) are two strokes that each draw half: 21 of 29
+chords, 182.8 and 177.7 degrees, at 0.956 mm on the grid of 600 to the inch, and 2 of 69
+chords at 2.185 mm. Each half is an arc of the tolerances, and the two are not joined into
+a circle. `ArcJoining` fits the two again as one
+run and refuses it for chords too unlike (10.91 where the limit for 58 chords is 9.91),
+though each half has the same 10.92 against a limit of 9.27 and 10.65. The halves were not
+traced further; taking in an end chord (`gridAbsorbEndChords`) does not ask the limit
+again, which would explain a half that stands over it.
+
+Not verified. No case was looked at as a picture. Only the first page of each pair was
+read, and the corpus outside the pairs not at all. `arc-pairs` with dash recovery on,
+`line-type-pairs`, `ellipse-census`, `smooth-census` and `arc-misses` were not run again.
+The reads with 6 as the least were not compared.
+
 ### Known limits of the spike reader
 
 - A dashed line is a line type only where the writer used the dash operator, unless

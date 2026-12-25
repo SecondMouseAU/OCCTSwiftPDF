@@ -120,6 +120,9 @@ for page in document.pages where page.kind == .vector {   // see "What it does n
 // as a subpath of its own (`m` and `l` to one place) is a LINE of no length in both.
 let fitted = page.fittedDrawing()
 for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fit.decidedBy) }
+// A stroke of 15 chords or more that closes on itself, on a writer's coarse grid (0.04 to 0.09 mm),
+// is asked whole whether it is one circle before any run is searched for in it, so a circle of
+// four to ten grid steps in radius is one CIRCLE (`decidedBy == .test`) and not two or three arcs.
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
 // Every entity says how it was stroked, as a DXF's does ("Line types" below; a dashed line that
 // the writer drew dash by dash is recovered only with `PDF.ArcFitting(dashedLines: .merged)`).
