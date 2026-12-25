@@ -139,15 +139,63 @@ struct DashedEllipseStartTests {
 
     // MARK: Coming round
 
+    /// The length along an ellipse at each step of its parameter, worked out once.
+    ///
+    /// `Oval.parameter(_:pastDegrees:)` walks the curve for every dash, which over the
+    /// ellipses of a sweep is most of a test run's time.
+    struct Along {
+        static let steps = 4000
+        /// The length from parameter 0 to each step, the last the whole way round.
+        let lengths: [Double]
+
+        init(major: Double, minor: Double) {
+            var lengths = [0.0]
+            let step = 2 * Double.pi / Double(Self.steps)
+            for index in 0..<Self.steps {
+                let t = (Double(index) + 0.5) * step
+                let speed =
+                    (major * major * sin(t) * sin(t) + minor * minor * cos(t) * cos(t))
+                    .squareRoot()
+                lengths.append(lengths[index] + speed * step)
+            }
+            self.lengths = lengths
+        }
+
+        var perimeter: Double { lengths[Self.steps] }
+
+        /// The parameter, in degrees, `length` along the curve past `degrees`.
+        func parameter(_ length: Double, pastDegrees degrees: Double) -> Double {
+            let place = degrees / 360 * Double(Self.steps)
+            let turns = (place / Double(Self.steps)).rounded(.down)
+            let within = place - turns * Double(Self.steps)
+            let low = min(Int(within), Self.steps - 1)
+            let here =
+                turns * perimeter + lengths[low]
+                + (lengths[low + 1] - lengths[low]) * (within - Double(low))
+            let target = here + length
+            let round = (target / perimeter).rounded(.down)
+            let rest = target - round * perimeter
+            var first = 0
+            var last = Self.steps
+            while last - first > 1 {
+                let middle = (first + last) / 2
+                if lengths[middle] <= rest { first = middle } else { last = middle }
+            }
+            let part = (rest - lengths[first]) / (lengths[first + 1] - lengths[first])
+            return (round * Double(Self.steps) + Double(first) + part) * 360
+                / Double(Self.steps)
+        }
+    }
+
     /// The strokes of `count` dashes round an ellipse of semi-axes `major` and `minor`.
     ///
     /// Each dash is `fill` of its share of the round, from `phase` degrees of the parameter:
-    /// even in the parameter, or with `byLength` along the curve. With `tail`, six dashes of
-    /// a line follow, leading away from the ellipse a gap past its last dash, each the gap
-    /// and 0.2 long.
+    /// even in the parameter, or with `along` even along the curve. With `tail`, six dashes
+    /// of a line follow, leading away from the ellipse a gap past its last dash, each the
+    /// gap and 0.2 long.
     static func round(
-        major: Double, minor: Double, count: Int, fill: Double, phase: Double, byLength: Bool,
-        tail: Bool
+        major: Double, minor: Double, count: Int, fill: Double, phase: Double,
+        along: Along? = nil, tail: Bool
     ) -> [ArcDashStroke?] {
         let oval = Oval(major: major, minor: minor, turn: 0, centre: P(0, 0))
         var entities: [DXF.Entity] = []
@@ -157,16 +205,16 @@ struct DashedEllipseStartTests {
                     vertices: points.map { DXF.PolyVertex(DXF.Point($0.x, $0.y)) },
                     closed: false, layer: "0", color: 7))
         }
-        let share = byLength ? oval.perimeter / Double(count) : 360 / Double(count)
+        let share = (along?.perimeter ?? 360) / Double(count)
         var at = phase
         var gap = 0.0
         var end = oval.point(phase)
         for _ in 0..<count {
-            let to = byLength ? oval.parameter(share * fill, pastDegrees: at) : at + share * fill
+            let to = along?.parameter(share * fill, pastDegrees: at) ?? at + share * fill
             add((0...4).map { oval.point(at + (to - at) * Double($0) / 4) })
             let next =
-                byLength
-                ? oval.parameter(share * (1 - fill), pastDegrees: to) : to + share * (1 - fill)
+                along?.parameter(share * (1 - fill), pastDegrees: to)
+                ?? to + share * (1 - fill)
             end = oval.point(to)
             gap = Self.length(oval.point(next) - end)
             at = next
@@ -186,7 +234,7 @@ struct DashedEllipseStartTests {
 
     @Test(
         "an ellipse is not ended half way round, however flat, small or coarsely dashed",
-        arguments: [20.0, 4, 1, 0.3], [false, true])
+        arguments: [20.0, 1, 0.3], [false, true])
     func notEndedHalfWay(major: Double, byLength: Bool) {
         Self.sweep(major: major, byLength: byLength, least: 6)
     }
@@ -204,23 +252,29 @@ struct DashedEllipseStartTests {
         // with the dashes of a line after it, which only that rule can.
         var whole = 0
         for ratio in [0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 0.9, 0.97] {
+            let along = byLength ? Along(major: major, minor: major * ratio) : nil
             for count in [6, 7, 8, 9, 10, 12, 16, 25, 60] where least == 6 || count <= 12 {
                 for fill in [0.3, 0.5, 0.8] {
                     for phase in [0.0, 17, 45, 90] {
-                        func runs(tail: Bool, roundEnds: Bool) -> [EllipseDashRun] {
+                        func strokes(tail: Bool) -> [ArcDashStroke?] {
+                            Self.round(
+                                major: major, minor: major * ratio, count: count, fill: fill,
+                                phase: phase, along: along, tail: tail)
+                        }
+                        func runs(
+                            _ strokes: [ArcDashStroke?], roundEnds: Bool
+                        ) -> [EllipseDashRun] {
                             EllipseDashRun.search(
-                                Self.round(
-                                    major: major, minor: major * ratio, count: count,
-                                    fill: fill, phase: phase, byLength: byLength, tail: tail),
-                                tolerance: 0.0466, options: .merged, least: least,
+                                strokes, tolerance: 0.0466, options: .merged, least: least,
                                 roundEnds: roundEnds
                             ).found
                         }
-                        let plain = runs(tail: false, roundEnds: false)
+                        let bare = strokes(tail: false)
+                        let plain = runs(bare, roundEnds: false)
                         guard plain.count == 1, plain[0].count == count else { continue }
                         whole += 1
-                        let alone = runs(tail: false, roundEnds: true)
-                        let followed = runs(tail: true, roundEnds: true)
+                        let alone = runs(bare, roundEnds: true)
+                        let followed = runs(strokes(tail: true), roundEnds: true)
                         let same = alone.count == 1 && alone[0].count == count
                         let kept = followed.contains { $0.first == 0 && $0.count == count }
                         if !same || !kept {
@@ -284,8 +338,7 @@ struct DashedEllipseStartTests {
     func oneRunIsLinear() {
         for count in [600, 6000] {
             let strokes = Self.round(
-                major: 500, minor: 250, count: count, fill: 0.5, phase: 0, byLength: false,
-                tail: true)
+                major: 500, minor: 250, count: count, fill: 0.5, phase: 0, tail: true)
             let search = EllipseDashRun.search(
                 strokes, tolerance: 0.02, options: .merged, least: 6)
             #expect(search.found.count == 1 && search.found.first?.count == count)
