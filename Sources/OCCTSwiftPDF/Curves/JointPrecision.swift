@@ -23,13 +23,16 @@ enum JointPrecision {
     /// The rounding of the page's joints, as the step of a grid in millimetres on the paper, or `0`
     /// where there are too few joints to say.
     ///
-    /// `subpaths` are the page's subpaths as elements and `limit` is the turn, in radians, from
+    /// `subpaths` are the page's subpaths as elements, a repeated point among them passed over, and `limit` is the turn, in radians, from
     /// which a joint is a corner and no rounding. A step coarser than a writer rounds to
     /// (``CoordinateNoise/coarsestGrid``) is not taken: a page whose joints turn that much does
     /// not turn by rounding.
     static func scatter(of subpaths: [[ArcElement]], limit: Double) -> Double {
         var shown: [Double] = []
-        for elements in subpaths {
+        for written in subpaths {
+            // A point between two curves is a vertex written twice and no element: the curves
+            // on either side of it meet at a joint like any other.
+            let elements = written.filter { !$0.isPoint }
             for (before, after) in zip(elements, elements.dropFirst())
             where before.isCurve && after.isCurve {
                 let h1 = CurveJoints.arrivingReach(before)

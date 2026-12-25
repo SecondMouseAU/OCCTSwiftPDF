@@ -65,30 +65,24 @@ struct SubpathEnds: Sendable {
 extension PDF.Page {
     /// The curves the subpaths recovery looks in start and end with.
     func subpathEnds(searched: [[Bool]]) -> SubpathEnds {
-        let transform = toPaper
-        func paper(_ p: CGPoint) -> SIMD2<Double> {
-            let q = p.applying(transform)
-            return SIMD2(q.x, q.y)
-        }
         var ends = SubpathEnds()
         for (pathIndex, path) in paths.enumerated() where path.paint != .fill {
             for (subpathIndex, subpath) in path.subpaths.enumerated()
             where searched[pathIndex][subpathIndex] {
-                let segments = subpath.segments
-                guard let first = segments.first, let last = segments.last else { continue }
-                if case .curve(let c1, let c2, let to) = first {
+                // A point the subpath repeats at its start or its end is a vertex written twice
+                // and no element (``DrawnElements``): the curve next to it is what the subpath
+                // starts or ends with.
+                let drawn = elements(of: subpath).filter { !$0.isPoint }
+                guard let first = drawn.first, let last = drawn.last else { continue }
+                if first.isCurve {
                     ends.add(
                         SubpathEnds.End(
-                            path: pathIndex, subpath: subpathIndex, atStart: true,
-                            element: .curve(
-                                paper(subpath.start), paper(c1), paper(c2), paper(to))))
+                            path: pathIndex, subpath: subpathIndex, atStart: true, element: first))
                 }
-                if case .curve(let c1, let c2, let to) = last {
-                    let from = segments.count > 1 ? segments[segments.count - 2].end : subpath.start
+                if last.isCurve {
                     ends.add(
                         SubpathEnds.End(
-                            path: pathIndex, subpath: subpathIndex, atStart: false,
-                            element: .curve(paper(from), paper(c1), paper(c2), paper(to))))
+                            path: pathIndex, subpath: subpathIndex, atStart: false, element: last))
                 }
             }
         }

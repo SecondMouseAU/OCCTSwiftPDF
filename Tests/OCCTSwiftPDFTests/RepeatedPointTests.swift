@@ -194,6 +194,26 @@ struct RepeatedPointTests {
         #expect(fitted.fits.isEmpty && fitted.chains.map(\.curves) == [2])
     }
 
+    @Test("a point repeated where one stroke ends and the next carries its curve on hides neither")
+    func acrossStrokes() throws {
+        // Two strokes of one ellipse: the first is an arc alone, and is none where the second
+        // is seen to carry it on. A point after the first and one before the second change nothing.
+        let piece = CurveContinuationTests.piece
+        let next = CurveContinuationTests.next
+        var options = PDF.ArcFitting()
+        options.curveContinuation = .changing
+        func read(_ first: [ArcElement], _ second: [ArcElement]) throws -> [String] {
+            let content =
+                FittedDrawingTests.operators(first) + " S " + FittedDrawingTests.operators(second)
+                + " S"
+            return Self.kinds(try FittedDrawingTests.page(content).fittedDrawing(options).drawing)
+        }
+        let plain = try read(piece, next)
+        #expect(!plain.contains("ARC"))
+        #expect(try read(Self.repeating(piece, at: piece.count), next) == plain)
+        #expect(try read(piece, Self.repeating(next)) == plain)
+    }
+
     /// A circle of `count` chords with its vertices on a grid of 0.24 units, as Acrobat PDFWriter
     /// writes one at 300 to the inch, the first vertex written twice if `doubled` and the last if `last`.
     static func gridCircle(count: Int = 40, doubled: Bool, last: Bool = false) -> String {
