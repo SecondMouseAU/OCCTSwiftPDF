@@ -71,6 +71,50 @@ struct ClosedChordShapeTests {
             elements, sigma: grid / 12.0.squareRoot(), grid: grid, PDF.ArcFitting()) != nil
     }
 
+    /// What the whole turn of `vertices` says, where the stroke passes all that comes before
+    /// the statistics: the mean step, the tolerance, the step of each chord, the way round
+    /// and the verdict, as ``CurveClassifier/closedChordCircle(_:sigma:grid:_:)`` asks them.
+    ///
+    /// `nil` where one of those refuses it, so that the statistics are not what does.
+    static func reached(_ vertices: [(Int, Int)]) throws -> CircleTest.WholeTurn? {
+        let (elements, grid) = ClosedChordCircleTests.elements(vertices)
+        let sigma = grid / 12.0.squareRoot()
+        let options = PDF.ArcFitting()
+        let chords = elements.filter { !$0.isPoint }
+        let once = chords.map(\.start)
+        guard 360 / Double(chords.count) <= options.maximumLineStepDeg,
+            let circle = Circle.fitting(once)
+        else { return nil }
+        var wide = CurveClassifier.chordSearch(options, sigma: sigma)
+        wide.maximumLineStepDeg += 2 * wide.lineTolerance / circle.radius * 180 / .pi
+        guard
+            case .feasible(let arc) = ArcRecovery.evaluate(
+                chords, chords.map(\.samples), 0..<chords.count, 0, wide),
+            arc.isCircle,
+            ArcRecovery.verdict(arc, wide, curveSweepDeg: nil, sigma: sigma, repeats: 0) == .taken,
+            ArcRecovery.residuals(of: once, and: [], about: circle).worst <= wide.lineTolerance
+        else { return nil }
+        return try #require(CircleTest.WholeTurn.of(once, about: circle, sigma: sigma))
+    }
+
+    /// How many of the placements of a shape reach the statistics, each of which must then
+    /// be refused by them, and none of which the rule may take.
+    static func refusedByStatistics(
+        _ shape: ((x: Double, y: Double, turn: Double)) -> [(Int, Int)], _ name: String
+    ) throws -> Int {
+        var count = 0
+        for placement in placements {
+            let vertices = shape(placement)
+            #expect(vertices.count > 15)
+            if let turn = try reached(vertices) {
+                count += 1
+                #expect(!turn.isRound, "\(name) \(placement) \(turn)")
+            }
+            #expect(!taken(vertices), "\(name) \(placement)")
+        }
+        return count
+    }
+
     @Test("a square with rounded corners, within the rounding of a circle, is not one")
     func roundedSquares() throws {
         // Half-side 5 steps with corners of 3.5 is 0.3 of a step off its best circle, less
@@ -89,18 +133,22 @@ struct ClosedChordShapeTests {
             let fitted = try ClosedChordCircleTests.page(vertices).fittedDrawing()
             #expect(!fitted.fits.contains { $0.shape == .circle })
         }
-        // Larger ones, and ones with sharper corners.
-        for (half, corner, arcChords, sideChords) in [
-            (5.0, 3.0, 4, 1), (6, 4, 5, 1), (6, 3, 5, 2), (7, 5, 6, 1), (8, 6, 7, 2),
-            (10, 7, 8, 3),
+        // Others that pass all that comes before the statistics, at some placements at
+        // least, and are refused by them at each of those.
+        // The last number is how many of the eight placements get that far: at the others
+        // the tolerance or the step of a chord refuses the stroke first.
+        for (half, corner, arcChords, sideChords, reaching) in [
+            (5.0, 3.0, 4, 1, 2), (6, 4, 5, 1, 5), (6, 3, 5, 2, 4), (7, 5, 6, 1, 8),
+            (8, 6, 7, 2, 8), (10, 7, 8, 3, 4),
         ] {
-            for placement in Self.placements {
-                let vertices = Self.square(
-                    half: half, corner: corner, arcChords: arcChords, sideChords: sideChords,
-                    at: placement)
-                #expect(vertices.count > 15)
-                #expect(!Self.taken(vertices), "\(half) \(corner) \(placement)")
-            }
+            let name = "square \(half) \(corner)"
+            let count = try Self.refusedByStatistics(
+                {
+                    Self.square(
+                        half: half, corner: corner, arcChords: arcChords, sideChords: sideChords,
+                        at: $0)
+                }, name)
+            #expect(count == reaching, "\(name)")
         }
     }
 
@@ -121,18 +169,37 @@ struct ClosedChordShapeTests {
         #expect(!fitted.fits.contains { $0.shape == .circle })
     }
 
-    @Test("a triangle and a hexagon with rounded corners are not circles")
-    func otherPolygons() {
-        for (sides, inner, corner, arcChords, sideChords) in [
-            (3, 2.0, 4.0, 5, 1), (3, 3, 6, 6, 1), (3, 4, 6, 6, 2),
-            (6, 3, 4, 3, 1), (6, 4, 6, 4, 1), (6, 6, 2, 2, 2), (6, 6, 6, 4, 2),
+    @Test("a triangle and a hexagon with rounded corners are refused by the statistics")
+    func otherPolygons() throws {
+        // The last number is how many of the eight placements pass all that comes before
+        // the statistics.
+        for (sides, inner, corner, arcChords, sideChords, reaching) in [
+            (3, 2.0, 4.0, 5, 1, 5), (6, 3, 4, 3, 1, 8), (6, 4, 6, 4, 1, 8), (6, 6, 2, 2, 2, 7),
+            (6, 6, 6, 4, 2, 8),
         ] {
+            let name = "polygon \(sides) \(inner) \(corner)"
+            let count = try Self.refusedByStatistics(
+                {
+                    Self.rounded(
+                        sides: sides, inner: inner, corner: corner, arcChords: arcChords,
+                        sideChords: sideChords, at: $0)
+                }, name)
+            #expect(count == reaching, "\(name)")
+        }
+    }
+
+    @Test("a larger rounded triangle is refused before the statistics are asked")
+    func triangles() throws {
+        // These show nothing of the statistics: no circle is within the tolerance of every
+        // vertex, or a side's chord is over the step, at every placement.
+        for (inner, corner, arcChords, sideChords) in [(3.0, 6.0, 6, 1), (4, 6, 6, 2)] {
             for placement in Self.placements {
                 let vertices = Self.rounded(
-                    sides: sides, inner: inner, corner: corner, arcChords: arcChords,
+                    sides: 3, inner: inner, corner: corner, arcChords: arcChords,
                     sideChords: sideChords, at: placement)
                 #expect(vertices.count > 15)
-                #expect(!Self.taken(vertices), "\(sides) \(inner) \(corner) \(placement)")
+                #expect(try Self.reached(vertices) == nil, "\(inner) \(placement)")
+                #expect(!Self.taken(vertices), "\(inner) \(placement)")
             }
         }
     }

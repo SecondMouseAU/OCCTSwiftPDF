@@ -12,8 +12,15 @@ extension CircleTest {
     ///
     /// Three statistics, each a chi square under the noise the test assumes (independent errors
     /// of `sigma` in each coordinate), and each held to its 1 per cent point. A circle that a
-    /// driver cut and rounded fails one of the three some 3 times in 100, and is then left to
-    /// the search, as every closed run was before.
+    /// driver cut and rounded, its centre anywhere between the grid's points, fails one of
+    /// the three 1 to 3 times in 100, and is then left to the search, as every closed run
+    /// was before.
+    ///
+    /// The errors of rounding are not independent where the centre is on a point of the grid
+    /// or half a step from one: they repeat with the grid's symmetry, which is a harmonic.
+    /// Such a circle is refused far more often, by its size and how the first vertex falls:
+    /// 0 to 28 in 100 centred on a point (sizes of 5 to 20 steps in radius), and up to 42
+    /// centred half a step off. The experiment page has the table.
     struct WholeTurn: Sendable {
         /// The lowest and the highest harmonic of the radial residual that are read.
         static let orders = 2...4

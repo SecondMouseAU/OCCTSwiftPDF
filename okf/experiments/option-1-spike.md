@@ -2748,9 +2748,29 @@ the 15 chords and the 3.5 noises are not tuned on them (they are the largest ste
 test's tolerance, which were there), and the three statistics have no number of their own
 but the 1 per cent point. Nothing else has been tried against them.
 
-- A circle fails one of three tests at 1 per cent some 3 times in 100, and is then read as
-  it was before the rule. One that the driver did not cut evenly fails the third always
-  (`oh60.pdf` above).
+- A circle whose centre is anywhere between the grid's points fails one of the three at 1
+  per cent 1 to 3 times in 100, and is then read as it was before the rule. One that the
+  driver did not cut evenly fails the third always (`oh60.pdf` above).
+- A circle centred on a point of the grid, or half a step from one, is refused far more
+  often. The statistics take the errors of rounding as independent, and there they repeat
+  with the grid's symmetry, which is a harmonic of the turn. Circles cut evenly, the first
+  vertex at a random angle, 400 each, with the reader's own code (per cent the statistics
+  refuse; the rule as a whole refuses up to 7 more, at the tolerance or the step):
+
+  | Radius (steps), chords | On a grid point | Half a step off in x and y | Half a step off in x | Anywhere |
+  |---|---|---|---|---|
+  | 5.0, 16 | 12.0 | 26.8 | 5.8 | 0.5 |
+  | 6.5, 20 | 18.2 | 0.5 | 15.8 | 1.0 |
+  | 9.0, 24 | 0.0 | 34.0 | 39.0 | 1.0 |
+  | 9.4, 30 | 12.2 | 22.8 | 20.8 | 2.2 |
+  | 12.0, 32 | 17.0 | 42.0 | 30.5 | 3.2 |
+  | 20.0, 64 | 27.5 | 37.5 | 32.5 | 1.2 |
+
+  Most of it is the harmonics (up to 42 in 100), then the evenness (up to 27) and the
+  residual (up to 15). A refused circle is read as before the rule, so none is lost
+  against it; from ten steps of radius the tolerances read the circle first and the rule
+  is not asked. How many circles of real sheets sit so was not counted. The statistics
+  were left as they are.
 - A shape within a fifth of a step of a circle whose vertices divide the turn evenly is
   read as that circle (the hexagon above).
 
