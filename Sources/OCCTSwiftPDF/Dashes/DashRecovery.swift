@@ -72,7 +72,10 @@ extension PDF {
     /// It becomes an `ELLIPSE`. The circles, arcs and lines that the same strokes make in
     /// pieces (a few dashes of an ellipse lie within the tolerance of one circle) are not
     /// kept beside it; an arc or line that reaches past the ellipse's strokes is kept, and
-    /// the ellipse is not taken.
+    /// the ellipse is not taken. No stroke is in two of the runs that are kept. A stroke or
+    /// two before the first dash or after the last that are not the ellipse's are left out
+    /// of it, and dashes that have come back to where they began end there, so two ellipses
+    /// drawn one after the other are two.
     ///
     /// A run that one circle fits within the tolerance is also not taken for a circle or arc
     /// where ``ellipses`` is `true` and an ellipse fits its vertices markedly better: where

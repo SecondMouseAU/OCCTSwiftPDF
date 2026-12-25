@@ -194,9 +194,24 @@ struct EllipseDashRun {
     /// (``init(_:tolerance:)``) and has `least` dashes, whole or, failing that, without a dash
     /// or two at its ends (``ArcDashRun/shed``).
     ///
-    /// Whether the strokes lie on one ellipse is asked when the run ends and not of each
-    /// stroke, so the search is linear in the vertices: a stroke is in one run and a run is
-    /// fitted three times at most.
+    /// A stroke is taken by the gap before it alone, so a run can start on a stroke that is
+    /// not the ellipse's and go on past the ellipse's last dash. Three rules keep a dash from
+    /// being lost to that:
+    ///
+    /// - a stroke that does not carry the run on starts the next together with what the run
+    ///   left: the dashes a kept run was cut back by at its end, or the last stroke of a run
+    ///   that was not kept (a stray stroke before the first dash makes a run of two with it,
+    ///   which the second dash ends);
+    /// - a run whose end has come back to within a gap of its start has gone all the way
+    ///   round, so where the next dash leads away again the run up to there is ended, kept
+    ///   where it is one ellipse's, and the rest starts the next run: two ellipses drawn one
+    ///   after the other, the second starting a gap from the first's end, are two runs;
+    /// - a run that is cut back keeps what is left where that has `least` dashes.
+    ///
+    /// Whether the strokes lie on one ellipse is asked when a run ends and not of each stroke,
+    /// so the search is linear in the vertices: a stroke is in two runs at most, a run that
+    /// ends is fitted three times at most, and a run that has come round and is no ellipse's
+    /// is not asked again before it is twice as long.
     static func find(
         _ strokes: [ArcDashStroke?], tolerance: Double, options: PDF.DashRecovery, least: Int,
         interruptions: [Int] = []
@@ -211,10 +226,12 @@ struct EllipseDashRun {
             }
             if let last = search.last, last.entity + 1 == stroke.entity,
                 last.style == stroke.style,
-                !DashRun.interrupted(interruptions, after: last.order, before: stroke.order),
-                search.take(stroke)
+                !DashRun.interrupted(interruptions, after: last.order, before: stroke.order)
             {
-                continue
+                if search.take(stroke) { continue }
+                // The run ends here, and what it leaves may be the start of the run this
+                // stroke carries on.
+                if search.close(leaving: true), search.take(stroke) { continue }
             }
             search.close()
             search.restart(from: stroke)
@@ -233,31 +250,80 @@ struct EllipseDashRun {
         var last: ArcDashStroke?
         /// The gap before the last dash of the run.
         var gap: Double?
+        /// How many dashes the run had when its end was last within a gap of its start, where
+        /// that was at its last dash but one: the run had come round.
+        var cameRound: Int?
+        /// How many dashes the run had when it had come round and was found to be no
+        /// ellipse's.
+        var refused = 0
 
-        /// Ends the run, and keeps it where it is one ellipse's.
-        mutating func close() {
-            defer {
-                run = []
-                gap = nil
+        /// Ends the run, keeps it where it is one ellipse's, and says whether it left anything
+        /// for the next run to start with.
+        ///
+        /// With `leaving`, what a kept run was cut back by at its end stays as the run, and
+        /// so does the last stroke of a run that was not kept.
+        @discardableResult
+        mutating func close(leaving: Bool = false) -> Bool {
+            let kept = ellipse(in: run[...])
+            var left: [Dash] = []
+            if let kept {
+                found.append(kept.run)
+                left = Array(run[(run.count - kept.back)...])
             }
-            guard run.count >= least else { return }
-            if let whole = EllipseDashRun(run, tolerance: tolerance) {
-                found.append(whole)
-            } else if let rest = trimmed(), rest.count >= least,
-                let arc = EllipseDashRun(rest, tolerance: tolerance)
-            {
-                found.append(arc)
+            run = []
+            gap = nil
+            cameRound = nil
+            refused = 0
+            guard leaving else { return false }
+            if kept == nil, let last {
+                restart(from: last)
+                return true
+            }
+            start(with: left)
+            return !left.isEmpty
+        }
+
+        /// Starts a run with `dashes`, which a run that ended had in this order.
+        private mutating func start(with dashes: [Dash]) {
+            run = dashes
+            gap = nil
+            if dashes.count >= 2 {
+                gap = DashStroke.distance(
+                    dashes[dashes.count - 2].end, dashes[dashes.count - 1].start)
             }
         }
 
-        /// The run without the dashes at its ends that are off the ellipse of its middle, or
-        /// `nil` where there are none to leave out or more than ``ArcDashRun/shed``.
-        private func trimmed() -> [Dash]? {
-            var margin = min(ArcDashRun.shed, run.count - least)
-            while margin > 0, run.count - 2 * margin < least { margin -= 1 }
+        /// The ellipse `dashes` are the dashes of, whole or without a dash or two at their
+        /// ends, and how many it leaves out at the end.
+        private func ellipse(in dashes: ArraySlice<Dash>) -> (run: EllipseDashRun, back: Int)? {
+            guard dashes.count >= least else { return nil }
+            if let whole = EllipseDashRun(Array(dashes), tolerance: tolerance) {
+                return (whole, 0)
+            }
+            guard let (front, back) = shed(from: dashes),
+                dashes.count - front - back >= least,
+                let rest = EllipseDashRun(
+                    Array(dashes.dropFirst(front).dropLast(back)), tolerance: tolerance)
+            else { return nil }
+            return (rest, back)
+        }
+
+        /// How many dashes at each end of `dashes` are off the ellipse of their middle, or
+        /// `nil` where there are none or more than ``ArcDashRun/shed``.
+        ///
+        /// The ellipse is fitted to the dashes less as many at each end as may be left out, so
+        /// that what is in doubt has no say in it. At least three dashes are left to fit it
+        /// to, as a circle's are (``ArcDashRun``): where those say too little of the ellipse,
+        /// what is cut back fails as a run and nothing is kept, so the bound costs a run and
+        /// invents none.
+        private func shed(from dashes: ArraySlice<Dash>) -> (front: Int, back: Int)? {
+            let dashes = Array(dashes)
+            var margin = min(ArcDashRun.shed, dashes.count - least)
+            while margin > 0, dashes.count - 2 * margin < 3 { margin -= 1 }
             guard margin > 0 else { return nil }
-            let core = DistinctPoints.of(run[margin..<(run.count - margin)].flatMap(\.points))
-                .points
+            let core = DistinctPoints.of(
+                dashes[margin..<(dashes.count - margin)].flatMap(\.points)
+            ).points
             guard let ellipse = Ellipse.fitting(core) else { return nil }
             func off(_ dash: Dash) -> Bool {
                 let points = dash.points
@@ -271,18 +337,20 @@ struct EllipseDashRun {
             var front = 0
             var back = 0
             for index in 0..<margin {
-                if off(run[index]) { front = index + 1 }
-                if off(run[run.count - 1 - index]) { back = index + 1 }
+                if off(dashes[index]) { front = index + 1 }
+                if off(dashes[dashes.count - 1 - index]) { back = index + 1 }
             }
             let total = front + back
             guard total > 0, total <= ArcDashRun.shed else { return nil }
-            return Array(run[front..<(run.count - back)])
+            return (front, back)
         }
 
         mutating func restart(from stroke: ArcDashStroke) {
             run = [Dash(strokes: [stroke], parts: [stroke.points])]
             last = stroke
             gap = nil
+            cameRound = nil
+            refused = 0
         }
 
         /// Takes `next` into the run if it carries it on, changing the run in place.
@@ -323,9 +391,35 @@ struct EllipseDashRun {
             } else {
                 run.append(Dash(strokes: [next], parts: [points]))
                 gap = step
+                endWhereRound(within: step * EllipseDashRun.gapGrowth + tolerance)
             }
             last = next
             return true
+        }
+
+        /// Ends the run before its last dash where that dash leads away from a run that had
+        /// come round: one whose end was within `reach` of its start.
+        ///
+        /// The run up to there is kept where it is one ellipse's, and what it does not take,
+        /// with the last dash, is the run from then on. Where it is none, the run goes on
+        /// as it was and is not asked again before it has twice the dashes, so the fits made
+        /// here are of no more dashes in all than twice the strokes.
+        private mutating func endWhereRound(within reach: Double) {
+            let count = run.count
+            if count >= least, DashStroke.distance(run[count - 1].end, run[0].start) <= reach {
+                cameRound = count
+                return
+            }
+            guard let round = cameRound else { return }
+            cameRound = nil
+            guard round >= 2 * refused else { return }
+            guard let kept = ellipse(in: run[..<round]) else {
+                refused = round
+                return
+            }
+            found.append(kept.run)
+            start(with: Array(run[(round - kept.back)...]))
+            refused = 0
         }
     }
 }

@@ -434,10 +434,28 @@ timestamp: 2026-12-25
         gap of the end of the one before and by a gap within `EllipseDashRun.gapGrowth` (1.5)
         and the tolerance of the gap before it; a stroke that starts where the last ended is
         more of its dash, and a stroke of no length ends the run. Whether the strokes lie on
-        one ellipse is asked once, when the run ends (and once more without up to
-        `ArcDashRun.shed` dashes at its ends that are off the ellipse of its middle), so the
-        search is linear in the vertices. `Ellipse.fitting`, the fit the solid curves use,
-        gives the ellipse.
+        one ellipse is asked when the run ends (and once more without up to
+        `ArcDashRun.shed` dashes at its ends that are off the ellipse of its middle, where
+        that leaves `minimumEllipseDashes`), and not of each stroke. `Ellipse.fitting`, the
+        fit the solid curves use, gives the ellipse.
+      - *Where a run starts and ends.* A stroke is taken by the gap before it alone, so a run
+        can start on a stroke that is not the ellipse's and go on past its last dash. A
+        stroke that does not carry a run on starts the next together with what the run left:
+        the dashes a kept run was cut back by at its end, or the last stroke of a run that
+        was not kept (a stray stroke before the first dash makes a run of two with it, which
+        the second dash ends, and the first dash then starts the ellipse's run). And a run
+        whose end has come back to within a gap of its start (`gapGrowth` times the last gap
+        and the tolerance, with `minimumEllipseDashes` dashes or more) has gone all the way
+        round: where the next dash leads away again, the run up to there is ended and kept
+        where it is one ellipse's, and the rest starts the next run. So two ellipses drawn
+        one after the other are two runs however near the second starts, and an ellipse is
+        not lost to a dashed line that starts a gap from its end. A run that has come round
+        and is no ellipse's goes on, and is not asked again before it has twice the dashes.
+        The search is linear in the vertices: a stroke is in two runs at most, a run that
+        ends is fitted three times at most, and the fits of runs that come round are of no
+        more dashes in all than twice the strokes. Not covered: more than
+        `ArcDashRun.shed` strokes that are not the ellipse's at either end of a run that
+        does not lead away from where it began.
       - *A run is one ellipse's* (`EllipseDashRun.init`) where the ellipse passes within the
         tolerance of every vertex and of the middle of every chord; the best circle through
         the vertices does NOT (that run is the search for circles' to take); the minor axis
@@ -459,7 +477,12 @@ timestamp: 2026-12-25
         `Taken.Shape.rank`: a line 0, a circle or arc 1, an ellipse 2). An ellipse keeps its
         strokes where every arc and line that shares one lies wholly within them, and those
         are dropped; an arc or line that reaches past it is kept and the ellipse is not
-        taken. Then arcs against lines, as before. In the search with strokes of no length
+        taken. Every arc AND every line on a stroke is looked at, a line under an arc
+        included: the dashes of a finely dashed ellipse are taken three at a time by lines
+        that lie across the place where one arc ends and the next starts. Then the arcs that
+        are left against the lines that are left, as before. After it no stroke is in two
+        runs, whatever the runs: each search leaves no stroke in two of its own, and were two
+        runs of one rank to share one, the run that starts first stands. In the search with strokes of no length
         (`extended`) a run of a lower rank never takes the place of one of a higher.
       - *The stroke of no length* that follows the last dash in the file, on that dash's end
         or on the start of the first dash, is an entity of the ellipse where
@@ -494,7 +517,7 @@ timestamp: 2026-12-25
         than that from any ellipse (a page on a fine grid with flattening error) the test
         says nothing and the circle stands.
       - *Why no arcs of ellipses.* With arcs let in on the pairs the search took 9 beside the
-        48 whole ellipses, and at least 4 of the 9 were wrong (a matched circular arc, two
+        48 whole ellipses it then found, and at least 4 of the 9 were wrong (a matched circular arc, two
         runs of a line into a small arc, a polygon of lines) and 2 more had axes off the
         reference's by 0.05 to 0.2 mm: five parameters through a few dashes of part of an
         ellipse are not fixed by them. An arc would need its own bounds, and a reference
@@ -533,11 +556,11 @@ timestamp: 2026-12-25
       and points after it keeps that run's pattern and name. Both searches are linear.
     - **Upgrading from 0.8.0.** `ellipses` is `true` by default, so a caller that already sets
       `.marked` or `.merged` sees this differently: `.merged` puts `ELLIPSE` entities in the
-      drawing (48 on the pairs, from 763 strokes) and `.marked` writes a line type on their
-      strokes, 455 of which were `Continuous`; the 42 circles and arcs and 23 lines that 0.8.0
+      drawing (56 on the pairs, from 837 strokes) and `.marked` writes a line type on their
+      strokes, 517 of which were `Continuous`; the 44 circles and arcs and 23 lines that 0.8.0
       made of pieces of those ellipses leave `dashedArcs` and `dashedLines`, their strokes now
-      part of the ellipse and carrying its line type, which is another name (308
-      strokes); 12 more runs that 0.8.0 gave as a circle or arc are not in `dashedArcs`, an
+      part of the ellipse and carrying its line type, which is another name (320
+      strokes); 11 more runs that 0.8.0 gave as a circle or arc are not in `dashedArcs`, an
       ellipse fitting them markedly better, and with `.merged` their strokes are in the
       drawing again in place of the `CIRCLE` or `ARC`, with the line type; and a dashed
       entity can have its report in `dashedEllipses` alone, or none. No stroke that had a

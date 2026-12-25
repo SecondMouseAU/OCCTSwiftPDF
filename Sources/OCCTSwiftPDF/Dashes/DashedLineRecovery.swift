@@ -56,6 +56,9 @@ struct DashedLineRecovery {
                 case .ellipse: return 2
                 }
             }
+
+            /// How many ranks there are.
+            static let ranks = 3
         }
 
         var shape: Shape
@@ -272,34 +275,43 @@ struct DashedLineRecovery {
     /// `found` with no stroke in two runs, in the order of their entities.
     ///
     /// A few dashes of a wide arc lie along one line as well as on its circle, so the search
-    /// for lines takes them three or four at a time. A circle or arc keeps its strokes where
-    /// every line that shares one with it lies wholly within it, and those lines are dropped;
-    /// where a line reaches outside it, the line is kept and the circle or arc dropped. The
-    /// lines are therefore what they are without the search for arcs, less those that are
-    /// pieces of an arc.
+    /// for lines takes them three or four at a time, and the dashes of an ellipse are taken a
+    /// few at a time by both the other searches. A run keeps its strokes where every run that
+    /// says less (``Taken/Shape/rank``) and shares one with it lies wholly within it, and
+    /// those runs are dropped; where one of them reaches outside it, that one is kept and the
+    /// run dropped. The ellipses are settled first, against the arcs and the lines alike, and
+    /// then the arcs that are left against the lines that are left: an arc that has given its
+    /// strokes to an ellipse says nothing about a line. The lines are therefore what they are
+    /// without the other searches, less those that are pieces of an arc or an ellipse.
+    ///
+    /// Each search leaves no stroke in two of its own runs, so a stroke has one run of each
+    /// rank at most, and each is looked at. Were two runs of one rank to share a stroke, the
+    /// one that starts first would stand and the other be dropped.
     static func settled(_ found: [Taken], entities: Int) -> [Taken] {
         var dropped = [Bool](repeating: false, count: found.count)
-        // An ellipse against the arcs and lines, then an arc against the lines that are left.
-        for rank in [2, 1] {
-            // The run of a lower rank that holds each entity, by its place in `found`.
-            var lower = [Int32](repeating: -1, count: entities)
+        // The run of each rank that holds each entity, by its place in `found`.
+        var holders = [[Int32]](
+            repeating: [Int32](repeating: -1, count: entities), count: Taken.Shape.ranks)
+        for (position, run) in found.enumerated() {
+            for entity in run.entities { holders[run.shape.rank][entity] = Int32(position) }
+        }
+        for rank in (1..<Taken.Shape.ranks).reversed() {
             for (position, run) in found.enumerated()
-            where run.shape.rank < rank && !dropped[position] {
-                for entity in run.entities { lower[entity] = Int32(position) }
-            }
-            for (position, run) in found.enumerated() where run.shape.rank == rank {
+            where run.shape.rank == rank && !dropped[position] {
                 var inside: [Int] = []
                 var reachesOut = false
-                for entity in run.entities where lower[entity] >= 0 {
-                    let other = Int(lower[entity])
-                    if inside.last == other { continue }
-                    let range = found[other].entities
-                    if range.lowerBound >= run.entities.lowerBound
-                        && range.upperBound <= run.entities.upperBound
-                    {
-                        inside.append(other)
-                    } else {
-                        reachesOut = true
+                for lower in holders[..<rank] {
+                    for entity in run.entities where lower[entity] >= 0 {
+                        let other = Int(lower[entity])
+                        if inside.last == other || dropped[other] { continue }
+                        let range = found[other].entities
+                        if range.lowerBound >= run.entities.lowerBound
+                            && range.upperBound <= run.entities.upperBound
+                        {
+                            inside.append(other)
+                        } else {
+                            reachesOut = true
+                        }
                     }
                 }
                 if reachesOut {
@@ -309,8 +321,18 @@ struct DashedLineRecovery {
                 }
             }
         }
-        return found.indices.filter { !dropped[$0] }.map { found[$0] }
-            .sorted { $0.first < $1.first }
+        // What is left shares no stroke unless two runs of one rank did.
+        var kept: [Taken] = []
+        let order = found.indices.filter { !dropped[$0] }.sorted {
+            (found[$0].first, -found[$0].shape.rank) < (found[$1].first, -found[$1].shape.rank)
+        }
+        for position in order {
+            if let last = kept.last, found[position].first < last.entities.upperBound {
+                continue
+            }
+            kept.append(found[position])
+        }
+        return kept
     }
 
     /// `base`, the runs found with every stroke of no length ending a run, with those of

@@ -293,7 +293,10 @@ for ellipse in fitted.dashedEllipses {    // one for each dashed ellipse recover
   round the circle the ellipse is a squashed copy of (`spacing` is `.parameter`: the dashes of
   a squashed circle shorten towards the ends of the major axis) or, failing that, along the
   strokes (`.length`). An arc of an ellipse is not taken. The arcs and lines that pieces of
-  the same strokes make are not kept beside the ellipse.
+  the same strokes make are not kept beside the ellipse: no stroke is in two reports. A stray
+  stroke before the first dash or after the last (two at most) is left out, and an ellipse
+  whose dashes come back to where they began ends there, so two drawn one after the other
+  are two and a dashed line that starts beside the last dash is a line.
 - A run that one circle fits within the tolerance is not taken for a circle or arc where an
   ellipse fits its vertices markedly better: the ellipse leaves no more than the page's noise,
   the circle leaves what `ellipseImprovement` asks of a solid curve by default (25), and there
@@ -361,14 +364,14 @@ for ellipse in fitted.dashedEllipses {    // one for each dashed ellipse recover
 
 - **Upgrading from 0.8.0**, a caller that sets `.marked` or `.merged` gets the ellipses too,
   since `ellipses` is `true` by default. What changes: `.merged` puts `ELLIPSE` entities in the
-  drawing (48 on the paired corpus, from 763 strokes) and `.marked` writes a line type on their
-  strokes, 455 of which were `Continuous`; the circles, arcs and lines that 0.8.0 made of
-  pieces of those ellipses are gone from `dashedArcs` and `dashedLines` (42 circles and arcs
+  drawing (56 on the paired corpus, from 837 strokes) and `.marked` writes a line type on their
+  strokes, 517 of which were `Continuous`; the circles, arcs and lines that 0.8.0 made of
+  pieces of those ellipses are gone from `dashedArcs` and `dashedLines` (44 circles and arcs
   and 23 lines), their strokes now part of the ellipse and carrying its line type, which is
-  another name (308 strokes); and 12 more runs that 0.8.0 reported as a circle or arc are no longer in
+  another name (320 strokes); and 11 more runs that 0.8.0 reported as a circle or arc are no longer in
   `dashedArcs`, an ellipse fitting them markedly better: with `.merged` their strokes are back
   in the drawing in place of the `CIRCLE` or `ARC`, each with the line type it had. A dashed
-  entity can now have its report in `dashedEllipses` alone, or none (those 12). No stroke that
+  entity can now have its report in `dashedEllipses` alone, or none (those 11). No stroke that
   0.8.0 gave a line type loses it. `PDF.DashRecovery(mode: .marked, ellipses: false)` (or
   `.merged`) gives exactly what 0.8.0 gave. With the option off nothing changes.
 
