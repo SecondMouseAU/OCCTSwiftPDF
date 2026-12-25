@@ -24,14 +24,16 @@ struct FontServiceTests {
     /// Dispatch's global queue stops at 64 threads, so this many blocks fill it.
     static let blocks = 128
 
-    /// How long the blocks may go without one starting or ending, in a process that is idle.
-    static let idleLimit: TimeInterval = 30
+    /// The wait gives up after half a minute with no block starting or ending in an idle process,
+    /// and after ten minutes whatever the process is doing.
+    static let rule = StallWatch(idleLimit: 30, ceiling: 600)
 
     /// Runs `body` in `blocks` blocks on the global queue and counts those that started and passed.
     ///
     /// The count is taken when every block has ended, or when the blocks have stalled: none has
-    /// started or ended for `idleLimit` and the process has done next to no work in that time
-    /// (``BlockProgress``). The stall this suite is for looks like that, a process at 0% CPU.
+    /// started or ended for the idle limit of `rule` and the process has done next to no work in
+    /// that time (``StallWatch``). The stall this suite is for looks like that, a process at 0%
+    /// CPU. A block that works and never ends is not that, and the ceiling of `rule` ends it.
     ///
     /// A limit on the whole wait is not that test. In a full parallel run the tests of the other
     /// suites keep every thread of Swift's pool busy, and while as many threads as the machine has
@@ -56,8 +58,7 @@ struct FontServiceTests {
         }
         return await withCheckedContinuation { continuation in
             Thread.detachNewThread {
-                continuation.resume(
-                    returning: progress.wait(for: blocks, idleLimit: idleLimit))
+                continuation.resume(returning: progress.wait(for: blocks, rule: rule))
             }
         }
     }

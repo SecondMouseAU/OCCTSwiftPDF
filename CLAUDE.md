@@ -75,7 +75,8 @@ One rule to hold while editing: `Process` is macOS only, so a use of it sits beh
   full parallel run the other tests keep every thread of Swift's pool busy, and Dispatch starts no
   thread for the global queue until they let go, which took over a minute on a loaded machine
   (issue 81). `FontServiceTests` waits through `Tests/.../BlockProgress.swift`, which gives up only
-  when no block has started or ended for 30 s in a process that is itself idle.
+  when no block has started or ended for 30 s in a process that is itself idle, or after ten
+  minutes (the rule is `StallWatch`).
 - Do not pair PDFKit text by `characterBounds(at:)`: it indexes PDFKit's own character list, not
   `PDFPage.string`, so it returns neighbouring characters. `TextPairing` goes through
   `selection(for:)` instead.

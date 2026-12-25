@@ -235,7 +235,7 @@ struct DashedEllipseStartTests {
     // One case at a time, and a part of the ellipses the rule was measured on (the
     // experiment page has the whole sweep): the cases together would hold every thread of the
     // test pool for some seconds each, and Dispatch's global queue shares those threads (the
-    // font service tests wait half a minute for it and no longer).
+    // font service tests put blocks on it, which start only when the pool lets go).
     @Test(
         "an ellipse is not ended half way round, however flat, small or coarsely dashed",
         .serialized, arguments: [20.0, 1], [false, true])
