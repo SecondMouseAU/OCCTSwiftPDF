@@ -169,7 +169,7 @@ timestamp: 2026-12-25
       whose spline would swing further stays chords. `maxError` bounds its distance from the
       chords over its whole length.
     A real polyline with corners stays lines, and a single Bezier curve stays one spline.
-    **A point a subpath repeats** (issues 56, 61, 62 and 67). Writers put a `lineto` to where the
+    **A point a subpath repeats** (issues 56, 61, 62, 66 and 67). Writers put a `lineto` to where the
     pen already is inside a subpath that draws more: Distiller before a curve and between the
     two halves of a circle, PDFWriter wherever two vertices of a flattened curve round to one
     place on its grid, the first and last of a circle among them. `drawing()` has a `LINE` of
@@ -181,7 +181,9 @@ timestamp: 2026-12-25
     them. So the point is one sample of a fit and no segment of a run (`ArcFit.segments`,
     `EllipseFit.segments`, `CurveChain.curves`, `curvesReplaced` and `linesReplaced` do not
     count it), and no line between two curves: a circle, an ellipse or a chain goes across
-    it, and a corner at it is a corner still. One thing is still read from the points: how
+    it, and a corner at it is a corner still. Nor is it one of the 8 points a subpath needs
+    to show its grid (`CoordinateGrid.step`): two curves are seven points with it and without,
+    and take their noise from the page. One thing is still read from the points: how
     long the driver's chords were. Where a run of chords is asked whether its chords are long
     enough against the grid for the grid's tolerance or the calibrated test to apply
     (`gridMinimumChord` in `ArcRecovery.verdict`, one grid step in

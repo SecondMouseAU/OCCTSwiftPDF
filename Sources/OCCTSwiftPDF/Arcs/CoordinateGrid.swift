@@ -20,13 +20,17 @@ enum CoordinateGrid {
     /// included) are whole multiples of the step: it is their greatest common divisor, in
     /// thousandths of a point, so a translation of the whole path (`cm`) does not matter, and one
     /// point off the grid leaves a step of a thousandth, which has no effect. Fewer than 8 points
-    /// say nothing, so they give `0`.
+    /// say nothing, so they give `0`. A point the subpath repeats (a `lineto` to where the pen
+    /// is) is a vertex written twice and counts once: it says nothing the vertex did not.
     static func step(of subpath: PDF.Subpath) -> Double {
         var xs: [Int] = [units(subpath.start.x)]
         var ys: [Int] = [units(subpath.start.y)]
+        var pen = subpath.start
         for segment in subpath.segments {
+            defer { pen = segment.end }
             switch segment {
             case .line(let to):
+                if to == pen { continue }
                 xs.append(units(to.x))
                 ys.append(units(to.y))
             case .curve(let c1, let c2, let to):

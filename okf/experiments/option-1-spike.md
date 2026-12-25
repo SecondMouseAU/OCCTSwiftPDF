@@ -1824,6 +1824,46 @@ typed read before and after, and no run of the dash recovery over polylines that
 vertex (a dash that was a polyline of three vertices and is a `LINE` is read by the same
 `DashStroke`, which was not exercised on a real sheet). No case was looked at as a picture.
 
+### A repeated point among the points of a grid (2026-12-25)
+
+Issue 66: `CoordinateGrid.step` reads a subpath's grid from 8 points or more, and counted a
+point the subpath repeats as one of them. (`SubpathEnds`, which the section before last names
+beside it, has looked past such a point since the review of that change:
+`RepeatedPointTests.acrossStrokes`.)
+
+**Whether it can matter.** A repeated point adds nothing to the step: its difference from
+the first point is that of the vertex before it, which the greatest common divisor already
+has. It can only make up the number. A run of chords never needed it, since an arc is 8
+chords at least and so nine points. A subpath of curves can: two curves are seven points
+(the controls count), and with one `lineto` to where the pen is they were eight. Such a
+subpath then had a grid of its own, where without the point it has none and takes its noise
+from the grid most subpaths of the page share, the producer's, or the least (0.0005 mm).
+
+**Shown by hand** (`GridPointCountTests`). Two curves of an ellipse with semi-axes 20 and 18
+units, every point rounded to 0.24 units, alone on a page of no known producer: seven points,
+no grid, the least noise, and the typed read has an `ELLIPSE`. With a point repeated before,
+between or after the curves the subpath showed a grid of 0.24 units (0.0847 mm, a noise of
+0.024 mm) and the typed read had one `SPLINE`. Other sizes went other ways on the same
+grid: semi-axes 8 and 7.5 were an `ELLIPSE` without the point and two `ARC`s with it, and 20
+and 19.5 a `SPLINE` and an `ARC` without it and two `ARC`s with it. So the read of a subpath
+depended on a point that draws nothing. Which of the two reads is the better one is not the
+question here and was not judged: the page has one subpath, so nothing says what its grid is.
+
+**What was done.** `CoordinateGrid.step` does not count a `lineto` to where the pen is. A
+vertex the path comes back to later is still a point of it. In the cases above the typed
+read is now the same, entity for entity, with the point and without.
+
+**Not measured on the corpus.** The folder of drawings was not available where this change
+was made, so `arc-pairs`, `line-type-pairs` and `digest` were not run before and after. The
+section before last found the typed read of 456 first pages the same with the repeated
+points taken out of the subpaths, apart from the chord length checks, which says the count
+made no difference there; that was measured on an earlier commit and by another method, and
+is not a measurement of this change. Where a difference could show: a subpath of under 8
+distinct points with a repeated point, whose own step is not the page's (a few coordinates
+share a coarser step more easily than many), and the page's grid itself, which is the step
+most subpaths show and has such a subpath's vote no longer. `drawing()` reads no grid and
+cannot move.
+
 ### Known limits of the spike reader
 
 - A dashed line is a line type only where the writer used the dash operator, unless
