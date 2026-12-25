@@ -1504,6 +1504,49 @@ of the 16 gave no value). That is seven right arcs for eleven whose strokes are 
 dashed either way, so nothing was changed. With the strokes of no length let in, the retry was
 not measured again by itself.
 
+**The arcs whose end got worse when it reached a stroke of no length** (issue 59; 0.8.0,
+`arc-pairs --dashes merged` against `--no-zero-length`, row by row of the two
+`--dashed-table`s). Of the arcs that match a reference arc both ways, the end error is the same
+for 1,090, smaller with the strokes of no length for 359 and larger for 11. Read one by one,
+none of the 11 is an arc that was taken past its end:
+
+- 5 are larger only because the comparison pairs the arc with ANOTHER reference arc
+  afterwards. The reference has two arcs of one centre and radius that meet at the point; the
+  recovered arc, now reaching the point, touches the second, the two score the same by centre
+  and radius, and the first in the file is taken. Against the reference arc it was paired
+  with before, the end error falls or stays: `en31.pdf` `p1:op2975:22` 0.148 to 0.007 mm (the
+  table says 0.15 to 2.90), `en32.pdf` `p1:op3057:48` 0.133 to 0.004 (0.13 to 2.21),
+  `en43.pdf` `p1:op2895:8` 0.262 and 0.262, its moved end from 0.049 to 0.022 (0.26 to 0.97),
+  `rinjikus.pdf` `p1:op2382:0` 4.434 and 4.434, its moved end from 0.456 to 0.015 (4.43 to
+  7.39), and `en32.pdf` `p1:op3133:9`, which is paired with a longer arc of its circle either
+  way (3.295 and 3.297). In each the point is 0.006 to 0.027 mm from an end of a reference
+  arc.
+- 4 (`el13.pdf` and `tr26.pdf`, two each) are a piece of a longer reference arc (76 to 80
+  degrees of one of 280, and 149 to 159 of one of 201): their errors are 3.6 and 2.0 mm with
+  and without, and move by 0.01 to 0.04 mm.
+- 2 move by 0.005 mm, under a step of the grid (`el05.pdf` 0.037 to 0.042, `el38.pdf`
+  `p1:op9942:6` 0.019 to 0.025).
+
+With each arc held to the reference arc it had before, the end is nearer for 361, further for
+6 and the same for 3. Over all 391 arcs whose end moved to a stroke of no length, 378 have a
+reference arc on their circle: the point is 0.014 mm from the nearest end of one at the median
+(0.024 at the 90th percentile, 0.182 at most, 376 within 0.05 mm), where the end of the last
+dash was 0.161 mm from it at the median (44 within 0.05 mm); the point is the nearer of the
+two for 375 and the further for 3, none by more than 0.05 mm. The other 13 have no reference
+arc on their circle. So the stroke of no length is the arc's own end as the reference has it,
+no condition on it (how far past the last dash it lies against the dash and the gap, or
+whether it also ends another run) was needed to tell a wrong one, and nothing was changed.
+For lines the same was read for the first time: 15 merged lines end on such a point and 9 of
+them have an end of a collinear reference line in reach, 7 within 0.05 mm of the point and 2
+not (`en02.pdf` `p1:op6383:13`, 2.59 mm from it at the last dash and 3.06 at the point;
+`ec05.pdf` `p1:op4042:20`, 0.239 and 0.319). Two of nine is too few to set a rule by.
+
+What this shows of the tooling: `PDF.compareArcs` pairs a fit with the first reference arc
+that has its centre and radius and shares an angle with it, so a fit that only touches the
+next arc of the same circle can be paired with that one, and its end error is then the
+length of the wrong arc. The end errors over 0.5 mm in the tables above include such pairs.
+It is the measure that is off and not the arc; it is not changed here.
+
 **The 70 arcs on dashed reference lines: is a circle the wrong shape?** (0.7.0's 70, with the
 reference `LINE`s under each arc's strokes read by coordinates.) For 60 every such line is a
 dash itself (1 mm or less); for 10 the arc lies on a longer reference line. Of the 60, 34
