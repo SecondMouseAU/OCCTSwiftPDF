@@ -296,7 +296,10 @@ for ellipse in fitted.dashedEllipses {    // one for each dashed ellipse recover
   the same strokes make are not kept beside the ellipse: no stroke is in two reports. A stray
   stroke before the first dash or after the last (two at most) is left out, and an ellipse
   whose dashes come back to where they began ends there, so two drawn one after the other
-  are two and a dashed line that starts beside the last dash is a line.
+  are two and a dashed line that starts beside the last dash is a line. An ellipse drawn
+  after a dashed circle, or after the dashes of a line that turn a corner into it, is found
+  as well; one drawn between the dashes of two lines of its style, the first running
+  straight into its first dash, is not.
 - A run that one circle fits within the tolerance is not taken for a circle or arc where an
   ellipse fits its vertices markedly better: the ellipse leaves no more than the page's noise,
   the circle leaves what `ellipseImprovement` asks of a solid curve by default (25), and there

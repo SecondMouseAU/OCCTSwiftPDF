@@ -75,7 +75,10 @@ extension PDF {
     /// the ellipse is not taken. No stroke is in two of the runs that are kept. A stroke or
     /// two before the first dash or after the last that are not the ellipse's are left out
     /// of it, and dashes that have come back to where they began end there, so two ellipses
-    /// drawn one after the other are two.
+    /// drawn one after the other are two, and an ellipse drawn after a dashed circle or after
+    /// the dashes of a line that turn a corner into it is found. Not found: an ellipse
+    /// between the dashes of two lines of its style, the first of which runs straight into
+    /// its first dash.
     ///
     /// A run that one circle fits within the tolerance is also not taken for a circle or arc
     /// where ``ellipses`` is `true` and an ellipse fits its vertices markedly better: where

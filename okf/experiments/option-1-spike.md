@@ -1418,6 +1418,33 @@ run leaves to the next, and the settling of an ellipse against a line that lies 
 arcs (no stroke was in two reports before it either, on the first pages of the 460 PDFs
 beside the references). Those four are shown by hand-built PDFs only.
 
+**Where a run starts** (second review, 2026-12-25). Four more rules, again shown by
+hand-built cases only: on the 326 pairs every output is the same to the byte as before them
+(`arc-pairs` and `line-type-pairs`, off, `.marked` and `.merged`, the two tables, and the
+digest), so the 56 ellipses and every other figure of this section stand.
+
+- A run that is no ellipse's is cut where the next shape begins: an ellipse drawn after a
+  dashed circle a matching gap away, or after three or more dashes of a line, was lost with
+  the run it had joined (after the circle at gaps of 5 and 7 points of the five tried, after
+  the line at four of the five headings tried). It is now found by the dash its last dash comes back to,
+  of two that are asked: the first of the last turn of the directions, and the dash after the
+  first corner.
+- "Come round" was judged by the distance to the start alone. Over 14,080 ellipses built by
+  rule (semi-major axis 0.3 to 20, axis ratio 0.25 to 0.97, 6 to 60 dashes filling 0.3 to
+  0.8 of their share, five places for the first dash, even in the parameter and along the
+  curve, with the tolerance of these sheets, 0.047), the search before this review returned
+  8,689 whole and 188 cut short or in two (a flat ellipse of 16 dashes comes within a gap of
+  its start after 7); with four dashes asked for and 12 dashes at most (7,680 ellipses),
+  3,985 whole and 611 cut. Now 8,690 and 4,000 are whole and none is cut: a run has come round only where the
+  directions have turned 1.1 half turns (the least over the whole ellipses of the sweep is
+  1.17), and a dash leads away only where its direction says so as well as its distance.
+- A run that was not kept leaves its last dash to the next, all its strokes, where it left
+  the last stroke.
+- A run that gave way to a run which then gave way itself keeps its strokes.
+
+Not covered, and pinned by a test: an ellipse between the dashes of two lines of its style,
+the first of which runs straight into its first dash (within 0.5 radians of its direction).
+
 **A circle refused for an ellipse** (`ArcDashRun.isBetterAnEllipse`). The other unmatched arcs
 are pieces of ellipses whose run does not go round, and for them the question is only whether
 the circle should be claimed. The measure is the one the solid curves have: an ellipse fitted

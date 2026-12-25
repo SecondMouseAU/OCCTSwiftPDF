@@ -287,6 +287,13 @@ struct DashedLineRecovery {
     /// Each search leaves no stroke in two of its own runs, so a stroke has one run of each
     /// rank at most, and each is looked at. Were two runs of one rank to share a stroke, the
     /// one that starts first would stand and the other be dropped.
+    ///
+    /// A run can give way to a run that then gives way itself: an ellipse to an arc that
+    /// reaches outside it, and that arc to a line that reaches outside the arc. Its strokes
+    /// would be left with no run for the sake of one that is not kept, so a run that was
+    /// dropped comes back where none of its strokes is in a run that stands, an ellipse
+    /// before an arc. After that every run that is not kept shares a stroke with one that
+    /// is.
     static func settled(_ found: [Taken], entities: Int) -> [Taken] {
         var dropped = [Bool](repeating: false, count: found.count)
         // The run of each rank that holds each entity, by its place in `found`.
@@ -323,16 +330,25 @@ struct DashedLineRecovery {
         }
         // What is left shares no stroke unless two runs of one rank did.
         var kept: [Taken] = []
-        let order = found.indices.filter { !dropped[$0] }.sorted {
+        var held = [Bool](repeating: false, count: entities)
+        func free(_ run: Taken) -> Bool { !run.entities.contains { held[$0] } }
+        let standing = found.indices.filter { !dropped[$0] }.sorted {
             (found[$0].first, -found[$0].shape.rank) < (found[$1].first, -found[$1].shape.rank)
         }
-        for position in order {
-            if let last = kept.last, found[position].first < last.entities.upperBound {
-                continue
-            }
+        for position in standing where free(found[position]) {
             kept.append(found[position])
+            for entity in found[position].entities { held[entity] = true }
         }
-        return kept
+        // A run that gave way to a run that then gave way itself comes back where its strokes
+        // are free, the one that says most first.
+        let fallen = found.indices.filter { dropped[$0] }.sorted {
+            (-found[$0].shape.rank, found[$0].first) < (-found[$1].shape.rank, found[$1].first)
+        }
+        for position in fallen where free(found[position]) {
+            kept.append(found[position])
+            for entity in found[position].entities { held[entity] = true }
+        }
+        return kept.sorted { $0.first < $1.first }
     }
 
     /// `base`, the runs found with every stroke of no length ending a run, with those of

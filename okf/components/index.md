@@ -438,24 +438,46 @@ timestamp: 2026-12-25
         `ArcDashRun.shed` dashes at its ends that are off the ellipse of its middle, where
         that leaves `minimumEllipseDashes`), and not of each stroke. `Ellipse.fitting`, the
         fit the solid curves use, gives the ellipse.
-      - *Where a run starts and ends.* A stroke is taken by the gap before it alone, so a run
-        can start on a stroke that is not the ellipse's and go on past its last dash. A
-        stroke that does not carry a run on starts the next together with what the run left:
-        the dashes a kept run was cut back by at its end, or the last stroke of a run that
-        was not kept (a stray stroke before the first dash makes a run of two with it, which
-        the second dash ends, and the first dash then starts the ellipse's run). And a run
-        whose end has come back to within a gap of its start (`gapGrowth` times the last gap
-        and the tolerance, with `minimumEllipseDashes` dashes or more) has gone all the way
-        round: where the next dash leads away again, the run up to there is ended and kept
-        where it is one ellipse's, and the rest starts the next run. So two ellipses drawn
-        one after the other are two runs however near the second starts, and an ellipse is
-        not lost to a dashed line that starts a gap from its end. A run that has come round
-        and is no ellipse's goes on, and is not asked again before it has twice the dashes.
-        The search is linear in the vertices: a stroke is in two runs at most, a run that
-        ends is fitted three times at most, and the fits of runs that come round are of no
-        more dashes in all than twice the strokes. Not covered: more than
-        `ArcDashRun.shed` strokes that are not the ellipse's at either end of a run that
-        does not lead away from where it began.
+      - *Where a run starts and ends* (`EllipseDashRun+Find.swift`). A stroke is taken by the
+        gap before it alone, so the dashes of an ellipse join the run of whatever was drawn
+        before them a matching gap away (a dashed circle, the dashes of a line), and the run
+        goes on past the ellipse's last dash. The ellipse is found in such a run by where its
+        dashes come back to. A run has come round where the end of its last dash is within a
+        gap of the start of an earlier dash (`gapGrowth` times the last gap and the
+        tolerance), there are `minimumEllipseDashes` dashes or more from that one on, and
+        the direction of the dashes has turned at least `EllipseDashRun.leastTurn` (1.1
+        half turns) between the two and no more than once round (a whole turn and
+        `turnSlack`). The turn is asked as well as the distance because a flat ellipse
+        passes within a gap of its own other side half way round. Two earlier dashes are
+        asked, so the work per stroke is fixed: the first dash of the last turn of the
+        directions, and the dash after the first corner of the run (a turn of more than
+        `EllipseDashRun.corner`, 0.5 radians, from one dash to the next). Where a later dash
+        leads away again (it ends out of reach of that start, and its direction is a whole
+        turn from that dash's or has turned back: a dash that is still on its way round the
+        end of the major axis does neither), the dashes from that earlier one to where the
+        run had come round are kept where they are one ellipse's, those before them
+        likewise, and the rest starts the next run. Where they are none (a dashed circle
+        comes round and is a circle), the run goes on and the dash it had come back to is
+        looked for after them, so a run that is no ellipse's is cut where the next shape
+        begins. A stroke that does not carry a run on starts the next together with what
+        the run left: the dashes a kept run was cut back by at its end, or the last DASH of
+        a run that was not kept, all its strokes (a stray stroke before the first dash makes
+        a run of two with it, which the second dash ends, and the first dash, drawn as one
+        stroke or as several that meet, then starts the ellipse's run). A run that ends and
+        is no ellipse's, whole or cut back, is asked once more where it had come round and
+        no dash had led away since, and once more from the dash of its last turn that its
+        last dash ends nearest. So two ellipses drawn one after the other are two runs
+        however near the second starts, and an ellipse is lost neither to a dashed line
+        that starts a gap from its end, nor to a dashed circle or the dashes of a line
+        drawn before it. The search is linear in the vertices: a stroke is in two runs at
+        most, a run that ends is fitted a fixed number of times, and the dashes fitted
+        where a run has come round to one of the two dashes and is no ellipse's are not
+        fitted for that one again (the tests count the fits and do not time them). Not
+        covered: an ellipse BETWEEN other dashes of its style that run into its first dash
+        within `corner` of its direction and carry on from its last (nothing says where it
+        begins before the run has left it), and more than `ArcDashRun.shed` strokes that
+        are not the ellipse's at either end of a run that does not lead away from where it
+        began.
       - *A run is one ellipse's* (`EllipseDashRun.init`) where the ellipse passes within the
         tolerance of every vertex and of the middle of every chord; the best circle through
         the vertices does NOT (that run is the search for circles' to take); the minor axis
@@ -482,7 +504,10 @@ timestamp: 2026-12-25
         that lie across the place where one arc ends and the next starts. Then the arcs that
         are left against the lines that are left, as before. After it no stroke is in two
         runs, whatever the runs: each search leaves no stroke in two of its own, and were two
-        runs of one rank to share one, the run that starts first stands. In the search with strokes of no length
+        runs of one rank to share one, the run that starts first stands. A run is not dropped for
+        a run that is then dropped itself: an ellipse that gave way to an arc which gave way
+        to a line is kept where the line leaves its strokes free, the run that says most
+        first, so every run that is dropped shares a stroke with one that is kept. In the search with strokes of no length
         (`extended`) a run of a lower rank never takes the place of one of a higher.
       - *The stroke of no length* that follows the last dash in the file, on that dash's end
         or on the start of the first dash, is an entity of the ellipse where

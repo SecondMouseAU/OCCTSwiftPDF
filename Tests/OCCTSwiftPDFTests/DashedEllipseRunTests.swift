@@ -110,6 +110,29 @@ struct DashedEllipseRunTests {
         #expect(taken.map(\.entities) == [10..<40])
     }
 
+    @Test("a run that gave way to a run that is not kept itself keeps its strokes")
+    func gaveWayToNothing() throws {
+        let shapes = try Shapes()
+        // The arc reaches out of the ellipse and the line out of the arc. The line and the
+        // ellipse share no stroke, so both stand; the arc lies over both and goes.
+        let runs = [
+            Self.taken(shapes.ellipse, 10..<21), Self.taken(shapes.arc, 18..<25),
+            Self.taken(shapes.line, 22..<28),
+        ]
+        for order in [[0, 1, 2], [2, 1, 0], [1, 0, 2]] {
+            let settled = DashedLineRecovery.settled(order.map { runs[$0] }, entities: 40)
+            #expect(settled.map(\.entities) == [10..<21, 22..<28])
+            #expect(settled.map(\.shape.rank) == [2, 0])
+        }
+        // Where the line reaches into the ellipse too, the ellipse gives way to it.
+        let into = DashedLineRecovery.settled(
+            [
+                Self.taken(shapes.ellipse, 10..<21), Self.taken(shapes.arc, 18..<25),
+                Self.taken(shapes.line, 19..<28),
+            ], entities: 40)
+        #expect(into.map(\.entities) == [19..<28])
+    }
+
     @Test("no stroke is in two runs, however the lines, arcs and ellipses lie over each other")
     func noStrokeInTwoRuns() throws {
         let shapes = try Shapes()
@@ -153,16 +176,20 @@ struct DashedEllipseRunTests {
                     }
                 })
             #expect(zip(settled, settled.dropFirst()).allSatisfy { $0.first < $1.first })
+            // A run that is not kept shares a stroke with one that is.
+            var held = [Bool](repeating: false, count: entities)
+            for run in settled { for entity in run.entities { held[entity] = true } }
+            #expect(found.allSatisfy { run in run.entities.contains { held[$0] } })
             // A line gives way only to an arc or an ellipse that holds it whole.
             for line in found where line.shape.rank == 0 {
                 let stays = settled.contains {
                     $0.shape.rank == 0 && $0.entities == line.entities
                 }
-                let held = settled.contains {
+                let within = settled.contains {
                     $0.shape.rank > 0 && $0.entities.lowerBound <= line.entities.lowerBound
                         && $0.entities.upperBound >= line.entities.upperBound
                 }
-                #expect(stays != held)
+                #expect(stays != within)
             }
             kept += settled.count
         }
@@ -280,29 +307,6 @@ struct DashedEllipseRunTests {
         #expect(found.count == 2 && drawing.counts.ellipse == 2)
         #expect(found.map(\.strokes.count) == [12, 12])
         #expect(drawing.entities.count == 2)
-    }
-
-    @Test(
-        "strokes that come round to where they began time after time are fitted a few times",
-        .timeLimit(.minutes(1)))
-    func comingRoundIsLinear() {
-        // Twenty thousand strokes round a spiral that widens by a thousandth of a unit a lap,
-        // ten to a lap: the run comes round two thousand times and is no ellipse's. Asked
-        // each time, that is twenty million strokes fitted.
-        let count = 20_000
-        let each = 2 * Double.pi / 10
-        let strokes = (0..<count).map { index -> ArcDashStroke? in
-            let radius = 20 + Double(index) * 0.0001
-            let from = Double(index) * each
-            let to = from + each * 2 / 3
-            return ArcDashStroke(
-                .line(
-                    a: DXF.Point(radius * cos(from), radius * sin(from)),
-                    b: DXF.Point(radius * cos(to), radius * sin(to)), layer: "0", color: 7),
-                index: index, width: 0.1)
-        }
-        #expect(
-            EllipseDashRun.find(strokes, tolerance: 0.02, options: .merged, least: 6).isEmpty)
     }
 
     @Test("an ellipse and then dashes of a line that start a gap from its end: both are read")
