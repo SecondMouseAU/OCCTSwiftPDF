@@ -727,11 +727,14 @@ timestamp: 2026-12-25
     and arcs with the reference's, placed by that transform: each fit to the reference circle or
     arc nearest in centre and radius within the bound (angles overlapping, for arcs), with the
     radius, centre and endpoint errors. Where the reference holds several arcs of that circle
-    (centres and radii within 0.000001 mm on the paper), the fit is paired with the one whose
-    angles correspond best to its own, measured as the angles in both over the angles in either
-    (`PDF.ArcSpan`, internal), and with the first in the file of those that correspond alike; a
-    circle counts as 360 degrees, so a fitted circle takes a reference circle before an arc of
-    it. A fit has one reference; a reference arc that several fits lie on is matched by each,
+    (centres and radii within 0.0001 mm on the paper, which is what single precision in a
+    reference leaves of one circle written twice), the fit is paired with the one it lies along
+    for the greatest length; of those within 0.1 mm of the greatest (the noise of two ends, so
+    an end a little past its arc does not give the fit to a circle under it), with the one
+    whose angles correspond best to its own, measured as the angles in both over the angles in
+    either (`PDF.ArcSpan`, internal); and of those that correspond alike, with the first in the
+    file. A circle counts as 360 degrees, and so does a reference `ARC` whose two angles are
+    equal, as `missedArcs` reads it. A fit has one reference; a reference arc that several fits lie on is matched by each,
     and each one's endpoint error is measured against the whole reference arc, so a piece of a
     longer arc reports what it leaves uncovered (issue 68: before, the first arc in the file
     was taken, and an endpoint error could be another arc's length). It also gives

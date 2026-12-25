@@ -20,11 +20,17 @@ extension PDF {
 
         /// The span counterclockwise from `start` to `end`, each in degrees.
         ///
-        /// Equal angles give a span of no length, as a DXF `ARC` whose ends coincide has none.
+        /// Equal angles give a whole turn, as `missedArcs` reads a DXF `ARC` whose ends coincide:
+        /// an arc from 0 to 360 is one, and no arc has no length.
         init(from start: Double, to end: Double) {
             self.start = Page.normalised(start)
-            self.sweep = Page.normalised(end - start)
+            let sweep = Page.normalised(end - start)
+            self.sweep = sweep < Self.leastSweep ? 360 : sweep
         }
+
+        /// The sweep, in degrees, under which the two angles of an arc are taken as equal: what
+        /// turning the reference onto the paper can leave of a difference of none.
+        static let leastSweep = 1e-9
 
         private init(start: Double, sweep: Double) {
             self.start = start

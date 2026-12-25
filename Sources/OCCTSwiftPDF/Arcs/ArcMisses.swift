@@ -321,8 +321,9 @@ extension PDF {
             }
             let isCircle = round.spanDeg == nil
             let startDeg: Double = round.spanDeg?[0] ?? 0
-            let sweep: Double = round.spanDeg.map { Page.normalised($0[1] - $0[0]) } ?? 360
-            let sweepDeg: Double = (sweep == 0 && !isCircle) ? 360 : sweep
+            // An arc whose two angles are equal is a whole turn, as `compareArcs` has it.
+            let sweepDeg: Double =
+                round.spanDeg.map { ArcSpan(from: $0[0], to: $0[1]).sweep } ?? 360
 
             var refContacts = EndContacts(met: 0, tangent: 0)
             var pdfContacts = EndContacts(met: 0, tangent: 0)

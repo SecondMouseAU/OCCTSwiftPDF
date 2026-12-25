@@ -156,29 +156,38 @@ struct ArcMissesTests {
 
     @Test("of runs of chords of one length on a missed arc, the first drawn is the one measured")
     func firstOfEqualRuns() throws {
-        // The same ten chords drawn six times as six paths, each on a circle a little smaller
-        // than the one before: all six are on the reference's circle within its tolerance, and
-        // the run's measures are those of the first, whatever order the pieces are looked at in.
+        // Four reference arcs, and along each the same ten chords drawn six times as six
+        // paths, each on a circle a little smaller than the one before: all six are on the
+        // reference's circle within its tolerance, and the run's measures are those of the
+        // first, whatever order the pieces are looked at in. A set gave any of the six, so
+        // the first for all four once in 1,296 times.
         let offsets = [0.10, 0.08, 0.06, 0.04, 0.02, 0]
+        let centres = [P(150, 150), P(350, 150), P(150, 350), P(350, 350)]
         var content = ""
-        for offset in offsets {
-            let chords = ArcShapes.flattened(
-                centre: Self.centre, radius: Self.radius + offset, from: 10, sweep: 20,
-                segments: 10)
-            content += FittedDrawingTests.operators(chords) + " S "
+        var entities: [DXF.Entity] = []
+        for centre in centres {
+            for offset in offsets {
+                let chords = ArcShapes.flattened(
+                    centre: centre, radius: Self.radius + offset, from: 10, sweep: 20,
+                    segments: 10)
+                content += FittedDrawingTests.operators(chords) + " S "
+            }
+            entities.append(
+                .arc(
+                    center: DXF.Point(centre.x * Self.millimetres, centre.y * Self.millimetres),
+                    radius: Self.radius * Self.millimetres, startDeg: 10, endDeg: 30, layer: "0",
+                    color: 7))
         }
         let page = try FittedDrawingTests.page(content)
-        let reference = Self.reference(
-            from: 10, sweep: 20, startHeading: Self.backward(10), endHeading: Self.forward(30))
-        let found = Self.missed(page, reference)
-        try #require(found.count == 1)
-        let miss = found[0]
-        #expect(miss.lines == 60 && miss.longestRun == 10)
-        let run = try #require(miss.run)
-        #expect(abs(run.radiusError - offsets[0] * Self.millimetres) < 0.002, "\(run.radiusError)")
-        // Asked again, the answer is the same.
-        let again = Self.missed(page, reference)
-        #expect(again.first?.run?.radiusError == run.radiusError)
+        let found = Self.missed(page, DXF.Drawing(entities: entities))
+        try #require(found.count == centres.count)
+        for miss in found {
+            #expect(miss.lines == 60 && miss.longestRun == 10)
+            let run = try #require(miss.run)
+            #expect(
+                abs(run.radiusError - offsets[0] * Self.millimetres) < 0.002,
+                "\(run.radiusError)")
+        }
     }
 
     @Test("a run of fewer than seven distinct chords has no stats, and one of seven has")

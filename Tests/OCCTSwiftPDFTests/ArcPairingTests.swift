@@ -90,6 +90,122 @@ struct ArcPairingTests {
         #expect(abs(ends - chord) < 0.02, "\(ends)")
     }
 
+    /// A page with one arc of 40 degrees from 245, and its fit.
+    static func short() throws -> PDF.FittedDrawing {
+        let arc = ArcShapes.bezierArc(
+            centre: P(300, 400), radius: 40, from: 245, sweep: 40, curves: 1)
+        let page = try FittedDrawingTests.page(FittedDrawingTests.operators(arc) + " S")
+        return page.fittedDrawing()
+    }
+
+    @Test("a fit mostly on a long arc is not given to a short neighbour it runs a little onto")
+    func mostlyOnTheLongArc() throws {
+        let fitted = try Self.short()
+        try #require(fitted.fits.count == 1)
+        let fit = fitted.fits[0]
+        // 35 of the fit's 40 degrees are on an arc of 340, and 5 on an arc of 6 that follows
+        // it. By the angles in both over the angles in either the short arc is the better
+        // (5 of 41 against 35 of 345); by the length the fit has along each it is the long one.
+        let long = Self.arc(on: fit, from: fit.endDeg - 345, to: fit.endDeg - 5)
+        let neighbour = Self.arc(on: fit, from: fit.endDeg - 5, to: fit.endDeg + 1)
+        for (entities, expected) in [([long, neighbour], 0), ([neighbour, long], 1)] {
+            let result = Self.compare(fitted, entities)
+            let match = try #require(result.matches.first)
+            #expect(match.reference == expected)
+            // The fit is a piece of the long arc, whose start is 305 degrees before its own:
+            // the end error is that chord.
+            let ends = try #require(match.endpointError)
+            let chord = 2 * fit.radius * sin(152.5 * Double.pi / 180)
+            #expect(abs(ends - chord) < 0.03, "\(ends)")
+            #expect(result.unmatchedReference.map(\.index) == [1 - expected])
+        }
+    }
+
+    @Test("a fit mostly on a short arc is given to it, not to the long arc before it")
+    func mostlyOnTheShortArc() throws {
+        let fitted = try Self.short()
+        try #require(fitted.fits.count == 1)
+        let fit = fitted.fits[0]
+        // The mirror: 35 degrees on an arc of 40, and 5 on the arc of 310 before it.
+        let long = Self.arc(on: fit, from: fit.startDeg - 305, to: fit.startDeg + 5)
+        let own = Self.arc(on: fit, from: fit.startDeg + 5, to: fit.endDeg + 5)
+        for (entities, expected) in [([long, own], 1), ([own, long], 0)] {
+            let result = Self.compare(fitted, entities)
+            let match = try #require(result.matches.first)
+            #expect(match.reference == expected)
+            let ends = try #require(match.endpointError)
+            #expect(abs(ends - Self.length(5, on: fit)) < 0.03, "\(ends)")
+        }
+    }
+
+    @Test("an end that runs a little past its arc does not give the fit to a circle under it")
+    func pastItsEnd() throws {
+        let fitted = try ArcComparisonTests.fitted()
+        let fit = fitted.fits[1]
+        // The reference arc stops 0.1 degree (0.025 mm) short of the fit's end, so the circle
+        // under it has a little more of the fit: within the noise of an end, the two have as
+        // much, and the arc's angles are the fit's.
+        let own = Self.arc(on: fit, from: fit.startDeg, to: fit.endDeg - 0.1)
+        let result = Self.compare(fitted, [Self.circle(on: fit), own])
+        let match = try #require(result.matches.first { $0.fit == 1 })
+        #expect(match.reference == 1 && !match.referenceIsCircle)
+    }
+
+    @Test("of arcs that correspond alike, the first in the file is taken, not the nearest")
+    func firstNotNearest() throws {
+        let fitted = try ArcComparisonTests.fitted()
+        let fit = fitted.fits[1]
+        // The same arc twice, the first with a radius 0.0000005 mm larger: one circle still,
+        // and the second is the nearer in centre and radius.
+        let larger = Self.arc(on: fit, from: fit.startDeg, to: fit.endDeg, offset: 5e-7)
+        let own = Self.arc(on: fit, from: fit.startDeg, to: fit.endDeg)
+        let result = Self.compare(fitted, [larger, own])
+        let match = try #require(result.matches.first { $0.fit == 1 })
+        #expect(match.reference == 0)
+        #expect(abs(abs(match.radiusError) - 5e-7) < 1e-7, "\(match.radiusError)")
+        #expect(result.unmatchedReference.map(\.index) == [1])
+    }
+
+    @Test("arcs whose radii differ by what single precision leaves are of one circle")
+    func oneCircle() throws {
+        let fitted = try ArcComparisonTests.fitted()
+        let fit = fitted.fits[1]
+        // The fit's own arc with a radius a little off, after a neighbour of the fit's exact
+        // radius that it runs a degree onto: the neighbour is the nearer. At 0.00005 mm the
+        // two are one circle and the fit has its own arc; at 0.0005 they are two circles, and
+        // the nearer is taken.
+        let neighbour = Self.arc(on: fit, from: fit.startDeg - 100, to: fit.startDeg + 1)
+        for (offset, expected) in [(5e-5, 1), (5e-4, 0)] {
+            let own = Self.arc(on: fit, from: fit.startDeg, to: fit.endDeg, offset: offset)
+            let result = Self.compare(fitted, [neighbour, own])
+            let match = try #require(result.matches.first { $0.fit == 1 })
+            #expect(match.reference == expected, "\(offset)")
+        }
+    }
+
+    @Test("a reference arc from 0 to 360 degrees is a whole turn")
+    func wholeTurnArc() throws {
+        let fitted = try ArcComparisonTests.fitted()
+        let fit = fitted.fits[1]
+        // An `ARC` whose two angles are the same, written two ways, and a short arc that the
+        // fit runs 10 degrees onto: the fit lies along the whole turn for all its length.
+        let turn = Self.placement.rotationDeg
+        for (start, end) in [(turn, turn + 360), (turn + 200, turn + 200)] {
+            let whole = Self.arc(on: fit, from: start, to: end)
+            let short = Self.arc(on: fit, from: fit.endDeg - 10, to: fit.endDeg + 20)
+            let result = Self.compare(fitted, [short, whole])
+            let match = try #require(result.matches.first { $0.fit == 1 })
+            #expect(match.reference == 1 && !match.referenceIsCircle)
+            // Alone, it is matched by an arc that does not hold its start angle.
+            let alone = Self.compare(fitted, [whole])
+            #expect(alone.matches.contains { $0.fit == 1 })
+            #expect(alone.unmatchedReference.isEmpty)
+        }
+        #expect(PDF.ArcSpan(from: 0, to: 360).sweep == 360)
+        #expect(PDF.ArcSpan(from: 90, to: 90 + 1e-12).sweep == 360)
+        #expect(PDF.ArcSpan(from: 90, to: 90.001).sweep < 0.0011)
+    }
+
     @Test("of two reference arcs that correspond alike, the first in the file is taken")
     func ties() throws {
         let fitted = try ArcComparisonTests.fitted()
@@ -184,8 +300,8 @@ struct ArcPairingTests {
         #expect(a.correspondence(with: a) == 1)
         #expect(a.correspondence(with: Span(from: 20, to: 90)) == 0)
         #expect(Span.whole.correspondence(with: Span(from: 0, to: 90)) == 0.25)
-        // An arc whose ends coincide has no length, and corresponds to nothing.
-        let none = Span(from: 45, to: 45)
-        #expect(none.sweep == 0 && none.correspondence(with: none) == 0)
+        // An arc whose two angles are equal is a whole turn.
+        let turn = Span(from: 45, to: 45)
+        #expect(turn.sweep == 360 && turn.shared(with: a) == 30)
     }
 }

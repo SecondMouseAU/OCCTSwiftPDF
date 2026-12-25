@@ -271,7 +271,9 @@ import Foundation
             "\tDXF covered \(percent(result.referenceCovered))\tPDF covered \(percent(result.pdfCovered))"
         line +=
             "\tdistances p50/p90/p99 \(d) mm\ttexts \(result.textsMatched)/\(result.referenceTexts)"
-        if let worst = result.uncovered.max(by: { $0.value < $1.value }) {
+        // The largest, and of two as large the first by name: a dictionary's order differs from
+        // run to run.
+        if let worst = result.uncovered.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }) {
             line +=
                 "\tmost uncovered: layer \(worst.key) \(percent(Double(worst.value) / Double(max(result.referenceSamples, 1))))"
         }
