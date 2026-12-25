@@ -31,6 +31,8 @@ struct DashedLineRecovery {
     var arcs: [PDF.DashedArc] = []
     /// The ellipses recovered, in the order of their entities.
     var ellipses: [PDF.DashedEllipse] = []
+    /// The runs given a line type and no shape, in the order of their entities.
+    var strokes: [PDF.DashedStrokes] = []
     /// Where each entity the pass was given is afterwards: its own index, or that of the line,
     /// circle, arc or ellipse it became part of.
     var moved: [Int] = []
@@ -493,9 +495,16 @@ struct DashedLineRecovery {
                     spacing: found.spacing, dashes: found.measuredLengths,
                     gap: run.pattern.gap, measured: run.pattern.measured, pattern: pattern,
                     lineType: run.name, lineWidth: found.dashes[0].strokes[0].style.width))
-        case .dashes:
-            // No shape is claimed, so there is nothing to report.
-            break
+        case .dashes(let arc):
+            // No shape is claimed: the report says whose dashes these are, and why.
+            self.strokes.append(
+                PDF.DashedStrokes(
+                    entities: range, reason: .ellipseFitsBetter,
+                    circleCenter: DXF.Point(arc.circle.centre.x, arc.circle.centre.y),
+                    circleRadius: arc.circle.radius, circleResidual: arc.maxResidual,
+                    strokes: strokes, dashes: arc.lengths, gap: run.pattern.gap,
+                    measured: run.pattern.measured, pattern: pattern, lineType: run.name,
+                    lineWidth: arc.dashes[0].strokes[0].style.width))
         }
     }
 
@@ -588,6 +597,7 @@ struct DashedLineRecovery {
                 index += 1
             }
             guard let entity = entity(for: run) else {
+                report(run, at: newEntities.count..<(newEntities.count + run.count))
                 for stroke in run.entities {
                     keep(stroke)
                     newLineTypes[newLineTypes.count - 1] = run.name

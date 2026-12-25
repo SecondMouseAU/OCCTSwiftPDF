@@ -334,6 +334,8 @@
         var dashed: DashedArcPair?
         /// The ellipses recovered from dashes, likewise.
         var dashedEllipses: DashedEllipsePair?
+        /// The runs of dashes that were given a line type and no shape.
+        var dashedStrokes: [PDF.DashedStrokes] = []
         var matches: [PDF.ArcMatch] { comparison.matches }
     }
 
@@ -397,7 +399,8 @@
                 dashed: dashedArcPair(
                     fitted, reference: reference, placement: placement, bound: bound),
                 dashedEllipses: dashedEllipsePair(
-                    fitted, reference: reference, placement: placement))
+                    fitted, reference: reference, placement: placement),
+                dashedStrokes: fitted.dashedStrokes)
             results.append(result)
             if let dashed = result.dashed {
                 dashedRows += dashed.rows(
@@ -415,7 +418,8 @@
                     + "\tunmatched fits \(comparison.unmatchedFits.count)"
                     + "\tunmatched reference \(comparison.unmatchedReference.count)"
                     + "\tfull-size radius error \(worst)" + (result.dashed?.line ?? "")
-                    + (result.dashedEllipses?.line ?? ""))
+                    + (result.dashedEllipses?.line ?? "")
+                    + dashedStrokesLine(result.dashedStrokes))
             if table != nil {
                 var byFit: [Int: PDF.ArcMatch] = [:]
                 for match in comparison.matches { byFit[match.fit] = match }
@@ -438,6 +442,7 @@
             }
             if detail {
                 for line in result.dashedEllipses?.details ?? [] { print(line) }
+                for line in dashedStrokesDetails(result.dashedStrokes) { print(line) }
                 for position in comparison.unmatchedFits {
                     print("    unmatched ", terminator: "")
                     printArcFit(fitted.fits[position])

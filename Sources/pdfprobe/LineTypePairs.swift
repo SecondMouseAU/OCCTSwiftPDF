@@ -67,6 +67,11 @@
         var recoveredEllipses = 0
         var recoveredEllipseStrokes = 0
         var recoveredEllipsesOnSolid = 0
+        /// The runs of dashes that were given a line type and no shape, their strokes, and
+        /// those with an entity on solid reference geometry.
+        var shapelessRuns = 0
+        var shapelessStrokes = 0
+        var shapelessOnSolid = 0
         /// For each pair of dashed line types of one shape, the PDF's period over the
         /// reference's on the paper (its pattern times `$LTSCALE` times the placement's scale).
         var periodRatios: [Double] = []
@@ -109,6 +114,9 @@
             recoveredEllipses += other.recoveredEllipses
             recoveredEllipseStrokes += other.recoveredEllipseStrokes
             recoveredEllipsesOnSolid += other.recoveredEllipsesOnSolid
+            shapelessRuns += other.shapelessRuns
+            shapelessStrokes += other.shapelessStrokes
+            shapelessOnSolid += other.shapelessOnSolid
             periodRatios += other.periodRatios
             names.merge(other.names, uniquingKeysWith: +)
         }
@@ -128,7 +136,9 @@
                 + "\tin runs on solid \(runsOnSolid)"
                 + "\tdashed lines recovered \(recoveredLines) from \(recoveredStrokes) strokes,"
                 + " \(recoveredNames) line types, \(recoveredOnSolid) with an entity on solid"
-                + " reference geometry (\(recoveredWhollyOnSolid) wholly)" + curved + oval + ratios
+                + " reference geometry (\(recoveredWhollyOnSolid) wholly)" + curved + oval
+                + shapeless
+                + ratios
         }
 
         /// The circles and arcs recovered from dashes, where there are any.
@@ -145,6 +155,14 @@
             guard recoveredEllipses > 0 else { return "" }
             return "\tdashed ellipses recovered \(recoveredEllipses) from"
                 + " \(recoveredEllipseStrokes) strokes, \(recoveredEllipsesOnSolid) with an"
+                + " entity on solid reference geometry"
+        }
+
+        /// The runs of dashes with a line type and no shape, where there are any.
+        private var shapeless: String {
+            guard shapelessRuns > 0 else { return "" }
+            return "\tdashes with no shape \(shapelessRuns) runs from"
+                + " \(shapelessStrokes) strokes, \(shapelessOnSolid) with an"
                 + " entity on solid reference geometry"
         }
 
@@ -296,6 +314,16 @@
                         format: " centre (%.2f, %.2f) axes %.3f %.3f", ellipse.center.x,
                         ellipse.center.y, ellipse.semiMajor, ellipse.semiMinor)
                     + String(format: " gap %.3f", ellipse.gap) + " \(ellipse.lineType): \(found)")
+        }
+        tally.shapelessRuns = fitted.dashedStrokes.count
+        tally.shapelessStrokes = fitted.dashedStrokes.reduce(0) { $0 + $1.strokes.count }
+        for run in fitted.dashedStrokes {
+            guard let (found, _) = kinds(of: run.entities) else { continue }
+            tally.shapelessOnSolid += 1
+            lines.append(
+                "    dashes with no shape on solid: \(run.strokes[0].id)"
+                    + " \(run.strokes.count) strokes"
+                    + String(format: " gap %.3f", run.gap) + " \(run.lineType): \(found)")
         }
         return (tally, lines)
     }
