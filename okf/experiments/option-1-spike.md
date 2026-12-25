@@ -1768,9 +1768,10 @@ change, where it was the same on all 456 sheets; with the two chord length check
 The tables of single fits come from a binary of the same library sources with a dump command
 that is not in the repository. Why each of the nine centre marks flips was traced for one.
 No whole ellipse across a point was found outside the hand-built tests and LibreOffice's
-synthetic PDFs. `SubpathEnds` does not look past a repeated point at the start or end of a
-subpath, and `CoordinateGrid.step` counts repeated points among the points it needs; neither
-showed an effect on these sheets and neither was changed.
+synthetic PDFs. `SubpathEnds` looks past a repeated point at the start or end of a subpath
+(the review of this change made it so, `RepeatedPointTests.acrossStrokes`), and
+`CoordinateGrid.step`, which counted repeated points among the points it needs, was changed
+for issue 66: "A repeated point among the points of a grid" below.
 
 ### A repeated point at a joint (2026-12-25)
 
@@ -1779,11 +1780,26 @@ the subpath repeats had that point twice, as the first or the last two vertices 
 polyline. The section above took the point out of the fits; the run of lines beside a fit
 still had it.
 
-**Not measured on the corpus.** The folder of drawings was not available where this change
-was made, so how many polylines of the typed read start or end on a doubled vertex, or have
-one inside, is not counted, and `arc-pairs`, `line-type-pairs` and `digest` were not run
-before and after. What follows is from hand-built PDFs (`JointVertexTests`), which show what
-the rule does and not that a real drawing needs it.
+**Measured first** (the first page of each of the folder's 456 PDFs that have a reference;
+a polyline of the typed read that has a vertex equal to the one before it and is not one
+point throughout).
+
+| | Polylines | Sheets |
+|---|---|---|
+| With a doubled vertex anywhere | 18,370 | 277 |
+| At the start | 4,806 | |
+| At the end | 12,367 | |
+| Between two lines | 4,607 (240,090 copies) | |
+
+Most are no joint. 11,522 of those at the end are Distiller's with no entity of their path
+going on from that end: in the ones traced, a subpath of lines that writes its last point
+twice (`m`, `l`, `l` to the same place). 3,993 of those at the start are PDFWriter's with
+nothing before them, its doubled first vertex of a run of chords that stayed a polyline. The
+polylines with copies between two lines are 2,613 of Distiller's and 1,994 of PDFWriter's. The joints this issue is about are 61 in 53
+polylines on 33 sheets: 30 at the start of a run and 31 at its end, 41 of the polylines
+PDFWriter's (each beside the spline of a smooth run of chords) and 12 Distiller's (beside a
+chain, or a curve that stays one spline). The hand-built cases (`JointVertexTests`) show
+where it arises.
 
 **Where it arises.** A path of the shape, a `lineto` to its end, and two lines; and the same
 with the lines first:
@@ -1812,17 +1828,43 @@ point beside a curve is no second vertex. In each case of the table, and with th
 written twice over, the typed read is entity for entity that of the path with the joint
 written once, with the same piece numbers. `drawing()` has the joint twice, as before.
 
-**Left as it was.** A vertex doubled between two lines of a run, and one at the start or the
-end of a subpath with no curve beside it, stay in the polyline. PDFWriter writes such a
-vertex wherever two vertices of a flattened curve round to one place (264,524 among chords
-on the 456 first pages, above), and the chord length checks and the recovery of dashes read
-polylines that have them, so taking them out is a larger change than this one and needs the
-corpus to measure.
+**Result** (release binaries of `main` before the change and of the change; the 326 pairs
+for `arc-pairs` and `line-type-pairs`, the 456 first pages for the typed read).
 
-Not verified. Nothing on the corpus, as said: no count of the cases, no comparison of the
-typed read before and after, and no run of the dash recovery over polylines that lose a
-vertex (a dash that was a polyline of three vertices and is a `LINE` is read by the same
-`DashStroke`, which was not exercised on a real sheet). No case was looked at as a picture.
+- The typed read differs on 33 of the 456 sheets, in those 53 polylines and nothing else:
+  61 vertices fewer, and 6 polylines of three vertices are `LINE`s (Distiller's line, point
+  and curve), so `counts` has 6 lines more and 6 polylines fewer. Every other entity, its
+  identity and its line type are the same, with `dashedLines` off, `.marked` and `.merged`.
+  18,364 polylines still have a doubled vertex, as the rule leaves them.
+- `arc-pairs` with `--dashes` off, `marked` and `merged`, its tables of fits and of dashed
+  circles and arcs: the same to the byte. No fit and no match moves.
+- `line-type-pairs --detail` with `--dashes` off, `marked` and `merged`: the same to the
+  byte, so no dashed line is gained or lost (35,899 from 140,650 strokes in both).
+- `pdfprobe digest` over the corpus (954 files): the same to the byte, so `drawing()` did not
+  move.
+- `pdfprobe typed` on the 364 synthetic pairs: every score and every table the same.
+
+**The wider rule, tried and not adopted.** A build of the same commit that drops every
+doubled vertex of a run in a subpath that has length (between two lines and at the ends of a
+subpath too) was measured the same way. All 18,364 polylines lose their doubled vertices, on
+277 of the 456 sheets, and 9,751 of them are then two vertices and so `LINE`s (5,334 with
+`.merged`, where the dashes among them are already one entity). Nothing else in the typed
+read moves. `arc-pairs` in the three modes, the tables of dashed circles and arcs, `digest`
+and the synthetic pairs are the same to the byte, and so is every count of
+`line-type-pairs`: the dashed lines recovered are 35,899 from 140,650 strokes in both. One
+figure of its report moves, the census of solid strokes on a dashed reference line that
+stand in a row (`DashRuns`), from 50,738 to 56,803 with the recovery off and from 511 to 617
+with it on: that census reads `LINE`s only, and counts the dashes that were polylines of
+three vertices before. So the trial lost nothing that is measured here. It is not in the
+change because the page above and `RepeatedPointTests.polylineUnchanged` say such a vertex
+stays, and it rewrites a polyline on six sheets in ten: that is a decision of its own.
+
+Not verified. No case was looked at as a picture. The count is of the first page of each
+file with a reference, and the references are one family of sheets from, in effect, two
+drivers. Where each of the 53 polylines lies was read from the entity beside it in the
+drawing, not traced to its subpath one by one; two of the polylines left with a doubled end
+before a spline were traced, and are the end of a subpath of their own. The typed read of
+the corpus outside the pairs was not compared.
 
 ### A repeated point among the points of a grid (2026-12-25)
 
@@ -1853,16 +1895,30 @@ question here and was not judged: the page has one subpath, so nothing says what
 vertex the path comes back to later is still a point of it. In the cases above the typed
 read is now the same, entity for entity, with the point and without.
 
-**Not measured on the corpus.** The folder of drawings was not available where this change
-was made, so `arc-pairs`, `line-type-pairs` and `digest` were not run before and after. The
-section before last found the typed read of 456 first pages the same with the repeated
-points taken out of the subpaths, apart from the chord length checks, which says the count
-made no difference there; that was measured on an earlier commit and by another method, and
-is not a measurement of this change. Where a difference could show: a subpath of under 8
-distinct points with a repeated point, whose own step is not the page's (a few coordinates
-share a coarser step more easily than many), and the page's grid itself, which is the step
-most subpaths show and has such a subpath's vote no longer. `drawing()` reads no grid and
-cannot move.
+**Result on the pairs** (release binaries of the commit before and of the change).
+
+- The typed read of the 456 first pages is the same entity for entity, identities and line
+  types included, in the three dash modes. `arc-pairs` in the three modes is the same to the
+  byte, as are `line-type-pairs --detail` in the three modes, the table of dashed circles
+  and arcs, `digest` (954 files) and `pdfprobe typed` on the 364 synthetic pairs.
+- What moves is what 1,236 fits report, all Distiller's, on 135 of the 326 pairs: 947
+  circles of four curves, 272 arcs of two curves, 14 of one and 3 of four. Each lies in a
+  subpath that has eight points only with its repeated points counted. `ArcFit.gridStep` is 0 for them where it was 0.0212 mm (943, Distiller's
+  grid) or 0.00035 mm (293, a thousandth of a point, which is no grid). `ArcFit.radiusSigma`
+  moves for 1,202 of them: by a median of 0.016 per cent, since the page's grid is the one
+  the subpath showed, and by up to 11 times for the 293, which were read as exact (the
+  least noise) and now have the noise of the page. No fit is gained, lost, matched otherwise
+  or decided otherwise (`decidedBy` is `gates` for all 1,236 before and after).
+
+So on these sheets the count decided nothing but those two reported values. Where a
+difference in what is fitted could show, and did not here: a subpath of under 8 distinct
+points whose own step is not the page's (a few coordinates share a coarser step more easily
+than many), and the page's grid itself, which is the step most subpaths show and has such a
+subpath's vote no longer. `drawing()` reads no grid and cannot move.
+
+Not verified. No case was looked at as a picture, only the first page of each file was read,
+and the pairs are one family of sheets. None of the 1,236 subpaths was read operator by
+operator.
 
 ### Known limits of the spike reader
 
