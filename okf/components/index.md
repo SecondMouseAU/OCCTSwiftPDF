@@ -576,7 +576,8 @@ timestamp: 2026-12-25
         more in the same measure; and the ellipse's axis ratio is 0.97 or less. Such a run
         is `Taken.Shape.dashes`: its strokes take the run's line type and stay the entities
         they are in BOTH modes and nothing is put in their place, since the run is dashes of
-        something and of no one circle. *Its report* is `FittedDrawing.dashedStrokes`, one
+        something and of no one circle. Such a run ranks as an arc does against lines and
+        ellipses. *Its report* is `FittedDrawing.dashedStrokes`, one
         `PDF.DashedStrokes` each (issue 72): `entities` (the strokes themselves in both modes,
         at their indices after any merge before them), `strokes`, `reason`
         (`.ellipseFitsBetter`, the one case), `circleCenter`, `circleRadius` and
@@ -588,8 +589,7 @@ timestamp: 2026-12-25
         *The rule a caller reads by*: every entity whose line type the pass wrote is in one
         report of `dashedLines`, `dashedArcs`, `dashedEllipses` or `dashedStrokes`, and one
         only, so a line type on an entity in none of them is the one the file states. From
-        0.9.0 to 0.10.1 these runs had no report and were the exception to it. It ranks as an arc does against
-        lines and ellipses. Where the page's noise is the floor and the vertices are further
+        0.9.0 to 0.10.1 these runs had no report and were the exception to it. Where the page's noise is the floor and the vertices are further
         than that from any ellipse (a page on a fine grid with flattening error) the test
         says nothing and the circle stands.
       - *Why no arcs of ellipses.* With arcs let in on the pairs the search took 9 beside the

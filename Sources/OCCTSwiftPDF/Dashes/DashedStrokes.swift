@@ -24,7 +24,8 @@ extension PDF {
             /// One circle passes within the tolerance of every stroke, and an ellipse fits
             /// their vertices markedly better (``DashRecovery/ellipses``): the run is a piece
             /// of an ellipse, or dashes that run from one curve on to the next, and an arc of
-            /// an ellipse is not recovered.
+            /// an ellipse is not recovered. A run found with strokes of no length that holds
+            /// such a run has this reason too, by the run it holds.
             case ellipseFitsBetter
         }
 
@@ -36,7 +37,9 @@ extension PDF {
         /// The centre of the circle that was refused, in millimetres on the paper.
         ///
         /// The circle is what ``dashes`` and ``gap`` are measured along. It is not offered as
-        /// the shape of the run: it is the circle a ``DashedArc`` would have had.
+        /// the shape of the run: it is the circle a ``DashedArc`` would have had. Where the
+        /// run was found with strokes of no length and holds a run that was refused, the
+        /// circle is the one through all of it, points included.
         public var circleCenter: DXF.Point
         /// The radius of the circle that was refused, in millimetres on the paper.
         public var circleRadius: Double
