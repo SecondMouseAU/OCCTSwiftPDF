@@ -29,8 +29,10 @@ struct DashedLineRecovery {
     var lines: [PDF.DashedLine] = []
     /// The circles and arcs recovered, in the order of their entities.
     var arcs: [PDF.DashedArc] = []
+    /// The ellipses recovered, in the order of their entities.
+    var ellipses: [PDF.DashedEllipse] = []
     /// Where each entity the pass was given is afterwards: its own index, or that of the line,
-    /// circle or arc it became part of.
+    /// circle, arc or ellipse it became part of.
     var moved: [Int] = []
 
     /// A run taken for one dashed entity: its strokes are the entities `first` and those after
@@ -39,6 +41,24 @@ struct DashedLineRecovery {
         enum Shape {
             case line(DashRun)
             case arc(ArcDashRun)
+            case ellipse(EllipseDashRun)
+            /// Dashes that one circle fits within the tolerance and an ellipse fits markedly
+            /// better (``ArcDashRun/isBetterAnEllipse(_:sigma:)``): a piece of an ellipse,
+            /// or of two curves that meet. They are dashes and no one shape is claimed for
+            /// them.
+            case dashes(ArcDashRun)
+
+            /// How much the shape says: a line the least and an ellipse the most.
+            var rank: Int {
+                switch self {
+                case .line: return 0
+                case .arc, .dashes: return 1
+                case .ellipse: return 2
+                }
+            }
+
+            /// How many ranks there are.
+            static let ranks = 3
         }
 
         var shape: Shape
@@ -53,7 +73,8 @@ struct DashedLineRecovery {
         var points: Int {
             switch shape {
             case .line(let line): return line.pointCount
-            case .arc(let arc): return arc.pointCount
+            case .arc(let arc), .dashes(let arc): return arc.pointCount
+            case .ellipse(let ellipse): return ellipse.closing == nil ? 0 : 1
             }
         }
     }
@@ -69,7 +90,9 @@ struct DashedLineRecovery {
         guard tolerance.isFinite, tolerance > 0 else { return }
         sigma = max(step / 12.0.squareRoot(), CoordinateNoise.floor)
         self.tolerance = tolerance
-        var found = straightRuns(options, tolerance) + curvedRuns(options, tolerance)
+        var found =
+            straightRuns(options, tolerance) + curvedRuns(options, tolerance)
+            + ellipticRuns(options, tolerance)
         // The same again with the strokes of no length let into the runs; only the runs that
         // hold one are new.
         var grown: [Taken] = []
@@ -172,10 +195,16 @@ struct DashedLineRecovery {
                     .radius, error <= options.maximumArcRadiusError * run.circle.radius
             else { return nil }
             run.radiusSigma = error
-            return DashPattern.read(
-                dashes: run.lengths, gaps: run.gaps, tolerance: tolerance, options: options,
-                minimum: options.minimumArcDashes
-            ).map { Taken(shape: .arc(run), pattern: $0, first: run.first, count: run.count) }
+            guard
+                let pattern = DashPattern.read(
+                    dashes: run.lengths, gaps: run.gaps, tolerance: tolerance, options: options,
+                    minimum: options.minimumArcDashes)
+            else { return nil }
+            // A piece of an ellipse lies within the tolerance of a circle too.
+            let oval = options.ellipses && run.isBetterAnEllipse(vertices, sigma: sigma)
+            return Taken(
+                shape: oval ? .dashes(run) : .arc(run), pattern: pattern, first: run.first,
+                count: run.count)
         }
         let runs = ArcDashRun.find(
             strokes, tolerance: tolerance, options: options, interruptions: interruptions,
@@ -188,47 +217,138 @@ struct DashedLineRecovery {
         }
     }
 
+    /// The runs of strokes all the way round one ellipse that show a line type.
+    ///
+    /// The lengths and gaps are measured on the circle the ellipse is a squashed copy of, and
+    /// where they show no line type there, along the strokes themselves.
+    private func ellipticRuns(_ options: PDF.DashRecovery, _ tolerance: Double) -> [Taken] {
+        guard options.arcs, options.ellipses else { return [] }
+        let strokes = entities.indices.map { index -> ArcDashStroke? in
+            guard lineTypes[index] == PDF.continuousLineType else { return nil }
+            return ArcDashStroke(
+                entities[index], index: index, width: widths[index],
+                forms: identities[index].via, order: index < orders.count ? orders[index] : 0)
+        }
+        let least = options.minimumEllipseDashes
+        let runs = EllipseDashRun.find(
+            strokes, tolerance: tolerance, options: options, least: least,
+            interruptions: interruptions)
+        return runs.compactMap { found -> Taken? in
+            for spacing in [PDF.DashedEllipse.Spacing.parameter, .length] {
+                var run = found
+                run.spacing = spacing
+                // A vertex off by the tolerance is off by more on the circle of the major
+                // axis, by the ratio of the axes where the ellipse is flattest.
+                let bound = spacing == .parameter ? tolerance / run.ellipse.ratio : tolerance
+                // An arc of an ellipse is not taken: only dashes that go all the way round.
+                guard
+                    let pattern = DashPattern.read(
+                        dashes: run.measuredLengths, gaps: run.measuredGaps, tolerance: bound,
+                        options: options, minimum: least),
+                    Self.isWhole(run, pattern, tolerance)
+                else { continue }
+                if options.zeroLengthStrokes { run.closing = closing(run, among: strokes) }
+                return Taken(
+                    shape: .ellipse(run), pattern: pattern, first: run.first, count: run.count)
+            }
+            return nil
+        }
+    }
+
+    /// The stroke of no length that ends `run`: the entity after its last stroke, where that is
+    /// a point in the run's style, with nothing painted between, on the start of the run's
+    /// first dash or on the end of its last.
+    private func closing(_ run: EllipseDashRun, among strokes: [ArcDashStroke?])
+        -> ArcDashStroke?
+    {
+        let next = run.first + run.count
+        guard next < strokes.count, let point = strokes[next], point.isPoint,
+            let last = run.dashes[run.dashes.count - 1].strokes.last,
+            last.style == point.style,
+            !DashRun.interrupted(interruptions, after: last.order, before: point.order)
+        else { return nil }
+        let ends = [run.dashes[0].start, run.dashes[run.dashes.count - 1].end]
+        return ends.contains { DashStroke.distance($0, point.points[0]) <= ArcDashRun.meeting }
+            ? point : nil
+    }
+
     /// `found` with no stroke in two runs, in the order of their entities.
     ///
     /// A few dashes of a wide arc lie along one line as well as on its circle, so the search
-    /// for lines takes them three or four at a time. A circle or arc keeps its strokes where
-    /// every line that shares one with it lies wholly within it, and those lines are dropped;
-    /// where a line reaches outside it, the line is kept and the circle or arc dropped. The
-    /// lines are therefore what they are without the search for arcs, less those that are
-    /// pieces of an arc.
+    /// for lines takes them three or four at a time, and the dashes of an ellipse are taken a
+    /// few at a time by both the other searches. A run keeps its strokes where every run that
+    /// says less (``Taken/Shape/rank``) and shares one with it lies wholly within it, and
+    /// those runs are dropped; where one of them reaches outside it, that one is kept and the
+    /// run dropped. The ellipses are settled first, against the arcs and the lines alike, and
+    /// then the arcs that are left against the lines that are left: an arc that has given its
+    /// strokes to an ellipse says nothing about a line. The lines are therefore what they are
+    /// without the other searches, less those that are pieces of an arc or an ellipse.
+    ///
+    /// Each search leaves no stroke in two of its own runs, so a stroke has one run of each
+    /// rank at most, and each is looked at. Were two runs of one rank to share a stroke, the
+    /// one that starts first would stand and the other be dropped.
+    ///
+    /// A run can give way to a run that then gives way itself: an ellipse to an arc that
+    /// reaches outside it, and that arc to a line that reaches outside the arc. Its strokes
+    /// would be left with no run for the sake of one that is not kept, so a run that was
+    /// dropped comes back where none of its strokes is in a run that stands, an ellipse
+    /// before an arc. After that every run that is not kept shares a stroke with one that
+    /// is.
     static func settled(_ found: [Taken], entities: Int) -> [Taken] {
-        // The line that holds each entity, by its place in `found`.
-        var lineOf = [Int32](repeating: -1, count: entities)
-        for (position, run) in found.enumerated() {
-            if case .line = run.shape {
-                for entity in run.entities { lineOf[entity] = Int32(position) }
-            }
-        }
         var dropped = [Bool](repeating: false, count: found.count)
+        // The run of each rank that holds each entity, by its place in `found`.
+        var holders = [[Int32]](
+            repeating: [Int32](repeating: -1, count: entities), count: Taken.Shape.ranks)
         for (position, run) in found.enumerated() {
-            guard case .arc = run.shape else { continue }
-            var inside: [Int] = []
-            var reachesOut = false
-            for entity in run.entities where lineOf[entity] >= 0 {
-                let line = Int(lineOf[entity])
-                if inside.last == line { continue }
-                let other = found[line].entities
-                if other.lowerBound >= run.entities.lowerBound
-                    && other.upperBound <= run.entities.upperBound
-                {
-                    inside.append(line)
+            for entity in run.entities { holders[run.shape.rank][entity] = Int32(position) }
+        }
+        for rank in (1..<Taken.Shape.ranks).reversed() {
+            for (position, run) in found.enumerated()
+            where run.shape.rank == rank && !dropped[position] {
+                var inside: [Int] = []
+                var reachesOut = false
+                for lower in holders[..<rank] {
+                    for entity in run.entities where lower[entity] >= 0 {
+                        let other = Int(lower[entity])
+                        if inside.last == other || dropped[other] { continue }
+                        let range = found[other].entities
+                        if range.lowerBound >= run.entities.lowerBound
+                            && range.upperBound <= run.entities.upperBound
+                        {
+                            inside.append(other)
+                        } else {
+                            reachesOut = true
+                        }
+                    }
+                }
+                if reachesOut {
+                    dropped[position] = true
                 } else {
-                    reachesOut = true
+                    for other in inside { dropped[other] = true }
                 }
             }
-            if reachesOut {
-                dropped[position] = true
-            } else {
-                for line in inside { dropped[line] = true }
-            }
         }
-        return found.indices.filter { !dropped[$0] }.map { found[$0] }
-            .sorted { $0.first < $1.first }
+        // What is left shares no stroke unless two runs of one rank did.
+        var kept: [Taken] = []
+        var held = [Bool](repeating: false, count: entities)
+        func free(_ run: Taken) -> Bool { !run.entities.contains { held[$0] } }
+        let standing = found.indices.filter { !dropped[$0] }.sorted {
+            (found[$0].first, -found[$0].shape.rank) < (found[$1].first, -found[$1].shape.rank)
+        }
+        for position in standing where free(found[position]) {
+            kept.append(found[position])
+            for entity in found[position].entities { held[entity] = true }
+        }
+        // A run that gave way to a run that then gave way itself comes back where its strokes
+        // are free, the one that says most first.
+        let fallen = found.indices.filter { dropped[$0] }.sorted {
+            (-found[$0].shape.rank, found[$0].first) < (-found[$1].shape.rank, found[$1].first)
+        }
+        for position in fallen where free(found[position]) {
+            kept.append(found[position])
+            for entity in found[position].entities { held[entity] = true }
+        }
+        return kept.sorted { $0.first < $1.first }
     }
 
     /// `base`, the runs found with every stroke of no length ending a run, with those of
@@ -258,9 +378,8 @@ struct DashedLineRecovery {
                 let position = Int(runOf[entity])
                 if inside.last == position { continue }
                 let other = base[position]
-                var lineOverArc = false
-                if case .line = run.shape, case .arc = other.shape { lineOverArc = true }
-                guard !lineOverArc, other.entities.lowerBound >= run.entities.lowerBound,
+                guard run.shape.rank >= other.shape.rank,
+                    other.entities.lowerBound >= run.entities.lowerBound,
                     other.entities.upperBound <= run.entities.upperBound
                 else {
                     fits = false
@@ -271,14 +390,20 @@ struct DashedLineRecovery {
             guard fits else { continue }
             for position in inside { replaced[position] = true }
             var run = run
+            // What was no circle's without the points is none with them.
+            if case .arc(let arc) = run.shape,
+                inside.contains(where: {
+                    if case .dashes = base[$0].shape { return true }
+                    return false
+                })
+            {
+                run.shape = .dashes(arc)
+            }
             if inside.count == 1 {
                 let only = base[inside[0]]
-                var sameShape = false
-                switch (run.shape, only.shape) {
-                case (.line, .line), (.arc, .arc): sameShape = true
-                default: break
-                }
-                if sameShape, only.first == run.first, run.count - only.count == run.points {
+                if run.shape.rank == only.shape.rank, only.first == run.first,
+                    run.count - only.count == run.points
+                {
                     run.pattern = only.pattern
                     run.name = only.name
                 }
@@ -303,9 +428,12 @@ struct DashedLineRecovery {
         case .line(let line):
             ends = line.innerEnds
             offset = line.offset
-        case .arc(let arc):
+        case .arc(let arc), .dashes(let arc):
             ends = arc.innerEnds
             offset = arc.offset
+        case .ellipse(let ellipse):
+            ends = ellipse.innerEnds
+            offset = ellipse.offset
         }
         let own = run.entities
         var met = 0
@@ -353,6 +481,21 @@ struct DashedLineRecovery {
                     strokes: strokes, dashes: arc.lengths, gap: run.pattern.gap,
                     measured: run.pattern.measured, pattern: pattern, lineType: run.name,
                     lineWidth: arc.dashes[0].strokes[0].style.width))
+        case .ellipse(let found):
+            let axis = found.ellipse.majorAxis
+            ellipses.append(
+                PDF.DashedEllipse(
+                    entities: range,
+                    center: DXF.Point(found.ellipse.centre.x, found.ellipse.centre.y),
+                    majorAxis: DXF.Point(axis.x, axis.y), semiMajor: found.ellipse.major,
+                    semiMinor: found.ellipse.minor, maxResidual: found.maxResidual,
+                    circleResidual: found.circleResidual, strokes: strokes,
+                    spacing: found.spacing, dashes: found.measuredLengths,
+                    gap: run.pattern.gap, measured: run.pattern.measured, pattern: pattern,
+                    lineType: run.name, lineWidth: found.dashes[0].strokes[0].style.width))
+        case .dashes:
+            // No shape is claimed, so there is nothing to report.
+            break
         }
     }
 
@@ -374,8 +517,25 @@ struct DashedLineRecovery {
         arc.remainder <= circleGaps * pattern.gap + tolerance
     }
 
+    /// Whether the dashes of `run` go all the way round its ellipse: what is left after the
+    /// last of them is no more than ``circleGaps`` gaps of the pattern and the tolerance, in
+    /// the measure the pattern was read in.
+    static func isWhole(
+        _ run: EllipseDashRun, _ pattern: DashPattern, _ tolerance: Double
+    ) -> Bool {
+        let open = circleGaps * pattern.gap + tolerance
+        switch run.spacing {
+        case .parameter:
+            return run.remainder <= open
+        case .length:
+            let last = run.dashes[run.dashes.count - 1].end
+            return abs(run.sweep) >= 1.5 * .pi
+                && DashStroke.distance(last, run.dashes[0].start) <= open
+        }
+    }
+
     /// The entity `run` becomes, with the style of its first stroke.
-    private func entity(for run: Taken) -> DXF.Entity {
+    private func entity(for run: Taken) -> DXF.Entity? {
         switch run.shape {
         case .line(let line):
             let first = line.strokes[0]
@@ -394,10 +554,20 @@ struct DashedLineRecovery {
             return .arc(
                 center: centre, radius: arc.circle.radius, startDeg: span.start,
                 endDeg: span.end, layer: style.layer, color: style.colour)
+        case .ellipse(let found):
+            let style = found.dashes[0].strokes[0].style
+            let axis = found.ellipse.majorAxis
+            return .ellipse(
+                center: DXF.Point(found.ellipse.centre.x, found.ellipse.centre.y),
+                majorAxis: DXF.Point(axis.x, axis.y), ratio: found.ellipse.ratio,
+                startParam: 0, endParam: 2 * .pi, layer: style.layer, color: style.colour)
+        case .dashes:
+            return nil
         }
     }
 
-    /// Puts one entity in place of the strokes of each run, where its first stroke was.
+    /// Puts one entity in place of the strokes of each run, where its first stroke was; the
+    /// strokes of a run that has no one shape stay, each with the run's line type.
     private mutating func merge(_ taken: [Taken]) {
         var newEntities: [DXF.Entity] = []
         var newIdentities: [DXF.Identity] = []
@@ -417,6 +587,14 @@ struct DashedLineRecovery {
                 keep(index)
                 index += 1
             }
+            guard let entity = entity(for: run) else {
+                for stroke in run.entities {
+                    keep(stroke)
+                    newLineTypes[newLineTypes.count - 1] = run.name
+                }
+                index = run.first + run.count
+                continue
+            }
             report(run, at: newEntities.count..<(newEntities.count + 1))
             for stroke in run.entities {
                 moved[stroke] = newEntities.count
@@ -426,10 +604,10 @@ struct DashedLineRecovery {
                     counts.line -= 1
                 }
             }
-            let entity = entity(for: run)
             switch entity {
             case .circle: counts.circle += 1
             case .arc: counts.arc += 1
+            case .ellipse: counts.ellipse += 1
             default: counts.line += 1
             }
             let identity = identities[run.first]

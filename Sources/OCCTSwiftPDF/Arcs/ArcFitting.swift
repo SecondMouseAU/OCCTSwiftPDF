@@ -451,6 +451,12 @@ extension PDF {
         /// reports what an arc recovered from dashes has not (a step ratio, the segments
         /// replaced), while this reports the strokes and the pattern as ``dashedLines`` does.
         public var dashedArcs: [DashedArc] = []
+        /// One per dashed ellipse recovered from short solid strokes, in the order of their
+        /// entities; empty unless ``ArcFitting/dashedLines`` asks for them.
+        ///
+        /// A list of its own for the reason ``dashedArcs`` is; such an ellipse is not in
+        /// ``ellipses``, which are the solid ones.
+        public var dashedEllipses: [DashedEllipse] = []
 
         /// The fit behind the entity at `index`, or `nil` when that entity was drawn as it is.
         public func fit(atEntity index: Int) -> ArcFit? {
