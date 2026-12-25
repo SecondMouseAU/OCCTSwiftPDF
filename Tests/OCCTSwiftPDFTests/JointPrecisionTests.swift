@@ -80,6 +80,15 @@ struct JointPrecisionTests {
         #expect(short > 0.6 * grid && short < 1.5 * grid)
     }
 
+    @Test("a point repeated at a joint does not hide it: the same grid as without the point")
+    func scatterAcrossRepeatedPoints() {
+        let chains = Self.roundedChains(count: 200, reach: 3, grid: 0.01)
+        let plain = JointPrecision.scatter(of: chains, limit: 10 * .pi / 180)
+        let repeated = chains.map { RepeatedPointTests.repeating($0, at: 1) }
+        #expect(plain > 0)
+        #expect(JointPrecision.scatter(of: repeated, limit: 10 * .pi / 180) == plain)
+    }
+
     @Test("a page with too few joints, or with exact ones, shows no grid")
     func scatterNeedsJoints() {
         let few = Self.roundedChains(count: JointPrecision.minimumJoints - 1, reach: 3, grid: 0.01)

@@ -29,6 +29,15 @@ enum ArcElement: Equatable, Sendable {
         if case .curve = self { true } else { false }
     }
 
+    /// Whether the element is a point the subpath repeats: a straight segment to where the pen
+    /// already is.
+    ///
+    /// Its two ends are the same numbers through the same transform, so they are compared
+    /// exactly. It is a vertex written twice and no segment of a run (``DrawnElements``).
+    var isPoint: Bool {
+        if case .line(let a, let b) = self { a == b } else { false }
+    }
+
     /// The direction the element leaves its start in, or `nil` if it has no length.
     var startDirection: SIMD2<Double>? {
         switch self {
@@ -244,11 +253,38 @@ enum ArcRecovery {
     /// options' ``PDF/ArcFitting/singleCurveNoises`` is set, a single curve is an arc only where it
     /// is no further from its circle than that many of them and the usual approximation of an arc
     /// allow (``singleCurveBound(radius:sweep:sigma:noises:)``).
+    ///
+    /// A point the subpath repeats (``ArcElement/isPoint``) is a vertex written twice: the runs
+    /// are looked for in the elements that have length, so it is one sample of a fit and no
+    /// segment of a run, and a run's range takes in those between its elements and next to it.
+    /// `drawn` is where those elements came from, for a search made in them: it says how many
+    /// points were between two, which only the length of a driver's chords is read from
+    /// (``verdict(_:_:curveSweepDeg:sigma:repeats:)``).
     static func recover(
         _ elements: [ArcElement], _ options: PDF.ArcFitting, curveSweepDeg: Double? = nil,
         grid: Double = 0, sigma: Double = CoordinateNoise.floor, count: SearchCount? = nil,
-        maximumRun: Int = ArcRecovery.defaultMaximumRun
+        maximumRun: Int = ArcRecovery.defaultMaximumRun, drawn given: DrawnElements? = nil
     ) -> [RecoveredArc] {
+        if given == nil, let drawn = DrawnElements(elements) {
+            let found = recover(
+                drawn.elements, options, curveSweepDeg: curveSweepDeg, grid: grid, sigma: sigma,
+                count: count, maximumRun: maximumRun, drawn: drawn)
+            // The points next to a run are its end vertices written again: those after it, and
+            // those before it that the run before did not take.
+            var taken = 0
+            return found.map { arc in
+                var placed = arc
+                var range = drawn.placed(arc.range)
+                var lower = range.lowerBound
+                var upper = range.upperBound
+                while lower > taken, elements[lower - 1].isPoint { lower -= 1 }
+                while upper < elements.count, elements[upper].isPoint { upper += 1 }
+                range = lower..<upper
+                taken = upper
+                placed.range = range
+                return placed
+            }
+        }
         let curveCount = elements.filter(\.isCurve).count
         guard elements.count >= 1, curveCount > 0 || elements.count >= options.minimumLineSegments
         else { return [] }
@@ -261,7 +297,8 @@ enum ArcRecovery {
         while first < elements.count {
             let (best, skip, reach) = longest(
                 from: first, elements, samples, options, curveSweepDeg: curveSweepDeg,
-                grid: grid, sigma: sigma, count: count, maximumRun: maximumRun, hint: hint)
+                grid: grid, sigma: sigma, count: count, maximumRun: maximumRun, hint: hint,
+                drawn: given)
             if let best {
                 found.append(best)
                 first = best.range.upperBound
@@ -287,7 +324,7 @@ enum ArcRecovery {
     private static func longest(
         from first: Int, _ elements: [ArcElement], _ samples: [[SIMD2<Double>]],
         _ options: PDF.ArcFitting, curveSweepDeg: Double?, grid: Double, sigma: Double,
-        count: SearchCount?, maximumRun: Int, hint: Int
+        count: SearchCount?, maximumRun: Int, hint: Int, drawn: DrawnElements?
     ) -> (RecoveredArc?, skip: Int, reach: Int) {
         let limit = min(elements.count, first + maximumRun)
         // A run of straight segments is tested from the fewest an arc may have: a few points of a
@@ -348,7 +385,10 @@ enum ArcRecovery {
             if arcs[candidate] == nil { _ = probe(candidate) }
             if let arc = arcs[candidate] {
                 let skip = cut ? good : 1
-                switch verdict(arc, options, curveSweepDeg: curveSweepDeg, sigma: sigma) {
+                let repeats = drawn?.repeats(in: arc.range) ?? 0
+                switch verdict(
+                    arc, options, curveSweepDeg: curveSweepDeg, sigma: sigma, repeats: repeats)
+                {
                 case .taken:
                     // A run that is part of a longer curve is no arc, and nor is one a little shorter.
                     if carriesOn(elements, arc) { return (nil, skip, first + good) }
@@ -378,8 +418,14 @@ enum ArcRecovery {
         case uneven
     }
 
+    /// How `arc` stands, where the subpath repeats `repeats` points between its segments.
+    ///
+    /// Those are chords the driver cut that the rounding left no length, so the length of its
+    /// chords, which says whether the grid's tolerance may be what lets the run through, is
+    /// read with them. They count nowhere else.
     private static func verdict(
-        _ arc: RecoveredArc, _ options: PDF.ArcFitting, curveSweepDeg: Double?, sigma: Double
+        _ arc: RecoveredArc, _ options: PDF.ArcFitting, curveSweepDeg: Double?, sigma: Double,
+        repeats: Int
     ) -> Verdict {
         // Chords are held to the general minimum; curves to the first look's floor where the plan
         // gives one, and otherwise to their own, which a mixed run does not have.
@@ -408,7 +454,8 @@ enum ArcRecovery {
             if arc.maxResidual > options.lineTolerance,
                 noise(grid: arc.grid, radius: arc.circle.radius, curves: 0, options) > 0
             {
-                let chord = 2 * arc.circle.radius * sin(abs(arc.sweep) / Double(arc.lines) / 2)
+                let cut = Double(arc.lines + repeats)
+                let chord = 2 * arc.circle.radius * sin(abs(arc.sweep) / cut / 2)
                 if chord < options.gridMinimumChord * arc.grid
                     || chord > options.gridMaximumChord * arc.grid
                 {

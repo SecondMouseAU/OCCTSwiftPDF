@@ -1627,13 +1627,8 @@ is `:39`), so an identity kept from an earlier read of such a path names another
 - `drawing()` has the 40,205 above. It is the unrecovered read and its identities are what
   the digest holds still, so it was left; whether it should drop them is a separate question.
 - The arc search can start an arc one segment late, or miss it, where a vertex is written
-  twice: the doubled vertex is a point of the fit twice and one of the segments counted
-  (above). 19 arcs and circles of the pairs start one segment late for it; whether any arc is
-  lost to it was not measured.
-- A point repeated between two halves splits what would be one entity: two curves, the point
-  and two curves of an ellipse are two `ELLIPSE` halves (hand-built), and the 17 above are
-  two spline chains each. A circle is not split, since the arc recovery takes the point as a
-  chord.
+  twice, and a point repeated between two halves splits what would be one entity. Both were
+  issues 61 and 62 and are changed: "A repeated point inside a run" below.
 
 Not verified. No case was looked at as a picture. The rule was measured on one family of
 sheets, in effect one writer (135 of the 154 are Distiller's), and on LibreOffice's synthetic
@@ -1641,6 +1636,141 @@ PDFs; a writer that means a visible dot by a `lineto` of no length inside a long
 would lose it in the typed read, and none was looked for. Only the first page of each pair
 was read. The corpus outside the pairs was checked through `digest` alone, which reads
 `drawing()`; its typed read was not compared before and after.
+
+### A repeated point inside a run (2026-12-25)
+
+Issues 61 and 62: what a point a subpath repeats does to the runs the typed read fits. The
+section above took the points out of the drawing; here they are taken out of the fits.
+
+**Measured first** (the first page of each of the folder's 456 PDFs that have a reference).
+They hold 304,749 repeated points: 264,524 among chords, nearly all PDFWriter's, and 38,484
+between two curves, nearly all Distiller's. PDFWriter does not only double the first and last
+vertex of a flattened circle: it writes a vertex again wherever two vertices round to one
+place on its grid. The typed read of each page was compared with the typed read of the same
+page with the repeated points taken out of its subpaths, entity by entity:
+
+| | As written | Points taken out |
+|---|---|---|
+| Sheets where the two reads differ | 253 of 456 | |
+| Arcs | 202,455 | 203,435 |
+| Circles | 55,338 | 55,337 |
+| Spline chains | 16,119 | 16,103 |
+| Fits of curves and chords together (`ArcFit.Input.mixed`) | 43,293 | 3,243 |
+| Chords replaced | 341,716 | 321,341 |
+| `LINE`s only in this read | 19 | 42 |
+
+So: 39,365 circles had the point in the fit as a chord of no length (Distiller's two curves,
+the point, two curves), which is why 40,050 fits said `mixed` for a run of curves alone. The
+19 `LINE`s are the 19 arcs and circles of issue 61, each starting one chord late. The chains
+are 16 more as written (17 split in three sheets, and one sheet has one fewer by the chord
+length below; 17 is what issue 62 counted and what the change joins). No
+ellipse on these sheets is split: 261 in both reads. The arcs are about 1,000 more with the
+points out, which is not the fault of issue 61; see the chord length below.
+
+**Cause.** `ArcRecovery.evaluate` took every segment of a run as a sample and a segment, so a
+point was two equal samples and one segment more: the circle is pulled toward the doubled
+vertex, `ArcFit.segments` counts it, and the least number of chords is met one early. In
+`CurveRuns` a line ends a stretch of curves, and the point is a line. A search that fails at
+one length is taken to fail at every greater length; that is how the search is made and was
+left, and with the points out a doubled vertex no longer sets it off.
+
+**What was done.** The searches read the elements that have length and put what they find
+back among all of them (`DrawnElements`): `ArcRecovery.recover` for circles and arcs,
+`CurveRuns` for chains, runs of chords and smooth stretches. Every consumer of a run then
+sees the vertex once, and a first try that taught each step of the search about the points
+one by one still left 92 sheets differing from the read with the points out, since what the
+search probes depends on what it probed before. Two checks still count the points between
+chords: whether a driver's chords are long enough against the grid for the grid's tolerance
+(`gridMinimumChord`) and for the calibrated test (one grid step in `chordCircles`). A vertex
+written twice is a chord the rounding left no length, and the vertices that remain are never
+under a step apart, so without the points those checks pass everything. Leaving them out was
+measured: PDFWriter's fits on the 116 pairs went from 32,236 to 33,216, matched 135 more and
+unmatched 845 more. Those are the 1,000 arcs above, and they stay polylines.
+
+**Result on the pairs** (`arc-pairs`, 326 pairs, release binary of the commit against the
+baseline).
+
+| | Fits before | after | Matched before | after | Unmatched before | after |
+|---|---|---|---|---|---|---|
+| All | 257,793 | 257,745 | 246,291 | 246,241 | 3,660 | 3,662 |
+| Distiller (173) | 196,577 | 196,576 | 190,699 | 190,698 | 2,075 | 2,075 |
+| PDFWriter (116) | 32,236 | 32,189 | 28,770 | 28,721 | 1,017 | 1,019 |
+| MicroArts (35) | 28,385 | 28,385 | 26,278 | 26,278 | 517 | 517 |
+
+- Distiller: 39,406 circles and 584 arcs are fitted without the doubled sample and say
+  `curves` where they said `mixed`, a circle with four segments where it had five. The
+  radius moves by a median of 0.00008 mm (99 per cent under 0.0003, at most 0.056) and the
+  centre by 0.00015 mm (at most 0.059). Against the reference the radius is nearer for 36,013 of the 39,949 matched
+  and farther for 3,759, the centre nearer for 12,133 and farther for 27,317, with the medians
+  0.01547 to 0.01535 mm and 0.01484 to 0.01490 mm: the change is a hundredth of what the
+  pairing can tell. The one fit fewer is two arcs of 115 and 155 degrees with the point
+  between them in `en46.pdf`, now one arc of 267 degrees.
+- PDFWriter, refitted: 781 matched arcs and circles are the same fit with the vertex once.
+  The median error of the radius goes from 0.0228 to 0.0212 mm, of the centre from 0.0337 to
+  0.0321, of an arc's ends from 0.0349 to 0.0344; nearer for 426 and farther for 354 by
+  radius. One by one they move either way, by up to 0.2 mm.
+- PDFWriter, the 19 of issue 61: none leaves its first chord behind now. Of the 13 with a
+  matched fit, the ends are nearer the reference in 8 of the 10 that the pairing gives ends
+  for and farther in one (0.19 to 0.03 mm in `2120.pdf` `p1:op20915`), an arc of 358 degrees
+  is the circle it is, the radius is nearer in 7 and farther in 6, and two paths that had two
+  matched arcs have one. The worst is `2120.pdf` `p1:op13743`, an arc of ten chords whose
+  radius was 0.07 mm off and is 0.41 mm off. One unmatched arc of the six is gone.
+- PDFWriter, lost: 55 matched arcs (and 5 unmatched) in three sheets, `2120.pdf` 37,
+  `h15b.pdf` 14 and `h15a.pdf` 9. 50 of the 55 had 8 or 9 segments, the doubled vertices
+  counted: six or seven chords that met `minimumLineSegments` (8) only because the point was
+  counted as one. That is what "no segment of the run" asks, and it is a loss against the
+  reference all the same. 6 matched and 7 unmatched arcs are new.
+- With `--min-lines 7` the same binary has 261,716 fits, 250,137 matched and 3,737
+  unmatched (3,896 matched more, 75 unmatched more), and with 6, 262,195, 250,619 and
+  3,734. So the lost arcs come back with many others at a lower minimum; the default was not
+  changed here.
+
+**Chains and ellipses** (issue 62). On the 456 first pages the chains are 16,102 where they
+were 16,119 and the splines 84,490 for 84,507: 17 pairs of chains are one chain each, in
+`el06.pdf` (10), `el07.pdf` (5) and `en01.pdf` (2). No ellipse on these sheets changes
+(261). On the synthetic pairs LibreOffice's PDFs repeat points between curves, and its
+recall of elliptical arcs as the same kind goes from 47.2 to 59.8 per cent of the truth
+length (435 found to 708), with the arcs that lie on an elliptical arc of the truth 3,493 to
+2,780 and the share of recovered length that is false 5.4 to 4.3 per cent. Every other
+producer's scores are the same.
+
+**Everything else measured.**
+
+- `pdfprobe digest` over the corpus (954 files): the same to the byte, so `drawing()` did
+  not move.
+- `arc-pairs` with `--dashes marked` and `merged`: the same counts as with it off, and the
+  table of dashed circles and arcs is the same to the byte.
+- `line-type-pairs` with `--dashes` off: 11 sheets differ, by the fits above (30 entities
+  fewer of 1,548,657; no line type differs).
+- `line-type-pairs` with `--dashes marked` and `merged`: the dashed lines recovered are
+  35,899 from 140,650 strokes where they were 35,905 from 140,668. Three sheets: `el14.pdf`
+  has 8 fewer, `en52.pdf` one fewer and `el05.pdf` three more, each a centre mark of three
+  dashes through a small circle. In the one traced (`el14.pdf` `p1:op941:19` to `:21`) the
+  only entity near the dashes that changed is the circle of 0.33 mm they cross, refitted
+  0.0003 mm away: the inner ends of the dashes lie 0.021 and 0.037 mm from it, and the rule
+  that a run's inner ends are free (`endsFree`) is at its limit there. 16 of the 24 strokes
+  lost in `el14.pdf` are paired with dashed reference lines, so those are losses.
+- `smooth-census`: the same 2,844 stretches with the same fits; 341 count fewer chords.
+- `curve-census` and `ellipse-census`: the same to the byte.
+
+What a caller sees: `ArcFit.segments`, `EllipseFit.segments`, `curvesReplaced` and
+`linesReplaced` no longer count a repeated point; `ArcFit.input` is `curves` for Distiller's
+circles where it was `mixed`; fitted radii and centres of those move by under a micron; a
+chain or an ellipse with a point between its curves is one entity, so the pieces after it in
+that path are numbered lower; and an arc of six or seven chords with a doubled end vertex is
+a polyline.
+
+Not verified. No case was looked at as a picture. Only the first page of each file was read,
+and the pairs are one family of sheets from, in effect, two drivers. The comparison of the
+read with the read of the page without its points was made on the first version of the
+change, where it was the same on all 456 sheets; with the two chord length checks restored
+103 sheets differ, by those checks as far as was looked (the 1,000 arcs), not sheet by sheet.
+The tables of single fits come from a binary of the same library sources with a dump command
+that is not in the repository. Why each of the nine centre marks flips was traced for one.
+No whole ellipse across a point was found outside the hand-built tests and LibreOffice's
+synthetic PDFs. `SubpathEnds` does not look past a repeated point at the start or end of a
+subpath, and `CoordinateGrid.step` counts repeated points among the points it needs; neither
+showed an effect on these sheets and neither was changed.
 
 ### Known limits of the spike reader
 

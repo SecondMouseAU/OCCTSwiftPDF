@@ -7,6 +7,8 @@ import Testing
 /// A `lineto` to where the pen already is, inside a subpath that draws more (issue 56): the typed
 /// read has no entity for it, the unrecovered read is as it was, and a stroke of no length that
 /// is a subpath of its own stays in both.
+///
+/// Between two curves it does not end the chain or the ellipse they are part of (issue 62).
 @Suite("Repeated points")
 struct RepeatedPointTests {
     typealias P = ArcShapes.P
@@ -32,6 +34,11 @@ struct RepeatedPointTests {
         drawing.entities.count {
             if case .line(let a, let b, _, _) = $0 { a == b } else { false }
         }
+    }
+
+    /// Each entity as text, without its identity: the geometry of two drawings, to compare.
+    static func entities(_ drawing: DXF.Drawing) -> [String] {
+        drawing.entities.map { "\($0)" }
     }
 
     static func kinds(_ drawing: DXF.Drawing) -> [String] {
@@ -89,31 +96,122 @@ struct RepeatedPointTests {
         #expect(Self.points(in: drawing) == 1)
     }
 
-    @Test("a point repeated between two chains of curves is no entity between the two splines")
-    func betweenChains() throws {
-        // A line ends a chain of curves, so each half is a spline of its own.
+    @Test("a point repeated between two curves of a chain does not end it: one spline")
+    func acrossChain() throws {
         let wave = ArcShapes.waveCurves(
             origin: P(100, 300), wavelength: 200, amplitude: 30, count: 4)
         let content = FittedDrawingTests.operators(Self.repeating(wave, at: 2)) + " S"
         let page = try FittedDrawingTests.page(content)
         let fitted = page.fittedDrawing()
-        #expect(Self.kinds(fitted.drawing) == ["SPLINE", "SPLINE"])
-        #expect(fitted.chains.map(\.entityIndex) == [0, 1])
-        #expect(fitted.chains.map(\.curves) == [2, 2])
+        #expect(Self.kinds(fitted.drawing) == ["SPLINE"])
+        #expect(fitted.chains.map(\.entityIndex) == [0])
+        #expect(fitted.chains.map(\.curves) == [4])
+        #expect(fitted.curvesReplaced == 0 && fitted.linesReplaced == 0)
+        // It is the spline of the four curves with no point among them.
+        let plain = try FittedDrawingTests.page(FittedDrawingTests.operators(wave) + " S")
+            .fittedDrawing()
+        #expect(plain.chains.map(\.curves) == [4])
+        #expect(Self.entities(fitted.drawing) == Self.entities(plain.drawing))
+        #expect(fitted.chains.first?.controlPoints == plain.chains.first?.controlPoints)
+        #expect(fitted.drawing.identity(ofEntityAt: 0).id.hasSuffix(":0:FITTED"))
+        // The unrecovered read has the point as a line of no length between the curves.
         #expect(Self.kinds(page.drawing()) == ["SPLINE", "SPLINE", "LINE", "SPLINE", "SPLINE"])
     }
 
-    @Test("a point repeated between the halves of an ellipse is no entity between them")
-    func betweenEllipses() throws {
+    @Test("points repeated along a chain, and before and after it, leave it one spline")
+    func severalAcrossChain() throws {
+        let wave = ArcShapes.waveCurves(
+            origin: P(100, 300), wavelength: 200, amplitude: 30, count: 4)
+        var elements = Self.repeating(wave, at: 4)
+        for index in [3, 2, 2, 1, 0] { elements = Self.repeating(elements, at: index) }
+        let content = FittedDrawingTests.operators(elements) + " S"
+        let fitted = try FittedDrawingTests.page(content).fittedDrawing()
+        // The points at the ends are no part of the chain, and no entities either (issue 56).
+        #expect(Self.kinds(fitted.drawing) == ["SPLINE"])
+        #expect(fitted.chains.map(\.curves) == [4])
+        let plain = try FittedDrawingTests.page(FittedDrawingTests.operators(wave) + " S")
+            .fittedDrawing()
+        #expect(Self.entities(fitted.drawing) == Self.entities(plain.drawing))
+    }
+
+    @Test("a corner at a repeated point still ends the chain: two splines")
+    func cornerAtPoint() throws {
+        // Two waves that meet at a right angle, with the point between them.
+        let first = ArcShapes.waveCurves(
+            origin: P(100, 300), wavelength: 200, amplitude: 30, count: 2)
+        let end = first[1].end
+        var second: [ArcElement] = []
+        for element in ArcShapes.waveCurves(
+            origin: P(0, 0), wavelength: 200, amplitude: 30, count: 2)
+        {
+            guard case .curve(let a, let b, let c, let d) = element else { continue }
+            func turned(_ p: P) -> P { P(end.x - p.y, end.y + p.x) }
+            second.append(.curve(turned(a), turned(b), turned(c), turned(d)))
+        }
+        let content = FittedDrawingTests.operators(Self.repeating(first + second, at: 2)) + " S"
+        let fitted = try FittedDrawingTests.page(content).fittedDrawing()
+        #expect(Self.kinds(fitted.drawing) == ["SPLINE", "SPLINE"])
+        #expect(fitted.chains.map(\.curves) == [2, 2])
+        #expect(Self.points(in: fitted.drawing) == 0)
+    }
+
+    @Test("a point repeated between the halves of an ellipse does not end it: one ellipse")
+    func acrossEllipse() throws {
         let ellipse = ArcShapes.ellipseCurves(centre: Self.centre, a: 90, b: 60)
         let content = FittedDrawingTests.operators(Self.repeating(ellipse, at: 2)) + " S"
         let page = try FittedDrawingTests.page(content)
         let fitted = page.fittedDrawing()
-        #expect(Self.kinds(fitted.drawing) == ["ELLIPSE", "ELLIPSE"])
-        #expect(fitted.ellipses.map(\.entityIndex) == [0, 1])
+        #expect(Self.kinds(fitted.drawing) == ["ELLIPSE"])
+        #expect(fitted.ellipses.map(\.entityIndex) == [0])
         #expect(Self.points(in: fitted.drawing) == 0)
+        // It is the whole ellipse of the four curves with no point among them.
+        let plain = try FittedDrawingTests.page(FittedDrawingTests.operators(ellipse) + " S")
+            .fittedDrawing()
+        let fit = try #require(fitted.ellipses.first)
+        let expected = try #require(plain.ellipses.first)
+        #expect(fit.shape == .ellipse && fit.input == .curves && fit.segments == 4)
+        #expect(fit.center == expected.center && fit.majorAxis == expected.majorAxis)
+        #expect(fit.semiMajor == expected.semiMajor && fit.semiMinor == expected.semiMinor)
+        #expect(Self.entities(fitted.drawing) == Self.entities(plain.drawing))
+        #expect(fitted.curvesReplaced == 4 && fitted.linesReplaced == 0)
+        let millimetres = 25.4 / 72
+        #expect(abs(fit.semiMajor - 90 * millimetres) < 0.01)
+        #expect(abs(fit.semiMinor - 60 * millimetres) < 0.01)
         // The unrecovered read has the point as a line of no length between the curves.
         #expect(Self.points(in: page.drawing()) == 1)
+    }
+
+    @Test("two curves of one ellipse with a point between them are one spline, and no arc")
+    func acrossPieces() throws {
+        // One of the two is an arc alone; the other carries it on, through the point.
+        let piece = CurveContinuationTests.piece
+        let next = CurveContinuationTests.next
+        var options = PDF.ArcFitting()
+        options.curveContinuation = .changing
+        let content = FittedDrawingTests.operators(Self.repeating(piece + next, at: 1)) + " S"
+        let fitted = try FittedDrawingTests.page(content).fittedDrawing(options)
+        #expect(Self.kinds(fitted.drawing) == ["SPLINE"])
+        #expect(fitted.fits.isEmpty && fitted.chains.map(\.curves) == [2])
+    }
+
+    @Test("a point repeated where one stroke ends and the next carries its curve on hides neither")
+    func acrossStrokes() throws {
+        // Two strokes of one ellipse: the first is an arc alone, and is none where the second
+        // is seen to carry it on. A point after the first and one before the second change nothing.
+        let piece = CurveContinuationTests.piece
+        let next = CurveContinuationTests.next
+        var options = PDF.ArcFitting()
+        options.curveContinuation = .changing
+        func read(_ first: [ArcElement], _ second: [ArcElement]) throws -> [String] {
+            let content =
+                FittedDrawingTests.operators(first) + " S " + FittedDrawingTests.operators(second)
+                + " S"
+            return Self.kinds(try FittedDrawingTests.page(content).fittedDrawing(options).drawing)
+        }
+        let plain = try read(piece, next)
+        #expect(!plain.contains("ARC"))
+        #expect(try read(Self.repeating(piece, at: piece.count), next) == plain)
+        #expect(try read(piece, Self.repeating(next)) == plain)
     }
 
     /// A circle of `count` chords with its vertices on a grid of 0.24 units, as Acrobat PDFWriter
@@ -134,9 +232,8 @@ struct RepeatedPointTests {
 
     @Test("the first vertex of a flattened circle, written twice, is no entity beside the circle")
     func chordCircle() throws {
-        // The first eight segments from the doubled vertex are seven chords with that vertex
-        // counted twice: their circle is under the ten grid steps the grid's tolerance asks
-        // for, the search goes on from the next segment, and the circle starts there.
+        // The doubled vertex is a point of the circle once and no chord of it (issue 61), and
+        // the circle takes it.
         let page = try FittedDrawingTests.page(Self.gridCircle(doubled: true))
         let fitted = page.fittedDrawing()
         #expect(Self.kinds(fitted.drawing) == ["CIRCLE"])
@@ -146,12 +243,17 @@ struct RepeatedPointTests {
         let plain = try FittedDrawingTests.page(Self.gridCircle(doubled: false)).fittedDrawing()
         #expect(Self.kinds(plain.drawing) == ["CIRCLE"])
         #expect(plain.fits.first?.radius == fitted.fits.first?.radius)
+        #expect(fitted.fits.first?.segments == 40)
         // The unrecovered read has the doubled vertex in its polyline, and no entity for it.
         #expect(Self.kinds(page.drawing()) == ["POLYLINE"])
         // The last vertex written twice too, as PDFWriter does: one circle still.
         let both = try FittedDrawingTests.page(Self.gridCircle(doubled: true, last: true))
-        // Its radius is not asserted: the fit counts a doubled vertex twice (issue 61).
-        #expect(Self.kinds(both.fittedDrawing().drawing) == ["CIRCLE"])
+            .fittedDrawing()
+        #expect(Self.kinds(both.drawing) == ["CIRCLE"])
+        // A doubled vertex is in the fit once and is no segment (issue 61): the same circle.
+        #expect(both.fits.first?.radius == plain.fits.first?.radius)
+        #expect(both.fits.first?.center == plain.fits.first?.center)
+        #expect(both.fits.first?.segments == 40 && both.linesReplaced == 40)
     }
 
     @Test("a stroke of no length that is a subpath of its own stays, beside an arc or a curve")

@@ -169,23 +169,36 @@ timestamp: 2026-12-25
       whose spline would swing further stays chords. `maxError` bounds its distance from the
       chords over its whole length.
     A real polyline with corners stays lines, and a single Bezier curve stays one spline.
-    **A point a subpath repeats** (issue 56). Writers put a `lineto` to where the pen already
-    is inside a subpath that draws more: Distiller before a curve and between the two halves
-    of a circle, PDFWriter as the first and last vertex of a flattened circle written twice.
-    `drawing()` has a `LINE` of no length for one that lies beside a curve (a curve ends the
-    run of vertices it is in), and a doubled vertex in the polyline otherwise. In the typed
-    read the arc that takes the run usually owns it, as a chord of no length; it stayed a
-    `LINE` of no length where nothing did: before one curve that is an arc under
-    `minimumSweepDeg` (a run with a chord gives the chord up), before a curve that stays a
-    spline, between two spline chains or two halves of an ellipse (a line ends a stretch of
-    curves), and before a run of chords whose search starts one segment on (the doubled
-    vertex is in the fit twice and counts as a chord). So where `Page+Drawing.swift` puts a
-    run of vertices in the drawing, the typed read leaves out a run that is one point
-    repeated in a subpath that has length (`isOnePoint`, `hasLength`): it is no entity, takes
-    no piece number, and no count has it. A subpath that is only such a point (`m` and `l`
-    to one place) is still a `LINE` of no length in both reads, which is what "Strokes of no
-    length" below reads; a vertex doubled inside a polyline stays in the polyline; and
-    `drawing()` is unchanged.
+    **A point a subpath repeats** (issues 56, 61 and 62). Writers put a `lineto` to where the
+    pen already is inside a subpath that draws more: Distiller before a curve and between the
+    two halves of a circle, PDFWriter wherever two vertices of a flattened curve round to one
+    place on its grid, the first and last of a circle among them. `drawing()` has a `LINE` of
+    no length for one that lies beside a curve (a curve ends the run of vertices it is in),
+    and a doubled vertex in the polyline otherwise. It is a vertex written twice, and the
+    typed read reads the subpath as if it were written once. The searches for runs
+    (`ArcRecovery.recover`, and the stretches of `CurveRuns`) look in the elements that have
+    length (`DrawnElements`, `ArcElement.isPoint`) and put what they find back among all of
+    them. So the point is one sample of a fit and no segment of a run (`ArcFit.segments`,
+    `EllipseFit.segments`, `CurveChain.curves`, `curvesReplaced` and `linesReplaced` do not
+    count it), and no line between two curves: a circle, an ellipse or a chain goes across
+    it, and a corner at it is a corner still. One thing is still read from the points: how
+    long the driver's chords were. Where a run of chords is asked whether its chords are long
+    enough against the grid for the grid's tolerance or the calibrated test to apply
+    (`gridMinimumChord` in `ArcRecovery.verdict`, one grid step in
+    `CurveClassifier.chordCircles`), the points between its chords count as chords, since a
+    vertex written twice is a chord the rounding left no length and the vertices that remain
+    are never under a step apart. The least number of chords (`minimumLineSegments`) counts
+    the chords that have length, so a run of six or seven chords with a doubled end vertex,
+    which was taken while the point counted as a segment, is no arc. A circle or arc has in
+    its range the points between its segments and next to it, an ellipse or a spline those
+    between its segments, and what carries a run of curves on (`CurveContinuation.isPiece`) is asked of its end
+    curves, past the points. The points no run has are left out where `Page+Drawing.swift`
+    puts a run of vertices in the drawing: a run that is one point repeated in a subpath that
+    has length (`isOnePoint`, `hasLength`) is no entity, takes no piece number, and no count
+    has it. A subpath that is only such a point (`m` and `l` to one place) is still a `LINE`
+    of no length in both reads, which is what "Strokes of no length" below reads; a vertex
+    doubled inside a polyline that stays a polyline stays in it; and `drawing()` is
+    unchanged.
     See [the experiment](../experiments/option-1-spike.md), "Typed recovery".
   - **Line types.** `drawing()` and `fittedDrawing()` give every stroked entity a line type name
     in `DXF.Drawing.entityLineTypes` (index for index with `entities`, as `identities` is), and
@@ -644,7 +657,9 @@ timestamp: 2026-12-25
   since some writers show one character per operation.
 - **Arc recovery** (`Arcs/`): `CircleFit` (a least-squares circle, Kasa then Gauss-Newton on the
   geometric distance, so the radius is not biased), `ArcRecovery` (from the left of each subpath,
-  the longest run of segments one circle fits, grown while it stays feasible), `ArcJoining` (arcs
+  the longest run of segments one circle fits, grown while it stays feasible), `DrawnElements`
+  (a subpath's elements without the points it repeats, and where each is among all of them: the
+  searches for runs read the elements through it), `ArcJoining` (arcs
   that meet on one circle in strokes of one `StrokeStyle`, fitted again over all their points),
   `StrokeStyle` (what two strokes must share to be joined: layer, colour and dash pattern, not
   width), `DashClasses` (the dash patterns of a page, numbered, a rounding apart being one), `CoordinateGrid` (the step of the

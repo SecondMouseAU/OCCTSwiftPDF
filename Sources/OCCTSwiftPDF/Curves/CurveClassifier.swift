@@ -54,12 +54,13 @@ enum CurveClassifier {
     ///
     /// It needs the curves' points to be taken for a circle by the test at noise `sigma`, to lie
     /// within the legacy tolerance or 3.5 sigma of it where that is more, to go one way round and
-    /// not more than once, and to sweep at least the floor for curves.
+    /// not more than once, and to sweep at least the floor for curves. A point the subpath
+    /// repeats between two of the curves is in `range` and is none of them.
     static func circle(
         _ elements: [ArcElement], range: Range<Int>, sigma: Double, grid: Double,
         _ options: PDF.ArcFitting
     ) -> CurveCircle? {
-        let curves = Array(elements[range])
+        let curves = elements[range].filter { !$0.isPoint }
         let (points, positions) = samples(curves)
         guard
             let test = CircleTest.run(
@@ -119,12 +120,15 @@ enum CurveClassifier {
 
     /// The spline that is the curves in `range` of `elements` exactly, with each joint the grid's
     /// rounding left a little off made smooth, or `nil` for fewer than two curves.
+    ///
+    /// A point the subpath repeats between two of the curves is in `range` and is none of them:
+    /// the two meet there as they would without it.
     static func spline(
         _ elements: [ArcElement], range: Range<Int>, sigma: Double, grid: Double,
         _ options: PDF.ArcFitting
     ) -> CurveSpline? {
-        guard range.count >= 2 else { return nil }
-        let curves = Array(elements[range])
+        let curves = elements[range].filter { !$0.isPoint }
+        guard curves.count >= 2 else { return nil }
         let healed = CurveJoints.healed(
             curves, grid: grid, limit: options.cornerDeg * .pi / 180)
         guard let spline = BezierChain.spline(healed.curves) else { return nil }
@@ -149,7 +153,9 @@ enum CurveClassifier {
     ///
     /// Only on a coarse grid (``chordGrids``), and only where the chords are at least one grid
     /// step long: shorter than that, what the rounding does to a vertex is as large as the chord
-    /// and nothing in the run tells a circle from a polyline (8 per cent matched). The search is
+    /// and nothing in the run tells a circle from a polyline (8 per cent matched). The chords
+    /// are counted as they were written, the points the subpath repeats between them with them,
+    /// since two distinct vertices on a grid are never less than a step apart. The search is
     /// arc recovery's, from the left, for the longest run one circle fits, with its tolerance
     /// widened to 3.5 sigma and its limit on the unevenness of the chords taken off; each run it
     /// finds is then held to the test, which reads what the circle leaves over against the noise
@@ -177,7 +183,12 @@ enum CurveClassifier {
                     positions[positions.count - 1] + (d.x * d.x + d.y * d.y).squareRoot())
             }
             let length = positions[positions.count - 1]
-            guard length / Double(positions.count - 1) >= grid,
+            // The chords as the driver cut them: a vertex written twice between two of them is
+            // a chord the rounding left no length, and it counts here, where the question is
+            // how long the chords were before they were rounded.
+            let written = elements[placed.range].drop(while: \.isPoint).reversed()
+                .drop(while: \.isPoint).count
+            guard length / Double(written) >= grid,
                 let test = CircleTest.run(
                     points: arc.points, positions: positions, length: length, sigma: sigma),
                 test.isCircular
@@ -220,8 +231,10 @@ enum CurveClassifier {
             of: fit.points, turnLimit: options.cornerDeg * .pi / 180)
         guard standOff(sagittae) <= tolerance else { return nil }
         let off = standOff([Double](repeating: 0, count: sagittae.count))
+        // A vertex written twice is no chord.
         return ChordSpline(
-            spline: fit.spline, chords: chords.count, maxError: max(off, fit.maxError))
+            spline: fit.spline, chords: chords.count { !$0.isPoint },
+            maxError: max(off, fit.maxError))
     }
 
     /// How far the heading of `points` turns from the start to the end, in radians from 0 to
