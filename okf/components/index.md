@@ -847,7 +847,13 @@ timestamp: 2026-12-26
     (issue 110: before, the nearest circle was taken whatever its angles, so a fit could be
     paired with an arc elsewhere on the nearer of two circles and be charged that arc's
     ends), and the nearest circle still decides where two have as much of the fit, as for a
-    fitted circle on two circles about one centre. A circle counts as 360 degrees, and so does a reference `ARC` whose two angles are
+    fitted circle on two circles about one centre. The 0.1 mm is a length and no share of the
+    fit, which is a limit: a fit shorter than it (2,517 of the 249,985 matched on the 326
+    pairs, 975 of them on two or more circles) has the nearest circle whatever the angles, as
+    before issue 110, and so has any fit between two references whose lengths along it differ
+    by less. A window that is a share of the fit was measured and gives more fits to a wrong
+    reference than it takes off one ([the experiment](../experiments/option-1-spike.md), "A
+    fit shorter than the 0.1 mm"). A circle counts as 360 degrees, and so does a reference `ARC` whose two angles are
     equal, as `missedArcs` reads it. A reference may draw one arc as two or more laid end to
     end (an arc cut where it crosses 0 degrees), which a PDF of the same sheet may draw as one.
     So reference arcs of one circle that meet end to end (the end of one within 0.001 mm on the
@@ -868,11 +874,12 @@ timestamp: 2026-12-26
     and each one's endpoint error is measured against the whole reference arc, so a piece of a
     longer arc reports what it leaves uncovered (issue 68: before, the first arc in the file
     was taken, and an endpoint error could be another arc's length). The bound (`within:`,
-    0.5 mm) is the reach of the search and no measure of a match: a fit no wider than twice
-    the on-circle tolerance is on every circle that passes through it, so for such a fit the
-    reach is all that says which circle it may have, and a wider one matches it with circles
+    0.5 mm) is the reach of the search and no measure of a match: a fit no wider than the
+    on-circle tolerance is within it of every circle through any of its points, and a fit up
+    to twice as wide of every circle through its middle, so for such a fit the
+    reach is most of what says which circle it may have, and a wider one matches it with circles
     of several times its radius ([the experiment](../experiments/option-1-spike.md), "The
-    reach of the search", issue 111). It also gives
+    reach of the search", issues 111 and 121). It also gives
     the circles centred on a reference `POINT` (Jw_cad prints
     points as small circles): fitted circles with no reference circle or arc whose centre is
     within `onCircle` of the point, which is what a reference is placed apart by, whatever

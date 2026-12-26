@@ -985,6 +985,9 @@ multi-page files was compared on the first page only.
 
 ### Dashed lines drawn as strokes (2026-12-24)
 
+(The `arc-pairs` counts of this part were run with `--exclude-layer ADD_LINE`, which it did
+not say: "Two sets of counts one fit apart" below.)
+
 `PDF.ArcFitting.dashedLines` (issue 41) takes a run of short solid strokes for the one dashed
 line it is. It is off by default, for the reason the last table gives. Everything here is on the
 326 pairs of "Line types" above, with the same comparison (`pdfprobe line-type-pairs`, now with
@@ -1157,6 +1160,9 @@ A dashed line in a form XObject or under a transform that shears was not tried. 
 were compared on the first page only.
 
 ### Dashed circles and arcs drawn as strokes (2026-12-24)
+
+(The `arc-pairs` counts of this part were run with `--exclude-layer ADD_LINE`, which it did
+not say: "Two sets of counts one fit apart" below.)
 
 The same option now takes the dashes of a circle or an arc for the one `CIRCLE` or `ARC` they
 are (issue 44). The pairs, the comparison and the reading of "dashed on solid" are those of the
@@ -1601,6 +1607,9 @@ of another grid the bound of 25 was not measured. The corpus outside the pairs h
 reference. The first page of each pair was compared.
 
 ### Strokes of no length among the dashes (2026-12-24)
+
+(The `arc-pairs` counts of this part were run with `--exclude-layer ADD_LINE`, which it did
+not say: "Two sets of counts one fit apart" below.)
 
 Issue 50. The two sections above say that no entity of the pairs is a `LINE` of no length.
 4,300 are, in 181 of the 326 sheets (4,129 from Distiller, 168 from PDFWriter, 3 from
@@ -2999,6 +3008,9 @@ simulated (`oh60.pdf` is the one stroke on 600). `arc-pairs` with dash recovery 
 
 ### The test's search, asked the same of a whole turn (2026-12-26)
 
+(The `arc-pairs` counts of this part were run with `--exclude-layer ADD_LINE`, which it did
+not say: "Two sets of counts one fit apart" below.)
+
 Issue 89: the calibrated test's own search over chords, which comes after the closed-stroke
 rule, reads a closed oval, or a square or a hexagon with rounded corners, as a `CIRCLE` where
 every chord is under 24 degrees and one circle is within the tolerance of every vertex. It
@@ -4282,10 +4294,18 @@ Release binaries of `v0.13.0`, `v0.15.0` and main at `d6055c1`, each run both wa
 
 **Which figures on this page were measured which way.** A table with 7,840 circles on a
 reference point, or with 3,737 unmatched fits on the default options of a reader from
-0.11.0 on, was run with the layer left out: "A closed run of chords, asked whole", "A whole
-turn as a circle a driver cut", "The test's search, asked the same of a whole turn" and
-"Closed strokes of 7 to 14 chords", which say so, and the `arc-pairs` rows of
-[the typed pairs](typed-pairs.md). One with 7,842 and 3,736 was run without: "The least
+0.11.0 on, was run with the layer left out. Three parts say so: "A closed run of chords,
+asked whole", "A whole turn as a circle a driver cut" and "Closed strokes of 7 to 14
+chords". Four did not and have a note under their titles now: "Dashed lines drawn as
+strokes", "Dashed circles and arcs drawn as strokes" and "Strokes of no length among the
+dashes" (7,840 on a reference point) and "The test's search, asked the same of a whole
+turn" (the counts of "A closed run of chords, asked whole", and 250,122 and 3,737 for the
+reader of 0.13.0, which is the run with the layer here). In
+[the typed pairs](typed-pairs.md) the table of "A piece of a longer curve as an arc" says
+so and is the only one: the `arc-pairs` rows before it were run without, by their counts
+(246,228 matched and 3,660 unmatched of 257,730 fits where that table has 246,229 and
+3,661 of the same fits). "A repeated point inside a run" has 3,737 unmatched for
+`--min-lines 7` and gives no count on a reference point: not told. One with 7,842 and 3,736 was run without: "The least
 number of chords", "A longer arc before a run of seven", "The pairing of a fit with a
 reference arc", "Two half circles of chords", "Reference arcs laid end to end" and "A fit
 on the circle of its reference". Each part's before and after were run the same way, so no
@@ -4334,7 +4354,10 @@ that it covers as one ("Reference arcs laid end to end"), the fit is paired:
 4. of those that correspond alike, with the first in the file.
 
 Where the nearest circle's arc is somewhere else, the fit lies along it for less and has
-the arc it is on. Where two circles have as much of the fit, the nearest decides as it did:
+the arc it is on, as long as "less" is more than the 0.1 mm of step 2. That is a length
+and no share of the fit, so a fit shorter than it, or one between two arcs whose lengths
+along it differ by less, has the nearest circle whatever the angles, as before: "A fit
+shorter than the 0.1 mm" below has the counts and why a share was not taken. Where two circles have as much of the fit, the nearest decides as it did:
 a fitted circle on two reference circles about one centre lies whole along both, so its
 length says nothing and the nearer is taken, and that is why the length is the fit's (on
 the reference's radius the larger circle would have more and always win). A fit that lies
@@ -4423,11 +4446,28 @@ centre error in 379), and no column that describes a fit differs in any of the 2
 
 **What the rule leaves.** Of the 1,073 fits that an arc of another circle would give a
 smaller end error, the rule moves 467 and leaves 606 (420 of them by more than 0.05 mm, 339
-by 0.1, 84 by 0.5). They are the other side of step 2: the fit lies whole along both, and
-the nearer circle holds a longer arc. `es09.pdf` `p1:op8206`, 36.1 degrees at 5.163 mm, is
-paired with an arc of 176 degrees at 5.375 mm (10.225 mm) where an arc of 5.448 mm with
-its own angles gives 0.011; it is 0.079 mm off the first and 0.009 off the second. The
-length does not tell them apart, and two things that would were tried and set aside:
+by 0.1, 84 by 0.5). Counted on the pairing as it is now, and to the last digit where the
+table above counts to four decimals, 617 matched fits have an arc of another circle with a
+smaller end error than the reference they have (423 by more than 0.05 mm, 341 by 0.1, 85
+by 0.5). What they are, by the lengths the pairing works with and not by reading them:
+
+| Of the 617 | Fits | By more than 0.05, 0.1, 0.5 mm |
+|---|---|---|
+| Step 1: the arc with the smaller end error has over 0.1 mm less of the fit than the reference with most | 101 | 74, 50, 30 |
+| Step 2, the nearer circle taken: the fit lies whole along both | 180 | 91, 83, 28 |
+| ... whole along the one taken and not the other | 62 | 62, 60, 15 |
+| ... whole along the other and not the one taken | 20 | 19, 15, 0 |
+| ... whole along neither | 254 | 177, 133, 12 |
+
+So 516 are the other side of step 2 and 101 of step 1. In 99 of the 101 the reference
+taken is the longer arc: `en62.pdf` `p1:op17182`, 38.3 degrees at 5.337 mm and 3.566 mm
+long, lies whole under an arc of 162.9 degrees at 5.375 mm (9.245 mm) and for 3.453 mm,
+0.113 less, along an arc of 5.474 mm with its own angles (0.040). `es09.pdf` `p1:op8206`,
+36.1 degrees at 5.163 mm and 3.250 mm long, lies whole along neither: it is paired with an
+arc of 176 degrees at 5.375 mm that has 3.152 mm of it (10.225 mm) where an arc of 5.448
+mm with its own angles has 3.068 mm (0.011); it is 0.079 mm off the first and 0.009 off
+the second. The length does not tell the 516 apart, and two things that would were tried
+and set aside:
 
 | Among those as long, before the nearest circle | Moved, of the 249,985 | Smaller | Larger | Larger by over 0.1 mm |
 |---|---|---|---|---|
@@ -4458,6 +4498,60 @@ error and 13 to a larger, makes 14 arcs on an arc arcs on a circle, and gives 43
 end error that had none (in the ten read, arcs of `es06.pdf` taken off the two halves of a
 circle that they covered). Set aside.
 
+**A fit shorter than the 0.1 mm** (added on review, the same day). The 0.1 mm of step 2 is
+a length. Of a fit shorter than it every reference it touches has "as much", so step 1
+says nothing and the nearest circle is taken whatever the angles, which is the fault of
+issue 110 as it was; and of any fit, two references whose lengths along it differ by less
+than 0.1 mm are told apart by the circle alone. A quarter turn at 0.053 mm (0.083 mm
+long), an arc elsewhere on a circle 0.005 mm out that runs one degree into it, and its own
+arc on a circle 0.015 mm out: it has the first (`ArcNearCirclesTests.shorterThanTheWindow`
+holds that as the limit it is).
+
+| On the 326 pairs, of the 249,985 matched fits | All | On two or more circles (23,614) |
+|---|---|---|
+| Shorter than 0.05 mm | 173 | 104 |
+| Shorter than 0.1 mm | 2,517 | 975 |
+| Shorter than 0.2 mm | 22,950 | 4,863 |
+| A reference of another circle has more of the fit than the one taken | | 3,352 |
+| ... by more than a tenth of the fit's length, a quarter, a half | | 1,070, 358, 29 |
+| ... has twice as much or more | | 51 |
+
+The fits shorter than 0.2 mm on two circles are all arcs. A window that follows the fit
+was measured against the rule as it stands, from one dump of every reference each fit may
+have with its length, circle, angles and end error (the choice of the rule worked again
+from the dump is the choice of the build for all 249,985, and that of main gives the end
+errors of main's table):
+
+| "As long" is within | Moved from the rule | Smaller end error | Larger (by over 0.1 mm) | Arc on an arc to arc on a circle |
+|---|---|---|---|---|
+| 0.1 mm (the rule) | 0 | | | |
+| the smaller of 0.1 mm and half the fit's length | 29 | 10 | 11 (10) | 8 |
+| ... a quarter | 358 | 36 | 134 (124) | 188 |
+| ... a fifth | 507 | 43 | 220 (207) | 244 |
+| ... a tenth | 1,071 | 59 | 494 (434) | 518 |
+| ... a twentieth | 1,573 | 67 | 700 (634) | 806 |
+| 0.1 mm, and no less than a quarter of the greatest length | 25 | 13 | 4 (3) | 8 |
+| ... than half | 51 | 27 | 16 (15) | 8 |
+| ... than three quarters | 378 | 53 | 137 (125) | 188 |
+
+Every share moves more fits to a larger end error than to a smaller, and the fits that
+leave an arc for a circle are as many again. The 11 and the 8 at a half, and the 16 at
+"half of the greatest", were read from the dump. Of the 16, 14 leave a reference whose
+ends they are within 0.09 mm of for one 0.18 to 0.70 mm off, and two are wrong both ways
+(`ec29.pdf`, 0.51 to 0.83 mm; `en59.pdf`, 0.35 to 0.37). In 13 the fit's radius is 0.26
+to 0.6 of its reference's, so its angles about its own centre are up to three times the
+reference's, it runs past both ends of its own arc, and a longer arc or a circle near it
+has all of it; in two of `es15.pdf` it is twice the reference's. `et02.pdf` `p1:op8098`, 72.3 degrees fitted
+at 0.090 mm (0.113 mm long), is on its own arc of 21.9 degrees at 0.300 mm (0.029 mm off
+it, ends 0.032 mm) and would go to an arc of 96.1 degrees at 0.360 mm (0.064 off, 0.704).
+The 8 are arcs of 39.5 degrees fitted at 0.070 mm in `et02.pdf` and `en31.pdf`, on arcs
+of 36.1 and 46.8 degrees at 0.150 mm (0.007 to 0.022 mm off, ends 0.05 to 0.09), that
+would go to circles of 0.15 to 0.17 mm about a centre 0.35 mm away (0.15 to 0.20 off). So
+the sweep of a small fit is not to be held to a share of itself, for the reason its radius
+is not ("The reach of the search" below), and no window that follows the fit was taken.
+The 10 and the 27 that would gain were not read; none gains 0.5 mm. The limit stays, and
+what would lift it is a better account of a small fit than its own angles (issue 121).
+
 **Figures in this page measured before this.** Every end error, every count of references
 with no fit and every row of the four shapes dated before this part, the "after" column of
 "A fit on the circle of its reference" included: on main the rule takes 8 per cent off the
@@ -4472,10 +4566,12 @@ the 254,210 lines of fits of `arc-pairs --detail` are the same in the fit they d
 Two runs of `arc-misses` with the change write the same bytes.
 
 Not verified. Of the 466 with a smaller end error only those named were read one by one; a
-smaller end error is taken for a better pairing. The 606 the rule leaves, and the larger of
-the trials, were not read beyond the examples. The counts by circle take two reference
+smaller end error is taken for a better pairing. The 617 the rule leaves are counted by
+kind and were not read beyond the examples, nor were the larger of the trials; of the
+windows that follow the fit only the moves named were read. The counts by circle take two reference
 circles as one within 0.0001 mm, as the pairing does. No sheet outside the 326 pairs has a
-reference, and `typed` on the synthetic pairs was not run. Figures of earlier parts were
+reference. `typed` on the 364 synthetic pairs writes the same report and the same three
+tables to the byte with main and with this change and the next. Figures of earlier parts were
 not measured again on the readers they describe.
 
 ### The reach of the search (2026-12-26)
@@ -4533,9 +4629,10 @@ turn its diameter, is over 0.4 mm, twice the on-circle tolerance.
 - **The arcs no wider than 0.4 mm are not matches.** At 2 mm: 39.5 degrees at 0.077 mm at
   the median, 0.05 mm long, each paired with a circle of 9.5 times its radius at the median
   and 31.9 at the most, about a centre 0.78 mm away. `el14.pdf`: 73.6 degrees at 0.057 mm,
-  0.07 mm long, on an arc of 1.800 mm (an end error of 3.342 mm). A fit that small has no
-  point further than 0.2 mm from any curve that passes through it, so the on-circle
-  tolerance says nothing of it, and the reach is all that does.
+  0.07 mm long, on an arc of 1.800 mm (an end error of 3.342 mm). A fit no wider than 0.2 mm
+  has no point further than that from any curve through one of its points, and a fit up to
+  0.4 mm wide none from any curve through its middle, so the on-circle tolerance says
+  little of them, and the reach is most of what does.
 - **So are the fitted circles.** A circle of 0.07 to 0.18 mm in radius that the reference
   holds as a `POINT` is taken by an arc of 1.0 to 1.25 mm that passes through it
   (`hkpc2.pdf`, `rinjikus.pdf`): 5 at 2 mm, and 60 at 5 mm, the largest of them arcs of
@@ -4559,9 +4656,13 @@ short arc can leave its centre and radius open by more than any reach worth havi
 mm for 26 degrees above), and below about 0.5 mm a wider reach buys little that is right.
 
 **The reach is what a small fit is matched by, and it is loose for that.** 127,725 of the
-249,985 matched fits are no wider than 0.4 mm (93,140 arcs and 34,585 circles): the sheets
-are full of them. For these the on-circle tolerance is no test, and a centre and a radius
-within 0.5 mm is all that was asked. 1,012 of them are paired with a reference of more
+249,985 matched fits are no wider than 0.4 mm (93,140 arcs and 34,585 circles; the width
+is the chord of an arc, and the diameter of a circle or of an arc of more than a half
+turn), and 70,953 no wider than 0.2 mm (44,900 and 26,053): the sheets are full of them.
+The on-circle tolerance passes a fit of the first kind on every circle through its middle
+and one of the second on every circle through any of its points, so it is little of a
+test for them, and a centre and a radius within 0.5 mm is most of what was asked (issue
+121). 1,012 of the 127,725 (999 of them no wider than 0.2 mm) are paired with a reference of more
 than twice their radius or less than half of it (71 of more than three times, 30 of more
 than five): 525 have an end error, 0.035 mm at the median, over 0.1 mm for 92 and over 0.5
 mm for 43. `es15.pdf`: 73.6 degrees at 0.056 mm paired with an arc of 0.500 mm (0.692 mm).

@@ -99,14 +99,18 @@ extension PDF {
     /// best to its own (the angles in both over the angles in either); and of those that
     /// correspond alike, with the first in the file. So the nearest circle decides where two
     /// circles have as much of the fit, as for a fitted circle on two circles about one
-    /// centre, and not where its arc is somewhere else (issue 110). A reference `ARC` whose
-    /// two angles are equal is a whole turn.
+    /// centre, and not where its arc is somewhere else by more than that figure of the fit's
+    /// length (issue 110). The figure is a length and no share of the fit: of a fit no longer
+    /// than it every reference it touches has as much, and the nearest circle decides whatever
+    /// the angles, as it did before (``sharedLengthTolerance`` has why). A reference `ARC`
+    /// whose two angles are equal is a whole turn.
     ///
     /// `bound` is the reach of the search and no measure of a match. A fit no wider than
-    /// `tolerance` or so is on every circle that passes through it, so the reach is all that
-    /// says which circle such a fit may have, and a wider one gives it circles of several times
-    /// its radius: `okf/experiments/option-1-spike.md`, "The reach of the search", has what
-    /// 1, 2 and 5 mm let in. A fitted circle with no reference circle or arc is on a reference
+    /// `tolerance` is within it of every circle through any of its points, and a fit up to
+    /// twice as wide of every circle through its middle, so the reach is most of what says
+    /// which circle such a fit may have, and a wider one gives it circles of several times its
+    /// radius (issue 121): `okf/experiments/option-1-spike.md`, "The reach of the search", has
+    /// what 1, 2 and 5 mm let in. A fitted circle with no reference circle or arc is on a reference
     /// `POINT` where its centre is within `tolerance` of the point, whatever the reach.
     ///
     /// A reference may draw as two or more arcs laid end to end what the PDF draws as one. Arcs
@@ -333,7 +337,8 @@ extension PDF {
             // may hold several arcs, in the order of the file here. The fit stands for the one
             // it lies along for the greatest length, whichever circle that is on: the nearest
             // circle may have its arc somewhere else. Of those as long, give or take the noise
-            // of an end, it stands for one of the circle nearest its own in centre and radius;
+            // of an end (which is every one, for a fit shorter than that noise), it stands for
+            // one of the circle nearest its own in centre and radius;
             // of the arcs of that circle, for the one whose angles are most nearly its own; and
             // of those that correspond alike, for the first in the file. Arcs laid end to end
             // that the fit covers count as one arc, since the reference may draw in pieces what
@@ -401,6 +406,14 @@ extension PDF {
     /// Two ends, each by about the end error of nine in ten arcs that are paired with their own
     /// reference arc (0.05 mm), so ends that run a little past their arc do not give the fit to
     /// a circle or a longer arc under it, of its own circle or of a neighbour.
+    ///
+    /// It is a length whatever the fit's, so a fit shorter than it is given to the nearest
+    /// circle it is on whatever the angles, and two references whose lengths differ by less
+    /// are told apart by the circle alone. The smaller of it and a share of the fit's length
+    /// was measured and not taken: a small fit's radius is often half its reference's or less,
+    /// its angles are then two or three times the reference's, and a share gives more such
+    /// fits to a longer arc of a neighbour than it takes off one
+    /// (`okf/experiments/option-1-spike.md`, "A fit shorter than the 0.1 mm").
     static let sharedLengthTolerance = 0.1
 
     /// The fraction of points every 0.1 mm along the arc from `startDeg` for `sweepDeg` that lie
