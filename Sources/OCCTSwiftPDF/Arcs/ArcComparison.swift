@@ -8,6 +8,8 @@
 // it lies along for the greatest length, of those as long the one whose circle is nearest its own
 // in centre and radius, then the one whose angles are most nearly its own.
 // Arcs of the reference laid end to end that a fit covers are one arc to it (`ArcChains`).
+// What lets a reader doubt a match is beside it: the fits that share a stretch of one reference
+// (`ArcSharing`) and the reference's lines on a fit from chords (`ReferenceSides`).
 
 import Foundation
 import SwiftDXF
@@ -38,6 +40,27 @@ extension PDF {
         /// Against several arcs laid end to end, the start is the start of the first and the
         /// end the end of the last.
         public var endpointError: Double?
+        /// The fit's radius over the reference's: 1 for the same radius.
+        ///
+        /// ``radiusError`` is a length, and 0.02 mm is a fifth of a circle of 0.1 mm: this says
+        /// what the on-circle tolerance cannot of a small fit (issue 121).
+        public var radiusRatio: Double = 1
+        /// The number of other fits matched with the same reference that lie along the same
+        /// stretch of it: more than half of the shorter of the two stretches is in both.
+        ///
+        /// Two fits at one place with one reference between them: a stroke drawn twice, or the
+        /// real circle and a polygon round it that was read as a circle (issue 115). Pieces of
+        /// one long arc are matched with one reference too, and lie end to end along it: they
+        /// share no more than their ends and are not counted. Nor is a fit the reference has a
+        /// copy of its circle or arc for, where it draws that twice or more.
+        public var sharing: Int = 0
+        /// The share of the fit that lies along its reference, from 0 to 1: the angles of the
+        /// fit's ends and middle about the reference's centre, against the reference's angles.
+        ///
+        /// 1 against a whole circle. The pairing asks only that the two share an angle as each
+        /// has it about its own centre, and a small fit's centre is loose: under a half, most
+        /// of the fit is past an end of the arc it is matched with (issues 121 and 122).
+        public var along: Double = 1
     }
 
     /// A circle or arc of the reference, placed on the paper.
@@ -81,6 +104,14 @@ extension PDF {
         /// How far a point of a fit could be from its reference's circle, in millimetres on the
         /// paper.
         public var onCircle: Double = PDF.onCircleTolerance
+        /// For each fit, in order, the straight sides the reference has on its circle.
+        ///
+        /// Asked of a fit that came from chords (``ArcFit/input`` is `lines`), and
+        /// ``ReferenceSides/none`` for any other. A fit from chords whose chords the reference
+        /// has as `LINE`s is a polygon in the reference, whatever circle it is matched with
+        /// (issue 115). Empty in a comparison that was not made by
+        /// ``compareArcs(_:with:placedBy:within:onCircle:)``.
+        public var sides: [ReferenceSides] = []
     }
 
     /// Match the circles and arcs of `fitted` (from a page of the PDF) with those of `reference`,
@@ -122,7 +153,13 @@ extension PDF {
     ///
     /// Each fit has one reference; the matching is not one to one the other way: a reference
     /// arc that two fits lie on is matched by both, and each one's end error is measured against
-    /// the whole reference arc. Every fit is tried against every reference circle and arc, so
+    /// the whole reference arc. Being matched says that a fit is on the circle of its reference
+    /// and little more of a small fit or of one from chords, so a match carries what lets a
+    /// reader doubt it, none of which changes who is matched (issues 115 and 121):
+    /// ``ArcMatch/radiusRatio``, ``ArcMatch/sharing`` (two fits on one stretch of one
+    /// reference), ``ArcMatch/along`` (how much of the fit is within the reference's angles
+    /// from the reference's centre) and ``ArcComparison/sides`` (the reference's `LINE`s on a
+    /// fit from chords: a polygon there). Every fit is tried against every reference circle and arc, so
     /// the cost is the product of their numbers: this is spike tooling, not for a sheet of tens
     /// of thousands.
     public static func compareArcs(
@@ -310,7 +347,14 @@ extension PDF {
             return found
         }
 
+        // How many times the reference has each circle and arc.
+        let copies = Self.copies(
+            of: rounds.map { round in
+                (round.centre, round.radius, round.span.map { ArcSpan(from: $0.start, to: $0.end) })
+            })
         var matches: [ArcMatch] = []
+        var stretches: [ArcStretch] = []
+        var matchedCentre: [Int: DXF.Point2] = [:]
         var unmatched: [Int] = []
         var markers: [Int] = []
         var matchedReference = Set<Int>()
@@ -377,7 +421,34 @@ extension PDF {
                     radiusError: fit.radius - round.radius,
                     centreError: centre.distance(to: round.centre),
                     referenceIsCircle: round.span == nil || chosen.run?.closed == true,
-                    endpointError: endpointError))
+                    endpointError: endpointError,
+                    radiusRatio: round.radius > 0 ? fit.radius / round.radius : .infinity))
+            let stretch = ArcStretch(
+                of: fit, references: references, about: round.centre,
+                copies: copies[round.position])
+            stretches.append(stretch)
+            // The reference's angles: those of the arcs laid end to end, or its own.
+            let drawn =
+                chosen.run?.span ?? round.span.map { ArcSpan(from: $0.start, to: $0.end) } ?? .whole
+            if stretch.span.sweep > 0 {
+                matches[matches.count - 1].along =
+                    stretch.span.shared(with: drawn) / stretch.span.sweep
+            }
+            matchedCentre[position] = round.centre
+        }
+        for (place, count) in Self.sharing(stretches).enumerated() {
+            matches[place].sharing = count
+        }
+        // The reference's lines at each fit from chords, about the fit's own centre and about
+        // that of its reference, which does not have the placement in it: the more of the two.
+        let lines = ReferenceLines(reference, placedBy: placement)
+        let sides: [ReferenceSides] = fitted.fits.enumerated().map { position, fit in
+            guard fit.input == .lines else { return .none }
+            let own = lines.sides(
+                of: fit, about: DXF.Point2(fit.center.x, fit.center.y), within: tolerance)
+            guard let centre = matchedCentre[position] else { return own }
+            let placed = lines.sides(of: fit, about: centre, within: tolerance)
+            return placed.share > own.share ? placed : own
         }
         return ArcComparison(
             matches: matches, pointMarkers: markers, unmatchedFits: unmatched,
@@ -388,7 +459,7 @@ extension PDF {
                     index: $0.index, center: DXF.Point($0.centre.x, $0.centre.y), radius: $0.radius,
                     spanDeg: $0.span.map { [$0.start, $0.end] })
             },
-            bound: bound, onCircle: tolerance)
+            bound: bound, onCircle: tolerance, sides: sides)
     }
 
     /// How far apart, in millimetres on the paper, the centres and the radii of two reference

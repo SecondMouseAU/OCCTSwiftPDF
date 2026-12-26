@@ -875,7 +875,23 @@ timestamp: 2026-12-26
     one reference; a reference arc that several fits lie on is matched by each,
     and each one's endpoint error is measured against the whole reference arc, so a piece of a
     longer arc reports what it leaves uncovered (issue 68: before, the first arc in the file
-    was taken, and an endpoint error could be another arc's length). The bound (`within:`,
+    was taken, and an endpoint error could be another arc's length). "Matched" is a weak
+    word for a small fit and for a fit from chords, so a match also says what lets a reader
+    doubt it, and none of it changes who is matched (issues 115 and 121;
+    [the experiment](../experiments/option-1-spike.md), "What "matched" does not say" and "A
+    small fit, and what can be asked of it"): `ArcMatch.radiusRatio` is the fit's radius over
+    the reference's; `ArcMatch.sharing` is the number of other fits matched with the same
+    reference that lie along the same stretch of it (more than half of the shorter of the two
+    stretches, each seen from the reference's centre, is in both; the pieces of one long arc
+    lie end to end and are not counted, and one fit fewer is counted for each further copy
+    of the circle or arc the reference draws; `ArcSharing`, internal); `ArcMatch.along` is the share of the
+    fit that lies within the reference's angles as seen from the reference's centre, 1
+    against a whole circle; and `ArcComparison.sides` has, for each fit that came from chords
+    whether matched or not, the reference's `LINE`s and straight polyline sides with both
+    ends on the fit's circle that are about one chord long (`PDF.ReferenceSides`: `count`,
+    the `share` of the fit's chords that have one, and `isPolygon` over a half), which is
+    how a polygon read as a `CIRCLE` shows though it is matched with the circle inside it.
+    `ArcFit.width` is the greatest distance between two points of a fit. The bound (`within:`,
     0.5 mm) is the reach of the search and no measure of a match: a fit no wider than the
     on-circle tolerance is within it of every circle through any of its points, and a fit up
     to twice as wide of every circle through its middle, so for such a fit the
@@ -1014,7 +1030,7 @@ timestamp: 2026-12-26
   thousandths of a point), `ArcEndChords` (the chord a driver leaves at the end of a flattened
   arc, taken into it), `Page+ArcPlan` (what the page's
   paths hold, across subpaths and strokes, before anything is put in the drawing) and
-  `ArcComparison`, `ArcOnCircle`, `ArcSpan`, `ArcChains`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
+  `ArcComparison`, `ArcOnCircle`, `ArcSpan`, `ArcChains`, `ArcSharing`, `ReferenceSides`, `ArcFit+Width`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
   unrecovered, and what the page draws along them and at their ends). `Page+Drawing.swift` puts the plan in the
   drawing. An arc of Bezier curves only is taken from `minimumCurveSweepDeg` (25 degrees), where
   one of chords, or of chords and curves, needs `minimumSweepDeg` (45); the first is never larger
@@ -1109,7 +1125,15 @@ timestamp: 2026-12-26
   (the times of the run go to standard error, so that the report is the same bytes each time);
   `pdfprobe arc-pairs [--detail] [--bound <mm>] [--on-circle <mm>] [--table <file>] <folder>`
   compares them with the circles and arcs of each PDF's DXF or JWW by coordinates (`--bound`
-  and `--on-circle` are the `within:` and `onCircle:` of `PDF.compareArcs`, 0.5 and 0.2 mm)
+  and `--on-circle` are the `within:` and `onCircle:` of `PDF.compareArcs`, 0.5 and 0.2 mm;
+  the summary counts the matched fits that are doubtful, by sharing a stretch of their
+  reference, by lying under half along it, by a radius over twice or under half the
+  reference's and by a polygon of the reference on a fit from chords, and gives the radius
+  ratio by the width of the fit; `--table` has a row for each fit, whose columns after
+  `grid` are `radiusRatio`, `sharing`, `sides`, `sideShare`, `width`, `reference`,
+  `centreX`, `centreY`, `along` and `doubt` (the letters `s`, `a`, `r` and `p` of those
+  flags), added at the end so that the columns before them are where they were;
+  `ArcMatchQuality.swift`)
   (`PDFPROBE_PLACEMENTS=<file>` keeps the placements between runs: each is the one a fresh run
   makes, to the bit, until `drawing()`, `PDF.compare` or a file of the pair changes, which the
   file's key does not see, so it is deleted then; a run with `--exclude-layer` places the

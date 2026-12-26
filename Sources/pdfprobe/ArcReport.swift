@@ -367,7 +367,7 @@
                 let head =
                     "file\tproducer\tmatched\tshape\tinput\tsegments\tsweep\tradius"
                     + "\tmax\trms\tstepRatio\tradiusError\tcentreError\tendpointError\tscale\tsupport\tmarker"
-                    + "\tradiusSigma\tdecided\tgrid"
+                    + "\tradiusSigma\tdecided\tgrid" + ArcMatchQuality.head
                 try? ([head] + rows).joined(separator: "\n").write(
                     toFile: table, atomically: true, encoding: .utf8)
             }
@@ -428,7 +428,7 @@
                 for match in comparison.matches { byFit[match.fit] = match }
                 for (position, fit) in fitted.fits.enumerated() {
                     let match = byFit[position]
-                    let fields: [String] = [
+                    var fields: [String] = [
                         file, result.producer, match == nil ? "0" : "1", fit.shape.rawValue,
                         fit.input.rawValue, "\(fit.segments)", "\(fit.sweepDeg)", "\(fit.radius)",
                         "\(fit.maxResidual)", "\(fit.rmsResidual)", "\(fit.stepRatio)",
@@ -440,6 +440,10 @@
                         fit.radiusSigma.map { "\($0)" } ?? "", fit.decidedBy.rawValue,
                         "\(fit.gridStep)",
                     ]
+                    fields += ArcMatchQuality.fields(
+                        fit, match: match,
+                        sides: comparison.sides.indices.contains(position)
+                            ? comparison.sides[position] : nil)
                     rows.append(fields.joined(separator: "\t"))
                 }
             }
@@ -470,7 +474,11 @@
                             fit.radius - match.radiusError,
                             match.referenceIsCircle ? "circle" : "arc", match.radiusError,
                             match.centreError, end, fit.input.rawValue,
-                            fit.sources.map(\.description).joined(separator: ","), fit.lineWidth))
+                            fit.sources.map(\.description).joined(separator: ","), fit.lineWidth)
+                            + ArcMatchQuality.detail(
+                                match,
+                                sides: comparison.sides.indices.contains(match.fit)
+                                    ? comparison.sides[match.fit] : nil))
                 }
             }
         }
@@ -514,6 +522,7 @@
                 format: "median %.5f p90 %.5f max %.5f", median(relative),
                 percentile(relative, 0.9), relative.max() ?? 0)
             print("  radius error as a fraction of the radius: \(share)")
+            for line in ArcMatchQuality.summary(list) { print(line) }
         }
         block("all", results)
         for (producer, list) in Dictionary(grouping: results, by: \.producer).sorted(by: {
