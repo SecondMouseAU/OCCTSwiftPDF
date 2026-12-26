@@ -103,7 +103,7 @@ struct GridGapCircleTests {
             x: (start.x + end.x) / 2 - (end.y - start.y) / chord * height,
             y: (start.y + end.y) / 2 + (end.x - start.x) / chord * height)
         let first = atan2(start.y - centre.y, start.x - centre.x)
-        let sweep = 2 * Double.pi - 2 * asin(chord / (2 * radius))
+        let sweep = 2 * Double.pi - 2 * asin(Double(chord) / (2 * Double(radius)))
         let step = sweep / 4
         let handle = 4.0 / 3.0 * tan(step / 4) * radius
         func on(_ angle: Double) -> CGPoint {
