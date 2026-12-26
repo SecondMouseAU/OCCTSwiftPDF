@@ -626,39 +626,59 @@ struct DashedArcTests {
 
     @Test(
         "the search for arcs does not look at a run again for each stroke it adds",
-        .timeLimit(.minutes(1)))
+        .timeLimit(CostGrowth.backstop))
     func searchIsLinear() {
-        // Three hundred thousand strokes round one circle: a search that fitted the run again
-        // for each of them would fit ninety thousand million points.
-        let strokes = Self.chordStrokes(300_000, radius: 20_000)
-        let runs = ArcDashRun.find(strokes, tolerance: 0.02, options: .merged)
-        #expect(runs.count == 1)
-        #expect(runs.first?.count == 300_000)
-        if let run = runs.first {
-            #expect(abs(run.circle.radius - 20_000) < 1e-3)
-            #expect(run.gaps.allSatisfy { abs($0 - run.gaps[0]) < 1e-6 })
+        // Strokes round one circle, sixteen times as many in the large run as in the small, and
+        // the circle as much larger: a search that fitted the run again for each stroke would
+        // take 256 times as long for them, not sixteen.
+        let (growth, runs) = CostGrowth.measure(
+            small: 20_000, large: 320_000,
+            input: { Self.chordStrokes($0, radius: Double($0) / 16) },
+            work: { ArcDashRun.find($0, tolerance: 0.02, options: .merged) })
+        #expect(growth.isLinear, "\(growth)")
+        for (found, count) in [(runs.small, 20_000), (runs.large, 320_000)] {
+            // The large input is not run where the growth to the small one is not linear.
+            guard let found else { continue }
+            #expect(found.count == 1)
+            #expect(found.first?.count == count)
+            if let run = found.first {
+                #expect(abs(run.circle.radius - Double(count) / 16) < 1e-3)
+                #expect(run.gaps.allSatisfy { abs($0 - run.gaps[0]) < 1e-6 })
+            }
         }
     }
 
     @Test(
         "strokes that meet end to start are one dash however many they are, in linear time",
-        .timeLimit(.minutes(1)))
+        .timeLimit(CostGrowth.backstop))
     func meetingStrokesAreLinear() {
-        // A solid circle and a solid line, each drawn as three hundred thousand strokes that
-        // start where the one before ended: one dash each, so no dashed arc, and a dash that
-        // was copied for each stroke it gained would copy ninety thousand million of them.
+        // A solid circle and a solid line, each drawn as strokes that start where the one
+        // before ended: one dash each, so no dashed arc, and a dash that was copied for each
+        // stroke it gained would cost 256 times as much for sixteen times the strokes.
         let style = DashStroke.Style(layer: "0", colour: 7, width: 0.1)
-        let count = 300_000
-        let round = (0...count).map { ArcShapes.point(P(0, 0), 20_000, Double($0) * 360 / 300_000) }
-        let along = (0...count).map { P(Double($0) * 0.25, 0) }
-        for points in [round, along] {
-            let strokes = (0..<count).map { index -> ArcDashStroke? in
+        func strokes(_ points: [P]) -> [ArcDashStroke?] {
+            (0..<(points.count - 1)).map { index -> ArcDashStroke? in
                 let (a, b) = (points[index], points[index + 1])
                 return ArcDashStroke(
                     .line(a: DXF.Point(a.x, a.y), b: DXF.Point(b.x, b.y), layer: "0", color: 7),
                     index: index, width: style.width)
             }
-            #expect(ArcDashRun.find(strokes, tolerance: 0.02, options: .merged).isEmpty)
+        }
+        func round(_ count: Int) -> [ArcDashStroke?] {
+            strokes(
+                (0...count).map {
+                    ArcShapes.point(P(0, 0), Double(count) / 16, Double($0) * 360 / Double(count))
+                })
+        }
+        func along(_ count: Int) -> [ArcDashStroke?] {
+            strokes((0...count).map { P(Double($0) * 0.25, 0) })
+        }
+        for shape in [round, along] {
+            let (growth, runs) = CostGrowth.measure(
+                small: 20_000, large: 320_000, input: shape,
+                work: { ArcDashRun.find($0, tolerance: 0.02, options: .merged) })
+            #expect(growth.isLinear, "\(growth)")
+            #expect(runs.small.isEmpty && runs.large?.isEmpty != false)
         }
     }
 

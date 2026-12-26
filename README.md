@@ -120,6 +120,13 @@ for page in document.pages where page.kind == .vector {   // see "What it does n
 // as a subpath of its own (`m` and `l` to one place) is a LINE of no length in both.
 let fitted = page.fittedDrawing()
 for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fit.decidedBy) }
+// A stroke of chords alone that closes on itself, on a writer's coarse grid (0.04 to 0.09 mm), is
+// also asked whole whether it is one circle: after the tolerances and the ellipses have read it
+// and before the test searches it for runs. Where it is one (15 chords or more, cut evenly, within
+// the rounding of one circle) it is one CIRCLE (`decidedBy == .test`), and the arcs the
+// tolerances made of its pieces are released. That is how a circle under ten grid steps in radius
+// comes to be one circle and not two or three arcs. One the rule refuses is read as before: a
+// circle of fewer than 15 chords (issue 90), one not cut evenly, and now and then a true one.
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
 // Every entity says how it was stroked, as a DXF's does ("Line types" below; a dashed line that
 // the writer drew dash by dash is recovered only with `PDF.ArcFitting(dashedLines: .merged)`).
@@ -136,7 +143,9 @@ let arcsOnly = PDF.ArcFitting(
 // An arc of chords has seven of them or more (a point the subpath repeats is no chord). All that
 // is found with 8 is found first, so the read with 8 has the same circles, arcs and ellipses
 // without the short runs, but for an arc that a short run carries on, which is one longer arc
-// with it. The splines of chords may differ where a short run took their chords.
+// with it. The splines of chords may differ where a short run took their chords. The read with 8
+// is not the one 0.11.0 made with 8: it has the closed strokes above as circles ("Upgrading from
+// 0.11.0" below).
 let eightOrMore = PDF.ArcFitting(minimumLineSegments: 8)
 
 // For a writer that draws ellipses and splines as Bezier curves: a short piece of one that a
@@ -208,6 +217,19 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   never came (0% CPU, as `swift test` once did). Only the PDFKit step of a read queues; the
   interpreter and the text assembly run side by side. CoreGraphics PDF drawing outside this
   package, in the same process, is not covered by the lock.
+- **Upgrading from 0.11.0**, `fittedDrawing()` reads a closed stroke of chords on a coarse grid
+  whole (above), where it has at least `minimumLineSegments` chords and no fewer than eight: at
+  the default of 7 and at 8 alike, and at a larger value only the strokes of that many chords.
+  What changes: such a stroke that is one circle is one `CIRCLE` with `decidedBy ==
+  .test`, where 0.11.0 gave one to three `ARC`s of its pieces, an arc of some 340 degrees with a
+  chord or two left over, or nothing but its chords. On the paired corpus that is 64 circles
+  on three sheets of Acrobat PDFWriter's, in place of 69 arcs; the other 323 sheets read the
+  same, row for row. 11 more circles on those three sheets, which 0.11.0 already read whole,
+  have another radius and `radiusSigma`: the rule takes them before the search does and counts
+  the vertex that closes the stroke once, where the search counts it twice (radii 0.05 to 1.4
+  micrometres apart, on circles of 0.48 to 0.64 mm). So "the read with 8" that the documentation of `minimumLineSegments`
+  speaks of is no longer what 0.11.0 gave with 8. `PDF.ArcFitting(chainCircles: false)` turns
+  the rule off, with everything else the calibrated test finds.
 
 ## Line types
 

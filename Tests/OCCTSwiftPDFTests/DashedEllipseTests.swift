@@ -477,38 +477,51 @@ struct DashedEllipseTests {
 
     @Test(
         "the search for ellipses fits a run once, when it ends, however many strokes it has",
-        .timeLimit(.minutes(1)))
+        .timeLimit(CostGrowth.backstop))
     func searchIsLinear() {
-        // Thirty thousand strokes round one ellipse: a search that fitted the run again for
-        // each of them would fit nine hundred million points.
-        let count = 30_000
-        let oval = Oval(major: 20_000, minor: 10_000, turn: 0, centre: P(0, 0))
-        let each = 360 / Double(count)
-        let strokes = (0..<count).map { index -> ArcDashStroke? in
-            let a = oval.point(Double(index) * each)
-            let b = oval.point((Double(index) + 0.5) * each)
-            return ArcDashStroke(
-                .line(a: DXF.Point(a.x, a.y), b: DXF.Point(b.x, b.y), layer: "0", color: 7),
-                index: index, width: 0.1)
+        // Strokes round one ellipse, sixteen times as many in the large run as in the small,
+        // and the ellipse as much larger: a search that fitted the run again for each stroke
+        // would take 256 times as long for them, not sixteen.
+        // The sizes are large because a step of this search is costly: a copy of the run for
+        // each stroke, which is cheap beside it, is four times the rest of the cost only from
+        // about thirty thousand strokes, and shows as growth that is not linear only above that.
+        let sizes = (small: 8_000, large: 128_000)
+        func oval(_ count: Int) -> Oval {
+            Oval(major: Double(count) * 2 / 3, minor: Double(count) / 3, turn: 0, centre: P(0, 0))
         }
-        let runs = EllipseDashRun.find(strokes, tolerance: 0.02, options: .merged, least: 6)
-        #expect(runs.count == 1)
-        #expect(runs.first?.count == count)
-        if let run = runs.first {
-            #expect(abs(run.ellipse.major - 20_000) < 1e-3)
-            #expect(abs(run.ellipse.minor - 10_000) < 1e-3)
+        // Each stroke spans `span` of the step from one stroke's start to the next.
+        func strokes(_ count: Int, span: Double) -> [ArcDashStroke?] {
+            let each = 360 / Double(count)
+            let oval = oval(count)
+            return (0..<count).map { index -> ArcDashStroke? in
+                let a = oval.point(Double(index) * each)
+                let b = oval.point((Double(index) + span) * each)
+                return ArcDashStroke(
+                    .line(a: DXF.Point(a.x, a.y), b: DXF.Point(b.x, b.y), layer: "0", color: 7),
+                    index: index, width: 0.1)
+            }
+        }
+        let (growth, runs) = CostGrowth.measure(
+            small: sizes.small, large: sizes.large, input: { strokes($0, span: 0.5) },
+            work: { EllipseDashRun.find($0, tolerance: 0.02, options: .merged, least: 6) })
+        #expect(growth.isLinear, "\(growth)")
+        for (found, count) in [(runs.small, sizes.small), (runs.large, sizes.large)] {
+            // The large input is not run where the growth to the small one is not linear.
+            guard let found else { continue }
+            #expect(found.count == 1)
+            #expect(found.first?.count == count)
+            if let run = found.first {
+                #expect(abs(run.ellipse.major - oval(count).major) < 1e-3)
+                #expect(abs(run.ellipse.minor - oval(count).minor) < 1e-3)
+            }
         }
         // The same ellipse solid, each stroke starting where the one before ended: one dash,
-        // so no run, and a dash copied for each stroke it gained would copy as many again.
-        let solid = (0..<count).map { index -> ArcDashStroke? in
-            let a = oval.point(Double(index) * each)
-            let b = oval.point(Double(index + 1) * each)
-            return ArcDashStroke(
-                .line(a: DXF.Point(a.x, a.y), b: DXF.Point(b.x, b.y), layer: "0", color: 7),
-                index: index, width: 0.1)
-        }
-        #expect(
-            EllipseDashRun.find(solid, tolerance: 0.02, options: .merged, least: 6).isEmpty)
+        // so no run, and a dash copied for each stroke it gained would cost as much again.
+        let (solid, none) = CostGrowth.measure(
+            small: sizes.small, large: sizes.large, input: { strokes($0, span: 1) },
+            work: { EllipseDashRun.find($0, tolerance: 0.02, options: .merged, least: 6) })
+        #expect(solid.isLinear, "\(solid)")
+        #expect(none.small.isEmpty && none.large?.isEmpty != false)
     }
 
     @Test("the reference's chords round a recovered ellipse are counted, and say it is there")

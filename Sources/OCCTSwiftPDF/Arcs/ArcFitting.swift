@@ -48,6 +48,14 @@ extension PDF {
         /// in another stroke, or past a gap in its own: the two are joined, as arcs that meet
         /// on one circle are, so that arc is a longer one here, fitted over both. A spline of
         /// chords may differ too, where a run of fewer took chords it had.
+        ///
+        /// The read with 8 is not what releases up to 0.11.0 gave with 8. With
+        /// ``chainCircles`` on, a stroke of chords alone that closes on itself, on a grid of
+        /// 0.04 to 0.09 mm, is asked whole whether it is one circle, and where it is the read
+        /// has one circle in place of the arcs of its pieces (the experiment page, "A closed
+        /// run of chords, asked whole"). The stroke must have as many chords as this option
+        /// asks and no fewer than eight, so 7 and 8 read the same strokes whole, and a larger
+        /// value leaves the strokes of fewer chords than it to be read as before.
         public var minimumLineSegments: Int
         /// The largest sweep of one chord of a run of chords over the smallest.
         public var maximumStepRatio: Double
@@ -128,6 +136,18 @@ extension PDF {
         /// ``tolerance`` (or the relative one, or three and a half sigma, whichever is most) of the
         /// circle, sweep ``minimumCurveSweepDeg`` and go one way round. Such a fit has
         /// ``ArcFit/decidedBy`` `.test`.
+        ///
+        /// The option also governs the same test on runs of chords on a grid of 0.04 to 0.09
+        /// mm, and one rule that comes before its search: a stroke of chords alone that closes
+        /// on itself is asked whole whether it is one circle. It is one where one circle is
+        /// within three and a half sigma of every vertex, the mean step of its chords is at
+        /// most ``maximumLineStepDeg`` (15 chords or more at the default), it has at least
+        /// ``minimumLineSegments`` chords and no fewer than eight, the test takes it, and
+        /// over the whole turn neither its second to fourth harmonics, nor its residual, nor
+        /// the unevenness of its vertices round the circle is significant at 1 per cent. The
+        /// arcs that arc recovery's tolerances took of that stroke's chords are then released
+        /// and the stroke is one circle, fitted to its vertices with the closing one counted
+        /// once. A stroke that is refused is read as it is without the rule.
         public var chainCircles: Bool
         /// The largest turn, in degrees, that two curves may make where they meet and still be one
         /// chain, whatever the rounding of the file allows.

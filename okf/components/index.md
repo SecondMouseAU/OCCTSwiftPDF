@@ -157,6 +157,40 @@ timestamp: 2026-12-25
     - `chainCircles`: a run of chords on a coarse grid (0.04 to 0.09 mm), whose chords average at
       least one step, or a chain of curves, that `CircleTest` takes for a circle at the file's
       noise, becomes a circle or arc with `decidedBy == .test`.
+      **A subpath of chords that closes on itself** is asked whole, with no search
+      (`CurveClassifier.closedChordCircle`, issues 80 and 74): the run it would be is known. It
+      is asked after the tolerances' arcs and the ellipses and before the test's own search.
+      That search grows a run from its first chords, and the tolerances before it take eight or
+      so chords of a circle under ten grid steps in radius as an arc of a larger one (the
+      grid's tolerance starts at ten steps of radius, and a piece of such a circle fits one of
+      ten), which cuts the stretch the test is given: thirty chords were arcs of 153, 91 and
+      109 degrees. The whole is one `CIRCLE` where one circle is within 3.5 noises of every
+      vertex, it goes once round one way, its chords average a grid step or more, the test
+      takes it, and a whole turn shows nothing else (below). It needs at least
+      `minimumLineSegments` chords and no fewer than nine, though that never binds at the
+      defaults: the mean step, which the rounding does not change, is held to
+      `maximumLineStepDeg`, so the circle has 15 chords or more at 24 degrees, and a circle
+      of fewer is not read by this rule (issue 90). Each chord, and not one of them, is held
+      to that step and what two ends moved by the tolerance add to its angle (22 degrees more
+      at 5.3 steps of radius, 29 more at 4), where the search holds every chord to 24 degrees
+      and reads a circle of 5.7 steps in radius, cut into eighteen chords of 20 degrees that
+      the rounding makes up to 28.6, as one or two arcs or none. A step that wide lets in
+      strokes that are no circle, so three things are asked of the vertices over the whole
+      turn (`CircleTest.WholeTurn`), each a chi square at the file's noise held to its 1 per
+      cent point: the second, third and fourth harmonics of what they leave over, together
+      (six degrees of freedom; an oval leaves its best circle twice a turn, a rounded square
+      four times, and the cubic and quartic terms of the test see little of either over a
+      whole turn); the sum of the squares of what they leave over (the vertices less three);
+      and what they are off an even division of the turn, along the circle (the same
+      degrees). The last is what tells a square with rounded corners that is within the
+      rounding of a circle, and it costs the circles a driver did not cut evenly, which are
+      left to the search as before. The circle is fitted to the vertices once each: the last
+      is the first again and is one measurement, in the fit, the test and the radius's sigma.
+      The arcs the tolerances took of the subpath's chords are
+      released, as an ellipse releases them, provided each lies wholly in it. A subpath an
+      ellipse took chords of, one that is a circle already, one with an arc that is joined to
+      an arc of another subpath, one with a curve in it, and one on a finer grid are left as
+      they were read.
     - `splineChains`: each chain of two or more Bezier curves that no circle, arc or ellipse took,
       cut where a joint turns by more than `cornerDeg` (10) plus what the rounding explains, is ONE
       spline, exactly the curves (`BezierChain`: a double knot where two meet with one tangent;
@@ -895,7 +929,9 @@ timestamp: 2026-12-25
   derivatives, curvature, arc length), `BSplineFit` (a least-squares spline through ordered
   points by sampling, knots added where it is farthest off; the study uses it), `CircleTest`
   (the best circle through points, the cubic and quartic terms of what is left as chi square and as
-  a change of curvature, and the radius's sigma), `RadiusUncertainty` (the covariance of the
+  a change of curvature, and the radius's sigma; over a whole turn, `CircleTest.WholeTurn`: the
+  second to fourth harmonics of what is left, the sum of its squares, and how evenly the vertices
+  divide the turn), `RadiusUncertainty` (the covariance of the
   circle fit), `DistinctPoints` (a vertex that repeats the one before is taken out, before a fit
   or a test reads the chain), `BezierChain` (a chain of Bezier curves as one exact B-spline),
   `Ellipse` and `EllipseFit` (the ellipse, and its direct fit), `EllipseTest`, `CoordinateNoise`,
