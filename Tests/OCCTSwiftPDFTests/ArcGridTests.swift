@@ -247,15 +247,51 @@ struct ArcGridTests {
         let atEnd = Self.chords(through: angles, radius: 3, grid: Self.step)
         let arc = try #require(ArcRecovery.recover(atEnd, PDF.ArcFitting(), grid: Self.step).first)
         #expect(arc.range == 0..<34)
+        // The chord is marked as one the step ratio was not asked of, by its place in the run.
+        #expect(arc.endChords == [33])
         let without = try #require(ArcRecovery.recover(atEnd, off, grid: Self.step).first)
-        #expect(without.range == 0..<33)
+        #expect(without.range == 0..<33 && without.endChords.isEmpty)
         // The arc now ends where the polyline does, and its radius is not moved by more than a step.
         #expect(abs(arc.circle.radius - without.circle.radius) <= Self.step)
         // At the start of a run that goes the other way round.
         let atStart = Self.chords(through: angles.reversed(), radius: 3, grid: Self.step)
-        #expect(
-            ArcRecovery.recover(atStart, PDF.ArcFitting(), grid: Self.step).first?.range == 0..<34)
+        let started = try #require(
+            ArcRecovery.recover(atStart, PDF.ArcFitting(), grid: Self.step).first)
+        #expect(started.range == 0..<34 && started.endChords == [0])
         #expect(ArcRecovery.recover(atStart, off, grid: Self.step).first?.range == 1..<34)
+    }
+
+    @Test("an odd chord at each end is taken in, and each is marked by its place in the run")
+    func endChordsAtBothEnds() throws {
+        // The 33 chords with three tenths of one before them as well as a tenth after. The
+        // search takes the one before by itself here, so the run it is given is the 33.
+        let angles = Self.anglesWithOddEnd()
+        let each = angles[1] - angles[0]
+        let both = Self.chords(through: [-each * 0.3] + angles, radius: 3, grid: Self.step)
+        #expect(both.count == 35 && !both.contains(where: \.isPoint))
+        let options = PDF.ArcFitting()
+        let samples = both.map(\.samples)
+        guard
+            case .feasible(let found) = ArcRecovery.evaluate(
+                both, samples, 1..<34, Self.step, options)
+        else {
+            Issue.record("the 33 chords are not a run a circle fits")
+            return
+        }
+        let arc = try #require(
+            ArcRecovery.absorbingEndChords([found], both, samples, options, grid: Self.step)
+                .first)
+        // The one at the end is taken first, as the 34th step of 34, and is the 35th of 35
+        // once the one at the start is in.
+        #expect(arc.range == 0..<35 && arc.endChords == [0, 34])
+        // A chord another arc took is left where it is.
+        var taken = [Bool](repeating: false, count: 35)
+        taken[0] = true
+        let held = try #require(
+            ArcRecovery.absorbingEndChords(
+                [found], both, samples, options, grid: Self.step, taken: taken
+            ).first)
+        #expect(held.range == 1..<35 && held.endChords == [33])
     }
 
     @Test("an arc held to 0.003 mm, no grid, leaves an odd chord out as it always did")
