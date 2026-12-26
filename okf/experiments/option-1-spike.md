@@ -3969,6 +3969,9 @@ sum of three lengths has by its order. `ocr` was not run.
 
 ### A fit on the circle of its reference (2026-12-26)
 
+The figures of this part were measured on the reader of 0.14.0, before the closed strokes of 7
+to 14 chords were read (360 more circles, each matched); they were not measured again after it.
+
 Issue 99: `PDF.compareArcs` took a fit and a reference circle or arc for one circle where
 their centres were within 0.5 mm of one another and their radii within 0.5 mm, and paired the
 fit with the nearest such (the two differences added). The 0.5 mm was the default the
