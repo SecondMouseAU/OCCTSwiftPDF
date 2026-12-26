@@ -880,8 +880,22 @@ timestamp: 2026-12-26
     translation) is where the reference lies on the paper.
   - `PDF.compareArcs(_:with:placedBy:within:onCircle:)` (spike tooling) matches a
     `FittedDrawing`'s circles and arcs with the reference's, placed by that transform: each fit to one of the reference
-    circles and arcs within the bound in centre and radius (angles overlapping, for arcs)
-    whose circle the fit is on, with the radius, centre and endpoint errors. A fit is on a
+    circles and arcs within the bound in centre and radius
+    whose circle the fit is on and, for a reference arc, that the fit lies along, with the radius, centre and endpoint errors.
+    Whether a fit lies along an arc is asked from the arc's centre (`PDF.lies(_:along:onCircle:)`,
+    `ArcAlong`; issue 126), by the angles the fit's points are at from there (the span of
+    `ArcStretch`, a walk of the fit in steps of 5 degrees, for each reference whose circle the
+    fit is on), since a short fit's own centre is loose and its own angles can meet those of an
+    arc it lies past the end of and miss those of the arc it is on. It lies along the arc in
+    three cases: half of the shorter of the two is in both (half of the fit inside the arc, or
+    the fit over half of a shorter arc); some of the fit is inside and no more than 0.05 mm of
+    its length outside, the noise of one end, which is the end piece a writer draws of a small
+    arc; or the fit as seen from there is within `onCircle` of the arc along its circle and half
+    of the shorter is in both by the fit's own angles, which is the arc itself where the
+    reference is placed off by more than the fit's radius (a fit of 0.1 mm against a sheet
+    placed 0.15 mm off is seen from the placed centre across the circle). A fitted circle is
+    asked the same of an arc, and a circle of the reference has every angle. Before, an arc
+    was asked only that its own angles and the reference's met, and a fitted circle nothing. A fit is on a
     circle where every point of it is within `onCircle` of it, which is
     `PDF.onCircleTolerance` (0.2 mm on the paper) unless the caller gives another figure, as
     one whose reference is placed worse than the paired sheets must; it is measured by
@@ -950,8 +964,8 @@ timestamp: 2026-12-26
     or arc the reference draws; `ArcSharing`, internal; that two fits are given one
     reference at all is issue 127); `ArcMatch.along` is the share of the
     fit that lies within the reference's angles as seen from the reference's centre, 1
-    against a whole circle (the pairing itself asks the overlap of each arc's own angles,
-    issue 126); and `ArcComparison.sides` has, for each fit that came from chords
+    against a whole circle (under a half it is one of the three cases above other than half
+    of the fit inside); and `ArcComparison.sides` has, for each fit that came from chords
     whether matched or not, the reference's `LINE`s and straight polyline sides with both
     ends on the fit's circle that are about one chord long (`PDF.ReferenceSides`: `count`,
     the `share` of the fit's chords that have one, and `isPolygon` over a half), which is
@@ -1095,7 +1109,7 @@ timestamp: 2026-12-26
   thousandths of a point), `ArcEndChords` (the chord a driver leaves at the end of a flattened
   arc, taken into it), `Page+ArcPlan` (what the page's
   paths hold, across subpaths and strokes, before anything is put in the drawing) and
-  `ArcComparison`, `ArcOnCircle`, `ArcSpan`, `ArcChains`, `ArcSharing`, `ReferenceSides`, `ArcFit+Width`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
+  `ArcComparison`, `ArcOnCircle`, `ArcAlong`, `ArcSpan`, `ArcChains`, `ArcSharing`, `ReferenceSides`, `ArcFit+Width`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
   unrecovered, and what the page draws along them and at their ends). `Page+Drawing.swift` puts the plan in the
   drawing. An arc of Bezier curves only is taken from `minimumCurveSweepDeg` (25 degrees), where
   one of chords, or of chords and curves, needs `minimumSweepDeg` (45); the first is never larger
@@ -1209,7 +1223,7 @@ timestamp: 2026-12-26
   `--look <pdf> --refs <n,...>` prints the geometry round chosen arcs instead; a fit row has the
   `grid` step of its subpath). A miss row has a
   `shadowed` column: how many fits lie on that reference arc (centre and radius within the bound,
-  every point within `--on-circle` of its circle, angles overlapping) but were paired
+  every point within `--on-circle` of its circle, along it as the pairing asks) but were paired
   with another reference arc, as happens where a reference is
   drawn twice or arcs are concentric; `Scripts/arc-misses-summary.py misses` gives the table
   without them. The run columns measure the longest run of chords on the arc's circle, and of

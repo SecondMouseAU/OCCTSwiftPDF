@@ -5737,6 +5737,202 @@ pairing passed over was not followed up (issue 122 has why the choice among seve
 weak for a short fit). The widths of the reach (`--bound`) other than 0.5 mm were not run
 with the new columns.
 
+### A fit along its reference arc, seen from the arc's centre (2026-12-26)
+
+Issue 126: the pairing asked of a fit and a reference arc only that their angles met, each
+arc's about its own centre. A short fit's centre is loose, so its own angles could meet
+those of an arc it lies past the end of, and miss those of the arc it is on. The question is
+now asked from the reference's centre. **This changes who is matched, and so the headline
+counts**: every count of matched and unmatched fits, of references with no fit and of end
+errors in the parts above was measured with the old rule, and the latest table of each kind
+is marked where it stands. The reader's output is the same before and after.
+
+**The 349 read.** All 349 matched fits under half along their reference (the part above)
+were classed by a script from a dump of each with every reference in reach whose circle it
+is on (centre, radius, angles, the fit's distance off the circle, its angles from that
+centre, the end error, the other fits on that reference). 110 were read by coordinates: 80
+spread over 78 sheets and the three writers that have any (Acrobat Distiller 316 of the
+349, Acrobat PDFWriter 17, MicroArts 16), and the rest by class.
+
+| What the coordinates show | Fits |
+|---|---|
+| None of the fit along its reference | 170 |
+| ... another reference has half of it or more along it (a wrong match with a better one under it; the better one has no fit at 56 of the 67 first classed) | 67 |
+| ... another reference has under half of it | 16 |
+| ... no other reference, and the fit is its reference's own arc with the reference placed off (the two correspond by their own angles, 0.64 to 0.94) | 39 |
+| ... no other reference, and the fit is past the end of an arc or on another arc's circle (a wrong match with nothing better) | 28 |
+| ... no other reference in reach by the old rule, and a small arc of the reference beside the fit is nearer (wrong, a better one that own angles kept out) | 16 |
+| ... others: two end pieces 0.007 and 0.016 mm past the end of their arc, two pieces of an arc placed off | 4 |
+| Part of the fit along its reference | 179 |
+| ... another reference with no fit has more of it | 40 |
+| ... another reference that has a fit has more of it | 38 |
+| ... another reference has part of it too | 26 |
+| ... no other reference | 75 |
+
+Three kinds are right matches that `along` under a half does not tell from the wrong ones:
+
+- **A reference placed off.** `along` is taken from the reference's centre, which is exact
+  in the reference and on the paper only as good as the placement of the sheet. A fit of
+  0.05 to 0.2 mm radius against a reference 0.15 mm off (`dmh17.pdf`) or 0.2 to 0.28 mm off
+  (`dt71.pdf`, part of `ec33.pdf`) is seen from the placed centre somewhere else on the
+  circle, or across it: none of it is along, and its own angles, which do not have the
+  placement in them, are the reference's. Of the 39, 16 have their ends within 0.2 mm of
+  the reference's and 23 within 0.20 to 0.29 mm.
+- **The end piece of a small arc.** Distiller draws a reference half circle of 0.044 mm on
+  `en12.pdf` as three curves that span 237 degrees; the reader fits the first two as one
+  arc and the third alone, 39.5 degrees at 0.070 mm and 0.048 mm long, which overhangs the
+  end of the reference arc by 0.03 mm and has under half of itself inside it.
+- **A fit that covers a shorter arc.** 14 circles of 106 chords of Acrobat PDFWriter (the
+  `mn`, `oh`, `oyn` and `sn` sheets) are read as an arc of 356.5 degrees over two
+  reference halves of 173.4 degrees with gaps between them: 0.49 of the fit is along
+  either.
+
+**The rule** (`PDF.lies(_:along:onCircle:)`, `ArcAlong.swift`). A fit whose every point is
+within 0.2 mm of the circle of a reference arc may be paired with the arc where it lies
+along it, in any of three cases, the first two asked of the angles the fit's points are at
+from the arc's centre (the span the `along` column has):
+
+1. Half of the shorter of the two is in both: half of the fit is inside the arc's angles,
+   or the fit covers half of the arc.
+2. No more than 0.05 mm of the fit's length is outside the arc, and the fit is no more
+   than 0.05 mm from the arc along its circle: the end piece, over the end or wholly past
+   it. The 0.05 mm is the end error of nine in ten arcs on their own reference arc.
+3. The fit as seen from the arc's centre is no more than 0.2 mm (the tolerance of the
+   circle) from the arc along its circle, and half of the shorter of the two is in both by
+   the fit's own angles: the reference placed off.
+
+"Any of the fit inside" was measured first and set aside: it gains 202 fits, some 115 of
+them slivers, long fits among them that touch an arc at one end (`c3000x.pdf`, `hk60000.pdf`,
+`yo6000.pdf`). A share alone (case 1)
+loses the end pieces (105 lost against 107 gained). Case 3 without its 0.2 mm lets a piece
+through that has the angles of an arc elsewhere on the circle (1,461 such pairs on the
+326 sheets, 12 of them chosen by the old rule, all wrong), and asked as "the angles
+correspond" it loses the pieces of an arc placed off. Case 2 asked only of a fit with some
+of itself inside the arc (46 lost, 186 gained, 97 changed) leaves out the end piece that
+lies wholly past the end of its arc, by 0.001 to 0.03 mm: 16 such pieces lost a wrong
+reference and got none, and some 60 of the 186 gained were on a neighbour of their arc,
+0.2 mm away, with end errors of 0.18 to 0.27 mm, their own arc not being asked. With 0.1 mm
+for 0.05 the same fits gain and lose, and two more of those that change get worse. A piece
+longer than 0.05 mm that lies wholly past an end is not taken: with 0.1 mm there, 9 fits
+of 0.07 to 0.09 mm move, each to a larger end error, and 2 gain a reference. A fitted circle is
+asked the same of a reference arc, which it was not asked at all: a dot on the circle of
+an arc is seen from the arc's centre as the little it covers. A reference circle has every
+angle. Arcs laid end to end are still joined by the fit's own angles (`ArcChains`), and the
+length that ranks two references is still measured by them: neither was changed. The cost
+is one walk of the fit (a point for each 5 degrees, 72 at most) for each reference whose
+circle the fit is on within the reach, and a fit on the pairs is left with 1.06 references to choose among.
+
+**Before and after** (326 pairs, `arc-pairs --detail --table`, no layer left out, the same
+placements; before is `origin/main` at `0d63203`, 0.17.1):
+
+| | Before | After |
+|---|---|---|
+| Fits | 261,653 | 261,653 |
+| Matched | 249,579 | 249,850 |
+| Circles on a reference point | 7,844 | 7,844 |
+| Unmatched fits | 4,230 | 3,959 |
+| Reference circles and arcs with no fit, of 364,776 | 117,623 | 117,301 |
+| Arc on an arc | 181,739 | 182,010 |
+| Arc on a circle | 19,693 | 19,693 |
+| Circle matched | 48,147 | 48,147 |
+| End error (mm): median, mean | 0.0257, 0.0476 | 0.0258, 0.0475 |
+| ... 90th and 99th hundredth | 0.0506, 0.4558 | 0.0508, 0.4463 |
+| ... over 0.05, 0.1, 0.5, 1, 5 mm | 18,595, 6,920, 1,694, 836, 148 | 18,821, 6,873, 1,653, 835, 148 |
+| Sharing a stretch of their reference | 1,145 | 1,165 |
+| Under half along their reference | 349 | 511 |
+| A radius over twice or under half the reference's | 1,014 | 1,033 |
+| Any flag | 2,404 | 2,631 |
+
+The median radius and centre errors are 0.0131 and 0.0198 mm (0.0130 and 0.0198). No
+column of the table that describes a fit differs in any of the 261,653 rows. 28 fits
+lose their reference, 299 gain one and 113 change it; the other 261,213 have the reference
+they had. By writer: Acrobat Distiller 12 lost, 297 gained, 113 changed; MicroArts 15
+lost; Acrobat PDFWriter 1 lost, 2 gained. With `--dashes merged` the 2,185 circles and arcs from dashes are
+scored as they were (2,147 matched, 1,999 in shape and ends, 38 unmatched, the same
+errors), and the references with no fit and none from dashes go from 115,536 to 115,214.
+
+**The 28 that lose their reference** were all read. 24 have none of themselves along the
+arc they had and an end error of 0.23 to 2.2 mm: 14 on `c3000x.pdf` are arcs of a mark whose
+reference draws the mirror image of what the PDF draws (the DXF has arcs from 90 to 155.6
+and from 206 to 270 degrees where the PDF has them from 32 to 96 and from 262 to 339, of
+the same radii and sweeps), so the two touched at an end and were charged 0.28 to 0.70 mm;
+the rest are single fits past the end of an arc (`ec31.pdf`, `ec32.pdf` and `ec40.pdf` two
+each, `ec34.pdf` two, `en09.pdf`, `dd20-1.pdf`). 4 have under a third of themselves along
+and an end error of 0.33 to 0.62 mm (`ec33.pdf`, two of `ec34.pdf`, `c5000x.pdf`). None
+has another reference in reach.
+
+**The 299 that gain one.** 297 are end pieces of one curve (39.5 degrees at 0.070 mm, 0.048
+mm long, or the like) on `en12.pdf` (48), `es03.pdf` (46), `es04.pdf` (46), `el12.pdf` (40)
+and 36 other sheets, each on the small arc it is the end of; their own angles did not meet
+the reference's, since their own centre is on the other side of them. 294 of them have an
+end error of 0.05 to 0.12 mm, which is what a piece leaves of its arc. Three are on the
+longer of two arcs that have them (`en31.pdf` twice, 0.31 and 0.32 mm where an arc of 14
+degrees beside it is 0.10; `en47.pdf`, 0.43 for 0.09): the nearer circle again. Two on
+`dd20-1.pdf` are fits of 0.056 mm radius on arcs of 0.167 and 0.358 mm, 0.14 and 0.16 mm
+off the circle: doubtful, and a matter of the small fit (issue 121) and not of the angles.
+The 20 more that share a stretch are 2 of the gained, 8 of those that change (the next
+paragraph) and the 10 fits that were on those references already.
+
+**The 113 that change.** 105 have a smaller end error and 8 a larger; the median of the
+113 goes from 0.290 to 0.057 mm and those over 0.5 mm from 31 to 1. For 61 the new
+reference is one their own angles kept out. Seven of the 105 were read (`ec29.pdf`,
+`el04.pdf`, `el16.pdf` twice, `en29.pdf`, `ec02.pdf`: an end piece or a short arc that goes
+from an arc 0.2 to 0.9 mm off to its own, 0.05 to 0.07 mm). The 8 were read:
+
+- Four on `en01.pdf` and one on `en43.pdf`, 57.5 degrees fitted at 0.173 mm: each was on a
+  reference arc of 0.154 mm that is another arc, 0.2 mm away (end error 0.16 to 0.23 mm),
+  and is now on a half circle of 0.094 mm that came in by the new rule (0.24 to 0.29). Its
+  own reference is a third, 29 degrees at 0.375 mm, with its ends 0.035 mm from the fit's:
+  it has as much of the fit as the others, and loses to the nearer circle. Wrong before and
+  after, by the limit of issue 122.
+- `en30.pdf`, 75.9 degrees fitted at 0.100 mm, had its own arc (31.5 degrees at 0.277 mm,
+  end error 0.021) and now has a half circle of 0.075 mm (0.282) that its own angles kept
+  out: the half circle's centre and radius are 0.348 mm from the fit's together and its
+  own arc's 0.352. This one was right and is wrong, again by the nearer circle.
+- `ec29.pdf` (0.51 to 0.83 mm) and `en59.pdf` (0.35 to 0.37) are on long arcs that are not
+  theirs before and after.
+
+**What is under half along now** (511, for 349): the flag no longer says "past the end
+of its reference" alone. 64 cover half of a shorter arc; 352 are end pieces, 162 over the
+end of their arc and 190 wholly past it by under 0.05 mm (which have none of themselves
+along it); and 95 are along by their own angles (case 3). Of the 95, 76 have an end error
+within 0.3 mm, and 19 over it (`ec29.pdf` 15, and one each on `dmh17.pdf`, `el17.pdf`,
+`en10.pdf` and `es15.pdf`): those are short fits just past the end of a long arc, within
+0.08 mm of it, whose own angles lie inside the arc's. They are wrong matches the rule
+keeps, and no reference is better for them.
+
+The rule was taken as the default. Of what is lost, all 28 are wrong matches on reading.
+Of what changes, one right match is lost (`en30.pdf`) against 105 that come nearer, and of
+what is gained 5 of 299 are doubtful. The choice among several references is as weak for a
+short fit as it was (issue 122), and each of the nine wrong or doubtful changes is that
+choice and not the question of this part.
+
+`ArcAlongTests`: `pastTheEnd` (a fit of 0.14 mm whose own angles meet an arc it lies 0.06
+mm past the end of has no reference, and has the arc that runs on under it),
+`aShare` (5 and 49 of 100 degrees inside are not along, 51 are, and a fit over 20 of an
+arc's 30 is; between an arc that has 5 and one that has 60, in both orders), `overTheEnd`
+(a piece of 0.048 mm with 0.035 mm past the end of its arc, and one 0.013 mm wholly past
+it, are along; 0.052 mm past is not, and nor is the same ten times the size), `theArcItIsOn` (two arcs of one circle, the fit on the one its own angles
+miss, in both orders), `placedOff` (an arc of 0.1 mm with its reference 0.15 mm off, and
+the same angles elsewhere on the circle), `circleBesideAnArc` (a fitted circle of 0.05 mm
+on the circle of two arcs that do not meet has the one it is on, in both orders, and none
+where only the other is there), `oneReference` (`PDF.lies` against the comparison) and
+`gaps`. Each but `gaps` fails with the old question put back. `ArcMatchQualityTests.along`
+and `ArcComparisonTests.notMatched` held the old rule in one case each (a fit with a
+fifth of itself along, matched; an arc that has 20 of the fit's 90 degrees, matched) and
+now hold the new one.
+
+**Reads that must not change.** They were run with this part and the next in, and are at
+the end of the next.
+
+Not verified. Of the 349, 110 were read and the rest classed by script; of the 299 that
+gain a reference some 40 were read and the rest taken by their end error, and of the 105
+that change to a smaller end error seven. Arcs
+laid end to end and the ranking of two references still go by the fit's own angles; a
+fitted circle over two arcs that meet end to end has both by its own angles whatever it
+covers of them. The widths of the reach other than 0.5 mm were not run with the rule. No
+sheet outside the 326 pairs has a reference.
+
 ### Known limits of the spike reader
 
 - A dashed line is a line type only where the writer used the dash operator, unless

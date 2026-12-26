@@ -4,7 +4,8 @@
 // Spike tooling: how the circles and arcs recovered from a PDF compare with the circles and arcs
 // of a reference drawing of the same sheet (a DXF, or a JWW read as one), by coordinates: the
 // reference is placed on the paper by the same similarity `compare` fitted, and each fit is matched
-// to one of the reference circles and arcs whose circle its points are on (`ArcOnCircle`): the one
+// to one of the reference circles and arcs whose circle its points are on (`ArcOnCircle`) and, for
+// an arc, that it lies along as seen from the arc's centre (`ArcAlong`): the one
 // it lies along for the greatest length, of those as long the one whose circle is nearest its own
 // in centre and radius, then the one whose angles are most nearly its own.
 // Arcs of the reference laid end to end that a fit covers are one arc to it (`ArcChains`).
@@ -57,9 +58,12 @@ extension PDF {
         /// The share of the fit that lies along its reference, from 0 to 1: the angles of the
         /// fit's ends and middle about the reference's centre, against the reference's angles.
         ///
-        /// 1 against a whole circle. The pairing asks only that the two share an angle as each
-        /// has it about its own centre, and a small fit's centre is loose: under a half, most
-        /// of the fit is past an end of the arc it is matched with (issues 121 and 122).
+        /// 1 against a whole circle. The pairing asks for half of the shorter of the two, or
+        /// all of the fit but the noise of an end, as seen from there
+        /// (``lies(_:along:onCircle:)``). Under a half it is a fit that covers half of a
+        /// shorter arc, a piece that runs past an end by that noise, or a fit whose
+        /// reference is placed off it by more than its radius, which is seen from the placed
+        /// centre somewhere else and is along its reference by its own angles (issue 126).
         public var along: Double = 1
     }
 
@@ -76,8 +80,8 @@ extension PDF {
     /// Recovered circles and arcs against the reference's.
     public struct ArcComparison: Sendable {
         /// Matched pairs: the centres and the radii agree within the bound asked for, every point
-        /// of the fit is within ``onCircleTolerance`` of the reference's circle, and for arcs the
-        /// angles overlap.
+        /// of the fit is within ``onCircleTolerance`` of the reference's circle, and the fit
+        /// lies along a reference arc as seen from the arc's centre.
         public var matches: [ArcMatch]
         /// Positions in ``FittedDrawing/fits`` of circles centred on a `POINT` of the reference.
         ///
@@ -120,8 +124,15 @@ extension PDF {
     ///
     /// A fit may match a reference circle or arc whose centre and radius are within `bound`
     /// millimetres on the paper of its own, whose circle every point of the fit is within
-    /// `tolerance` of (``farthest(of:fromCircleAt:radius:)``) and, where both are arcs, whose
-    /// angles overlap its own. `tolerance` is ``onCircleTolerance`` unless given: a caller
+    /// `tolerance` of (``farthest(of:fromCircleAt:radius:)``) and, where the reference is an
+    /// arc, that the fit lies along. That is asked from the arc's centre, which is exact where
+    /// a short fit's own centre is loose, and not by the fit's own angles, which can meet
+    /// those of an arc the fit lies past the end of and miss those of the arc it is on (issue
+    /// 126): half of the shorter of the two is in both, or all of the fit but the noise of an
+    /// end is inside the arc, or the fit is within `tolerance` of the arc along its circle
+    /// and has half of the shorter by its own angles, which is the arc itself with the
+    /// reference placed off by more than the fit's radius. A fitted circle is asked the same
+    /// of an arc. `tolerance` is ``onCircleTolerance`` unless given: a caller
     /// whose reference is placed worse than the sheets that figure was measured on widens it.
     /// Of those, which may be on several circles, the fit is paired with the one it lies
     /// along for the greatest length, measured on the fit; of those within
@@ -220,14 +231,6 @@ extension PDF {
                 return ArcChains.Arc(centre: round.centre, radius: round.radius, span: span)
             })
 
-        /// The counterclockwise angle from `a` to `b`, in degrees from 0 to 360.
-        func ccw(_ a: Double, _ b: Double) -> Double { Page.normalised(b - a) }
-        /// Whether two counterclockwise spans share an angle.
-        func overlap(_ a: (start: Double, end: Double), _ b: (start: Double, end: Double)) -> Bool {
-            let spanA = ArcSpan(from: a.start, to: a.end)
-            let spanB = ArcSpan(from: b.start, to: b.end)
-            return ccw(b.start, a.start) <= spanB.sweep || ccw(a.start, b.start) <= spanA.sweep
-        }
         func endPoint(_ centre: DXF.Point2, _ radius: Double, _ deg: Double) -> DXF.Point2 {
             let angle: Double = deg * Double.pi / 180
             let x: Double = centre.x + radius * cos(angle)
@@ -370,16 +373,20 @@ extension PDF {
                 let centreError = centre.distance(to: round.centre)
                 let radiusError = abs(fit.radius - round.radius)
                 guard centreError <= bound, radiusError <= bound else { continue }
-                if fit.shape == .arc, let span = round.span,
-                    !overlap((fit.startDeg, fit.endDeg), span)
-                {
-                    continue
-                }
                 // The fit's own points say whether it is on this circle: a short arc fixes its
                 // centre and radius only loosely, and a neighbour of a long one can be as near
                 // as the bound asks in both.
                 let off = Self.farthest(of: fit, fromCircleAt: round.centre, radius: round.radius)
                 guard off <= tolerance else { continue }
+                // And where on the circle it is, for an arc of the reference, is asked from
+                // that arc's centre and not by the fit's own angles, for the same reason.
+                if let span = round.span,
+                    !Self.lies(
+                        fit, alongArcAbout: round.centre, radius: round.radius,
+                        ArcSpan(from: span.start, to: span.end), within: tolerance)
+                {
+                    continue
+                }
                 candidates.append(round)
             }
             // The fit may be on several circles of the reference within the noise, and each

@@ -655,11 +655,17 @@ too; `--bound` is the reach of the search and not a measure: a fit no wider than
 through its middle, so a wider reach matches such fits with circles of several
 times their radius (issue 121), and 0.5 is kept for that. A fitted circle is on a reference `POINT` where its
 centre is within `--on-circle` of the point, whatever the reach) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
-placements between runs. "Matched" says that a fit is on the circle of a reference within
+placements between runs. A fit is paired with a reference arc only where it lies along it as seen
+from the arc's centre (half of the shorter of the two in both, or all of the fit but 0.05 mm, or
+the fit within `--on-circle` of the arc along its circle and half of the shorter in both by the
+fit's own angles, which is the arc itself where the reference is placed off by more than the
+fit's radius), and no longer where the two share an angle as each has it about its own centre
+(issue 126). "Matched" says that a fit is on the circle of a reference within
 `--on-circle`, which a polygon drawn round a small circle is and which says little of a fit
 no wider than that, so the summary of `arc-pairs` also counts the matched fits that are
 doubtful (issues 115 and 121): those that share a stretch of their reference with another
-fit, those under half along their reference as seen from its centre, those of a radius over
+fit, those under half along their reference as seen from its centre (a fit that covers half of
+a shorter arc, a piece past an end by under 0.05 mm, or a reference placed off), those of a radius over
 twice or under half the reference's, and the fits from chords that have a polygon of the
 reference's `LINE`s on them; and it gives the fit's radius over the reference's by the width
 of the fit. None of these changes which fits are matched. The table has them as columns added
