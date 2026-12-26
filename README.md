@@ -179,10 +179,16 @@ let text = recovery.document.pages[0].texts // the accepted runs have decoding =
 or stroked shapes, recognises each, and keeps the result only if its position, direction and height
 agree with the shapes and its characters are plausible for their number. Accepted text is `.ocr`
 (never read from the file), and a wrong string is worse than none, so everything else is counted in
-the report with its reason. It is slow (about a minute for a thousand clusters, three readings each)
+the report with its reason. Each cluster's `ShapeTextDecision` has what was read in it even where
+that was refused, and in `attempts` each reading made (the size it was rendered at, which way
+round, its string and its own outcome), so a caller with another source for a value can check it against every string:
+a cluster refused as `inconsistent` shows there what the readings disagreed on (`71.6` at one
+size, `71.0` at the next). It is slow (about a minute for a thousand clusters, three readings each)
 and synchronous: call it off the main thread. OCR can still confuse look-alike characters that the
 geometry cannot tell apart (`/` read as `V`, `&` as a dot, `±` as `+`, which changes what a
-tolerance means); `okf/experiments/option-1-spike.md` has the measured rate. A line is taken to read
+tolerance means); `okf/experiments/option-1-spike.md` has the measured rate. Only what the shapes
+draw can be read: a mark the file does not hold (a decimal point that a tracer of a scan dropped
+as a speck) is missing from the string, and nothing in the geometry says so. A line is taken to read
 left to right or upward on the page as shown, so text that runs the other way can be read upside
 down (`86` as `98`). Text that is read only once turned the other way round, or on a line that
 points steeply down the page, is refused when every letter and digit of it could be a look-alike

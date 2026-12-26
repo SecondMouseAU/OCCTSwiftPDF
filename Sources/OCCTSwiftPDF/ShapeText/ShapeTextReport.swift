@@ -69,7 +69,8 @@ extension PDF {
         public var quad: [CGPoint]
         /// The number of glyph-sized pieces (a letter's outer and inner outlines count once).
         public var glyphs: Int
-        /// What the recogniser read in it, even where that was rejected.
+        /// What the recogniser read in it, even where that was rejected: the first reading's
+        /// string (``attempts`` has every reading's).
         public var recognised: String?
         /// The recogniser's confidence for the text it read, where it read some and the cluster
         /// was accepted: the least over the readings.
@@ -83,6 +84,14 @@ extension PDF {
         /// read as; for ``ShapeTextOptions/ExistingText/compare`` it is what the recognised text
         /// is compared with.
         public var readText: String?
+        /// Each reading made of it, in the order of ``ShapeTextOptions/readingPixels``, and at
+        /// one size the reading as it runs before the one turned round.
+        ///
+        /// Empty where none was made (``ShapeTextRejection/alreadyRead``,
+        /// ``ShapeTextRejection/overBudget``, or a page that could not be rendered). A cluster
+        /// rejected as ``ShapeTextRejection/inconsistent`` has the readings that disagreed here,
+        /// each with its own string and way round.
+        public var attempts: [ShapeTextAttempt] = []
     }
 
     /// What recovering text drawn as shapes did on one page.
