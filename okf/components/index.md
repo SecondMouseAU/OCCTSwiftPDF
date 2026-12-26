@@ -251,6 +251,67 @@ timestamp: 2026-12-26
       ellipse took chords of, one that is a circle already, one with an arc that is joined to
       an arc of another subpath, one with a curve in it, and one on a finer grid are left as
       they were read.
+    - `closedCurveCircles` (on by default; off also where `chainCircles` is off): **a subpath
+      of curves that closes on itself**, where the tolerances took arcs of it, is
+      asked whole as well (`CurveClassifier.closedCurveCircle`,
+      `Curves/Page+ClosedCurveCircle.swift`, issue 98), on any grid and after the ellipses. A
+      writer that rounds to a grid leaves a circle of a few steps in radius further from any
+      circle than the tolerance: Distiller's circle of 4 steps of 0.021 mm in six curves is
+      0.0135 mm from its best circle, where 0.01 mm is allowed. The search from the left then
+      takes the longest run that does fit, and what is left is an arc of another circle: four
+      curves over 270 degrees at 0.086 mm and one over 106 at 0.056, which is 376 degrees of a
+      stroke that goes once round, or two over 165 and three over 195 where the same stroke
+      starts at its other joint. And a stroke that starts on a curve too small to be an arc
+      (the step or two a driver puts between two halves) is an arc of all its curves but that
+      one, a degree or two short of the turn. The whole is one `CIRCLE` with
+      `decidedBy == .test` where it is within the tolerance, or 3.5 noises where that is more,
+      of every vertex and of the points sampled along every curve, and goes once round one
+      way with no part drawn twice (no point falls behind the furthest point reached by more
+      than the noise of two points). The points that close the stroke are its first again and
+      are given once. **Where 3.5 noises are at least the tolerance in force** (the larger of
+      `tolerance` and `relativeTolerance` times the radius: at the defaults, a grid of
+      0.0099 mm or coarser and a circle of up to 2,526 grid steps in radius, which on
+      Distiller's grid of 0.0212 mm is 53.5 mm on the paper), the stroke must also leave
+      nothing a circle does not: its distance from the circle, by the angle about the centre,
+      is regressed on the second to the sixth harmonic, which are what an oval and a polygon
+      of three to six sides with rounded corners leave, and the ten coefficients together
+      must be under 23.21 (`TurnHarmonics`; the stroke above has 14.8, a square of ten steps
+      with corners of three 99.6). The angle of a point is its own, so the answer does not
+      depend on where the writer started the stroke and the cost is that of one fit (the
+      test of chains reads a residual against the length from the start of a stretch, and
+      gives the stroke above 8.7 from one joint and 0.4 from another, issue 119).
+      **Otherwise** (numbers finer than Distiller's, a circle of over 53.5 mm on its grid, a
+      caller's `tolerance` of 0.0215 mm or more there) nothing more is asked, as arc recovery
+      asks nothing more of a run, and a rounded square within the tolerance of a circle all
+      the way round is one. The harmonics cannot be asked always: the five circles of the
+      pairs that pass by the tolerance would all be refused, at their own noise and at the
+      noise the tolerance stands for. The arcs are released as above. A stroke the
+      tolerances took no arc of (its stretches go to the test and the splines as before),
+      one with a chord in it, one of which an ellipse or a spline took a part, one that is a
+      circle already, one that stops short of its start, goes twice round or backs up, and
+      one with an arc that goes on in another subpath are left as they were read.
+      **The level is nominal.** 23.21 is the 1 per cent point of chi square with ten degrees
+      of freedom, which the statistic does not follow: the eight points sampled along a
+      curve are taken as eight measurements and are weighted means of its few stored points.
+      It errs towards refusing, the more the more curves a circle is in: of true circles
+      rounded to a grid it is over the limit for none in 4 curves, 6 per cent in 6, 22 in 8,
+      47 in 12, 56 in 16 and 66 in 32, and those stay the arcs and splines they were. A
+      statistic with the stored points' covariance is calibrated (0 to 2 per cent to 16
+      curves) and was not taken up, since it reads nearly twice the rounded hexagons as
+      circles (the experiment page has both).
+      **The limit**, at 40 placements on the grid of hand-built shapes of half-width a (the
+      experiment page has every figure). Under 3 grid steps, on a grid coarse enough for the
+      shape to be read at all (0.085 mm; on Distiller's nothing so small is read, a circle
+      included), nearly every rounded shape is a `CIRCLE`: a square with corners of 0.6 a or
+      more at 39 or 40 of 40, a triangle with corners of 0.8 a at 22 to 32, an obround a
+      quarter longer than wide at 25 or 26, a hexagon at 9 to 21; those taken are up to 0.7
+      of a step from their circle. From 3 steps: a square with corners of 0.8 a at 40, 34 and
+      33 for 3, 4 and 5 steps and at none from 6; one with corners of 0.6 a at 14 of 40 at 3
+      steps (40 on Distiller's grid, 38 of them by 0.16.0's own test) and at none from 4
+      but one; a hexagon with corners of 0.8 a at 12 to 34 at every size to 12 steps; an
+      obround a tenth longer than wide at 15 to 34 up to 6 steps; a triangle at 6 of 40 at
+      3 steps. An obround of 4 steps by 5 on the grid of 0.085 mm was two arcs of 199
+      degrees in 0.16.0 and is a `CIRCLE` now.
     - `splineChains`: each chain of two or more Bezier curves that no circle, arc or ellipse took,
       cut where a joint turns by more than `cornerDeg` (10) plus what the rounding explains, is ONE
       spline, exactly the curves (`BezierChain`: a double knot where two meet with one tangent;
@@ -1163,7 +1224,8 @@ timestamp: 2026-12-26
   `pdfprobe smooth-census <folder>` lists each smoothed chord run with what the reference has along
   it and whether a corner; `arcs` and `arc-pairs` also take `--noise <mm|producer>`, `--corner`,
   `--continuation never|changing|always`, `--continuation-curvature`,
-  `--no-spline-chains`, `--no-chain-circles`, `--no-ellipses` and `--no-smooth-chords` (`arc-pairs
+  `--no-spline-chains`, `--no-chain-circles`, `--no-closed-curve-circles`, `--no-ellipses` and
+  `--no-smooth-chords` (`arc-pairs
   --table` then has the `radiusSigma`, `decided` and `grid` of each fit);
   `pdfprobe line-types <file-or-folder>...` counts each PDF's stroked entities and length by line
   type, over every page's `drawing()`, with the runs of short solid lines that look like dashes

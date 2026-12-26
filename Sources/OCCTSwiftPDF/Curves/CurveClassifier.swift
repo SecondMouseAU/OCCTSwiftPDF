@@ -66,7 +66,25 @@ enum CurveClassifier {
             let test = CircleTest.run(
                 points: points, positions: positions, length: positions[positions.count - 1],
                 sigma: sigma),
-            test.isCircular, test.circle.radius >= options.minimumRadius,
+            test.isCircular
+        else { return nil }
+        return built(
+            test, points: points, curves: curves, range: range, sigma: sigma, grid: grid, options)
+    }
+
+    /// The circle or arc of `test` as the fit of `curves`, whose samples are `points`, if it is
+    /// of a size the options allow, the points lie within the legacy tolerance or 3.5 sigma of
+    /// it where that is more, and they go one way round, not more than once, over at least the
+    /// floor for curves.
+    ///
+    /// Whether the points are a circle's is the caller's to ask: by the test's own verdict for
+    /// a chain (``circle(_:range:sigma:grid:_:)``), by the harmonics of a whole turn for a
+    /// stroke that closes (``closedCurveCircle(_:sigma:grid:_:)``).
+    static func built(
+        _ test: CircleTest, points: [SIMD2<Double>], curves: [ArcElement], range: Range<Int>,
+        sigma: Double, grid: Double, _ options: PDF.ArcFitting
+    ) -> CurveCircle? {
+        guard test.circle.radius >= options.minimumRadius,
             test.circle.radius <= options.maximumRadius
         else { return nil }
         let tolerance = max(

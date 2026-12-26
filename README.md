@@ -134,6 +134,13 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // of the size of a symbol, or one a CAD drew). A run that the test's
 // search finds going all the way round is asked the same where its chords average 1.41 grid steps
 // or more, and is a CIRCLE only where it is one.
+// A stroke of curves alone that closes on itself, where the tolerances made arcs of its pieces,
+// is asked whole too (`closedCurveCircles`, on by default): where it is within the tolerance, or
+// 3.5 noises where that is more, of one circle and once round, it is one CIRCLE
+// (`decidedBy == .test`), not two arcs that lie over one another or an arc a degree short of the
+// turn. Where the 3.5 noises are at least the tolerance (a grid of 0.0099 mm or coarser, and a
+// circle of up to 2,526 grid steps in radius), its second to sixth harmonics must also be under
+// a limit; on a finer file, or with a wider `tolerance`, the tolerance alone decides.
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
 // Every entity says how it was stroked, as a DXF's does ("Line types" below; a dashed line that
 // the writer drew dash by dash is recovered only with `PDF.ArcFitting(dashedLines: .merged)`).
@@ -305,6 +312,69 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   asked without the marks, as in 0.14.0, and a regular one of 16 or 20 sides is a `CIRCLE`
   at every placement and size tried, 4 to 40 grid steps (issue 108). `chainCircles = false`
   turns the rule off with the rest of the test.
+- **Upgrading from 0.16.0**, `fittedDrawing()` asks a closed stroke of curves whole (above),
+  where the tolerances made arcs of its pieces (issue 98). What changes: such a stroke that is
+  within the tolerance, or 3.5 times the noise of the file's coordinates where that is more, of
+  one circle, goes once round it, and (where the noise is what allows the more) has its
+  second to sixth harmonics under a limit, is one `CIRCLE` with
+  `decidedBy == .test`. 0.16.0 gave either two `ARC`s of two circles, which lay over one
+  another or met by where the writer started the stroke, or one `ARC` of 355 to 360 degrees
+  from all but one of the curves, with the curve left over a spline of its own. The entities
+  of such a sheet are fewer and their identities change: the circle has an identity of its
+  own, where each arc and the spline had one, so a caller that keeps identities across
+  versions finds those gone. The circle is fitted to the whole stroke and can be further from
+  it than `tolerance`, as any fit with `decidedBy == .test` can. On the paired corpus that is
+  422 circles in place of 828 arcs on 13 sheets of Acrobat Distiller's, each on a circle of
+  the reference; the other 313 sheets read the same, row for row. 406 of the 422 are one
+  symbol on three sheets (384 on `es06.pdf`, 21 on `en01.pdf`, 1 on `el06.pdf`: a circle of
+  4 grid steps in radius in six curves), and for 214 of those 0.16.0 gave the two halves the
+  reference draws the circle as (165 and 181 or 195 degrees), which are now the one circle.
+  The radius of these 406 is 0.0848 mm: 9.6 per cent under the reference's 0.0939 on
+  `es06.pdf` and 0.0937 on `en01.pdf`, and 13.1 per cent over its 0.0750 on `el06.pdf`, as the
+  arcs they replace were out, since the writer's rounding left one shape of 4 grid steps for
+  all three (issue 118). The other 16, on eleven sheets, were the one `ARC` of 355 to 360
+  degrees, where the stroke starts on the curve of a step or two that the driver puts between
+  the two halves. **When the harmonics are asked:** where 3.5 noises are at least the
+  tolerance in force, the larger of `tolerance` and `relativeTolerance` times the radius. At
+  the defaults that is a grid of 0.0099 mm or coarser and a circle of up to 2,526 grid steps
+  in radius (53.5 mm on Distiller's grid of 0.0212 mm). On a file of finer numbers, for a
+  larger circle, or with a `tolerance` of 0.0215 mm or more on that grid, the tolerance
+  alone decides, as it does for any run of arc recovery, and a rounded square that is within
+  the tolerance of a circle all the way round is a `CIRCLE`. **The level of the harmonics is
+  nominal:** the limit, 23.21, is the 1 per cent point of chi square with ten degrees of
+  freedom, which the statistic does not follow, and it errs towards refusing. Of true
+  circles rounded to a grid it refuses none in 4 curves, 6 per cent in 6, 22 in 8, 47 in 12,
+  56 in 16 and 66 in 32; a circle it refuses stays the arcs and splines 0.16.0 gave, and no
+  circle 0.16.0 read is lost. **The limit:** on a grid, a closed stroke of curves whose
+  harmonics are no larger than a rounded circle's is read as a `CIRCLE`. Of hand-built
+  shapes of half-width a at 40 placements on a grid of 0.085 mm: under 3 grid steps nearly
+  every rounded shape is one (a square with corners rounded to 0.6 a or more at 39 or 40 of
+  40, a triangle with corners of 0.8 a at 22 to 32, an obround a quarter longer than it is
+  wide at 25 or 26, a hexagon at 9 to 21; those taken are up to 0.7 of a step from their
+  circle), and only a square or a triangle with corners of 0.3 a is never one. From 3
+  steps: a square with corners of 0.8 a is a `CIRCLE` at 40, 34 and 33 placements where a
+  is 3, 4 and 5 steps and at none from 6; one with corners of 0.6 a at 14 where it is 3
+  steps and at none from 4 (a square of ten steps with corners of three is refused at all
+  40); a hexagon with corners of 0.8 a at 12 to 34 at every size up to the largest tried,
+  12 steps, one with corners of 0.3 a at 8 where it is 3 steps and at none from 4; an
+  obround a tenth longer than it is wide at 15 to 34 up to 6 steps and at none from 8, and
+  one a quarter longer at none; a triangle at 6 where it is 3 steps. One read that was
+  right is now wrong: an obround of 4 grid steps by 5 on that grid was two arcs of 199
+  degrees in 0.16.0 and is a `CIRCLE` of 0.188 mm. In all, of 960 such strokes of each
+  shape on the 0.085 mm grid (sizes of 1.5 to 12 steps), 0.16.0 read 1 square, no hexagon,
+  no triangle and 25 obrounds as circles, and this version reads 280, 285, 65 and 237; of
+  the 720 of 3 steps or more, 0, 0, 0 and 14 before and 121, 201, 6 and 102 now. On
+  Distiller's grid of 0.021 mm nothing under 3 steps is read as a circle (a circle of that
+  size is under `minimumRadius`), and of the 720 from 3 steps 0.16.0 read 50 squares, 5
+  hexagons, no triangle and 170 obrounds as circles by the test of chains and the
+  tolerances, and this version reads 158, 182, 6 and 170. A caller that must tell a rounded
+  square or hexagon of a few grid steps from a circle cannot do it from a circle with
+  `decidedBy == .test` (`fit.gridStep` is the step, `fit.maxResidual` how far the stroke is
+  from the circle). **One option is new:** `PDF.ArcFitting(closedCurveCircles: false)` turns
+  this rule off and nothing else, which gives the read of 0.16.0 (on the paired corpus, row
+  for row); `chainCircles: false` turns it off too, with everything else the calibrated
+  test finds. `pdfprobe arcs` and `arc-pairs` take `--no-closed-curve-circles`. `drawing()`
+  is unchanged.
 
 ## Line types
 
@@ -576,7 +646,8 @@ as leaving it out), `--corner <deg>`, `--single-curve <noises>` (hold a single B
 to the error of a drawn arc and that many noises; off by default), `--continuation never|changing|always`
 (give a run of curves that one circle fits back to the longer curve that carries it on; `never` by
 default) with `--continuation-curvature <fraction>`, and `--no-spline-chains`, `--no-chain-circles`,
-`--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near the centre and the radius of a reference circle must be, on the paper, to
+`--no-closed-curve-circles`, `--no-ellipses` and `--no-smooth-chords` (each is on by
+default); `arc-pairs` also `--bound <mm>` (how near the centre and the radius of a reference circle must be, on the paper, to
 match; 0.5), `--on-circle <mm>` (how near that circle every point of the fit must also be; 0.2,
 `PDF.onCircleTolerance`, to be widened for a reference placed worse than that; `arc-misses` takes both
 too; `--bound` is the reach of the search and not a measure: a fit no wider than 0.2 mm is within
