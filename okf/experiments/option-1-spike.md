@@ -3254,15 +3254,20 @@ classes, on the sheets as on paper.
   a driver at device resolution draws; not a number fitted to these strokes, and the symbol
   is inside it by 0.01). It refuses a polygon of the size of a symbol and nothing on these
   sheets.
-- **The first vertex.** Every one of the 633 strokes of the coarse grid that begins with a
-  segment of no length is something the writer's application drew as a curve: 608
-  reference circles of 3 to 148 chords, 6 ellipses, and 19 with nothing in the reference.
-  None of the 29 that begin with a chord of length is: the 5 squares, the 15 symbols, and
-  9 circles of 25 chords that the reference has as arcs and that are not cut in equal
-  steps. The routine that steps round a turn draws to the place of each step from the
-  place it moved to, the step of no angle included; a polygon a CAD wrote ends where it
-  started and does not begin twice. That is the second mark, and the one that refuses the
-  symbol. No vertex inside a stroke is written twice on these sheets.
+- **The first vertex.** 633 strokes of the coarse grid begin with a segment of no length
+  (`m P`, `l P`). The reference has a `CIRCLE` at 608 of them (3 to 148 chords) and an
+  ellipse at 6. At the other 19 it has nothing, so what those were drawn as is not known:
+  14 of them are circles by the rule for fifteen chords and more, one is two arcs and
+  chords, and four are of three chords. The 29 that begin with a chord of length are the
+  5 squares, the 15 symbols, and 9 circles of 25 chords that the reference has as arcs
+  and that are not cut in equal steps. So every stroke that the reference has as lines
+  begins once, and every one it has as a whole circle or an ellipse begins twice. The
+  reading of it is an inference from this one driver's output, not from its code or any
+  description of it: a routine that steps round a turn and draws to the place of each
+  step from the place it moved to, the step of no angle included, would write this, and
+  a polygon written vertex by vertex would not. That is the second mark, and the one
+  that refuses the symbol. It is the mark of a turn and not of a circle: the six
+  ellipses carry it too. No vertex inside a stroke is written twice on these sheets.
 - What does not separate: the width, the grid points, collinear vertices (both classes
   have them), and the angle of the first vertex (16 of the circles start elsewhere than
   at 0 or 180 degrees).
@@ -3281,10 +3286,16 @@ a closed stroke only. A stroke of seven chords has no run
 of eight, so it is read in the first phase only where the options allow seven
 (`--min-lines 8` leaves it).
 
-It was made the default and not an option. The evidence for: both marks have a reason in
-how a driver draws, neither is a number chosen on these strokes, and on the pairs the rule
-takes 360 reference circles and nothing else. The evidence it lacks is said under the
-limits.
+It was made the default and not an option. The evidence for: the length of the chords
+has a reason in how a driver cuts and is not a number chosen on these strokes, the first
+vertex has a plausible one, and on the pairs the rule takes 360 reference circles and
+nothing else. The evidence it lacks is said under the limits: the first vertex's mark was
+read off the strokes it is then shown on.
+
+A larger `maximumLineStepDeg` reads no less: a turn of the driver's is asked from seven
+chords whatever the step is set to (at 55 degrees a stroke of seven chords, of 51.4 each,
+is no longer over the largest step, and is asked all the same). A stroke without the
+marks needs eight chords and a mean step within the largest, as before.
 
 **Before and after** (`arc-pairs --detail --table`, release binaries of `main` and of the
 change, 326 pairs):
@@ -3334,6 +3345,34 @@ symbol, of the unmarked strokes and of each shape as a CAD draws it fail; with t
 length of the chords taken out, the test of the symbol sizes; with the floor at six, the
 test of the six chords.
 
+The shortest chord (1.5 steps) holds back a polygon in finer chords than a driver cuts.
+Marked, ten sides of 2 steps of circumradius, twelve of 2.4 and 2.6 and fourteen of 3.0
+and 3.2 are a circle at none of the 40 placements, and with that bound taken out of the
+code at 38 to 40. The bound is on the circle fitted to the rounded vertices, which can
+be larger than the polygon drawn, so just under it some pass: twelve sides of 2.8 at 7
+of 40, eight of 1.9 at 22, seven of 1.7 at 20.
+
+**Fifteen sides and more** are outside this change and outside its marks: such a stroke
+has a mean step within 24 degrees and is asked as it was in 0.14.0, by the cut, which a
+regular polygon passes. As a CAD draws them (first vertex once), on `main` before this
+change and with it alike:
+
+| Shape, circumradius in steps | `main` | With the change |
+|---|---|---|
+| Sixteen sides, 4, 5, 6, 8, 10, 20, 40 | 40 of 40 at each | 40 of 40 at each |
+| Twenty sides, 5, 6, 8, 10, 20, 40 | 40 of 40 at each | 40 of 40 at each |
+| Fifteen sides, 6, 10, 40; twenty-four, 10, 40 | 40 of 40 at each | 40 of 40 at each |
+| Fourteen sides, 10 | 0 | 0 |
+
+So a regular polygon of fifteen sides or more on a coarse grid is a `CIRCLE` at any size,
+which is issue 108 and is not changed here. Asking the first vertex of those strokes too
+was measured for that issue, in a scratch build: over the 326 pairs the table of
+`arc-pairs` is the same bytes with it and without, nothing lost and nothing gained. Each
+of the 150 strokes of fifteen chords or more that the rule reads as a circle on these
+sheets begins twice, and the 16 it does not read are the ellipses, the 9 circles not cut
+in equal steps and one other. So the pairs neither cost that question anything nor hold a
+polygon it would refuse.
+
 **Limits.**
 
 - The paired sheets are in effect one family of drawings from one application (Jw_cad)
@@ -3343,9 +3382,17 @@ test of the six chords.
   from another application through a driver of this kind, with small circles and small
   closed polygons both, and a reference.
 - A polygon in a driver's chords that does begin twice is read as a circle: the marked
-  column of the table. Such a shape is at most a millimetre across at 300 to the inch and
-  stands off the circle through its corners by 0.35 of a grid step at most, which is under
-  the rounding.
+  column of the table. The largest is fourteen sides of three steps, 6.74 steps in
+  circumradius: 13.5 grid steps across, which is 1.14 mm at 300 to the inch and 0.57 mm
+  at 600. It stands off the circle through its corners by 0.35 of a grid step at most
+  (seven sides of three steps), which is under the rounding.
+- The first vertex does not tell an ellipse from a circle. The driver's ellipses begin
+  twice as its circles do (the 6 of the census, all of fifteen chords or more and refused
+  by the cut), and a small oval that begins so is a circle at many placements: 3.0 by 2.6
+  steps at 33 of 40, 3.5 by 3.0 at 30, 4.0 by 3.4 at 14, 4.5 by 4.0 at 22. No ellipse of
+  7 to 14 chords is on the paired sheets, so this is of hand-built strokes only. Such an
+  oval is within half a grid step of the circle it is read as.
+- A polygon of fifteen sides or more is a circle however it starts (above, issue 108).
 - A circle of 3 to 6 chords is not read: 112 of the reference's on the coarse grid, 0.06
   to 0.18 mm in radius. Under six chords the cut cannot be asked, and at six a hexagon is
   the same vertices.

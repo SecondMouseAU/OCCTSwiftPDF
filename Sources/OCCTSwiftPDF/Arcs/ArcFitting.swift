@@ -168,11 +168,19 @@ extension PDF {
         /// vertices alone do not tell them apart. Its chords are of the length a driver
         /// cuts: the chord of the turn over their number, on the stroke's circle, is
         /// ``gridMinimumChord`` to ``gridMaximumChord`` grid steps. And its first vertex is
-        /// written twice, as the routine that steps round a turn begins it: a stroke that
-        /// only ends where it started, as a CAD's own polygon does, is not asked. A polygon
-        /// in such chords that does start so (an octagon of 2 to 3.9 grid steps of
-        /// circumradius, twelve sides of 2.9 to 5.8) is read as the circle through its
-        /// corners, which it stands off by 0.35 of a grid step at most.
+        /// written twice, as the one driver this was measured on begins every circle and
+        /// ellipse it draws: a stroke that only ends where it started, as a CAD's own
+        /// polygon does, is not asked. Such a stroke is asked from seven chords whatever
+        /// ``maximumLineStepDeg`` is, so a larger step reads no less.
+        ///
+        /// The marks do not tell everything. A polygon in such chords that does start so
+        /// (an octagon of 2 to 3.9 grid steps of circumradius, twelve sides of 2.9 to 5.8;
+        /// at the largest fourteen sides of 6.7 steps, which is 13.5 grid steps across or
+        /// 1.14 mm at 300 to the inch) is read as the circle through its corners, which it
+        /// stands off by 0.35 of a grid step at most. So is a small oval that starts so,
+        /// since the driver's ellipses do: one of 3.0 by 2.6 grid steps at 33 placements of
+        /// 40. And a polygon of fifteen sides or more is asked without the marks, so a
+        /// regular one is a circle (issue 108).
         ///
         /// A run of chords that the test's own search finds going all the way round is asked
         /// the same of its vertices, and is no circle where they are not those of such a

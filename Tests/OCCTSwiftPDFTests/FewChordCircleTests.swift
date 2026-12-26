@@ -213,6 +213,66 @@ struct FewChordCircleTests {
         }
     }
 
+    @Test("a polygon in finer chords than a driver cuts is no circle, whatever it starts with")
+    func fineChords() throws {
+        // Sides of under one and a half grid steps on the stroke's circle: ten sides of 2
+        // steps of circumradius, twelve of 2.4 and 2.6, fourteen of 3.0 and 3.2. Without
+        // the shortest chord asked, each is a circle at 38 to 40 of the forty placements
+        // with the first vertex written twice.
+        for (sides, radius) in [(10, 2.0), (12, 2.4), (12, 2.6), (14, 3.0), (14, 3.2)] {
+            var marked = 0
+            var whole = 0
+            for placement in Self.placements {
+                let vertices = Self.polygon(sides: sides, radius: radius, at: placement)
+                // The rounding leaves most of them every side.
+                if zip(vertices, vertices.dropFirst()).allSatisfy({ $0 != $1 }) { whole += 1 }
+                if ClosedChordShapeTests.taken(Self.marked(vertices)) { marked += 1 }
+            }
+            #expect(whole >= 38 && marked == 0, "\(sides) \(radius) \(whole) \(marked)")
+        }
+    }
+
+    @Test("a polygon of fifteen sides or more is a circle as a CAD draws it: issue 108")
+    func manySides() throws {
+        // What this rule does not reach: the stroke of fifteen chords or more is asked
+        // without the marks, as it was before them, and a regular polygon is a circle
+        // stepped by one angle. Sixteen and twenty sides, at the size of a symbol too.
+        for (sides, radii) in [(16, [6.0, 10.0, 40.0]), (20, [6.0, 10.0, 40.0])] {
+            for radius in radii {
+                let count = Self.taken { Self.polygon(sides: sides, radius: radius, at: $0) }
+                #expect(count.plain == 40 && count.marked == 40, "\(sides) \(radius) \(count)")
+            }
+        }
+        // Fourteen sides are the most the marks hold back.
+        let count = Self.taken { Self.polygon(sides: 14, radius: 10, at: $0) }
+        #expect(count.plain == 0 && count.marked == 0, "\(count)")
+    }
+
+    @Test("a larger step allowed reads no less: seven chords at 55 degrees")
+    func largerStep() throws {
+        // Seven chords are 51.4 degrees each, so at 55 the stroke's mean step is within the
+        // largest and it is no longer asked for being over it. It is a turn of the driver's
+        // all the same, and asked from seven chords.
+        var options = PDF.ArcFitting()
+        options.maximumLineStepDeg = 55
+        for (vertices, chords) in [(Self.seven, 7), (Self.ten, 10), (Self.fourteen, 14)] {
+            let (elements, grid) = ClosedChordCircleTests.elements(vertices)
+            let sigma = grid / 12.0.squareRoot()
+            #expect(
+                CurveClassifier.closedChordCircle(elements, sigma: sigma, grid: grid, options)
+                    != nil)
+            let fitted = try ClosedChordCircleTests.page(vertices).fittedDrawing(options)
+            #expect(fitted.fits.contains { $0.shape == .circle && $0.segments == chords })
+        }
+        // Without the first vertex twice, seven chords are under the eight any other
+        // stroke needs, at any step.
+        let once = Array(Self.seven.dropFirst())
+        let (elements, grid) = ClosedChordCircleTests.elements(once)
+        #expect(
+            CurveClassifier.closedChordCircle(
+                elements, sigma: grid / 12.0.squareRoot(), grid: grid, options) == nil)
+    }
+
     @Test("a square with rounded corners is no circle as drawn, nor at the size of a symbol")
     func roundedSquares() throws {
         // Half-side, corner radius and chords to a corner, in grid steps; the last number is

@@ -281,20 +281,30 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   coarse grid as one `CIRCLE` (issue 90) where it is a turn a driver cut: each vertex within
   half a grid step of its place on a circle stepped round by one angle, as for the longer
   strokes, and besides that chords of 1.5 to 3 grid steps on that circle (`gridMinimumChord`,
-  `gridMaximumChord`) and a first vertex written twice, which is how the driver's routine
-  begins a turn. Those strokes were `POLYLINE`s. On the 326 paired sheets that is 360 more
+  `gridMaximumChord`) and a first vertex written twice, which is how the one driver measured
+  begins every circle and ellipse it draws. Those strokes were `POLYLINE`s. On the 326 paired sheets that is 360 more
   circles on three sheets of one writer (Acrobat PDFWriter; 0.17 to 0.39 mm in radius), each
   of them a `CIRCLE` of the reference, and no other fit changes; with
   `minimumLineSegments = 8` it is 330, the strokes of seven chords left as they were. A
   caller that counts entities, or that reads small closed `POLYLINE`s for symbols, sees
   circles there. **The limit:** the two marks are what tells a circle from a polygon, since
-  the vertices of a regular polygon are those of a circle stepped by one angle. A polygon as
-  a CAD draws it (first vertex written once) stays a `POLYLINE` at any size, and so does one
-  of the size of a symbol however it starts (an octagon from 4.5 grid steps of circumradius,
-  twelve sides from 6.5). An octagon of 2 to 3.9 grid steps, twelve sides of 2.9 to 5.8, or
-  a rounded square of 2.5 to 4 steps of half-side, with the first vertex written twice, is
-  read as a circle: a shape of a millimetre across at most at 300 to the inch.
-  `chainCircles = false` turns the rule off with the rest of the test.
+  the vertices of a regular polygon are those of a circle stepped by one angle. The first
+  vertex's mark was found by looking for what set the 360 circles apart from the 15 strokes
+  of one symbol that pass every other question and are an arc in the reference, all from
+  one application through one driver: the paired sheets are what it was read from, and do
+  not test it. A polygon of 7 to 14 sides as a CAD draws it (first vertex written once)
+  stays a `POLYLINE` at any size, and so does one of the size of a symbol however it starts
+  (an octagon from 4.5 grid steps of circumradius, twelve sides from 6.5). With the first
+  vertex written twice, an octagon of 2 to 3.9 grid steps, twelve sides of 2.9 to 5.8, or a
+  rounded square of 2.5 to 4 steps of half-side is read as a circle; the largest such shape
+  is fourteen sides of 6.7 steps, 13.5 grid steps across (1.14 mm at 300 to the inch). The
+  mark does not tell an ellipse from a circle either: the driver's ellipses begin twice as
+  well (6 on the paired sheets, all of 15 chords or more, which the cut refuses), and a
+  hand-built oval of 3.0 by 2.6 grid steps that begins so is a `CIRCLE` at 33 placements of
+  40, one of 4.5 by 4.0 at 22. A polygon of 15 sides or more is outside this rule: it is
+  asked without the marks, as in 0.14.0, and a regular one of 16 or 20 sides is a `CIRCLE`
+  at every placement and size tried, 4 to 40 grid steps (issue 108). `chainCircles = false`
+  turns the rule off with the rest of the test.
 
 ## Line types
 
