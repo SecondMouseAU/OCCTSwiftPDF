@@ -699,14 +699,18 @@ through its middle, so a wider reach matches such fits with circles of several
 times their radius (issue 121), and 0.5 is kept for that. A fitted circle is on a reference `POINT` where its
 centre is within `--on-circle` of the point, whatever the reach) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
 placements between runs. A fit is paired with a reference arc only where it lies along it as seen
-from the arc's centre (half of the shorter of the two in both, or all of the fit but 0.05 mm, or
+from the arc's centre (half of the shorter of the two in both, or all of the fit but 0.05 mm and
+the fit no more than 0.05 mm from the arc, or, for a fitted arc and not a fitted circle,
 the fit within `--on-circle` of the arc along its circle and half of the shorter in both by the
 fit's own angles, which is the arc itself where the reference is placed off by more than the
 fit's radius), and no longer where the two share an angle as each has it about its own centre
 (issue 126). Two different fits that are given the same stretch of one reference are parted
-where one of them may have another reference that no fit has and is no more than 0.05 mm worse
-on it, by its end error or, where it has none, by its distance off the circle; no fit loses its
-reference by it, and a stroke drawn twice stays on the one reference (issue 127). "Matched" says that a fit is on the circle of a reference within
+where one of them may have another reference that no fit has (nor a copy of it, where the
+reference draws it twice) and is no more than 0.05 mm worse
+on it, by its end error or, where it has none, by its distance off the circle. Of all such moves
+on a sheet the least worse is made first, so the result does not depend on the order of the
+fits; no fit loses its reference by it, and the copies of a stroke drawn twice move together or
+stay (issue 127). "Matched" says that a fit is on the circle of a reference within
 `--on-circle`, which a polygon drawn round a small circle is and which says little of a fit
 no wider than that, so the summary of `arc-pairs` also counts the matched fits that are
 doubtful (issues 115 and 121): those that still share a stretch of their reference with another

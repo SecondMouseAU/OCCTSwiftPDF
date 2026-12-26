@@ -55,8 +55,10 @@ extension PDF {
         /// one long arc are matched with one reference too, and lie end to end along it: they
         /// share no more than their ends and are not counted. Nor is a fit the reference has a
         /// copy of its circle or arc for, where it draws that twice or more. Two different
-        /// fits are counted only where they could not be parted: no other reference was
-        /// free for either within ``PDF/partingTolerance`` (issue 127).
+        /// fits are counted only where they could not be parted: the reference has no other
+        /// circle or arc without a fit that either is as well on, within 0.05 mm (issue
+        /// 127). A circle or arc the reference draws twice is one place: a fit on one copy
+        /// and a different fit on the other are counted.
         public var sharing: Int = 0
         /// The share of the fit that lies along its reference, from 0 to 1: the angles of the
         /// fit's ends and middle about the reference's centre, against the reference's angles.
@@ -135,8 +137,9 @@ extension PDF {
     /// of the fit is outside the arc and no farther than that from it, or the fit is within
     /// `tolerance` of the arc along its circle
     /// and has half of the shorter by its own angles, which is the arc itself with the
-    /// reference placed off by more than the fit's radius. A fitted circle is asked the same
-    /// of an arc. `tolerance` is ``onCircleTolerance`` unless given: a caller
+    /// reference placed off by more than the fit's radius. A fitted circle is asked the
+    /// first two of an arc and not the third, having every angle about its own centre.
+    /// `tolerance` is ``onCircleTolerance`` unless given: a caller
     /// whose reference is placed worse than the sheets that figure was measured on widens it.
     /// Of those, which may be on several circles, the fit is paired with the one it lies
     /// along for the greatest length, measured on the fit; of those within
@@ -170,12 +173,19 @@ extension PDF {
     /// arc that two fits lie on is matched by both, and each one's end error is measured against
     /// the whole reference arc. Two fits that lie along the same stretch of one reference
     /// (``ArcMatch/sharing``) are parted where the reference has another place for one of
-    /// them (issue 127): a circle or arc the fit could have been paired with, no copy of the
-    /// one it has, that no fit has. That fit is given it where its end error there, or where
-    /// it has none on one of the two how far it is off the circle, is no more than
-    /// ``partingTolerance`` worse; of the two fits the one that gets least worse moves. No
-    /// fit loses its reference by this, a fit moves once, and two fits that are one stroke
-    /// drawn twice stay on the one reference whatever else is free.
+    /// them (issue 127): a circle or arc the fit could have been paired with that no fit
+    /// has, on it or on a copy of it where the reference draws it twice. A fit may be given
+    /// it where its end error there, or where it has none on one of the two how far it is
+    /// off the circle, is no more than 0.05 mm worse. Of all the fits of the sheet that may
+    /// be given a place, the one that gets least worse is given its place first, and of two
+    /// alike the one whose centre, radius and angles come first as numbers, so the order
+    /// of the fits says nothing; a fit whose partner has moved, or whose place has been
+    /// given, stays. No fit loses its reference by this and a fit moves once. Fits that
+    /// are one stroke drawn twice are not parted from one another: they move together, to
+    /// a place each may have, or stay. A reference that a moved fit leaves has the other
+    /// fit; where the moved fit had two arcs laid end to end and the other fit only one of
+    /// them, the second arc is left without a fit, is among
+    /// ``ArcComparison/unmatchedReference``, and is given to no other fit by this step.
     ///
     /// Being matched says that a fit is on the circle of its reference and little more of a
     /// small fit or of one from chords, so a match carries what lets a reader doubt it (issues
@@ -454,50 +464,54 @@ extension PDF {
         func references(of option: Option) -> [Int] {
             option.run.map { $0.arcs.map { links[$0].index } } ?? [option.round.index]
         }
+        /// The group of copies of each circle or arc that `option` is, in ascending order.
+        func groups(of option: Option) -> [Int] {
+            let positions = option.run.map { $0.arcs.map { links[$0].position } }
+            return Set((positions ?? [option.round.position]).map { copies.group[$0] }).sorted()
+        }
         /// The stretch of its reference the fit of `pick` lies along.
         func stretch(of pick: Pick) -> ArcStretch {
             let option = pick.found[pick.chosen]
             return ArcStretch(
                 of: fitted.fits[pick.position], references: references(of: option),
-                about: option.round.centre, copies: copies.count[option.round.position])
+                places: groups(of: option), about: option.round.centre,
+                copies: copies.count[option.round.position])
         }
         var stretches: [ArcStretch] = picks.map { stretch(of: $0) }
+        // Two fits on one stretch of one reference, where one of them may have a reference
+        // that no fit has: that one is given it (``ArcParting`` has which, and when).
+        let moves = ArcParting.moves(
+            stretches, taken: Set(stretches.flatMap(\.places))
+        ) { place in
+            let pick = picks[place]
+            let fit = fitted.fits[pick.position]
+            let has = pick.found[pick.chosen]
+            return pick.found.filter { $0.number != pick.chosen }.map { option in
+                let worse: Double
+                if let before = endError(fit, has), let after = endError(fit, option) {
+                    worse = after - before
+                } else {
+                    worse = option.off - has.off
+                }
+                let span =
+                    option.run?.span
+                    ?? option.round.span.map { ArcSpan(from: $0.start, to: $0.end) } ?? .whole
+                return ArcParting.Place(
+                    number: option.number, groups: groups(of: option), worse: worse,
+                    key: [
+                        option.round.centre.x, option.round.centre.y, option.round.radius,
+                        span.start, span.sweep,
+                    ])
+            }
+        }
+        for move in moves {
+            picks[move.fit].chosen = move.number
+            stretches[move.fit] = stretch(of: picks[move.fit])
+        }
+        // What has a fit, once the fits are parted: a fit that moved off two arcs laid end
+        // to end leaves the one no other fit has without any.
         var matchedReference = Set<Int>()
         for pick in picks { matchedReference.formUnion(references(of: pick.found[pick.chosen])) }
-        // Two fits on one stretch of one reference, where one of them may have a reference
-        // that no fit has: that one is given it (``partingTolerance`` has when). The fit
-        // whose measure gets least worse moves, and of two alike the first; a fit that has
-        // moved, or whose partner has, is not moved again.
-        var parted = Set<Int>()
-        for pair in Self.sharedPairs(stretches) where !pair.copy {
-            guard !parted.contains(pair.first), !parted.contains(pair.second) else { continue }
-            var move: (place: Int, number: Int, worse: Double)?
-            for place in [pair.first, pair.second] {
-                let pick = picks[place]
-                let fit = fitted.fits[pick.position]
-                let has = pick.found[pick.chosen]
-                for option in pick.found where option.number != pick.chosen {
-                    // Another place: no copy of the one it has, and no fit on any of it.
-                    guard copies.group[option.round.position] != copies.group[has.round.position],
-                        references(of: option).allSatisfy({ !matchedReference.contains($0) })
-                    else { continue }
-                    let worse: Double
-                    if let before = endError(fit, has), let after = endError(fit, option) {
-                        worse = after - before
-                    } else {
-                        worse = option.off - has.off
-                    }
-                    if worse <= Self.partingTolerance, worse < move?.worse ?? .infinity {
-                        move = (place, option.number, worse)
-                    }
-                }
-            }
-            guard let move else { continue }
-            picks[move.place].chosen = move.number
-            stretches[move.place] = stretch(of: picks[move.place])
-            matchedReference.formUnion(references(of: picks[move.place].found[move.number]))
-            parted.insert(move.place)
-        }
         var matches: [ArcMatch] = []
         var matchedCentre: [Int: DXF.Point2] = [:]
         for (place, pick) in picks.enumerated() {

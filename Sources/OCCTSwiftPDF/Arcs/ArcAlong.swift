@@ -29,7 +29,10 @@ extension PDF {
     ///   seen from the placed centre somewhere else on the circle, or across it. So where the
     ///   fit as seen from the arc's centre is no more than `tolerance` millimetres from the
     ///   arc along its circle, the first question is asked of the fit's own angles about its
-    ///   own centre, which do not have the placement in them.
+    ///   own centre, which do not have the placement in them. A fitted circle is not asked
+    ///   this: it has every angle about its own centre, so the answer would be yes for any
+    ///   circle within `tolerance` of the end of any arc, and where the circle is on the
+    ///   arc's circle is seen from the arc's centre alone.
     ///
     /// The cost is a walk of the fit, a point for each ``ArcStretch/step`` degrees of it.
     static func lies(
@@ -51,8 +54,10 @@ extension PDF {
         if seen.sweep > 0, (1 - inside / seen.sweep) * length <= endNoise, gap <= endNoise {
             return true
         }
-        let own = fit.shape == .arc ? ArcSpan(from: fit.startDeg, to: fit.endDeg) : .whole
-        return shares(own) && gap <= tolerance
+        // A fitted circle has every angle about its own centre, which says nothing of where
+        // on the arc's circle it is: it is asked from the arc's centre alone.
+        guard fit.shape == .arc else { return false }
+        return shares(ArcSpan(from: fit.startDeg, to: fit.endDeg)) && gap <= tolerance
     }
 
     /// How much of a fit's length, in millimetres on the paper, may be past an end of a

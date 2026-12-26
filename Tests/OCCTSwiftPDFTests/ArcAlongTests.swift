@@ -170,6 +170,12 @@ struct ArcAlongTests {
             #expect(result.matches.map(\.reference) == [expected])
             #expect(result.unmatchedReference.map(\.index) == [1 - expected])
         }
+        // Nor is the circle along an arc it is 0.12 mm past the end of: it has every angle
+        // about its own centre, which says nothing of where it is on the arc's circle.
+        let near = Quality.fit(at: Self.out(0.4, at: 115), radius: 0.05)
+        let beside = try Self.compare(near, [before])
+        #expect(beside.matches.isEmpty && beside.unmatchedFits == [0])
+        #expect(try Self.compare(near, [under]).matches.map(\.reference) == [0])
         // A circle about the arc's own centre has every angle, whatever the arc's.
         let whole = try Self.compare(Quality.fit(at: Self.centre, radius: 0.4), [before])
         #expect(whole.matches.map(\.reference) == [0])

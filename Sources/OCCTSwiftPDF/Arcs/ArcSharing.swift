@@ -16,6 +16,11 @@ extension PDF {
         /// Positions in the reference drawing's `entities` of the arcs or the circle the fit is
         /// matched with (``ArcMatch/references``).
         var references: [Int]
+        /// What two stretches are asked to share: for each reference, a number that those the
+        /// reference draws twice or more have in common (``PDF/copyGroups(of:)``), so that a
+        /// fit on a circle and a fit on a copy of it are on one circle; the references
+        /// themselves where none is given.
+        var places: [Int]
         /// The angles of the fit as seen from the reference's centre.
         var span: ArcSpan
         /// How many times the reference has that circle or arc: 1, or more where it is drawn
@@ -28,8 +33,12 @@ extension PDF {
         var own: ArcSpan
 
         /// The stretch of `fit` on a reference of the centre `centre`.
-        init(of fit: ArcFit, references: [Int], about centre: DXF.Point2, copies: Int = 1) {
+        init(
+            of fit: ArcFit, references: [Int], places: [Int]? = nil, about centre: DXF.Point2,
+            copies: Int = 1
+        ) {
             self.references = references
+            self.places = places ?? references
             self.copies = copies
             self.centre = DXF.Point2(fit.center.x, fit.center.y)
             radius = fit.radius
@@ -124,17 +133,21 @@ extension PDF {
     /// The fits of each reference are put in the order of where their stretches start, and
     /// each is asked only of those that start inside it, so the cost is the number of fits
     /// (times its logarithm, for the order) and the number of pairs whose stretches meet: fits
-    /// laid end to end along one reference cost each a neighbour or two.
+    /// laid end to end along one reference cost each a neighbour or two. The pairs are counted
+    /// and not kept.
+    ///
+    /// A reference that is drawn twice is one place (``ArcStretch/places``): a fit paired
+    /// with one copy and a fit paired with the other lie along the same stretch.
     static func sharing(_ stretches: [ArcStretch]) -> [Int] {
         var others = Array(repeating: 0, count: stretches.count)
         var copies = Array(repeating: 0, count: stretches.count)
-        for pair in sharedPairs(stretches) {
-            if pair.copy {
-                copies[pair.first] += 1
-                copies[pair.second] += 1
+        forEachSharedPair(stretches) { first, second, copy in
+            if copy {
+                copies[first] += 1
+                copies[second] += 1
             } else {
-                others[pair.first] += 1
-                others[pair.second] += 1
+                others[first] += 1
+                others[second] += 1
             }
         }
         return stretches.indices.map {
@@ -142,18 +155,21 @@ extension PDF {
         }
     }
 
-    /// The pairs of stretches that lie along the same stretch of a reference both are matched
-    /// with (``ArcStretch/shares(with:)``), each pair once, and whether the two are one stroke
-    /// drawn twice (``ArcStretch/isCopy(of:)``).
+    /// Calls `body` with each pair of stretches that lie along the same stretch of a place
+    /// both are matched with (``ArcStretch/places``, ``ArcStretch/shares(with:)``), each pair
+    /// once, and with whether the two are one stroke drawn twice (``ArcStretch/isCopy(of:)``).
     ///
-    /// The pairs are in the order of the first of each, which is the one that starts before
-    /// the other along their reference, and for one first in the order they are found along
-    /// it, so the list does not depend on anything but the stretches. The cost is that of
-    /// ``sharing(_:)``, which counts them.
-    static func sharedPairs(_ stretches: [ArcStretch]) -> [(first: Int, second: Int, copy: Bool)] {
+    /// Which pairs there are depends on nothing but the stretches; which of a pair is given
+    /// first, and the order of the pairs, follow the order of the stretches, so a caller must
+    /// not let its result hang on either. No pair is kept here: strokes drawn over one
+    /// another make the square of their number in pairs, and a caller that kept them would
+    /// hold that much. The cost is that of ``sharing(_:)``, which counts them.
+    static func forEachSharedPair(
+        _ stretches: [ArcStretch], _ body: (_ first: Int, _ second: Int, _ copy: Bool) -> Void
+    ) {
         var byReference: [Int: [Int]] = [:]
         for (position, stretch) in stretches.enumerated() {
-            for reference in stretch.references {
+            for reference in stretch.places {
                 byReference[reference, default: []].append(position)
             }
         }
@@ -166,7 +182,6 @@ extension PDF {
         for reference in byReference.keys {
             byReference[reference]?.sort(by: precedes)
         }
-        var pairs: [(first: Int, second: Int, copy: Bool)] = []
         // Two fits matched with the same two arcs laid end to end are one pair: of two fits
         // the same one finds the other under every reference they have, and `found` holds
         // which fit last found each.
@@ -175,12 +190,12 @@ extension PDF {
             guard found[other] != fit else { return }
             found[other] = fit
             guard stretches[fit].shares(with: stretches[other]) else { return }
-            pairs.append((fit, other, stretches[fit].isCopy(of: stretches[other])))
+            body(fit, other, stretches[fit].isCopy(of: stretches[other]))
         }
         for (fit, stretch) in stretches.enumerated() {
             let start = stretch.span.start
             let end = start + stretch.span.sweep
-            for reference in stretch.references {
+            for reference in stretch.places {
                 guard let members = byReference[reference], members.count > 1 else { continue }
                 // Where the fit is among them.
                 var low = 0
@@ -205,7 +220,6 @@ extension PDF {
                 }
             }
         }
-        return pairs
     }
 
     /// For each of `rounds` (a centre, a radius and, for an arc, its angles), in order, how many
@@ -222,8 +236,8 @@ extension PDF {
     }
 
     /// For each of `rounds`, in order, how many of them are that circle or that arc
-    /// (``copies(of:)``), and which group of copies it is in: the position of the first of
-    /// the group in the file.
+    /// (``copies(of:)``), and which group of copies it is in: a position in `rounds` that
+    /// the copies of one circle or arc have in common, and no others.
     static func copyGroups(
         of rounds: [(centre: DXF.Point2, radius: Double, span: ArcSpan?)]
     ) -> (count: [Int], group: [Int]) {
