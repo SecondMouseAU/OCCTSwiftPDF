@@ -134,6 +134,11 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // of the size of a symbol, or one a CAD drew). A run that the test's
 // search finds going all the way round is asked the same where its chords average 1.41 grid steps
 // or more, and is a CIRCLE only where it is one.
+// At any number of chords, a whole turn in chords of over 3 grid steps on its circle
+// (`gridMaximumChord`) is a polygon and stays one POLYLINE, though its vertices are those of a
+// circle cut in equal steps: a driver cuts a circle of any size into chords of about two steps,
+// and the sides of a polygon a CAD drew grow with it (16 sides are over 3 steps from 7.7 grid
+// steps of circumradius).
 // A stroke of curves alone that closes on itself, where the tolerances made arcs of its pieces,
 // is asked whole too (`closedCurveCircles`, on by default): where it is within the tolerance, or
 // 3.5 noises where that is more, of one circle and once round, it is one CIRCLE
@@ -310,7 +315,8 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   hand-built oval of 3.0 by 2.6 grid steps that begins so is a `CIRCLE` at 33 placements of
   40, one of 4.5 by 4.0 at 22. A polygon of 15 sides or more is outside this rule: it is
   asked without the marks, as in 0.14.0, and a regular one of 16 or 20 sides is a `CIRCLE`
-  at every placement and size tried, 4 to 40 grid steps (issue 108). `chainCircles = false`
+  at every placement and size tried, 4 to 40 grid steps (issue 108; since changed, see
+  "Upgrading from 0.17.1" below). `chainCircles = false`
   turns the rule off with the rest of the test.
 - **Upgrading from 0.16.0**, `fittedDrawing()` asks a closed stroke of curves whole (above),
   where the tolerances made arcs of its pieces (issue 98). What changes: such a stroke that is
@@ -375,6 +381,28 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   for row); `chainCircles: false` turns it off too, with everything else the calibrated
   test finds. `pdfprobe arcs` and `arc-pairs` take `--no-closed-curve-circles`. `drawing()`
   is unchanged.
+- **Upgrading from 0.17.1**, a regular polygon of many sides is no longer a `CIRCLE` on a
+  printer driver's grid (issue 108). The vertices of a regular polygon are those of a circle
+  cut in equal steps, so a closed stroke of 15 chords or more was a circle at any size, and
+  so was a run of 16 or more that the test's search found going all the way round. What
+  tells them is the length of the chords: a driver cuts a circle of any size into chords of
+  about two grid steps (1.64 to 2.24 over the 510 closed strokes the rule reads on the
+  paired sheets, 7 to 557 chords, one application through one driver), and the sides of a
+  polygon grow with it. So a whole turn of chords on a coarse grid whose chord, on its
+  circle, is over `gridMaximumChord` grid steps (3) is a polygon: it is one `POLYLINE`, with
+  no fit, and no run of its sides is an arc or a spline. Hand-built polygons of 15, 16, 20,
+  24 and 32 sides in sides of over 3 steps, at 40 placements and up to 60 grid steps of
+  circumradius: 1,400 of 1,400 were a `CIRCLE` on the 0.085 mm grid and all are a
+  `POLYLINE` now, with the first vertex written once or twice. On the paired corpus the
+  read is the same, row for row. Two limits. A polygon in sides of 3 grid steps or fewer
+  is within 0.16 of a step of the circle through its corners and is still read as that
+  circle: 16 sides up to 7.7 grid steps of circumradius, 20 up to 9.6, 24 up to 11.5, 32
+  up to 15.3. And a true circle that a writer cut into equal chords of over 3 grid steps
+  has the vertices of its polygon and is now a `POLYLINE`; one in shorter chords is a
+  `CIRCLE` as before, however its stroke starts. `PDF.ArcFitting(gridMaximumChord:
+  .infinity)` (`--grid-max-chord` in `pdfprobe`) reads such a turn as a circle again, and
+  also lifts the bound where the tolerances ask it. No option is new, and `drawing()` is
+  unchanged.
 
 ## Line types
 

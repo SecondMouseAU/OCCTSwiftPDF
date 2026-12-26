@@ -204,8 +204,8 @@ timestamp: 2026-12-26
       step at most (the largest is fourteen sides of 6.7 steps: 13.5 grid steps across,
       1.14 mm at 300 to the inch); and an ellipse, since the driver's ellipses start so
       too (a hand-built oval of 3.0 by 2.6 grid steps is a circle at 33 placements of 40,
-      one of 4.5 by 4.0 at 22). A polygon of fifteen sides or more is asked without the
-      marks, and a regular one is a circle (issue 108). Each chord, and not one of them, is held
+      one of 4.5 by 4.0 at 22). A stroke of fifteen chords or more is asked without the
+      marks, whatever its first vertex. Each chord, and not one of them, is held
       to that step and what two ends moved by the tolerance add to its angle (22 degrees more
       at 5.3 steps of radius, 29 more at 4), where the search holds every chord to 24 degrees
       and reads a circle of 5.7 steps in radius, cut into eighteen chords of 20 degrees that
@@ -232,12 +232,35 @@ timestamp: 2026-12-26
       asking the same of a whole turn, and in finer chords the search does not ask and they
       can still be a circle by the test. The circle is fitted to the vertices once each: the last
       is the first again and is one measurement, in the fit, the test and the radius's sigma.
+      **A stroke that passes all of that in chords longer than a driver cuts is a polygon**
+      (`ClosedChordTurn.polygon`, `CurveClassifier.isLongChord`, issue 108). The vertices of
+      a regular polygon are exactly those of a circle cut in equal steps, so the question
+      above takes one of any size, and at fifteen sides or more nothing else was asked. What
+      tells them is the length of the chords: where the chord of the turn over their number,
+      on the stroke's circle, is over `gridMaximumChord` grid steps (3), the stroke is no
+      circle. It is the number the tolerances ask of a run the grid's tolerance lets through
+      and the rule above asks of a stroke of 7 to 14 chords, and on the paired sheets every
+      closed stroke the rule reads as a circle is in chords of 1.64 to 2.24 grid steps (510
+      strokes of 7 to 557 chords, one application through one driver). A polygon of 16
+      sides has sides of over three steps from a circumradius of 7.7 grid steps, one of 20
+      from 9.6, of 24 from 11.5 and of 32 from 15.3. It is asked last, so only a stroke that
+      would have been a circle is a polygon, and such a subpath is marked in the plan
+      (`CurvePlan.polygons`): its chords stay as they are, and what comes after (the test's
+      search, the short runs, the splines of chords) does not read a run of its sides as an
+      arc or a spline. Two limits. A polygon in sides of three grid steps or fewer is within
+      0.16 of a step of the circle through its corners, which is under the rounding, and is
+      read as that circle. And a true circle that a writer cut into chords of over three
+      steps has a polygon's vertices and is read as one; `gridMaximumChord = .infinity`
+      reads every such turn as a circle again.
       **A run of the test's own search that goes all the way round** (it ends where it
       started, or within a degree of a whole turn), in chords of the square root of two
       grid steps or more on average, is asked the same question (`CurveClassifier.isCut`,
       issue 89) and is no circle where the answer is no: over a whole turn the test's chi
       square sees little of an oval, or of a square or a hexagon with rounded corners, and
-      took them. Where the answer is yes the chi square is not asked of the run either.
+      took them. Where the answer is yes the chi square is not asked of the run either. Such
+      a run in chords of over `gridMaximumChord` grid steps passes as a regular polygon does, and
+      the plan gives it up (`CurveClassifier.isLongTurn`, issue 108), as a closed stroke in
+      such chords is none.
       Shorter chords are not asked: two places of a cut less than the diagonal of a grid
       square apart can round to one vertex, and a driver that writes it once leaves a run
       that is not the places of the cut in turn. So the shapes that are no circle are still
@@ -1133,6 +1156,8 @@ timestamp: 2026-12-26
   (whether another curve carries a run on off its circle, and whether the run's own curvature
   changes), `SubpathEnds` (the curves subpaths start and end with, by place), `CurveRuns` and
   `CurveClassifier` (the stretches to type, the corner rule and the classification),
+  `ClosedChordTurn` (what a closed stroke with the vertices of a cut circle is, a circle or a
+  polygon, and the length of chord that tells them),
   `ChordStandOff` (how far a spline stands off the chords it replaces, over its whole length), `Page+CurvePlan` (the plan `fittedDrawing` follows), `CurveChain` and
   `EllipseReport` (what it reports), `CurveStudy` and `EllipseStudy` (circle against ellipse, and
   ellipse against shapes that are none, drawn as curves or as chords, on a writer's grid). `ArcMisses`

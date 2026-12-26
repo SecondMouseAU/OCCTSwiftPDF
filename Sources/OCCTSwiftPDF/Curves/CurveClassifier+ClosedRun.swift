@@ -36,6 +36,10 @@ extension CurveClassifier {
     /// grid, or half a step from one, they repeat with the grid's symmetry: it refused up to
     /// 17 in 100 of such circles.
     ///
+    /// Such a run in chords of more than ``PDF/ArcFitting/gridMaximumChord`` grid steps
+    /// passes that as a regular polygon does, and the plan gives it up
+    /// (``isLongTurn(_:grid:_:)``, issue 108).
+    ///
     /// A finer cut is not asked, and is read by the test as before. Two places of a cut less
     /// than the diagonal of a grid square apart can round to one vertex, and a driver that
     /// writes it once leaves a run that is no longer the places of the cut in turn. A circle
@@ -126,8 +130,9 @@ extension CurveClassifier {
         _ options: PDF.ArcFitting
     ) -> Bool {
         guard elements.first?.isPoint == true else { return false }
-        let chord = 2 * circle.radius * sin(.pi / Double(chords))
-        return chord >= options.gridMinimumChord * grid && chord <= options.gridMaximumChord * grid
+        let chord = turnChord(chords, on: circle)
+        return chord >= options.gridMinimumChord * grid
+            && !isLongChord(chords, on: circle, grid: grid, options)
     }
 
     /// The circle that the subpath `elements` is, where it is chords only, ends where it
@@ -181,9 +186,29 @@ extension CurveClassifier {
     /// The circle is fitted to the vertices once each, the last being the first again, and
     /// the test is given the same. The points the subpath repeats are in the circle's range
     /// and are none of its chords.
+    ///
+    /// A stroke that passes all of this in chords longer than a driver cuts is a polygon
+    /// and no circle (``closedChordTurn(_:sigma:grid:_:)``).
     static func closedChordCircle(
         _ elements: [ArcElement], sigma: Double, grid: Double, _ options: PDF.ArcFitting
     ) -> CurveCircle? {
+        closedChordTurn(elements, sigma: sigma, grid: grid, options)?.circle
+    }
+
+    /// What the subpath `elements` is, where it is chords only, ends where it starts, and
+    /// passes all that ``closedChordCircle(_:sigma:grid:_:)`` asks of the whole of it: the
+    /// circle, or a polygon where its chords are longer than a driver cuts.
+    ///
+    /// The vertices of a regular polygon are exactly those of a circle cut in equal steps,
+    /// so nothing asked of the vertices tells the two. A stroke with the marks of a turn the
+    /// driver cut is in a driver's chords already; any other, of fifteen chords or more at
+    /// the default, is asked the length of its chords here (``isLongChord(_:on:grid:_:)``,
+    /// issue 108), last, so that only a stroke that would have been a circle is a polygon.
+    ///
+    /// `nil` where it is neither, and it is then read as any other subpath.
+    static func closedChordTurn(
+        _ elements: [ArcElement], sigma: Double, grid: Double, _ options: PDF.ArcFitting
+    ) -> ClosedChordTurn? {
         guard chordGrids.contains(grid), !elements.contains(where: \.isCurve) else { return nil }
         let chords = elements.filter { !$0.isPoint }
         guard let first = chords.first, let last = chords.last, first.start == last.end else {
@@ -217,6 +242,9 @@ extension CurveClassifier {
         guard worst <= wide.lineTolerance,
             CircleTest.SteppedCut.of(vertices, closed: true, grid: grid)?.isRounding == true
         else { return nil }
+        // The vertices of a regular polygon are those of a circle so cut. A turn the driver
+        // cut is in its chords already.
+        if !turn, isLongChord(chords.count, on: circle, grid: grid, options) { return .polygon }
         arc.circle = circle
         arc.startAngle = atan2(vertices[0].y - circle.centre.y, vertices[0].x - circle.centre.x)
         arc.maxResidual = worst
@@ -224,5 +252,6 @@ extension CurveClassifier {
         arc.range = 0..<elements.count
         arc.grid = grid
         return chordCircle(arc, elements, sigma: sigma, grid: grid, closed: true)
+            .map { .circle($0) }
     }
 }

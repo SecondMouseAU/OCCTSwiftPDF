@@ -232,20 +232,15 @@ struct FewChordCircleTests {
         }
     }
 
-    @Test("a polygon of fifteen sides or more is a circle as a CAD draws it: issue 108")
-    func manySides() throws {
-        // What this rule does not reach: the stroke of fifteen chords or more is asked
-        // without the marks, as it was before them, and a regular polygon is a circle
-        // stepped by one angle. Sixteen and twenty sides, at the size of a symbol too.
-        for (sides, radii) in [(16, [6.0, 10.0, 40.0]), (20, [6.0, 10.0, 40.0])] {
-            for radius in radii {
-                let count = Self.taken { Self.polygon(sides: sides, radius: radius, at: $0) }
-                #expect(count.plain == 40 && count.marked == 40, "\(sides) \(radius) \(count)")
-            }
-        }
-        // Fourteen sides are the most the marks hold back.
+    @Test("fourteen sides of ten grid steps are no circle, marked or not")
+    func fourteenSides() throws {
+        // Fourteen sides are the most the marks hold back: sides of 4.45 grid steps are no
+        // driver's chords. From fifteen the length of the chords is asked without the marks
+        // (`LongChordTurnTests`, issue 108).
         let count = Self.taken { Self.polygon(sides: 14, radius: 10, at: $0) }
         #expect(count.plain == 0 && count.marked == 0, "\(count)")
+        let small = Self.taken { Self.polygon(sides: 14, radius: 4.5, at: $0) }
+        #expect(small.marked == 40, "\(small)")
     }
 
     @Test("a larger step allowed reads no less: seven chords at 55 degrees")
