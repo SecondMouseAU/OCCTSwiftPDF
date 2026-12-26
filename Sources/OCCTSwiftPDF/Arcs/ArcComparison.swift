@@ -228,36 +228,50 @@ extension PDF {
         /// each is one alone, but arcs laid end to end that the fit covers are one together.
         func options(_ fit: ArcFit, among group: [Round]) -> [Option] {
             let fitSpan = angles(of: fit)
-            var taken = Set<Int>()
+            // The runs of each chain met, asked once, and for each arc of the chain the run
+            // it is in; a run is offered where its first arc in the file is met.
+            var runs: [Int: (list: [ArcChains.Run], at: [Int?], offered: Set<Int>)] = [:]
             var found: [Option] = []
+            func alone(_ round: Round) -> Option {
+                let span = round.span.map { ArcSpan(from: $0.start, to: $0.end) } ?? .whole
+                return Option(
+                    round: round, run: nil, common: common(fit, span, radius: round.radius))
+            }
             for round in group {
-                guard let at = chained[round.position],
-                    let run = chains.run(holding: at, under: fitSpan), run.arcs.count > 1
-                else {
-                    let alone = round.span.map { ArcSpan(from: $0.start, to: $0.end) } ?? .whole
-                    found.append(
-                        Option(
-                            round: round, run: nil,
-                            common: common(fit, alone, radius: round.radius)))
+                guard let arc = chained[round.position], let chain = chains.chainOf[arc] else {
+                    found.append(alone(round))
                     continue
                 }
-                guard !taken.contains(at) else { continue }
-                taken.formUnion(run.arcs)
+                if runs[chain] == nil {
+                    let list = chains.runs(of: chain, under: fitSpan)
+                    var at: [Int?] = Array(repeating: nil, count: chains.chains[chain].arcs.count)
+                    for (number, run) in list.enumerated() {
+                        for member in run.arcs { at[chains.placeOf[member]] = number }
+                    }
+                    runs[chain] = (list, at, [])
+                }
+                guard let number = runs[chain]?.at[chains.placeOf[arc]],
+                    let run = runs[chain]?.list[number]
+                else {
+                    found.append(alone(round))
+                    continue
+                }
+                guard runs[chain]?.offered.insert(number).inserted == true else { continue }
                 // Of the arcs of the run, the one the fit lies along for the greatest length,
                 // and of those as long the first in the file.
-                var most = round
+                var most = arc
                 var length: Double = -1
-                for position in run.arcs.sorted() {
-                    let shared = fitSpan.shared(with: chains.arcs[position].span)
-                    if shared > length {
+                for member in run.arcs {
+                    let shared = fitSpan.shared(with: chains.arcs[member].span)
+                    if shared > length || (shared == length && member < most) {
                         length = shared
-                        most = links[position]
+                        most = member
                     }
                 }
                 found.append(
                     Option(
-                        round: most, run: run,
-                        common: common(fit, run.span, radius: most.radius)))
+                        round: links[most], run: run,
+                        common: common(fit, run.span, radius: links[most].radius)))
             }
             return found
         }

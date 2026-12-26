@@ -38,11 +38,28 @@ extension PDF {
             var span: ArcSpan
         }
 
+        /// Arcs that lie end to end, all there are of them: an arc that is one of several
+        /// ended and begun by others.
+        struct Chain: Sendable, Equatable {
+            /// Positions in ``ArcChains/arcs``, in order along the circle; where the chain
+            /// closes, from the arc of the least position.
+            var arcs: [Int]
+            /// The last ends where the first starts, and together they are one turn.
+            var closed: Bool
+        }
+
         let arcs: [Arc]
         /// For each arc, the one that starts where it ends, or `nil`.
         private(set) var next: [Int?]
         /// For each arc, the one that ends where it starts, or `nil`.
         private(set) var previous: [Int?]
+        /// The chains: every arc that meets another is in one, and in one only.
+        private(set) var chains: [Chain] = []
+        /// For each arc, the position in ``chains`` of its chain, or `nil` for an arc that
+        /// meets no other.
+        private(set) var chainOf: [Int?]
+        /// For each arc of a chain, its position in ``Chain/arcs``; 0 for any other.
+        private(set) var placeOf: [Int]
         /// How near an end and a start must be to meet, in millimetres on the paper.
         let join: Double
 
@@ -52,12 +69,24 @@ extension PDF {
         /// millimetres and their centres and radii within ``PDF/sameCircleTolerance``, and no
         /// other arc of that circle ends or starts there: where three meet (an arc drawn twice)
         /// which two belong together is not given by the geometry, and none is joined, so the
-        /// chains do not depend on the order of the file. An arc of a whole turn is in no chain.
+        /// chains do not depend on the order of the file. Three kinds of arc are in no chain:
+        ///
+        /// - an arc of a whole turn, which has no end to meet at;
+        /// - an arc no longer than `join`, whose two ends are one point as far as meeting can
+        ///   tell, so that two such arcs would each follow the other;
+        /// - arcs that meet end to end and together pass a whole turn, or come back to their
+        ///   start without making one. They lie over one another, which one arc drawn in
+        ///   pieces does not, and where to cut them is not given by the geometry.
+        ///
+        /// A turn is 360 degrees give or take `join` for each joint, as a length on the circle:
+        /// each joint may be that far out.
         init(_ arcs: [Arc], join: Double = PDF.endJoinTolerance) {
             self.arcs = arcs
             self.join = join
             next = Array(repeating: nil, count: arcs.count)
             previous = Array(repeating: nil, count: arcs.count)
+            chainOf = Array(repeating: nil, count: arcs.count)
+            placeOf = Array(repeating: 0, count: arcs.count)
             let cell: Double = max(join, 0.01)
             func key(_ point: DXF.Point2, _ dx: Int = 0, _ dy: Int = 0) -> Int64? {
                 guard let x = PieceEndIndex.index(point.x, cell: cell),
@@ -66,7 +95,11 @@ extension PDF {
                 return PieceEndIndex.key(x + dx, y + dy)
             }
             let chained = arcs.indices.filter {
-                arcs[$0].span.sweep < 360 && arcs[$0].radius.isFinite && arcs[$0].radius > 0
+                let arc = arcs[$0]
+                guard arc.span.sweep < 360, arc.radius.isFinite, arc.radius > 0 else {
+                    return false
+                }
+                return arc.span.sweep * Double.pi / 180 * arc.radius > join
             }
             var starts: [Int64: [Int]] = [:]
             for position in chained {
@@ -103,6 +136,48 @@ extension PDF {
                 next[position] = found[0]
                 previous[found[0]] = position
             }
+            gather()
+        }
+
+        /// Puts the arcs that meet into ``chains``, and parts those that are no chain.
+        private mutating func gather() {
+            var seen = Array(repeating: false, count: arcs.count)
+            /// The arcs from `first` on, each the next of the one before.
+            func walk(from first: Int) -> [Int] {
+                var members = [first]
+                seen[first] = true
+                while let following = next[members[members.count - 1]], !seen[following] {
+                    members.append(following)
+                    seen[following] = true
+                }
+                return members
+            }
+            // The open ones from the arc that follows none, then what is left, which goes
+            // round: in the order of the positions, so from the least of each.
+            var found: [(arcs: [Int], round: Bool)] = []
+            for position in arcs.indices where previous[position] == nil && next[position] != nil {
+                found.append((walk(from: position), false))
+            }
+            for position in arcs.indices where !seen[position] && next[position] != nil {
+                found.append((walk(from: position), true))
+            }
+            for (members, round) in found {
+                let sweep: Double = members.reduce(0) { $0 + arcs[$1].span.sweep }
+                let over: Double = (sweep - 360) * Double.pi / 180 * arcs[members[0]].radius
+                let slack: Double = join * Double(members.count)
+                guard round ? abs(over) <= slack : over <= slack else {
+                    for position in members {
+                        next[position] = nil
+                        previous[position] = nil
+                    }
+                    continue
+                }
+                for (place, position) in members.enumerated() {
+                    chainOf[position] = chains.count
+                    placeOf[position] = place
+                }
+                chains.append(Chain(arcs: members, closed: round))
+            }
         }
 
         /// Whether a fit of the angles `fit` covers the arc at `position`: lies along more than
@@ -114,44 +189,59 @@ extension PDF {
             return fit.shared(with: span) > span.sweep / 2
         }
 
-        /// The arcs that `fit` covers and that lie end to end with the arc at `position`, that
-        /// one among them, or `nil` where `fit` does not cover it.
+        /// The runs of two or more arcs of the chain at `chain` that `fit` covers, one after
+        /// another: each as long as it can be, so no arc is in two.
         ///
-        /// A closed run starts at its arc of the least position, so the run is the same whichever
-        /// of its arcs is asked for.
-        func run(holding position: Int, under fit: ArcSpan) -> Run? {
-            guard covers(fit, position) else { return nil }
-            var run = [position]
-            var sweep: Double = arcs[position].span.sweep
-            /// Whether the arc at `other` can be added without the run passing a whole turn.
-            func fits(_ other: Int) -> Bool {
-                let over: Double = sweep + arcs[other].span.sweep - 360
-                let length: Double = over * Double.pi / 180 * arcs[other].radius
-                return length <= join * Double(run.count + 1)
-            }
-            var closed = false
-            while let last = run.last, let following = next[last], covers(fit, following) {
-                if following == run[0] {
-                    closed = true
-                    break
+        /// Where `fit` covers every arc of a chain that closes, the one run is closed: the
+        /// reference's circle, whatever of it `fit` leaves out. The cost is the length of the
+        /// chain.
+        func runs(of chain: Int, under fit: ArcSpan) -> [Run] {
+            let members = chains[chain].arcs
+            let covered = members.map { covers(fit, $0) }
+            // A chain that closes is read from after an arc that is not covered, so that a
+            // run across its first arc is not cut there.
+            var first = 0
+            if chains[chain].closed {
+                guard let gap = covered.firstIndex(of: false) else {
+                    return [Run(arcs: members, closed: true, span: .whole)]
                 }
-                guard fits(following) else { break }
-                run.append(following)
-                sweep += arcs[following].span.sweep
+                first = gap + 1
             }
-            if closed, let least = run.min(), let at = run.firstIndex(of: least) {
-                run = Array(run[at...] + run[..<at])
-                return Run(arcs: run, closed: true, span: .whole)
+            var found: [Run] = []
+            var run: [Int] = []
+            var sweep = 0.0
+            func end() {
+                if run.count > 1 {
+                    found.append(
+                        Run(
+                            arcs: run, closed: false,
+                            span: ArcSpan(
+                                from: arcs[run[0]].span.start, sweeping: min(sweep, 360))))
+                }
+                run = []
+                sweep = 0
             }
-            while let before = previous[run[0]], before != run[run.count - 1],
-                covers(fit, before), fits(before)
-            {
-                run.insert(before, at: 0)
-                sweep += arcs[before].span.sweep
+            for step in 0..<members.count {
+                let place = (first + step) % members.count
+                guard covered[place] else {
+                    end()
+                    continue
+                }
+                run.append(members[place])
+                sweep += arcs[members[place]].span.sweep
             }
-            return Run(
-                arcs: run, closed: false,
-                span: ArcSpan(from: arcs[run[0]].span.start, sweeping: min(sweep, 360)))
+            end()
+            return found
+        }
+
+        /// The run of two or more arcs that `fit` covers with the arc at `position` among them,
+        /// or `nil`.
+        ///
+        /// For one arc: the cost is the length of its chain, so the runs of a whole chain are
+        /// asked of ``runs(of:under:)`` once.
+        func run(holding position: Int, under fit: ArcSpan) -> Run? {
+            guard let chain = chainOf[position] else { return nil }
+            return runs(of: chain, under: fit).first { $0.arcs.contains(position) }
         }
     }
 

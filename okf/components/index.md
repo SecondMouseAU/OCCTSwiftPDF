@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/OCCTSwiftPDF
 tags: [index]
 description: Public modules and API surfaces exposed by OCCTSwiftPDF.
-timestamp: 2026-12-25
+timestamp: 2026-12-26
 ---
 
 # Components
@@ -776,7 +776,11 @@ timestamp: 2026-12-25
     each, are one arc to pair with: `ArcMatch.references` lists them in order along the circle,
     `reference` is the one of them the fit lies along for the greatest length, and the endpoint
     error is from the start of the first and the end of the last. Arcs that together close a
-    circle and are all covered are a whole circle (`referenceIsCircle`). An arc of the chain
+    circle (their sweeps add to a turn) and are all covered are a whole circle
+    (`referenceIsCircle`): an arc that covers them all is an arc on a circle, with no endpoint
+    error however much it leaves out, as on a reference `CIRCLE`. An arc of a whole turn, an
+    arc no longer than the 0.001 mm, and arcs end to end that together pass a turn are in no
+    chain. The runs of a chain are found once for each fit, in one pass. An arc of the chain
     that the fit does not cover stays an arc on its own, so arcs with a gap between them are
     never joined, and a fit on one piece of an arc drawn in pieces is scored against that
     piece (issue 91: before, a fit over two such arcs was charged the length of one). A fit has

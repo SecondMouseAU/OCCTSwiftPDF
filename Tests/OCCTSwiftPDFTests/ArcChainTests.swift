@@ -200,7 +200,144 @@ struct ArcChainTests {
         #expect(result.unmatchedReference.map(\.index) == [0])
     }
 
-    /// An arc of `ArcChains` on the unit circle about the origin, moved by `offset`.
+    @Test("an arc that covers both halves of a circle in halves is an arc on a circle")
+    func arcOnHalves() throws {
+        // An arc of 200 degrees, and a reference circle in two halves.
+        let arc = ArcShapes.bezierArc(
+            centre: ArcShapes.P(300, 400), radius: 40, from: 20, sweep: 200, curves: 3)
+        let fitted = try FittedDrawingTests.page(FittedDrawingTests.operators(arc) + " S")
+            .fittedDrawing()
+        let fit = try #require(fitted.fits.first)
+        try #require(fitted.fits.count == 1 && fit.shape == .arc && abs(fit.sweepDeg - 200) < 1)
+        // Cut at the middle of the fit and opposite: 100 degrees of each half, more than
+        // half of both, so the fit covers every piece of a chain that closes. The reference is
+        // its circle and the fit an arc on a circle: no end error, though 160 degrees are not
+        // drawn, as an arc on a reference `CIRCLE` has none.
+        let middle = fit.startDeg + 100
+        let halves = [
+            Pairing.arc(on: fit, from: middle, to: middle + 180),
+            Pairing.arc(on: fit, from: middle + 180, to: middle + 360),
+        ]
+        let both = Pairing.compare(fitted, halves)
+        let match = try #require(both.matches.first)
+        #expect(match.referenceIsCircle && match.endpointError == nil)
+        #expect(Set(match.references) == [0, 1] && both.unmatchedReference.isEmpty)
+        let circle = Pairing.compare(fitted, [Pairing.circle(on: fit)])
+        let whole = try #require(circle.matches.first)
+        #expect(whole.referenceIsCircle && whole.endpointError == nil)
+        // Cut 80 degrees on: the fit covers all of one half and 20 degrees of the other, so
+        // it has the one, and what it runs past it is its end error.
+        let turned = [
+            Pairing.arc(on: fit, from: fit.startDeg + 20, to: fit.startDeg + 200),
+            Pairing.arc(on: fit, from: fit.startDeg + 200, to: fit.startDeg + 380),
+        ]
+        let one = Pairing.compare(fitted, turned)
+        let piece = try #require(one.matches.first)
+        #expect(piece.references == [0] && !piece.referenceIsCircle)
+        let ends = try #require(piece.endpointError)
+        #expect(abs(ends - Self.chord(20, on: fit)) < 0.03, "\(ends)")
+        #expect(one.unmatchedReference.map(\.index) == [1])
+    }
+
+    @Test("arcs shorter than two ends may be apart are in no chain, and close no circle")
+    func shorterThanAJoint() throws {
+        typealias Span = PDF.ArcSpan
+        // Two arcs of 0.00001 degree at r 10 mm, 0.0000017 mm long: each ends within 0.001 mm
+        // of where the other starts.
+        let short = Self.link(10, 10.00001)
+        let chains = PDF.ArcChains([short, short])
+        #expect(chains.next == [nil, nil] && chains.chains.isEmpty)
+        #expect(chains.run(holding: 0, under: Span(from: 5, to: 15)) == nil)
+        // One of them after a long arc is not joined to it either.
+        let after = PDF.ArcChains([Self.link(0, 10), short])
+        #expect(after.next == [nil, nil])
+
+        let fitted = try ArcComparisonTests.fitted()
+        let fit = fitted.fits[1]
+        let tiny = Pairing.arc(on: fit, from: fit.startDeg + 10, to: fit.startDeg + 10.00001)
+        let result = Pairing.compare(fitted, [tiny, tiny])
+        let match = try #require(result.matches.first { $0.fit == 1 })
+        #expect(match.references == [0] && !match.referenceIsCircle)
+        #expect(match.endpointError != nil)
+        #expect(result.unmatchedReference.map(\.index) == [1])
+    }
+
+    @Test("arcs end to end that pass a whole turn are no chain, in every order of the file")
+    func pastATurn() throws {
+        // Four arcs of 130 degrees, each starting where the one before ends: 520 degrees.
+        let fitted = try ArcComparisonTests.fitted()
+        let fit = fitted.fits[0]
+        try #require(fit.shape == .circle)
+        var seen = Set<String>()
+        for order in Self.orders([0, 1, 2, 3]) {
+            let chains = PDF.ArcChains(
+                order.map { Self.link(Double($0) * 130, Double($0 + 1) * 130) })
+            #expect(chains.next == [nil, nil, nil, nil], "\(order)")
+            #expect(chains.chains.isEmpty)
+            let entities = order.map {
+                Pairing.arc(on: fit, from: Double($0) * 130, to: Double($0 + 1) * 130)
+            }
+            let result = Pairing.compare(fitted, entities)
+            let match = try #require(result.matches.first { $0.fit == 0 })
+            // Each arc is on its own, and of four that the circle lies along alike the first
+            // in the file is taken, as the pairing has it.
+            #expect(match.references == [0] && !match.referenceIsCircle, "\(order)")
+            #expect(match.endpointError == nil)
+            #expect(result.unmatchedReference.map(\.index) == [1, 2, 3])
+            seen.insert("\(match.references.count) \(match.referenceIsCircle)")
+        }
+        #expect(seen.count == 1)
+        // Three of them, 390 degrees, are past a turn as well; two are a chain.
+        let three = PDF.ArcChains([Self.link(0, 130), Self.link(130, 260), Self.link(260, 30)])
+        #expect(three.chains.isEmpty)
+        let two = PDF.ArcChains([Self.link(0, 130), Self.link(130, 260)])
+        #expect(two.chains == [PDF.ArcChains.Chain(arcs: [0, 1], closed: false)])
+        // Three of 240 degrees come back to their start after two turns: no chain.
+        let twice = PDF.ArcChains([Self.link(0, 240), Self.link(240, 120), Self.link(120, 0)])
+        #expect(twice.next == [nil, nil, nil] && twice.chains.isEmpty)
+    }
+
+    /// A reference of `count` arcs laid end to end along the arc of `fit`, in an order that is
+    /// not the order along the circle.
+    static func pieces(_ count: Int, under fit: PDF.ArcFit) -> DXF.Drawing {
+        let step = fit.sweepDeg / Double(count)
+        var entities: [DXF.Entity] = []
+        // Every third, from each of the three starts, so no arc follows its neighbour.
+        for start in 0..<3 {
+            for piece in stride(from: start, to: count, by: 3) {
+                entities.append(
+                    Pairing.arc(
+                        on: fit, from: fit.startDeg + Double(piece) * step,
+                        to: fit.startDeg + Double(piece + 1) * step))
+            }
+        }
+        return DXF.Drawing(entities: entities)
+    }
+
+    @Test(
+        "an arc drawn as thousands of arcs end to end costs each fit the length of the chain",
+        .timeLimit(CostGrowth.backstop))
+    func costOfALongChain() throws {
+        let fitted = try ArcComparisonTests.fitted()
+        let fit = fitted.fits[1]
+        // 9,600 pieces of the fit's 22 mm are 0.0023 mm each, over the 0.001 mm under which
+        // an arc is in no chain. Asking the run of each arc of the chain in turn, each walk
+        // putting arcs in at the front, is the cube of the length: with that put back the
+        // growth from 37 to 600 is already not linear.
+        let (growth, results) = CostGrowth.measure(
+            small: 600, large: 9_600, input: { Self.pieces($0, under: fit) },
+            work: { PDF.compareArcs(fitted, with: $0, placedBy: Pairing.placement) })
+        #expect(growth.isLinear, "\(growth)")
+        for (result, count) in [(results.small, 600), (results.large, 9_600)] {
+            let match = try #require(result?.matches.first { $0.fit == 1 })
+            #expect(match.references.count == count)
+            let ends = try #require(match.endpointError)
+            #expect(ends < 0.01, "\(ends)")
+            #expect(result?.unmatchedReference.isEmpty == true)
+        }
+    }
+
+    /// An arc of `ArcChains` on the circle of radius 10 about the origin, moved by `offset`.
     static func link(_ start: Double, _ end: Double, offset: Double = 0) -> PDF.ArcChains.Arc {
         PDF.ArcChains.Arc(
             centre: .init(offset, 0), radius: 10, span: PDF.ArcSpan(from: start, to: end))
@@ -221,10 +358,11 @@ struct ArcChainTests {
         #expect(both.arcs == [1, 0] && !both.closed)
         #expect(both.span.start == 0 && abs(both.span.sweep - 200) < 1e-9)
         #expect(chains.run(holding: 1, under: Span(from: 0, to: 200)) == both)
-        // Under half of the first arc: the second alone, and no run from the first.
-        let second = try #require(chains.run(holding: 0, under: Span(from: 50, to: 200)))
-        #expect(second.arcs == [0])
+        // Under half of the first arc: no run of two, from either.
+        #expect(chains.run(holding: 0, under: Span(from: 50, to: 200)) == nil)
         #expect(chains.run(holding: 1, under: Span(from: 50, to: 200)) == nil)
+        #expect(chains.chains == [PDF.ArcChains.Chain(arcs: [1, 0], closed: false)])
+        #expect(chains.chainOf == [0, 0, nil, nil, nil] && chains.placeOf == [1, 0, 0, 0, 0])
         #expect(chains.run(holding: 2, under: Span(from: 0, to: 200)) == nil)
 
         // Three that close, asked from each: the same run, from the least position.
