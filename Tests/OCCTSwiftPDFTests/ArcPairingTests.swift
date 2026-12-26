@@ -171,16 +171,18 @@ struct ArcPairingTests {
     func oneCircle() throws {
         let fitted = try ArcComparisonTests.fitted()
         let fit = fitted.fits[1]
-        // The fit's own arc with a radius a little off, after a neighbour of the fit's exact
-        // radius that it runs a degree onto: the neighbour is the nearer. At 0.00005 mm the
-        // two are one circle and the fit has its own arc; at 0.0005 they are two circles, and
-        // the nearer is taken.
-        let neighbour = Self.arc(on: fit, from: fit.startDeg - 100, to: fit.startDeg + 1)
+        // The fit's own arc with a radius a little off, after a longer arc of the fit's exact
+        // radius that the fit lies under whole: both have all its length, and the longer is
+        // the nearer. At 0.00005 mm the two are one circle and the fit has its own arc, whose
+        // angles are its own; at 0.0005 they are two circles, and the nearer is taken.
+        let longer = Self.arc(on: fit, from: fit.startDeg - 50, to: fit.endDeg + 50)
         for (offset, expected) in [(5e-5, 1), (5e-4, 0)] {
             let own = Self.arc(on: fit, from: fit.startDeg, to: fit.endDeg, offset: offset)
-            let result = Self.compare(fitted, [neighbour, own])
-            let match = try #require(result.matches.first { $0.fit == 1 })
-            #expect(match.reference == expected, "\(offset)")
+            for (entities, index) in [([longer, own], expected), ([own, longer], 1 - expected)] {
+                let result = Self.compare(fitted, entities)
+                let match = try #require(result.matches.first { $0.fit == 1 })
+                #expect(match.reference == index, "\(offset)")
+            }
         }
     }
 
@@ -242,18 +244,26 @@ struct ArcPairingTests {
         #expect(under.matches.first { $0.fit == 1 }?.reference == 1)
     }
 
-    @Test("the nearest circle is still taken before the angles are looked at")
-    func nearestCircleFirst() throws {
+    @Test("the length a fit lies along an arc is asked before which circle is nearest")
+    func lengthBeforeNearestCircle() throws {
         let fitted = try ArcComparisonTests.fitted()
         let fit = fitted.fits[1]
-        // A concentric arc 0.3 mm larger has the fit's own angles; the arc of the fit's own
-        // circle covers half of them. They are not arcs of one circle, so the nearer is taken.
-        let concentric = Self.arc(on: fit, from: fit.startDeg, to: fit.endDeg, offset: 0.3)
+        // A concentric arc 0.15 mm larger has the fit's own angles; the arc of the fit's own
+        // circle covers half of them. The nearer circle was taken whatever its angles (issue
+        // 110); the fit has the arc it lies along, in either order of the file.
+        let concentric = Self.arc(on: fit, from: fit.startDeg, to: fit.endDeg, offset: 0.15)
         let half = Self.arc(on: fit, from: fit.startDeg + 45, to: fit.endDeg + 45)
-        let result = Self.compare(fitted, [concentric, half])
+        for (entities, expected) in [([concentric, half], 0), ([half, concentric], 1)] {
+            let result = Self.compare(fitted, entities)
+            let match = try #require(result.matches.first { $0.fit == 1 })
+            #expect(match.reference == expected)
+            #expect(abs(match.radiusError + 0.15) < 0.01)
+        }
+        // 0.3 mm larger, the fit is not on the concentric arc's circle, and has the half.
+        let off = Self.arc(on: fit, from: fit.startDeg, to: fit.endDeg, offset: 0.3)
+        let result = Self.compare(fitted, [off, half])
         let match = try #require(result.matches.first { $0.fit == 1 })
-        #expect(match.reference == 1)
-        #expect(abs(match.radiusError) < 0.01)
+        #expect(match.reference == 1 && abs(match.radiusError) < 0.01)
     }
 
     @Test("two fits on one reference arc are both paired with it, each with its own end error")
