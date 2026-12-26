@@ -280,7 +280,10 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   a chord. A closed oval, or a square or hexagon with rounded corners, that is within the
   rounding of a circle and has no chord over 24 degrees is then no longer a `CIRCLE`: it stays
   its chords, or the arcs the read finds of its pieces. So does a circle in such chords that was
-  not cut in equal steps, where its radius is under ten grid steps. An oval of 8 grid steps by
+  not cut in equal steps, where its radius is under ten grid steps (issue 105: hand-built,
+  of 160 such circles of 5 to 9 steps 139 are still read where the steps are within 5 in 100
+  of their mean, 76 within 10 and 16 within 20; no stroke of the paired sheets is one, and
+  the rule stays as it is). An oval of 8 grid steps by
   7.6 in 25 chords was a circle at 33 placements of 40 and is one at 7, where its vertices are
   those of a circle. **The limit:** finer chords are not asked, because rounding can put two
   places of a finer cut on one vertex, and such shapes are read as before. The same oval in 40

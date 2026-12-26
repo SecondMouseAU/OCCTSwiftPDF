@@ -230,7 +230,12 @@ timestamp: 2026-12-26
       costs the circles a driver did not cut in equal steps: in chords of 1.41 grid steps
       of the circle or more they stay the arcs of their pieces or their chords, the search
       asking the same of a whole turn, and in finer chords the search does not ask and they
-      can still be a circle by the test. The circle is fitted to the vertices once each: the last
+      can still be a circle by the test. Measured on hand-built circles of 5 to 9 grid steps
+      (issue 105): 139 of 160 are read where the steps are within 5 in 100 of their mean, 76
+      within 10 and 16 within 20, and from ten grid steps the tolerances read all of them.
+      No closed stroke of the paired sheets is a circle cut so, and the question asked
+      without the one angle (a circle through the rounding of each vertex) reads 295 of 440
+      hand-built ovals where this one reads 59, so it stays as it is. The circle is fitted to the vertices once each: the last
       is the first again and is one measurement, in the fit, the test and the radius's sigma.
       **A stroke that passes all of that in chords longer than a driver cuts is a polygon**
       (`ClosedChordTurn.polygon`, `CurveClassifier.isLongChord`, issue 108). The vertices of
