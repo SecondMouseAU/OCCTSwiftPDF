@@ -188,7 +188,46 @@ extension PDF {
         /// A finer run is read by the test alone, since rounding can put two places of a
         /// finer cut on one vertex: a closed oval or a square with rounded corners in such
         /// chords can still be read as a circle.
+        ///
+        /// A stroke of curves alone that closes on itself, of which arc recovery's tolerances
+        /// took arcs that are no whole circle, is asked whole as well where
+        /// ``closedCurveCircles`` is on, which has the rule and its limit.
         public var chainCircles: Bool
+        /// Whether a stroke of curves alone that closes on itself, of which arc recovery's
+        /// tolerances took arcs that are no whole circle, is asked whole whether it is one
+        /// circle (the default).
+        ///
+        /// It needs ``chainCircles``: with that off this is off. It is one circle, with
+        /// `decidedBy == .test`, where all of it is within the tolerance in force (the larger
+        /// of ``tolerance`` and ``relativeTolerance`` times the radius), or 3.5 noises where
+        /// that is more, of one circle, and goes once round it with no part drawn twice. The
+        /// arcs are then released. Without the rule a circle of a few grid steps is two arcs
+        /// of two circles, and one that starts on the short curve a driver puts between two
+        /// halves is an arc a degree short of the turn; `false` gives that read, which is that
+        /// of 0.16.0.
+        ///
+        /// Where the 3.5 noises are at least the tolerance in force (at the defaults a grid
+        /// of 0.0099 mm or coarser and a circle of up to 2,526 grid steps in radius, 53.5 mm
+        /// on a grid of 0.0212 mm), the second to the sixth harmonic of the stroke's distance
+        /// from the circle must also be together under a limit (``TurnHarmonics``).
+        /// Otherwise the tolerance alone decides, as it does for a run of arc recovery: a
+        /// rounded square that is within the tolerance of a circle all the way round is one.
+        ///
+        /// The level of the harmonics is nominal and errs towards refusing: of true circles
+        /// rounded to a grid it refuses none in 4 curves, 6 per cent in 6, 22 in 8, 47 in 12
+        /// and 66 in 32, and those stay the arcs they were.
+        ///
+        /// The limit: a shape whose harmonics are no larger than a rounded circle's is read
+        /// as a circle. Of hand-built shapes of half-width a at 40 placements on a grid of
+        /// 0.085 mm: under 3 grid steps nearly every rounded shape is (a square with corners
+        /// of 0.6 a or more at 39 or 40, a triangle with corners of 0.8 a at 22 to 32, an
+        /// obround a quarter longer than wide at 25 or 26); from 3 steps a square with
+        /// corners of 0.8 a at 33 to 40 up to 5 steps and at none from 6, a hexagon with
+        /// corners of 0.8 a at 12 to 34 at every size to 12 steps, an obround a tenth longer
+        /// than wide at 15 to 34 up to 6 steps. On a grid of 0.021 mm nothing under 3 steps
+        /// is read as a circle, and from 3 steps the counts are much the same. The README
+        /// and the experiment page have every figure.
+        public var closedCurveCircles: Bool
         /// The largest turn, in degrees, that two curves may make where they meet and still be one
         /// chain, whatever the rounding of the file allows.
         public var cornerDeg: Double
@@ -331,7 +370,8 @@ extension PDF {
             gridMinimumChord: Double = 1.5, gridMaximumChord: Double = 3,
             gridAbsorbEndChords: Bool = true,
             coordinateNoise: Double? = nil, splineChains: Bool = true, chainCircles: Bool = true,
-            cornerDeg: Double = 10, ellipses: Bool = true, minimumEllipseRatio: Double = 0.25,
+            closedCurveCircles: Bool = true, cornerDeg: Double = 10, ellipses: Bool = true,
+            minimumEllipseRatio: Double = 0.25,
             maximumEllipseRatio: Double = 0.97, ellipseImprovement: Double = 25,
             minimumEllipsePoints: Int = 12, minimumEllipseSize: Double = 100,
             smoothChords: Bool = true,
@@ -360,6 +400,7 @@ extension PDF {
             self.coordinateNoise = coordinateNoise
             self.splineChains = splineChains
             self.chainCircles = chainCircles
+            self.closedCurveCircles = closedCurveCircles
             self.cornerDeg = cornerDeg
             self.ellipses = ellipses
             self.minimumEllipseRatio = minimumEllipseRatio
