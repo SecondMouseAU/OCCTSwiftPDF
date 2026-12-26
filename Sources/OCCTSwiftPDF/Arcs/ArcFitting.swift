@@ -156,6 +156,11 @@ extension PDF {
         /// A finer run is read by the test alone, since rounding can put two places of a
         /// finer cut on one vertex: a closed oval or a square with rounded corners in such
         /// chords can still be read as a circle.
+        ///
+        /// A stroke of curves alone that closes on itself, of which arc recovery's tolerances
+        /// took arcs that are no whole circle, is asked whole as well, on any grid: it is one
+        /// circle where the test takes all of it for one from each of its joints in turn,
+        /// and the arcs are then released.
         public var chainCircles: Bool
         /// The largest turn, in degrees, that two curves may make where they meet and still be one
         /// chain, whatever the rounding of the file allows.

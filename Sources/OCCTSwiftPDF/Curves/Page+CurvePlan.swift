@@ -82,7 +82,7 @@ extension PDF.Page {
     }
 
     /// One subpath being planned.
-    private struct SubpathWork {
+    struct SubpathWork {
         var path: PDF.Path
         var pathIndex: Int
         var subpathIndex: Int
@@ -131,6 +131,7 @@ extension PDF.Page {
                     sigma: noise.sigma(grid: grid).value, jointGrid: noise.jointGrid(grid: grid))
                 if options.ellipses { planEllipses(work, long, &arcs, &plan) }
                 if options.chainCircles { planClosedChordCircle(work, long, &arcs, plan) }
+                if options.chainCircles { planClosedCurveCircle(work, long, &arcs, plan) }
                 refused.append(
                     options.chainCircles ? planChordCircles(work, long, &arcs, plan) : [])
                 works.append(work)
@@ -319,7 +320,7 @@ extension PDF.Page {
     ///
     /// With `closed` it is a whole subpath that ends where it starts, and that vertex is one
     /// measurement of the radius, not two.
-    private func place(
+    func place(
         _ found: CurveCircle, _ work: SubpathWork, _ arcs: inout ArcPlan, closed: Bool = false
     ) {
         let range = found.arc.range

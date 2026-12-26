@@ -130,6 +130,9 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // circle of fewer than 15 chords (issue 90), and one not cut in equal steps. A run that the test's
 // search finds going all the way round is asked the same where its chords average 1.41 grid steps
 // or more, and is a CIRCLE only where it is one.
+// A stroke of curves alone that closes on itself, where the tolerances made arcs of its pieces,
+// is asked whole too, on any grid: where the test takes it for one circle from every joint it
+// is one CIRCLE (`decidedBy == .test`), not two arcs that lie over one another.
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
 // Every entity says how it was stroked, as a DXF's does ("Line types" below; a dashed line that
 // the writer drew dash by dash is recovered only with `PDF.ArcFitting(dashedLines: .merged)`).
@@ -273,6 +276,22 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   whole turn the search takes, so these figures are of hand-built strokes. The circles the
   tolerances find (ten grid steps of radius and more, `decidedBy == .gates`) are not asked, and
   are as they were.
+- **Upgrading from 0.14.0**, `fittedDrawing()` asks a closed stroke of curves whole (above),
+  where the tolerances made arcs of its pieces (issue 98). What changes: such a stroke that the
+  test takes for one circle from each of its joints is one `CIRCLE` with `decidedBy == .test`,
+  where 0.14.0 gave two `ARC`s of two circles, which lay over one another or met by where the
+  writer started the stroke, and left one of its curves a spline of its own. The circle is
+  fitted to the whole stroke and can be further from it than `tolerance`, up to 3.5 times the
+  noise of the file's coordinates, as any fit with `decidedBy == .test` can. On the paired
+  corpus that is 400 circles in place of 785 arcs on 12 sheets of Acrobat Distiller's, each on
+  a circle of the reference; the other 314 sheets read the same, row for row. 384 of the 400
+  are one symbol on one sheet (`es06.pdf`, a circle of 4 grid steps in radius in six curves),
+  and for 193 of those 0.14.0 gave the two halves the reference draws the circle as (165 and
+  195 degrees), which are now the one circle. One more is that symbol on `el06.pdf`. The
+  other 15, on ten sheets, were an `ARC` of 356 to 360 degrees from five of a circle's six
+  curves, where the stroke starts on the curve of a step or two that the driver puts between
+  the two halves. No option is new: `PDF.ArcFitting(chainCircles: false)` turns the
+  rule off, with everything else the calibrated test finds. `drawing()` is unchanged.
 
 ## Line types
 

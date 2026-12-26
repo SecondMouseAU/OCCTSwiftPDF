@@ -225,6 +225,29 @@ timestamp: 2026-12-26
       ellipse took chords of, one that is a circle already, one with an arc that is joined to
       an arc of another subpath, one with a curve in it, and one on a finer grid are left as
       they were read.
+      **A subpath of curves that closes on itself**, where the tolerances took arcs of it, is
+      asked whole as well (`CurveClassifier.closedCurveCircle`,
+      `Curves/Page+ClosedCurveCircle.swift`, issue 98), on any grid and after the ellipses. A
+      writer that rounds to a grid leaves a circle of a few steps in radius further from any
+      circle than the tolerance: Distiller's circle of 4 steps of 0.021 mm in six curves is
+      0.0135 mm from its best circle, where 0.01 mm is allowed. The search from the left then
+      takes the longest run that does fit, and what is left is an arc of another circle: four
+      curves over 270 degrees at 0.086 mm and one over 106 at 0.056, which is 376 degrees of a
+      stroke that goes once round, or two over 165 and three over 195 where the same stroke
+      starts at its other joint. The whole is one `CIRCLE` with `decidedBy == .test` where the
+      test takes it for a circle at the file's noise, it is within the tolerance, or 3.5
+      noises where that is more, of every vertex and of the points sampled along every curve,
+      and it goes once round one way. The point that closes the stroke is given to the test
+      once. The test reads what the circle leaves along the stroke from where it starts, and
+      what is left at the ends of the stretch weighs more than what is left in its middle; a
+      stroke that closes could start at any joint, so it is asked from each joint in turn and
+      must take the stroke from every one (the chi squares of the stroke above are 8.7 from
+      the joint beside its worst vertex and 0.4 to 4.6 from the others, against 9.21). The
+      arcs are released as above. No number is new. A stroke the tolerances took no arc of
+      (its stretches go to the test and the splines as before), one with a chord in it, one an
+      ellipse took, one that is a circle already, one that stops short of its start or goes
+      twice round, and one with an arc that is joined to an arc of another subpath are left as
+      they were read.
     - `splineChains`: each chain of two or more Bezier curves that no circle, arc or ellipse took,
       cut where a joint turns by more than `cornerDeg` (10) plus what the rounding explains, is ONE
       spline, exactly the curves (`BezierChain`: a double knot where two meet with one tangent;
