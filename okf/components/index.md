@@ -192,9 +192,19 @@ timestamp: 2026-12-26
       the search is given up and the stroke refused). The test's chi square is not asked of a stroke that
       passes: it takes the errors of rounding as independent, and round a circle centred on
       a grid point or half a step from one they repeat with the grid's symmetry. The rule
-      costs the circles a driver did not cut in equal steps, which are left to the search as
-      before. The circle is fitted to the vertices once each: the last
+      costs the circles a driver did not cut in equal steps, which stay the arcs of their
+      pieces or their chords. The circle is fitted to the vertices once each: the last
       is the first again and is one measurement, in the fit, the test and the radius's sigma.
+      **A run of the test's own search that goes all the way round** (it ends where it
+      started, or within a degree of a whole turn), in chords of the square root of two
+      grid steps or more on average, is asked the same question (`CurveClassifier.isCut`,
+      issue 89) and is no circle where the answer is no: over a whole turn the test's chi
+      square sees little of an oval, or of a square or a hexagon with rounded corners, and
+      took them. Where the answer is yes the chi square is not asked of the run either.
+      Shorter chords are not asked: two places of a cut less than the diagonal of a grid
+      square apart can round to one vertex, and a driver that writes it once leaves a run
+      that is not the places of the cut in turn. A run that stops short of a whole turn is
+      read by the test as before, and the circles the tolerances find are not asked.
       The arcs the tolerances took of the subpath's chords are
       released, as an ellipse releases them, provided each lies wholly in it. A subpath an
       ellipse took chords of, one that is a circle already, one with an arc that is joined to

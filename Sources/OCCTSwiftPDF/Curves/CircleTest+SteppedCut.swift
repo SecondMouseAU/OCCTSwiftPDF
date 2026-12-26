@@ -61,8 +61,8 @@ extension CircleTest {
         /// chord that closes it is what the steps leave of the turn, more than nothing and no
         /// more than a step; or the driver made one vertex more, which the rounding put on the
         /// first, and the chord that closes it is that step and what is left. Without, the run
-        /// ends within a step short of its start or just past it
-        /// (``ArcRecovery/overdraw``).
+        /// ends within a step short of its start, or within ``ArcRecovery/overdraw`` of it on
+        /// either side.
         ///
         /// Returns `nil` for fewer than six points, which five unknowns always fit, no grid,
         /// a programme that did not end, or more steps than ``mostProgrammes``.
@@ -146,8 +146,10 @@ extension CircleTest {
                 }
                 if !met, search(turn / Double(count + 1), even, extra: true) == nil { return nil }
             } else {
+                // A run counts as going all the way round from that much short of a turn.
+                let least = min(even, (turn - ArcRecovery.overdraw) / Double(count - 1))
                 let most = (turn + ArcRecovery.overdraw) / Double(count - 1)
-                if search(even, most, extra: false) == nil { return nil }
+                if search(least, most, extra: false) == nil { return nil }
             }
             return found
         }

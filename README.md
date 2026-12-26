@@ -127,7 +127,9 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // rounding leaves) it is one CIRCLE (`decidedBy == .test`), and the arcs the
 // tolerances made of its pieces are released. That is how a circle under ten grid steps in radius
 // comes to be one circle and not two or three arcs. One the rule refuses is read as before: a
-// circle of fewer than 15 chords (issue 90), and one not cut in equal steps.
+// circle of fewer than 15 chords (issue 90), and one not cut in equal steps. A run that the test's
+// search finds going all the way round is asked the same where its chords average 1.41 grid steps
+// or more, and is a CIRCLE only where it is one.
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
 // Every entity says how it was stroked, as a DXF's does ("Line types" below; a dashed line that
 // the writer drew dash by dash is recovered only with `PDF.ArcFitting(dashedLines: .merged)`).
@@ -240,7 +242,16 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   that does not divide the turn, whose last chord is shorter than the others. On the paired
   corpus one entity differs: an `ARC` of 358.7 degrees on `h15a.pdf`, which the reference does
   not have, is a `CIRCLE` of all its 557 chords. The 75 circles 0.12.1 read from closed strokes
-  are the same, row for row.
+  are the same, row for row. A run of chords that the test's own search finds going all the way
+  round, in chords of 1.41 grid steps or more on average, is asked the same (issue 89), so a
+  closed oval, or a square or hexagon with rounded corners, that is within the rounding of a
+  circle and has no chord over 24 degrees is no longer a `CIRCLE`: it stays its chords, or the
+  arcs the read finds of its pieces. So does a circle of such chords that was not cut in equal
+  steps, where its radius is under ten grid steps. 0.12.1 read an
+  oval of 8 grid steps by 7.6 as a circle at 36 placements in 40, and this reads it so at 6,
+  where its vertices are those of a circle. No sheet of the paired corpus has such a stroke.
+  The circles the tolerances find (ten grid steps of radius and more, `decidedBy == .gates`)
+  are not asked, and are as they were.
 
 ## Line types
 

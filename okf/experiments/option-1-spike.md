@@ -2992,6 +2992,105 @@ and the corpus outside the pairs not at all. Grids other than 300 to the inch we
 simulated (`oh60.pdf` is the one stroke on 600). `arc-pairs` with dash recovery on,
 `line-type-pairs`, `ellipse-census`, `smooth-census` and `arc-misses` were not run again.
 
+### The test's search, asked the same of a whole turn (2026-12-26)
+
+Issue 89: the calibrated test's own search over chords, which comes after the closed-stroke
+rule, reads a closed oval, or a square or a hexagon with rounded corners, as a `CIRCLE` where
+every chord is under 24 degrees and one circle is within the tolerance of every vertex. It
+asked nothing of a whole turn but the test's chi square, whose cubic and quartic terms see
+little of such a shape once round.
+
+**What was done.** A run of the search that goes all the way round (it ends where it
+started, or within a degree of a whole turn) is asked what a closed stroke is asked, whether
+its vertices are those of a circle a driver cut (`CurveClassifier.isCut`, the question of the
+section above), and is no circle where they are not. Where they are, the chi square is not
+asked of it, as it is not of a closed stroke. A run that stops short of a whole turn, and a
+circle the tolerances find, are read as before.
+
+It is asked only where the run's circle has the square root of two grid steps or more of its
+circumference to a chord. Two places of a cut nearer than the diagonal of a grid square can
+round to one vertex, and a driver that writes that vertex once leaves a run that is not the
+places of the cut in turn: the question would refuse it, and the test read it before. The
+first form of this change asked every whole turn, and of 40 circles of 8 steps cut into 50
+and so thinned it read 3 where 0.12.1 read 40. Thinned circles measured 0.78 to 1.35 steps
+to a chord (16 sizes of 5 to 12 steps in radius cut into 24 to 400, 40 placements each), so
+none is asked, and the read gives 618 of the 640 as a `CIRCLE`, the same number at each size
+as the commit before. The number is the diagonal of the grid's square and was not fitted.
+
+**The strokes again**, 40 placements each on the grid of 300 to the inch (one seed, not the
+issue's; a square upright and turned, the rest turned at random). "The search" is the search
+alone on the stroke, and "the read" is how many `fittedDrawing()` gives as a `CIRCLE` that
+the test decided, by the closed-stroke rule or the search: each before (0.12.1) and after
+(this change and the one above).
+
+| Stroke (grid steps) | Chords | The search | The read |
+|---|---|---|---|
+| Square, half-side 8, corners 6.0 | 35 to 36 | 27 and 28 to 0 and 0 | 4 and 4 to 0 and 0 |
+| Square, half-side 10, corners 7.0 | 44 | 15 and 6 to 0 and 0 | 0 before and after |
+| Hexagon, corners 4.0 about a circumradius of 2 | 28 to 30 | 29 before and after | 33 to 29 |
+| Hexagon, corners 6.0 about 6, two chords a side | 36 | 29 to 0 | 0 before and after |
+| Hexagon, sharp, circumradius 8, 3 chords a side | 18 | 2 to 0 | 2 to 0 |
+| Oval, 8 by 7.6 | 25 | 35 to 6 | 36 to 6 |
+| Oval, 8 by 7.2 | 25 | 7 to 0 | 7 to 0 |
+| Oval, 8 by 6.8 | 25 | 0 before and after | 0 before and after |
+| Oval, 6 by 5.4 | 20 | 15 to 1 | 25 to 1 |
+| Oval, 6 by 5.1 | 20 | 1 to 0 | 1 to 0 |
+| Oval, 6.5 by 5.5 | 20 | 1 to 0 | 1 to 0 |
+| Oval, 12 by 11.4 | 38 | 12 to 0 | 0 before and after |
+| Oval, 20 by 19.5 | 63 | 9 to 0 | 0 before and after |
+| Circle, radius 6.5, 20 chords | 20 | 16 before and after | 40 before and after |
+| Circle, radius 8.0 and 9.4, 25 and 30 chords | 25, 30 | 40 before and after | 40 before and after |
+| Circle, radius 9.4, 29.3 steps to the turn | 29 to 30 | 40 before and after | 32 to 40 |
+
+- The issue's rows are confirmed in kind with the reader's own code: its counts (17 of 20
+  for the oval of 8 by 7.6, 31 of 40 for the square of half-side 8) are of other placements.
+- The two ovals still read as a circle, 6 times and once, have the vertices of a circle
+  stepped evenly, to the grid point, and on this grid are that circle.
+- The hexagon with corners of 4 about 2 is not asked: its 28 to 30 chords are 1.3 steps of
+  its circle each, under the square root of two. The closed-stroke rule takes it once in 40
+  and the search 29 times as before, and it is the one shape of this table still read as a
+  circle that is none.
+- The other squares, triangles and hexagons of the section above were never taken by the
+  search, having a chord over 24 degrees, and are not: 0 of 40 each, before and after.
+- Not this issue, and not changed: the tolerances read some of these as a `CIRCLE` before
+  the test is asked, from ten grid steps of radius, where the grid's tolerance of a whole
+  step applies (`decidedBy == .gates`). The hexagon with corners of 6 about 6 is one at 31
+  placements of 40 (with one chord a side and with two), the oval of 12 by 11.4 at 40, of
+  20 by 19.5 at 40 and of 20 by 19 at 32. The same counts before and after.
+- Not changed either: a square of half-side 5 with corners of 3.5 (20 chords) is no circle
+  at any of 80 placements, and at 10 of the 40 turned ones the test reads 7 to 12 of its
+  chords as one `ARC` of 78 to 200 degrees and 5.6 to 8.1 steps in radius, which runs over
+  a side. That is a run short of a whole turn, and nothing here asks more of one.
+
+**Result** (326 pairs, release binaries of the commit before and of this change).
+
+- No row of the table of fits differs from the commit before, at the default or with
+  `--min-lines 8`: 261,723 fits, 250,146 matched and 3,737 unmatched, and 119,121
+  references with no fit, as they were. The search finds a run all the way round on five
+  sheets (`tr55000s.pdf`, `to1.pdf`, `ohyn61-2.pdf`, `ohyn61-1.pdf`, `mn60-2.pdf`), one
+  each, and the test refused all five before; the question refuses them too. So the pairs
+  hold no circle this change could lose, and none it refuses that was read.
+- `pdfprobe digest` of the 326 sheets and the three tables of `pdfprobe typed` on the 364
+  synthetic pairs are the same to the byte.
+- Time: `pdfprobe arcs` over the 326 sheets ran 502.2 and 502.1 thousand million
+  instructions, against 502.9 and 502.1 the commit before and 501.2 and 501.9 before both.
+
+**Limits.** As the section above: the cut is read off three sheets of one writer.
+
+- A true circle that a driver did not cut in equal steps, on a coarse grid, under ten grid
+  steps in radius, with every chord under 24 degrees and 1.41 grid steps or more of its
+  circumference to a chord, was a `CIRCLE` of the search and is now its chords. No sheet of the pairs has one, so what this costs on real drawings is
+  not known. A writer that flattens a circle of Bezier curves, whose steps are not quite
+  equal, would be the case to look at.
+- A run that goes all the way round and is drawn on past its start by more than a degree
+  was never a circle, and is not asked.
+- A whole turn of finer chords is read as 0.12.1 read it, the shapes that are no circle
+  with it. To ask it the question needs the cut with places left out, which is a search
+  over which were, and was not written.
+
+Not verified. As the section above; and no sheet was found on which the search takes a whole
+turn, so every figure of what the change refuses is of hand-built strokes.
+
 ### The pairing of a fit with a reference arc (2026-12-25)
 
 The figures of this part were measured on the reader as it was before the part above ("A
