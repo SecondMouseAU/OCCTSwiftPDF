@@ -390,6 +390,21 @@ extension PDF {
         /// cases ("Dashed lines drawn as strokes" and "Dashed circles and arcs drawn as
         /// strokes").
         public var dashedLines: DashRecovery
+        /// Whether a stroke of curves alone that goes once round and ends within a rounding
+        /// of the page's grid of where it starts is a `CIRCLE` and not an `ARC` (the default).
+        ///
+        /// A driver that lays a page out in whole device units writes the start of a circle
+        /// as a whole number of them, half a unit from where its last curve ends (Acrobat
+        /// PDFWriter does: 0.021 mm at 600 to the inch, 0.042 at 300). The grid is read from
+        /// the page: the greatest step that the start of every stroked subpath and the end of
+        /// every straight segment is a whole number of. Where the page shows one, an arc that
+        /// is the whole of its subpath, with no chord in it, is a circle where its ends are
+        /// within 0.51 of a step of each other on each axis and the sweep it lacks is no more
+        /// than 1.1 times what that gap subtends on its circle. The circle is the fit the arc
+        /// had, and ``ArcFit/decidedBy`` is what it was. A page that shows no grid is read as
+        /// before, and `false` gives the read of 0.18.1 everywhere: such a circle is an `ARC`
+        /// of 341 to 359.7 degrees.
+        public var gridGapCircles: Bool
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,
@@ -410,7 +425,8 @@ extension PDF {
             minimumSmoothChords: Int = 24,
             minimumSmoothTurnDeg: Double = 20, smoothChordTolerance: Double = 3,
             singleCurveNoises: Double? = nil, curveContinuation: Continuation = .never,
-            continuationCurvature: Double = 0.05, dashedLines: DashRecovery = .off
+            continuationCurvature: Double = 0.05, dashedLines: DashRecovery = .off,
+            gridGapCircles: Bool = true
         ) {
             self.tolerance = tolerance
             self.relativeTolerance = relativeTolerance
@@ -448,6 +464,7 @@ extension PDF {
             self.curveContinuation = curveContinuation
             self.continuationCurvature = continuationCurvature
             self.dashedLines = dashedLines
+            self.gridGapCircles = gridGapCircles
         }
 
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or

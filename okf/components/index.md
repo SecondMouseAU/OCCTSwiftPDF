@@ -352,6 +352,43 @@ timestamp: 2026-12-26
       obround a tenth longer than wide at 15 to 34 up to 6 steps; a triangle at 6 of 40 at
       3 steps. An obround of 4 steps by 5 on the grid of 0.085 mm was two arcs of 199
       degrees in 0.16.0 and is a `CIRCLE` now.
+    - `gridGapCircles` (on by default; it needs none of the others): **a stroke of curves
+      alone that goes once round and ends half a step of the page's grid from where it
+      starts** is a `CIRCLE` and not an `ARC` (`Arcs/Page+GridGapCircle.swift`, issue 138).
+      It is the last stage of the plan, in `Page+Drawing.swift`, after all of the above, and
+      it fits nothing: it reads the arcs the plan has. Acrobat PDFWriter draws a circle as
+      four curves that end on a half device unit and writes the `m` they start from as a
+      whole number of units, half a unit along the circle, so the run sweeps 341.3 to 359.7
+      degrees with its ends 0.021 mm apart (600 to the inch) or 0.042 (300), and the closing
+      test of arc recovery (359 degrees, ends within twice the tolerance) reads an arc with
+      a gap that is in no drawing. **The grid is read from the page** (`PageGrid`): the
+      greatest step, in thousandths of a point, that the start of every stroked subpath and
+      the end of every straight segment is a whole number of, as differences from the
+      first. The points of curves are not asked (their inner control points keep four
+      decimals and their ends lie on half units), nor are paths that are only filled. One
+      position off the grid, fewer than 32 positions, a step under 0.01 point or one over
+      0.09 mm on the paper leave the page with no grid. **The rule**: an arc that is all its
+      subpath draws, every segment of it a curve, is a circle where the subpath's start and
+      end are within 0.51 of a step of each other on each axis (a rounding moves a point by
+      half a step at most, and the hundredth is for the thousandth of a point the grid is
+      read to) and the sweep it lacks of the turn is no more than 1.1 times what that gap
+      subtends on its circle (so it goes once round, and is no short arc between two near
+      points). The circle is the arc's own fit, over all its points, the rounded start
+      among them; `decidedBy`, the residuals, `radiusSigma` and the identity are what the
+      arc had, and the entity is in the arc's place. No entity is left over: the stroke has
+      no operator for the gap. A page that shows no grid is read as before (the 0.02 mm
+      test stands), as is an arc joined across strokes, one with a chord in it and one
+      whose subpath draws anything else. A stroke closed by `h` or `s` is outside the rule
+      and needs none: its closing line of half a unit is a segment, the run of four curves
+      and that chord ends where it starts, and it is a `CIRCLE` by the closing test already
+      (`drawing()` has a `LINE` of half a unit there, the typed read none). **The limit**: a
+      real ring with a gap of half a step or less on each axis on such a page is read as a
+      circle. No device at that resolution shows such a gap, and none was found on the
+      paired or the unpaired sheets; a gap of one step or more stays an `ARC` at every size
+      and placement tried. The circle of one device unit (issue 139) is not read by this:
+      the tolerances take two of its four curves as an arc and the rest is a spline, so no
+      arc is the whole of its subpath. One driver and one family of sheets; the experiment
+      page has the census ("Whole circles a driver started half a unit along").
     - `splineChains`: each chain of two or more Bezier curves that no circle, arc or ellipse took,
       cut where a joint turns by more than `cornerDeg` (10) plus what the rounding explains, is ONE
       spline, exactly the curves (`BezierChain`: a double knot where two meet with one tangent;
@@ -1173,7 +1210,9 @@ timestamp: 2026-12-26
   `StrokeStyle` (what two strokes must share to be joined: layer, colour and dash pattern, not
   width), `DashClasses` (the dash patterns of a page, numbered, a rounding apart being one), `CoordinateGrid` (the step of the
   grid a subpath's coordinates lie on, the greatest common divisor of their differences in
-  thousandths of a point), `ArcEndChords` (the chord a driver leaves at the end of a flattened
+  thousandths of a point), `PageGrid` (the step of the grid the pen positions of a whole page
+  lie on, which a driver that lays out in device units leaves) and `Page+GridGapCircle` (an
+  arc that ends half such a step from its start is a circle), `ArcEndChords` (the chord a driver leaves at the end of a flattened
   arc, taken into it), `Page+ArcPlan` (what the page's
   paths hold, across subpaths and strokes, before anything is put in the drawing) and
   `ArcComparison`, `ArcOnCircle`, `ArcAlong`, `ArcSpan`, `ArcChains`, `ArcSharing`, `ArcParting`, `ReferenceSides`, `ArcFit+Width`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
