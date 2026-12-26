@@ -4,8 +4,9 @@
 // Spike tooling: how the circles and arcs recovered from a PDF compare with the circles and arcs
 // of a reference drawing of the same sheet (a DXF, or a JWW read as one), by coordinates: the
 // reference is placed on the paper by the same similarity `compare` fitted, and each fit is matched
-// to the reference circle or arc nearest it in centre and radius, and of the arcs of that circle to
-// the one it lies along for the greatest length, then the one whose angles are most nearly its own.
+// to the reference circle or arc nearest it in centre and radius of those whose circle its points
+// are on (`ArcOnCircle`), and of the arcs of that circle to the one it lies along for the greatest
+// length, then the one whose angles are most nearly its own.
 // Arcs of the reference laid end to end that a fit covers are one arc to it (`ArcChains`).
 
 import Foundation
@@ -51,8 +52,9 @@ extension PDF {
 
     /// Recovered circles and arcs against the reference's.
     public struct ArcComparison: Sendable {
-        /// Matched pairs: the centres and the radii agree within the bound asked for, and for arcs
-        /// the angles overlap.
+        /// Matched pairs: the centres and the radii agree within the bound asked for, every point
+        /// of the fit is within ``onCircleTolerance`` of the reference's circle, and for arcs the
+        /// angles overlap.
         public var matches: [ArcMatch]
         /// Positions in ``FittedDrawing/fits`` of circles centred on a `POINT` of the reference.
         ///
@@ -79,8 +81,11 @@ extension PDF {
     /// which `location` (``Comparison/placement`` from `compare(_:with:)` on the same two drawings)
     /// placed on the paper.
     ///
-    /// A fit matches the reference circle or arc whose centre and radius are nearest, if both are
-    /// within `bound` millimetres on the paper and, where both are arcs, the angles overlap. Where
+    /// A fit may match a reference circle or arc whose centre and radius are within `bound`
+    /// millimetres on the paper of its own, whose circle every point of the fit is within
+    /// ``onCircleTolerance`` of (``farthest(of:fromCircleAt:radius:)``) and, where both are arcs,
+    /// whose angles overlap its own. Of those it matches the one whose centre and radius are
+    /// nearest. Where
     /// the reference holds several arcs of that circle, the fit is paired with the one it lies
     /// along for the greatest length; of those within ``sharedLengthTolerance`` of the greatest,
     /// with the one whose angles correspond best to its own (the angles in both over the angles
@@ -293,6 +298,12 @@ extension PDF {
                 {
                     continue
                 }
+                // The fit's own points say whether it is on this circle: a short arc fixes its
+                // centre and radius only loosely, and a neighbour of a long one can be as near
+                // as the bound asks in both. Of the circles it is on, the centre and the
+                // radius say which is nearest, as they always did.
+                let off = Self.farthest(of: fit, fromCircleAt: round.centre, radius: round.radius)
+                guard off <= Self.onCircleTolerance else { continue }
                 candidates.append(round)
                 let score = centreError + radiusError
                 if score < (nearest?.score ?? .infinity) { nearest = (round, score) }

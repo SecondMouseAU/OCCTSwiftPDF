@@ -133,9 +133,10 @@
         return written
     }
 
-    /// How many fits satisfy the match for `round` (centre and radius within `bound`, angles
-    /// overlapping) and were paired with another reference circle or arc: a reference drawn twice,
-    /// or concentric ones, leave all but one of them unmatched though the page has them.
+    /// How many fits satisfy the match for `round` (centre and radius within `bound`, every point
+    /// within `PDF.onCircleTolerance` of its circle, angles overlapping) and were paired with
+    /// another reference circle or arc: a reference drawn twice, or one a little inside another,
+    /// leave all but one of them unmatched though the page has them.
     func shadowingFits(_ round: PDF.ReferenceRound, _ fits: [PDF.ArcFit], _ bound: Double) -> Int {
         func ccw(_ a: Double, _ b: Double) -> Double {
             var d = (b - a).truncatingRemainder(dividingBy: 360)
@@ -146,6 +147,10 @@
         for fit in fits {
             let centre = hypot(fit.center.x - round.center.x, fit.center.y - round.center.y)
             guard centre <= bound, abs(fit.radius - round.radius) <= bound else { continue }
+            let off = PDF.farthest(
+                of: fit, fromCircleAt: DXF.Point2(round.center.x, round.center.y),
+                radius: round.radius)
+            guard off <= PDF.onCircleTolerance else { continue }
             if fit.shape == .arc, let span = round.spanDeg {
                 let lengthB = ccw(span[0], span[1])
                 let overlaps =

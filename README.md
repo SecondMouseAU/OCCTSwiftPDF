@@ -544,8 +544,8 @@ as leaving it out), `--corner <deg>`, `--single-curve <noises>` (hold a single B
 to the error of a drawn arc and that many noises; off by default), `--continuation never|changing|always`
 (give a run of curves that one circle fits back to the longer curve that carries it on; `never` by
 default) with `--continuation-curvature <fraction>`, and `--no-spline-chains`, `--no-chain-circles`,
-`--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near a reference circle must be, on the paper, to
-match) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
+`--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near the centre and the radius of a reference circle must be, on the paper, to
+match; every point of the fit must also be within 0.2 mm of that circle, `PDF.onCircleTolerance`) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
 placements between runs.
 
 `typed` walks a folder of synthetic pairs (each a folder with a `manifest.json`, `drawing.pdf` and

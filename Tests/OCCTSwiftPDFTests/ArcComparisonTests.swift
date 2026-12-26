@@ -120,19 +120,27 @@ struct ArcComparisonTests {
             fitted.fits, arcSpan: (arc.endDeg - turnNow - 20, arc.endDeg - turnNow + 80))
         let overlapping = PDF.compareArcs(fitted, with: through, placedBy: Self.placement)
         #expect(overlapping.matches.map(\.fit) == [0, 1])
-        // The same circle placed 0.3 mm (on the paper) too far over: matched within 0.5 mm, not
-        // within 0.15.
+        // The same circle placed 0.15 mm (on the paper) too far over: matched within 0.5 mm,
+        // not within 0.1.
         var moved = Self.referenceDrawing(fitted.fits)
         let circle = fitted.fits[0]
-        let shifted = Self.reference(of: DXF.Point(circle.center.x + 0.3, circle.center.y))
+        let shifted = Self.reference(of: DXF.Point(circle.center.x + 0.15, circle.center.y))
         moved.entities[0] = .circle(
             center: shifted, radius: circle.radius / Self.placement.scale, layer: "0", color: 7)
         let near = PDF.compareArcs(
             fitted, with: moved, placedBy: Self.placement, within: 0.5)
-        #expect(near.matches.contains { $0.fit == 0 && abs($0.centreError - 0.3) < 0.01 })
-        let far = PDF.compareArcs(fitted, with: moved, placedBy: Self.placement, within: 0.15)
+        #expect(near.matches.contains { $0.fit == 0 && abs($0.centreError - 0.15) < 0.01 })
+        let far = PDF.compareArcs(fitted, with: moved, placedBy: Self.placement, within: 0.1)
         #expect(!far.matches.contains { $0.fit == 0 })
         #expect(far.unmatchedFits.contains(0))
+        // Placed 0.3 mm over it is within 0.5 mm in centre and radius and is still no match:
+        // the fit's points are up to 0.3 mm from that circle, past `onCircleTolerance`.
+        let over = Self.reference(of: DXF.Point(circle.center.x + 0.3, circle.center.y))
+        moved.entities[0] = .circle(
+            center: over, radius: circle.radius / Self.placement.scale, layer: "0", color: 7)
+        let off = PDF.compareArcs(fitted, with: moved, placedBy: Self.placement, within: 0.5)
+        #expect(!off.matches.contains { $0.fit == 0 })
+        #expect(off.unmatchedFits.contains(0))
     }
 
     @Test("the placement's translation and rotation are the ones compare found")
