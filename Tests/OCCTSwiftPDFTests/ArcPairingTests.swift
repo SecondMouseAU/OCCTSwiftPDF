@@ -78,15 +78,16 @@ struct ArcPairingTests {
     func larger() throws {
         let fitted = try ArcComparisonTests.fitted()
         let fit = fitted.fits[1]
-        // The fit's 90 degrees are 30 of the first arc and 60 of the second.
+        // The fit's 90 degrees are 30 of the first arc and 59 of the second, with a degree
+        // between the two: arcs that meet end to end are scored together (`ArcChainTests`).
         let short = Self.arc(on: fit, from: fit.startDeg, to: fit.startDeg + 30)
-        let long = Self.arc(on: fit, from: fit.startDeg + 30, to: fit.endDeg)
+        let long = Self.arc(on: fit, from: fit.startDeg + 31, to: fit.endDeg)
         let result = Self.compare(fitted, [short, long])
         let match = try #require(result.matches.first { $0.fit == 1 })
-        #expect(match.reference == 1)
+        #expect(match.reference == 1 && match.references == [1])
         let ends = try #require(match.endpointError)
-        // The chord of the 30 degrees the second arc does not cover.
-        let chord = 2 * fit.radius * sin(15 * Double.pi / 180)
+        // The chord of the 31 degrees the second arc does not cover.
+        let chord = 2 * fit.radius * sin(15.5 * Double.pi / 180)
         #expect(abs(ends - chord) < 0.02, "\(ends)")
     }
 

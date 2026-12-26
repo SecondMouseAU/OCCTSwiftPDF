@@ -95,7 +95,7 @@ import Foundation
                 guard let dashed = result.dashed else {
                     return sum + result.comparison.unmatchedReference.count
                 }
-                let found = Set(dashed.comparison.matches.map(\.reference))
+                let found = Set(dashed.comparison.matches.flatMap(\.references))
                 return sum
                     + result.comparison.unmatchedReference.filter { !found.contains($0.index) }
                     .count

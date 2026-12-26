@@ -6,6 +6,7 @@
 // reference is placed on the paper by the same similarity `compare` fitted, and each fit is matched
 // to the reference circle or arc nearest it in centre and radius, and of the arcs of that circle to
 // the one it lies along for the greatest length, then the one whose angles are most nearly its own.
+// Arcs of the reference laid end to end that a fit covers are one arc to it (`ArcChains`).
 
 import Foundation
 import SwiftDXF
@@ -16,15 +17,25 @@ extension PDF {
         /// Position in ``FittedDrawing/fits``.
         public var fit: Int
         /// Position in the reference drawing's `entities`.
+        ///
+        /// Of several arcs laid end to end (``references``), the one the fit lies along for the
+        /// greatest length; the radius and centre errors are against this one.
         public var reference: Int
+        /// Positions in the reference drawing's `entities` of every arc the fit is paired with,
+        /// in order counterclockwise: ``reference`` alone, or two or more arcs of one circle
+        /// laid end to end that the fit covers.
+        public var references: [Int]
         /// The fit's radius less the reference's, in millimetres on the paper.
         public var radiusError: Double
         /// The distance between the centres, in millimetres on the paper.
         public var centreError: Double
-        /// The reference is a whole circle.
+        /// The reference is a whole circle: a `CIRCLE`, or arcs laid end to end that close.
         public var referenceIsCircle: Bool
         /// For two arcs, the larger distance between their start points and between their end
         /// points, in millimetres on the paper; `nil` when either is a whole circle.
+        ///
+        /// Against several arcs laid end to end, the start is the start of the first and the
+        /// end the end of the last.
         public var endpointError: Double?
     }
 
@@ -74,11 +85,20 @@ extension PDF {
     /// along for the greatest length; of those within ``sharedLengthTolerance`` of the greatest,
     /// with the one whose angles correspond best to its own (the angles in both over the angles
     /// in either); and of those that correspond alike, with the first in the file. A reference
-    /// `ARC` whose two angles are equal is a whole turn. Each fit has one reference; the
-    /// matching is not one to one the other way: a reference arc that two fits lie on is matched
-    /// by both, and each one's end error is measured against the whole reference arc. Every fit
-    /// is tried against every reference circle and arc, so the cost is the product of their
-    /// numbers: this is spike tooling, not for a sheet of tens of thousands.
+    /// `ARC` whose two angles are equal is a whole turn.
+    ///
+    /// A reference may draw as two or more arcs laid end to end what the PDF draws as one. Arcs
+    /// of one circle that meet end to end (``endJoinTolerance``) and that the fit covers, lying
+    /// along more than half of each, are paired with as one arc: ``ArcMatch/references`` holds
+    /// them all, the end error is measured from the start of the first and the end of the last,
+    /// and each of them has a fit. Where they close a circle the reference is a whole circle.
+    /// An arc the fit does not cover is on its own, as an arc that meets no other is.
+    ///
+    /// Each fit has one reference; the matching is not one to one the other way: a reference
+    /// arc that two fits lie on is matched by both, and each one's end error is measured against
+    /// the whole reference arc. Every fit is tried against every reference circle and arc, so
+    /// the cost is the product of their numbers: this is spike tooling, not for a sheet of tens
+    /// of thousands.
     public static func compareArcs(
         _ fitted: FittedDrawing, with reference: DXF.Drawing, placedBy location: Placement,
         within bound: Double = 0.5
@@ -87,6 +107,8 @@ extension PDF {
             scale: location.scale, rotation: location.rotationDeg * .pi / 180,
             tx: location.translationX, ty: location.translationY)
         struct Round {
+            /// Position in `rounds`.
+            var position: Int
             var index: Int
             var centre: DXF.Point2
             var radius: Double
@@ -102,18 +124,33 @@ extension PDF {
             case .circle(let c, let r, _, _):
                 rounds.append(
                     Round(
-                        index: index, centre: placement.apply(DXF.Point2(c.x, c.y)),
+                        position: rounds.count, index: index,
+                        centre: placement.apply(DXF.Point2(c.x, c.y)),
                         radius: r * placement.scale, span: nil))
             case .arc(let c, let r, let a, let b, _, _):
                 let turn = placement.rotation * 180 / .pi
                 rounds.append(
                     Round(
-                        index: index, centre: placement.apply(DXF.Point2(c.x, c.y)),
+                        position: rounds.count, index: index,
+                        centre: placement.apply(DXF.Point2(c.x, c.y)),
                         radius: r * placement.scale,
                         span: (Page.normalised(a + turn), Page.normalised(b + turn))))
             default: break
             }
         }
+        // The reference's arcs that lie end to end on one circle: `chained[i]` is where the
+        // round at `i` is in `chains`, and `links[j]` the round of the arc at `j` there.
+        var chained: [Int?] = []
+        var links: [Round] = []
+        for round in rounds {
+            chained.append(round.span == nil ? nil : links.count)
+            if round.span != nil { links.append(round) }
+        }
+        let chains = ArcChains(
+            links.map { round in
+                let span = round.span.map { ArcSpan(from: $0.start, to: $0.end) } ?? .whole
+                return ArcChains.Arc(centre: round.centre, radius: round.radius, span: span)
+            })
 
         /// The counterclockwise angle from `a` to `b`, in degrees from 0 to 360.
         func ccw(_ a: Double, _ b: Double) -> Double { Page.normalised(b - a) }
@@ -151,13 +188,78 @@ extension PDF {
             let refEnd = endPoint(round.centre, round.radius, span.end)
             return max(fitStart.distance(to: refStart), fitEnd.distance(to: refEnd))
         }
-        /// The length the fit and `round` have in common, in millimetres on the paper, and how
-        /// well their angles correspond, from 0 to 1.
-        func common(_ fit: ArcFit, _ round: Round) -> (length: Double, angles: Double) {
-            let fitSpan = fit.shape == .arc ? ArcSpan(from: fit.startDeg, to: fit.endDeg) : .whole
-            let span = round.span.map { ArcSpan(from: $0.start, to: $0.end) } ?? .whole
-            let length: Double = fitSpan.shared(with: span) * Double.pi / 180 * round.radius
+        /// For an arc against reference arcs laid end to end, the larger distance between its
+        /// start and the start of the first and between its end and the end of the last.
+        func endError(_ fit: ArcFit, _ run: ArcChains.Run) -> Double? {
+            guard fit.shape == .arc, !run.closed, let first = run.arcs.first,
+                let last = run.arcs.last
+            else { return nil }
+            let fitStart = endPoint(of: fit, fit.startDeg)
+            let fitEnd = endPoint(of: fit, fit.endDeg)
+            let refStart = chains.arcs[first].point(after: 0)
+            let refEnd = chains.arcs[last].point(after: chains.arcs[last].span.sweep)
+            return max(fitStart.distance(to: refStart), fitEnd.distance(to: refEnd))
+        }
+        /// The angles a fit covers.
+        func angles(of fit: ArcFit) -> ArcSpan {
+            fit.shape == .arc ? ArcSpan(from: fit.startDeg, to: fit.endDeg) : .whole
+        }
+        /// The length the fit and a reference of the angles `span` and the radius `radius` have
+        /// in common, in millimetres on the paper, and how well their angles correspond, from 0
+        /// to 1.
+        func common(_ fit: ArcFit, _ span: ArcSpan, radius: Double) -> (
+            length: Double, angles: Double
+        ) {
+            let fitSpan = angles(of: fit)
+            let length: Double = fitSpan.shared(with: span) * Double.pi / 180 * radius
             return (length, fitSpan.correspondence(with: span))
+        }
+        /// What a fit may be paired with: a circle or an arc of the reference, or two or more
+        /// of its arcs laid end to end that the fit covers.
+        struct Option {
+            /// The circle or arc, or of several arcs the one the fit lies along for the
+            /// greatest length.
+            var round: Round
+            /// The arcs laid end to end, where there are two or more.
+            var run: ArcChains.Run?
+            var common: (length: Double, angles: Double)
+        }
+        /// The options among `group`, circles and arcs of one circle in the order of the file:
+        /// each is one alone, but arcs laid end to end that the fit covers are one together.
+        func options(_ fit: ArcFit, among group: [Round]) -> [Option] {
+            let fitSpan = angles(of: fit)
+            var taken = Set<Int>()
+            var found: [Option] = []
+            for round in group {
+                guard let at = chained[round.position],
+                    let run = chains.run(holding: at, under: fitSpan), run.arcs.count > 1
+                else {
+                    let alone = round.span.map { ArcSpan(from: $0.start, to: $0.end) } ?? .whole
+                    found.append(
+                        Option(
+                            round: round, run: nil,
+                            common: common(fit, alone, radius: round.radius)))
+                    continue
+                }
+                guard !taken.contains(at) else { continue }
+                taken.formUnion(run.arcs)
+                // Of the arcs of the run, the one the fit lies along for the greatest length,
+                // and of those as long the first in the file.
+                var most = round
+                var length: Double = -1
+                for position in run.arcs.sorted() {
+                    let shared = fitSpan.shared(with: chains.arcs[position].span)
+                    if shared > length {
+                        length = shared
+                        most = links[position]
+                    }
+                }
+                found.append(
+                    Option(
+                        round: most, run: run,
+                        common: common(fit, run.span, radius: most.radius)))
+            }
+            return found
         }
 
         var matches: [ArcMatch] = []
@@ -195,23 +297,34 @@ extension PDF {
             // file here. The fit stands for the one it lies along for the greatest length; of
             // those as long, give or take the noise of an end, for the one whose angles are most
             // nearly its own; and of those that correspond alike, for the first in the file.
-            let group = candidates.filter {
-                $0.centre.distance(to: nearest.round.centre) <= Self.sameCircleTolerance
-                    && abs($0.radius - nearest.round.radius) <= Self.sameCircleTolerance
-            }.map { (round: $0, common: common(fit, $0)) }
+            // Arcs of it laid end to end that the fit covers count as one arc, since the
+            // reference may draw in pieces what the PDF draws whole.
+            let group = options(
+                fit,
+                among: candidates.filter {
+                    $0.centre.distance(to: nearest.round.centre) <= Self.sameCircleTolerance
+                        && abs($0.radius - nearest.round.radius) <= Self.sameCircleTolerance
+                })
             let longest = group.map(\.common.length).max() ?? 0
             let along = group.filter { $0.common.length >= longest - Self.sharedLengthTolerance }
             let closest = along.map(\.common.angles).max() ?? 0
-            let round =
-                along.first { $0.common.angles >= closest - 1e-12 }?.round ?? nearest.round
-            matchedReference.insert(round.index)
-            let endpointError = endError(fit, round)
+            let chosen = along.first { $0.common.angles >= closest - 1e-12 }
+            let round = chosen?.round ?? nearest.round
+            let references = chosen?.run.map { $0.arcs.map { links[$0].index } } ?? [round.index]
+            matchedReference.formUnion(references)
+            let endpointError: Double?
+            if let run = chosen?.run {
+                endpointError = endError(fit, run)
+            } else {
+                endpointError = endError(fit, round)
+            }
             matches.append(
                 ArcMatch(
-                    fit: position, reference: round.index,
+                    fit: position, reference: round.index, references: references,
                     radiusError: fit.radius - round.radius,
                     centreError: centre.distance(to: round.centre),
-                    referenceIsCircle: round.span == nil, endpointError: endpointError))
+                    referenceIsCircle: round.span == nil || chosen?.run?.closed == true,
+                    endpointError: endpointError))
         }
         return ArcComparison(
             matches: matches, pointMarkers: markers, unmatchedFits: unmatched,
