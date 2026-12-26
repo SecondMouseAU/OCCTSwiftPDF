@@ -248,6 +248,18 @@ struct ArcMatchQualityTests {
             (DXF.Point2(0.001, 0), 5, nil), (at, 5, Span(from: 90, to: 0)),
         ])
         #expect(counts == [2, 2, 2, 1, 2, 1, 1, 1])
+        // Three circles in a row, each within the tolerance of the next and the outer two not
+        // of one another, are one circle drawn three times in whatever order the file has
+        // them, and a fourth beyond the tolerance of them all is on its own.
+        let step = PDF.sameCircleTolerance * 0.8
+        let row: [DXF.Point2] = [0, 1, 2].map { DXF.Point2(Double($0) * step, 0) }
+        let far = DXF.Point2(2 * step + PDF.sameCircleTolerance * 3, 0)
+        for order in [[0, 1, 2], [0, 2, 1], [2, 0, 1], [1, 2, 0]] {
+            let circles = order.map { (row[$0], 5.0, Span?.none) } + [(far, 5.0, Span?.none)]
+            #expect(PDF.copies(of: circles) == [3, 3, 3, 1], "\(order)")
+            let arcs = order.map { (row[$0], 5.0, Span?.some(Span(from: 10, to: 70))) }
+            #expect(PDF.copies(of: arcs) == [3, 3, 3], "\(order)")
+        }
     }
 
     @Test("how much of a fit is along its reference, seen from the reference's centre")

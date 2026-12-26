@@ -951,9 +951,20 @@ timestamp: 2026-12-26
     one reference; a reference arc that several fits lie on is matched by each,
     and each one's endpoint error is measured against the whole reference arc, so a piece of a
     longer arc reports what it leaves uncovered (issue 68: before, the first arc in the file
-    was taken, and an endpoint error could be another arc's length). "Matched" is a weak
+    was taken, and an endpoint error could be another arc's length). Two different fits that
+    lie along the same stretch of one reference are parted where the reference has another
+    place for one of them (issue 127): after every fit has its reference, each such pair is
+    looked at once, in the order of the fits, and of the two fits and of each one's other
+    references (those it could have been paired with, that no fit has and that are no copy
+    of the one it has) the move that makes the fit least worse is made, if it is no more than
+    `PDF.partingTolerance` (0.05 mm) worse, by the end error where the fit has one on both
+    and by its distance off the circle where it has none on one. A fit moves once, none loses
+    its reference, the reference a fit leaves keeps the other, and two fits that are one
+    stroke drawn twice stay on the one reference. Only a free reference is taken: where the
+    next arc has a fit that would itself have to move on, the pair is left. "Matched" is a weak
     word for a small fit and for a fit from chords, so a match also says what lets a reader
-    doubt it, and none of it changes who is matched (issues 115 and 121;
+    doubt it, and none of it changes who is matched but the sharing of a stretch, which the
+    parting above goes by before it is counted (issues 115 and 121;
     [the experiment](../experiments/option-1-spike.md), "What "matched" does not say" and "A
     small fit, and what can be asked of it"): `ArcMatch.radiusRatio` is the fit's radius over
     the reference's; `ArcMatch.sharing` is the number of other fits matched with the same
@@ -961,8 +972,10 @@ timestamp: 2026-12-26
     stretches, each the angles the fit's points are at from the reference's centre, is in
     both; the pieces of one long arc lie end to end and are not counted, and of the fits that
     are the same stroke drawn again one fewer is counted for each further copy of the circle
-    or arc the reference draws; `ArcSharing`, internal; that two fits are given one
-    reference at all is issue 127); `ArcMatch.along` is the share of the
+    or arc the reference draws, copies being grouped through one another so that the count
+    does not depend on the order of the file; `ArcSharing`, internal; what shares after the
+    parting above is a stroke drawn twice where the reference has it once, or a pair with
+    no free reference within 0.05 mm); `ArcMatch.along` is the share of the
     fit that lies within the reference's angles as seen from the reference's centre, 1
     against a whole circle (under a half it is one of the three cases above other than half
     of the fit inside); and `ArcComparison.sides` has, for each fit that came from chords

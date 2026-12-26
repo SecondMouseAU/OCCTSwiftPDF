@@ -126,6 +126,31 @@ extension PDF {
     /// (times its logarithm, for the order) and the number of pairs whose stretches meet: fits
     /// laid end to end along one reference cost each a neighbour or two.
     static func sharing(_ stretches: [ArcStretch]) -> [Int] {
+        var others = Array(repeating: 0, count: stretches.count)
+        var copies = Array(repeating: 0, count: stretches.count)
+        for pair in sharedPairs(stretches) {
+            if pair.copy {
+                copies[pair.first] += 1
+                copies[pair.second] += 1
+            } else {
+                others[pair.first] += 1
+                others[pair.second] += 1
+            }
+        }
+        return stretches.indices.map {
+            others[$0] + max(0, copies[$0] - (stretches[$0].copies - 1))
+        }
+    }
+
+    /// The pairs of stretches that lie along the same stretch of a reference both are matched
+    /// with (``ArcStretch/shares(with:)``), each pair once, and whether the two are one stroke
+    /// drawn twice (``ArcStretch/isCopy(of:)``).
+    ///
+    /// The pairs are in the order of the first of each, which is the one that starts before
+    /// the other along their reference, and for one first in the order they are found along
+    /// it, so the list does not depend on anything but the stretches. The cost is that of
+    /// ``sharing(_:)``, which counts them.
+    static func sharedPairs(_ stretches: [ArcStretch]) -> [(first: Int, second: Int, copy: Bool)] {
         var byReference: [Int: [Int]] = [:]
         for (position, stretch) in stretches.enumerated() {
             for reference in stretch.references {
@@ -141,8 +166,7 @@ extension PDF {
         for reference in byReference.keys {
             byReference[reference]?.sort(by: precedes)
         }
-        var others = Array(repeating: 0, count: stretches.count)
-        var copies = Array(repeating: 0, count: stretches.count)
+        var pairs: [(first: Int, second: Int, copy: Bool)] = []
         // Two fits matched with the same two arcs laid end to end are one pair: of two fits
         // the same one finds the other under every reference they have, and `found` holds
         // which fit last found each.
@@ -151,13 +175,7 @@ extension PDF {
             guard found[other] != fit else { return }
             found[other] = fit
             guard stretches[fit].shares(with: stretches[other]) else { return }
-            if stretches[fit].isCopy(of: stretches[other]) {
-                copies[fit] += 1
-                copies[other] += 1
-            } else {
-                others[fit] += 1
-                others[other] += 1
-            }
+            pairs.append((fit, other, stretches[fit].isCopy(of: stretches[other])))
         }
         for (fit, stretch) in stretches.enumerated() {
             let start = stretch.span.start
@@ -187,9 +205,7 @@ extension PDF {
                 }
             }
         }
-        return stretches.indices.map {
-            others[$0] + max(0, copies[$0] - (stretches[$0].copies - 1))
-        }
+        return pairs
     }
 
     /// For each of `rounds` (a centre, a radius and, for an arc, its angles), in order, how many
@@ -197,9 +213,20 @@ extension PDF {
     ///
     /// The same circle is one within ``sameCircleTolerance`` in centre and radius, and the same
     /// arc one of the same circle whose two ends are within ``endJoinTolerance``, as
-    /// ``ArcChains`` takes an arc drawn twice. The first of them in the file stands for the
-    /// rest.
+    /// ``ArcChains`` takes an arc drawn twice. "The same within a tolerance" does not carry
+    /// from one pair to the next, so the copies are the circles or arcs joined by such pairs,
+    /// as ``ArcChains`` groups them, and the count does not depend on the order of the file.
+    /// A reference that draws one circle thousands of times costs the square of that number.
     static func copies(of rounds: [(centre: DXF.Point2, radius: Double, span: ArcSpan?)]) -> [Int] {
+        copyGroups(of: rounds).count
+    }
+
+    /// For each of `rounds`, in order, how many of them are that circle or that arc
+    /// (``copies(of:)``), and which group of copies it is in: the position of the first of
+    /// the group in the file.
+    static func copyGroups(
+        of rounds: [(centre: DXF.Point2, radius: Double, span: ArcSpan?)]
+    ) -> (count: [Int], group: [Int]) {
         let cell = 0.01
         func key(_ point: DXF.Point2, _ dx: Int = 0, _ dy: Int = 0) -> Int64? {
             guard let x = PieceEndIndex.index(point.x, cell: cell),
@@ -227,28 +254,27 @@ extension PDF {
                     <= endJoinTolerance
         }
         // By where each starts (a circle at 0 degrees), so that the arcs of one circle and the
-        // circles about one centre are not all asked of one another.
-        var firsts: [Int64: [Int]] = [:]
-        var standing: [Int] = Array(rounds.indices)
-        var count: [Int] = Array(repeating: 1, count: rounds.count)
+        // circles about one centre are not all asked of one another. "The same within a
+        // tolerance" does not carry from one pair to the next, so the copies are those joined
+        // by such pairs, however many pairs lie between two of them: which are copies does
+        // not depend on the order of the file.
+        var starts: [Int64: [Int]] = [:]
+        var groups = DisjointSets(count: rounds.count)
         for position in rounds.indices {
-            var found: Int?
-            search: for dx in -1...1 {
+            let start = end(position, 0)
+            for dx in -1...1 {
                 for dy in -1...1 {
-                    guard let cell = key(end(position, 0), dx, dy) else { continue }
-                    if let other = firsts[cell]?.first(where: { same($0, position) }) {
-                        found = other
-                        break search
+                    guard let cell = key(start, dx, dy) else { continue }
+                    for other in starts[cell] ?? [] where same(other, position) {
+                        groups.union(other, position)
                     }
                 }
             }
-            if let found {
-                standing[position] = found
-                count[found] += 1
-            } else if let cell = key(end(position, 0)) {
-                firsts[cell, default: []].append(position)
-            }
+            if let cell = key(start) { starts[cell, default: []].append(position) }
         }
-        return rounds.indices.map { count[standing[$0]] }
+        var count: [Int] = Array(repeating: 0, count: rounds.count)
+        let standing: [Int] = rounds.indices.map { groups.find($0) }
+        for position in rounds.indices { count[standing[position]] += 1 }
+        return (rounds.indices.map { count[standing[$0]] }, standing)
     }
 }
