@@ -271,7 +271,9 @@ import Foundation
             "\tDXF covered \(percent(result.referenceCovered))\tPDF covered \(percent(result.pdfCovered))"
         line +=
             "\tdistances p50/p90/p99 \(d) mm\ttexts \(result.textsMatched)/\(result.referenceTexts)"
-        if let worst = result.uncovered.max(by: { $0.value < $1.value }) {
+        // The largest, and of two as large the first by name: a dictionary's order differs from
+        // run to run.
+        if let worst = result.uncovered.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }) {
             line +=
                 "\tmost uncovered: layer \(worst.key) \(percent(Double(worst.value) / Double(max(result.referenceSamples, 1))))"
         }
@@ -344,7 +346,10 @@ import Foundation
                 ? "1:\(Int((1 / result.scale).rounded()))" : String(format: "%.4f", result.scale)
             scales[key, default: 0] += 1
         }
-        let listed = scales.sorted { $0.value > $1.value }.map { "\($0.key) \($0.value)" }
+        // The most frequent first, and by name where two are as frequent: a dictionary gives its
+        // entries in an order that differs from run to run.
+        let listed = scales.sorted { ($0.value, $1.key) > ($1.value, $0.key) }
+            .map { "\($0.key) \($0.value)" }
         print("scales: \(listed.joined(separator: ", "))")
     }
 
@@ -485,7 +490,9 @@ import Foundation
             print(
                 "  DXF geometry farther than \(result.tolerance) mm from the PDF, by layer and type:"
             )
-            for (key, count) in result.uncovered.sorted(by: { $0.value > $1.value }).prefix(10) {
+            for (key, count) in result.uncovered.sorted(by: {
+                ($0.value, $1.key) > ($1.value, $0.key)
+            }).prefix(10) {
                 print("    \(key): \(count) samples (\(percent(Double(count) / total)) of the DXF)")
             }
         }
@@ -494,7 +501,9 @@ import Foundation
             print(
                 "  PDF geometry farther than \(result.tolerance) mm from the DXF, by layer and type:"
             )
-            for (key, count) in result.pdfUncovered.sorted(by: { $0.value > $1.value }).prefix(10) {
+            for (key, count) in result.pdfUncovered.sorted(by: {
+                ($0.value, $1.key) > ($1.value, $0.key)
+            }).prefix(10) {
                 print("    \(key): \(count) samples (\(percent(Double(count) / total)) of the PDF)")
             }
         }

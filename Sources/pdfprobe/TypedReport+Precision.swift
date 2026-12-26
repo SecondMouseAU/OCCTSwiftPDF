@@ -26,7 +26,9 @@
             let landings = score.precision[kind] ?? [:]
             let total = score.scoredLength(kind)
             let wrong = landings.filter { if case .wrong = $0.key { true } else { false } }
-            let named = wrong.sorted { $0.value > $1.value }.filter { $0.value >= total * 0.001 }
+            let named = wrong.sorted {
+                ($0.value, Self.name($1.key)) > ($1.value, Self.name($0.key))
+            }.filter { $0.value >= total * 0.001 }
                 .map { "\(Self.name($0.key)) \(pct($0.value, of: total))" }
             return "  \(pad(kind.rawValue, 15)) \(left(String(format: "%.0f", total), 9))"
                 + " \(left(pct(landings[.right] ?? 0, of: total), 7))"

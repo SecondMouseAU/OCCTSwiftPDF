@@ -134,8 +134,8 @@
     }
 
     /// How many fits satisfy the match for `round` (centre and radius within `bound`, angles
-    /// overlapping) and were taken by a nearer reference circle or arc: a reference drawn twice, or
-    /// concentric ones, leave all but one of them unmatched though the page has them.
+    /// overlapping) and were paired with another reference circle or arc: a reference drawn twice,
+    /// or concentric ones, leave all but one of them unmatched though the page has them.
     func shadowingFits(_ round: PDF.ReferenceRound, _ fits: [PDF.ArcFit], _ bound: Double) -> Int {
         func ccw(_ a: Double, _ b: Double) -> Double {
             var d = (b - a).truncatingRemainder(dividingBy: 360)

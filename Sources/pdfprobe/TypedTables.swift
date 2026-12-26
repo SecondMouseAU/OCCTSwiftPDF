@@ -27,7 +27,9 @@
                             + "\t\(error.minor)\t\(error.rotationDeg ?? -1)")
                 }
                 for record in score.records {
-                    for (outcome, length) in record.outcomes.sorted(by: { $0.value > $1.value }) {
+                    for (outcome, length) in record.outcomes.sorted(by: {
+                        ($0.value, TypedReport.name($1.key)) > ($1.value, TypedReport.name($0.key))
+                    }) {
                         truth.append(
                             "\(result.pair)\t\(result.producer)\t\(record.handle)\t\(record.view)"
                                 + "\t\(record.layer)\t\(record.kind.rawValue)\t\(record.length)"
