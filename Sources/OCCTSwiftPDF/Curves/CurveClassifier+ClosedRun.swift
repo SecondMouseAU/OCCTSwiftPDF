@@ -27,8 +27,22 @@ extension CurveClassifier {
     /// them is a chord the rounding left no length, and it counts here, where the question is
     /// how long the chords were before they were rounded.
     ///
-    /// With `closed` the run is a whole turn, whose last point is its first again: the test is
-    /// given that vertex once, since it is one measurement.
+    /// A run that goes all the way round, whose circle is `2.squareRoot()` grid steps or more
+    /// of its circumference to a chord, is asked what a closed stroke is asked, whether its
+    /// vertices are those of a circle a driver cut (``isCut(_:grid:)``, issue 89), and is no
+    /// circle otherwise: the test sees little of an oval or of a square with rounded corners
+    /// over a whole turn. Of a run that is one the test's chi square is not asked. It takes
+    /// the errors of rounding as independent, and round a circle centred on a point of the
+    /// grid, or half a step from one, they repeat with the grid's symmetry: it refused up to
+    /// 17 in 100 of such circles.
+    ///
+    /// A finer cut is not asked, and is read by the test as before. Two places of a cut less
+    /// than the diagonal of a grid square apart can round to one vertex, and a driver that
+    /// writes it once leaves a run that is no longer the places of the cut in turn. A circle
+    /// so thinned measured 0.78 to 1.35 steps of its circumference to a chord.
+    ///
+    /// With `closed` the caller has asked that already, of a subpath whose last point is its
+    /// first again: the test is given that vertex once, since it is one measurement.
     static func chordCircle(
         _ arc: RecoveredArc, _ elements: [ArcElement], sigma: Double, grid: Double,
         closed: Bool = false
@@ -43,13 +57,33 @@ extension CurveClassifier {
         let written = elements[arc.range].drop(while: \.isPoint).reversed()
             .drop(while: \.isPoint).count
         let once = closed ? arc.points.count - 1 : arc.points.count
-        guard written > 0, length / Double(written) >= grid,
+        guard written > 0, length / Double(written) >= grid else { return nil }
+        // Each vertex once: one a writer repeats is no place of a finer cut.
+        let chords = max(1, DistinctPoints.of(arc.points).points.count - 1)
+        let step = 2 * .pi * arc.circle.radius / Double(chords)
+        let asked = !closed && arc.isCircle && step >= grid * 2.squareRoot()
+        let cut = closed || (asked && isCut(arc, grid: grid))
+        guard cut || !asked,
             let test = CircleTest.run(
                 points: Array(arc.points.prefix(once)), positions: Array(positions.prefix(once)),
                 length: length, sigma: sigma),
-            test.isCircular
+            cut || test.isCircular
         else { return nil }
         return CurveCircle(arc: arc, test: test)
+    }
+
+    /// Whether `arc`, a run of chords that goes all the way round, is a circle a driver cut
+    /// in steps of one angle and rounded to the grid (``CircleTest/SteppedCut``).
+    ///
+    /// Where its last point is its first again that vertex is read once and the chord that
+    /// closes it is what the steps leave. Otherwise the run stops within a step short of its
+    /// start, or just past it.
+    static func isCut(_ arc: RecoveredArc, grid: Double) -> Bool {
+        var vertices = DistinctPoints.of(arc.points).points
+        guard let first = vertices.first, let last = vertices.last else { return false }
+        let closes = ArcRecovery.distance(first, last) <= DistinctPoints.coincidence
+        if closes { vertices.removeLast() }
+        return CircleTest.SteppedCut.of(vertices, closed: closes, grid: grid)?.isRounding == true
     }
 
     /// The circle that the subpath `elements` is, where it is chords only, ends where it
@@ -65,11 +99,10 @@ extension CurveClassifier {
     /// search, since the run it would be is known: all of it.
     ///
     /// The whole is held to what a run of the search is held to: one circle within 3.5 `sigma`
-    /// of every vertex, going one way and once round, chords that average a grid step or
-    /// more, and the test. It has at least the fewest chords an arc may have, no fewer than
-    /// ``ArcRecovery/firstRun``, and nine vertices, which the fourth harmonic needs; at the
-    /// default largest step it is the mean step that binds, at fifteen chords. Only on the
-    /// grids of ``chordGrids``.
+    /// of every vertex, going one way and once round, and chords that average a grid step or
+    /// more. It has at least the fewest chords an arc may have and no fewer than
+    /// ``ArcRecovery/firstRun``; at the default largest step it is the mean step that binds,
+    /// at fifteen chords. Only on the grids of ``chordGrids``.
     ///
     /// The largest step is read as the tolerances read it under the grid's tolerance, and not
     /// as the search does: a whole turn says how the driver cut it, since the mean step is the
@@ -82,18 +115,18 @@ extension CurveClassifier {
     /// or two arcs or as none.
     ///
     /// So wide a step lets in strokes that are no circle, and a whole turn shows what a piece
-    /// does not (``CircleTest/WholeTurn``): the second, third and fourth harmonics of what
-    /// the vertices leave over must not be significant, nor the sum of its squares, nor what
-    /// the vertices are off an even division of the turn. Without the harmonics a closed oval
-    /// of six grid steps by five is within the tolerance of a circle and is taken by the
-    /// test, whose cubic and quartic terms see little of it over a whole turn; without the
-    /// sum a square of three steps a side cut into sixteen chords is; and without the
-    /// division a square with rounded corners is, where it is within the rounding of a circle.
-    /// The last costs the circles a driver did not cut evenly, which are left to the search.
+    /// does not: the vertices must be those of a circle cut in steps of one angle, each
+    /// rounded to the grid (``CircleTest/SteppedCut``). A closed oval of six grid steps by
+    /// five, a square of three steps a side cut into sixteen chords and a square with rounded
+    /// corners are each within the tolerance of a circle, and none is a circle so cut. It
+    /// costs the circles a driver did not cut in equal steps. The search asks the same of a
+    /// whole turn in chords of `2.squareRoot()` grid steps of the circle or more, so such a
+    /// circle in those chords stays the arcs of its pieces or its chords; in finer chords the
+    /// search does not ask, and it can still be a circle by the test.
     ///
     /// The circle is fitted to the vertices once each, the last being the first again, and
-    /// the test and the three statistics are given the same. The points the subpath repeats
-    /// are in the circle's range and are none of its chords.
+    /// the test is given the same. The points the subpath repeats are in the circle's range
+    /// and are none of its chords.
     static func closedChordCircle(
         _ elements: [ArcElement], sigma: Double, grid: Double, _ options: PDF.ArcFitting
     ) -> CurveCircle? {
@@ -119,7 +152,7 @@ extension CurveClassifier {
         // The search counted the closing vertex twice: the circle is that of the vertices.
         let (worst, squares) = ArcRecovery.residuals(of: vertices, and: [], about: circle)
         guard worst <= wide.lineTolerance,
-            CircleTest.WholeTurn.of(vertices, about: circle, sigma: sigma)?.isRound == true
+            CircleTest.SteppedCut.of(vertices, closed: true, grid: grid)?.isRounding == true
         else { return nil }
         arc.circle = circle
         arc.startAngle = atan2(vertices[0].y - circle.centre.y, vertices[0].x - circle.centre.x)

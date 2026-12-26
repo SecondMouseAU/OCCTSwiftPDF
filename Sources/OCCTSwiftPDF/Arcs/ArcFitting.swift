@@ -142,12 +142,20 @@ extension PDF {
         /// on itself is asked whole whether it is one circle. It is one where one circle is
         /// within three and a half sigma of every vertex, the mean step of its chords is at
         /// most ``maximumLineStepDeg`` (15 chords or more at the default), it has at least
-        /// ``minimumLineSegments`` chords and no fewer than eight, the test takes it, and
-        /// over the whole turn neither its second to fourth harmonics, nor its residual, nor
-        /// the unevenness of its vertices round the circle is significant at 1 per cent. The
-        /// arcs that arc recovery's tolerances took of that stroke's chords are then released
-        /// and the stroke is one circle, fitted to its vertices with the closing one counted
-        /// once. A stroke that is refused is read as it is without the rule.
+        /// ``minimumLineSegments`` chords and no fewer than eight, and its vertices are those
+        /// of a circle a driver cut: some circle, stepped round by one angle, has a place
+        /// within half a grid step, in x and in y, of each vertex in turn, the chord that
+        /// closes the stroke being what the steps leave. The arcs that arc recovery's
+        /// tolerances took of that stroke's chords are then released and the stroke is one
+        /// circle, fitted to its vertices with the closing one counted once. A stroke that
+        /// is refused is read as it is without the rule.
+        ///
+        /// A run of chords that the test's own search finds going all the way round is asked
+        /// the same of its vertices, and is no circle where they are not those of such a
+        /// cut, provided its circle has 1.41 grid steps or more of circumference to a chord.
+        /// A finer run is read by the test alone, since rounding can put two places of a
+        /// finer cut on one vertex: a closed oval or a square with rounded corners in such
+        /// chords can still be read as a circle.
         public var chainCircles: Bool
         /// The largest turn, in degrees, that two curves may make where they meet and still be one
         /// chain, whatever the rounding of the file allows.
