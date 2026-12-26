@@ -172,11 +172,12 @@ struct ArcChainTests {
     func threeAtAPoint() throws {
         let fitted = try ArcComparisonTests.fitted()
         let fit = fitted.fits[1]
-        // The second arc is in the file twice, so which of the two follows the first is not
-        // given by the geometry.
+        // Two arcs start where the first ends, one of 60 degrees and one of 30, so which of
+        // the two follows the first is not given by the geometry.
         let short = Pairing.arc(on: fit, from: fit.startDeg, to: fit.startDeg + 30)
         let long = Pairing.arc(on: fit, from: fit.startDeg + 30, to: fit.endDeg)
-        for entities in Self.orders([short, long, long]) {
+        let other = Pairing.arc(on: fit, from: fit.startDeg + 30, to: fit.startDeg + 60)
+        for entities in Self.orders([short, long, other]) {
             let result = Pairing.compare(fitted, entities)
             let match = try #require(result.matches.first { $0.fit == 1 })
             #expect(match.references.count == 1)
@@ -184,6 +185,88 @@ struct ArcChainTests {
             #expect(abs(ends - Self.chord(30, on: fit)) < 0.02, "\(ends)")
             #expect(result.unmatchedReference.count == 2)
         }
+    }
+
+    @Test("an arc drawn twice in the reference is one arc to the arcs it meets (issue 120)")
+    func drawnTwice() throws {
+        let fitted = try ArcComparisonTests.fitted()
+        let fit = fitted.fits[1]
+        // The second arc is in the file twice: three arcs meet where the first ends, and two
+        // of them are one arc.
+        let short = Pairing.arc(on: fit, from: fit.startDeg, to: fit.startDeg + 30)
+        let long = Pairing.arc(on: fit, from: fit.startDeg + 30, to: fit.endDeg)
+        for order in Self.orders([0, 1, 2]) {
+            let entities = order.map { $0 == 0 ? short : long }
+            let result = Pairing.compare(fitted, entities)
+            let match = try #require(result.matches.first { $0.fit == 1 })
+            let shortAt = try #require(order.firstIndex(of: 0))
+            let longAt = try #require(order.firstIndex { $0 != 0 })
+            // The short arc and the first of the two long ones in the file, counterclockwise.
+            #expect(match.references == [shortAt, longAt], "\(order)")
+            #expect(match.reference == longAt && !match.referenceIsCircle)
+            let ends = try #require(match.endpointError)
+            #expect(ends < 0.01, "\(order): \(ends)")
+            // The second of the two has no fit, as an arc drawn twice that meets no other.
+            #expect(result.unmatchedReference.map(\.index) == [3 - shortAt - longAt])
+        }
+        // The first arc twice as well, and each of them three times.
+        for copies in [[2, 2], [3, 3], [1, 3]] {
+            let entities =
+                Array(repeating: long, count: copies[1]) + Array(repeating: short, count: copies[0])
+            let result = Pairing.compare(fitted, entities)
+            let match = try #require(result.matches.first { $0.fit == 1 })
+            #expect(match.references == [copies[1], 0], "\(copies)")
+            let ends = try #require(match.endpointError)
+            #expect(ends < 0.01, "\(copies): \(ends)")
+        }
+    }
+
+    @Test("a circle in two halves with one half drawn twice is a circle (issue 120)")
+    func halfDrawnTwice() throws {
+        let fitted = try ArcComparisonTests.fitted()
+        let fit = fitted.fits[0]
+        try #require(fit.shape == .circle)
+        let halves = [
+            Pairing.arc(on: fit, from: 20, to: 200), Pairing.arc(on: fit, from: 200, to: 20),
+        ]
+        for order in Self.orders([0, 1, 2]) {
+            // The half from 200 degrees is in the file twice.
+            let entities = order.map { halves[min($0, 1)] }
+            let result = Pairing.compare(fitted, entities)
+            let match = try #require(result.matches.first { $0.fit == 0 })
+            #expect(match.referenceIsCircle && match.endpointError == nil, "\(order)")
+            let firstAt = try #require(order.firstIndex(of: 0))
+            let secondAt = try #require(order.firstIndex { $0 != 0 })
+            #expect(Set(match.references) == [firstAt, secondAt], "\(order)")
+            #expect(match.references.count == 2)
+            #expect(result.unmatchedReference.map(\.index) == [3 - firstAt - secondAt])
+
+            let chains = PDF.ArcChains(
+                order.map { $0 == 0 ? Self.link(20, 200) : Self.link(200, 20) })
+            let members = [firstAt, secondAt].sorted()
+            #expect(chains.chains == [PDF.ArcChains.Chain(arcs: members, closed: true)])
+            var twin: [Int?] = [nil, nil, nil]
+            twin[3 - firstAt - secondAt] = secondAt
+            #expect(chains.twin == twin, "\(order)")
+            let run = try #require(chains.run(holding: firstAt, under: .whole))
+            #expect(run.closed && run.arcs == members)
+        }
+    }
+
+    @Test("arcs of the same two ends that are not one arc are not taken as one")
+    func notTwins() throws {
+        // The two halves of a circle have the same two points for ends, the other way about;
+        // an arc of another circle through the same two ends is another arc; and so is one
+        // whose end is 0.0017 mm on, over what two ends may be apart.
+        let halves = PDF.ArcChains([Self.link(0, 180), Self.link(180, 0)])
+        #expect(halves.twin == [nil, nil])
+        #expect(halves.chains == [PDF.ArcChains.Chain(arcs: [0, 1], closed: true)])
+        let apart = PDF.ArcChains([Self.link(0, 90), Self.link(0, 90, offset: 0.0005)])
+        #expect(apart.twin == [nil, nil])
+        let longer = PDF.ArcChains([Self.link(0, 90), Self.link(0, 90.01)])
+        #expect(longer.twin == [nil, nil])
+        let same = PDF.ArcChains([Self.link(0, 90), Self.link(0, 90.001), Self.link(0, 90)])
+        #expect(same.twin == [nil, 0, 0])
     }
 
     @Test("arcs end to end that the fit covers are taken before a circle under them")

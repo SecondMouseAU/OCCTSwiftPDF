@@ -858,7 +858,9 @@ timestamp: 2026-12-26
     end (an arc cut where it crosses 0 degrees), which a PDF of the same sheet may draw as one.
     So reference arcs of one circle that meet end to end (the end of one within 0.001 mm on the
     paper of the start of the next, and no third arc of the circle ending or starting there;
-    `PDF.ArcChains`, internal) and that the fit covers, which is to lie along more than half of
+    `PDF.ArcChains`, internal; an arc drawn twice, which is the same circle and the same two
+    ends within those figures, is no third arc: the first in the file stands for both, and the
+    other stays an arc on its own, issue 120) and that the fit covers, which is to lie along more than half of
     each, are one arc to pair with: `ArcMatch.references` lists them in order along the circle,
     `reference` is the one of them the fit lies along for the greatest length, and the endpoint
     error is from the start of the first and the end of the last. Arcs that together close a

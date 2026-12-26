@@ -4042,7 +4042,8 @@ of the measure: the reader's output is the same before and after.
 **The rule now.** Before any fit is paired, the reference's arcs are looked at for those that
 meet end to end (`PDF.ArcChains`): the end of one within 0.001 mm on the paper of the start of
 another whose centre and radius are within 0.0001 mm of its own ("How near", above), where no
-third arc of that circle ends or starts at the point. A fit *covers* a reference arc when it
+third arc of that circle ends or starts at the point (an arc drawn twice is no third arc since
+issue 120: "A reference arc drawn twice where two meet", below). A fit *covers* a reference arc when it
 lies along more than half of it. Arcs that meet end to end and that the fit covers, one after
 another, are one arc for the fit to be paired with; an arc of the chain that it does not cover
 is on its own, as before. The steps of "The pairing of a fit with a reference arc" then choose
@@ -5018,6 +5019,59 @@ them are wrong is not known. Whether `dt71.pdf` is drawn or placed apart from it
 reference was not looked into. Reaches under 0.5 mm were not run, nor the reach for wide
 fits alone. The default of `pdfprobe` is in `main.swift`, which was not touched. No sheet
 outside the 326 pairs has a reference.
+
+### A reference arc drawn twice where two meet (2026-12-26)
+
+Issue 120: `PDF.ArcChains` joins two reference arcs where one ends and the other starts and
+no third arc of the circle ends or starts at that point. A reference that draws a circle as
+two halves and draws one of the halves twice has three arcs at each join, so nothing was
+joined, and a fit of the whole circle was scored against one half: a circle on an arc, or an
+arc charged the half it was not paired with. This is a defect of the measure. The reader's
+output is the same before and after.
+
+**The rule now.** Before the arcs are chained, each arc that is another one again is set
+aside: of arcs of one circle (centres and radii within 0.0001 mm on the paper) whose starts
+are within 0.001 mm of each other and whose ends are, the first in the file stands for all
+of them in the chains (`ArcChains.twin`). Both run counterclockwise, so the same two ends
+are the same side of the circle; the two halves of a circle have the same two points for
+ends the other way about and are not taken for one arc. The others are in no chain and stay
+arcs on their own. So a half drawn twice no longer stops the chain, and where three arcs
+that are not copies of one another meet, none is joined, as before.
+
+The copy has no fit where the fit takes the chain, and is counted among the reference arcs
+with no fit, as an arc drawn twice that meets no other already was: each fit has one
+reference, and the second copy of an arc has none unless the PDF draws it twice as well.
+
+**Measured** (the reader of `main` at 0.16.0, the 326 pairs, no layer left out, `arc-pairs`
+before and after with the same placements). The counts of fits, matched fits, point markers
+and unmatched fits are the same (262,059, 249,985, 7,844 and 4,230). Four rows of the table
+differ, and six reference arcs fewer have no fit (117,629 to 117,623):
+
+| Sheet | Fit | Before | After |
+|---|---|---|---|
+| `ec11.pdf` | arc of 359.1 degrees, radius 1.375 mm | an arc on an arc of 180 degrees, end error 2.738 mm | an arc on a circle, no end error |
+| `ec11.pdf` | the same symbol at another place | end error 2.746 mm | an arc on a circle, no end error |
+| `en01.pdf` | `CIRCLE`, radius 0.338 mm | a circle of 0.407 mm, radius error 0.069 mm | the circle of two halves of 0.347 mm, radius error 0.009 mm |
+| `en01.pdf` | arc of 356.5 degrees, radius 0.338 mm | an arc of 0.407 mm, radius error 0.070 mm, end error 0.414 mm | the same circle of two halves, radius error 0.009 mm, no end error |
+
+The radius of the reference's circle at those places is 110.2 units on `ec11.pdf` and 27.75
+on `en01.pdf`, the three circles of the issue, which was measured on a reader with the fix
+for issue 98: there the two fits of `ec11.pdf` are `CIRCLE`s, and on `main` they are arcs
+a degree short of a turn. On `en01.pdf` the two fits had been paired with a larger circle
+about the same centre, which had all of their length where a half had half of it; the two
+halves together have all of it too and are nearer in radius. `ec11.pdf` has four reference
+arcs fewer with no fit and `en01.pdf` two.
+
+`ArcChainTests`: `drawnTwice` (an arc of 30 degrees and one of 60 that meet, the second in
+the file twice, in every order of the file, and each of them two and three times),
+`halfDrawnTwice` (two halves, one twice, in every order: one chain that closes, and a
+fitted circle scored as a circle on a circle) and `notTwins` (the two halves of a circle,
+an arc of a circle 0.0005 mm away and an arc 0.0017 mm longer are not copies).
+`threeAtAPoint` now has three arcs that are not copies. With the copies not set aside,
+`drawnTwice`, `halfDrawnTwice` and `notTwins` fail.
+
+Not verified. The reference arcs that left the list of those with no fit were counted and
+not read one by one. No sheet outside the 326 pairs was looked at.
 
 ### Known limits of the spike reader
 

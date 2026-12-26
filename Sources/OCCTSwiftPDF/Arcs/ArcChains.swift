@@ -60,6 +60,9 @@ extension PDF {
         private(set) var chainOf: [Int?]
         /// For each arc of a chain, its position in ``Chain/arcs``; 0 for any other.
         private(set) var placeOf: [Int]
+        /// For an arc drawn twice or more, the first in the file of the same circle and the same
+        /// two ends, which stands for it in the chains; `nil` for that first and for any other.
+        let twin: [Int?]
         /// How near an end and a start must be to meet, in millimetres on the paper.
         let join: Double
 
@@ -67,9 +70,12 @@ extension PDF {
         ///
         /// Two arcs are joined where the end of one and the start of the other are within `join`
         /// millimetres and their centres and radii within ``PDF/sameCircleTolerance``, and no
-        /// other arc of that circle ends or starts there: where three meet (an arc drawn twice)
-        /// which two belong together is not given by the geometry, and none is joined, so the
-        /// chains do not depend on the order of the file. Three kinds of arc are in no chain:
+        /// other arc of that circle ends or starts there: where three meet which two belong
+        /// together is not given by the geometry, and none is joined, so the chains do not
+        /// depend on the order of the file. An arc drawn twice is no third arc (issue 120): of
+        /// arcs of one circle with the same two ends, the first in the file stands for all of
+        /// them (``twin``), and the others are in no chain. Three more kinds of arc are in no
+        /// chain:
         ///
         /// - an arc of a whole turn, which has no end to meet at;
         /// - an arc no longer than `join`, whose two ends are one point as far as meeting can
@@ -94,19 +100,47 @@ extension PDF {
                 else { return nil }
                 return PieceEndIndex.key(x + dx, y + dy)
             }
-            let chained = arcs.indices.filter {
+            let long = arcs.indices.filter {
                 let arc = arcs[$0]
                 guard arc.span.sweep < 360, arc.radius.isFinite, arc.radius > 0 else {
                     return false
                 }
                 return arc.span.sweep * Double.pi / 180 * arc.radius > join
             }
+            // An arc drawn twice: each arc after the first of the same circle, start and end.
+            // Both run counterclockwise, so the same two ends are the same side of the circle
+            // unless one is next to nothing and the other next to a turn, which the sweeps say.
             var starts: [Int64: [Int]] = [:]
-            for position in chained {
-                if let cell = key(arcs[position].point(after: 0)) {
-                    starts[cell, default: []].append(position)
+            var twin: [Int?] = Array(repeating: nil, count: arcs.count)
+            var first: [Int] = []
+            for position in long {
+                let arc = arcs[position]
+                let start = arc.point(after: 0)
+                let end = arc.point(after: arc.span.sweep)
+                search: for dx in -1...1 {
+                    for dy in -1...1 {
+                        guard let cell = key(start, dx, dy) else { continue }
+                        for other in starts[cell] ?? [] {
+                            let candidate = arcs[other]
+                            guard start.distance(to: candidate.point(after: 0)) <= join,
+                                end.distance(to: candidate.point(after: candidate.span.sweep))
+                                    <= join,
+                                arc.centre.distance(to: candidate.centre)
+                                    <= PDF.sameCircleTolerance,
+                                abs(arc.radius - candidate.radius) <= PDF.sameCircleTolerance,
+                                abs(arc.span.sweep - candidate.span.sweep) < 180
+                            else { continue }
+                            twin[position] = other
+                            break search
+                        }
+                    }
                 }
+                guard twin[position] == nil else { continue }
+                first.append(position)
+                if let cell = key(start) { starts[cell, default: []].append(position) }
             }
+            self.twin = twin
+            let chained = first
             var followers: [Int: [Int]] = [:]
             var arrivals = Array(repeating: 0, count: arcs.count)
             for position in chained {
