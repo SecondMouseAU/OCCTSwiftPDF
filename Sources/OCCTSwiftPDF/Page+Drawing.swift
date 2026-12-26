@@ -124,6 +124,9 @@ extension PDF.Page {
                 fitting, grids: grids, searched: searched, noise: noise, ends: ends)
             curvePlan = self.curvePlan(
                 fitting, arcs: &arcs, grids: grids, searched: searched, noise: noise, ends: ends)
+            // Last, over what all of that left: an arc that is a circle whose start the
+            // driver rounded to the page's grid.
+            if fitting.gridGapCircles { planGridGapCircles(&arcs) }
             plan = arcs
         }
         var fits: [PDF.ArcFit] = []
