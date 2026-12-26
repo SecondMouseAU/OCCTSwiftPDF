@@ -178,8 +178,26 @@ timestamp: 2026-12-26
       vertices are those of a circle a driver cut (below). It needs at least
       `minimumLineSegments` chords and no fewer than eight, though that never binds at the
       defaults: the mean step, which the rounding does not change, is held to
-      `maximumLineStepDeg`, so the circle has 15 chords or more at 24 degrees, and a circle
-      of fewer is not read by this rule (issue 90). Each chord, and not one of them, is held
+      `maximumLineStepDeg`, so the circle has 15 chords or more at 24 degrees.
+      **A stroke of fewer** (a mean step over `maximumLineStepDeg`: 7 to 14 chords at the
+      default) is asked the same where it has seven chords or more and carries two marks of
+      a turn the driver cut (`CurveClassifier.isDriverTurn`, issue 90). They are asked
+      because the vertices do not say: a regular polygon is a circle stepped by one angle,
+      so the question below takes an octagon or a twelve-sided symbol of any size. First,
+      its chords are of the length a driver cuts: the chord of the turn over their number,
+      on the stroke's circle, is `gridMinimumChord` to `gridMaximumChord` grid steps (1.5 to
+      3), which is what the tolerances already ask of a run the grid's tolerance lets
+      through. A driver cuts to the device and not to an angle (on the paired sheets every
+      circle is cut in steps of 1.86 to 2.12 grid steps of arc, whatever its radius), so a
+      circle of 2.1 to 4.6 steps in radius has 7 to 14 chords, and a polygon of the size
+      of a symbol has sides of many steps. Second, its first vertex is written twice: the
+      routine that steps round a turn draws to the place of each step from where it moved
+      to, the step of no angle included, so its stroke begins with a segment of no length,
+      and a stroke that only ends where it started does not. Each chord of such a stroke
+      is held to its own mean step and the allowance below. What neither mark tells: a
+      polygon or a small rounded square in chords of that length that does start so is
+      read as the circle through its corners, which it stands off by 0.35 of a grid step at
+      most. Each chord, and not one of them, is held
       to that step and what two ends moved by the tolerance add to its angle (22 degrees more
       at 5.3 steps of radius, 29 more at 4), where the search holds every chord to 24 degrees
       and reads a circle of 5.7 steps in radius, cut into eighteen chords of 20 degrees that

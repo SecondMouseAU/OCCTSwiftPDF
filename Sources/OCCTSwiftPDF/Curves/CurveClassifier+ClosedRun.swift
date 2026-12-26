@@ -42,7 +42,9 @@ extension CurveClassifier {
     /// so thinned measured 0.78 to 1.35 steps of its circumference to a chord.
     ///
     /// With `closed` the caller has asked that already, of a subpath whose last point is its
-    /// first again: the test is given that vertex once, since it is one measurement.
+    /// first again: the test is given that vertex once, since it is one measurement, and
+    /// reports on as few vertices as such a stroke may have (``fewestCoarseChords``), its chi
+    /// square not being asked.
     static func chordCircle(
         _ arc: RecoveredArc, _ elements: [ArcElement], sigma: Double, grid: Double,
         closed: Bool = false
@@ -66,7 +68,8 @@ extension CurveClassifier {
         guard cut || !asked,
             let test = CircleTest.run(
                 points: Array(arc.points.prefix(once)), positions: Array(positions.prefix(once)),
-                length: length, sigma: sigma),
+                length: length, sigma: sigma,
+                fewest: closed ? fewestCoarseChords : CircleTest.fewestPoints),
             cut || test.isCircular
         else { return nil }
         return CurveCircle(arc: arc, test: test)
@@ -84,6 +87,43 @@ extension CurveClassifier {
         let closes = ArcRecovery.distance(first, last) <= DistinctPoints.coincidence
         if closes { vertices.removeLast() }
         return CircleTest.SteppedCut.of(vertices, closed: closes, grid: grid)?.isRounding == true
+    }
+
+    /// The fewest chords of a closed stroke that is asked whole where its mean step is over
+    /// ``PDF/ArcFitting/maximumLineStepDeg``: with fewer, the question of the cut
+    /// (``CircleTest/SteppedCut``) has too few vertices against its five unknowns to say
+    /// much.
+    static let fewestCoarseChords = 7
+
+    /// Whether a closed stroke of `chords` chords, in steps of more than
+    /// ``PDF/ArcFitting/maximumLineStepDeg`` on average, carries the two marks of a turn the
+    /// driver cut (issue 90).
+    ///
+    /// A regular polygon is a circle stepped round by one angle, so the vertices of a whole
+    /// turn do not tell a small circle from a polygon someone drew, and the fewer the chords
+    /// the less the question of the cut has to go on. Two things that are not its vertices'
+    /// places are asked first.
+    ///
+    /// The chords are those a driver at device resolution cuts: the chord of the turn over
+    /// their number, on `circle`, is ``PDF/ArcFitting/gridMinimumChord`` to
+    /// ``PDF/ArcFitting/gridMaximumChord`` steps of the grid, which is what the tolerances
+    /// ask of a run the grid's tolerance lets through. A driver cuts to the device and not
+    /// to an angle, so its small circles have few chords and its chords are no longer for
+    /// that; a polygon of the size of a symbol has sides of many steps.
+    ///
+    /// The stroke starts with its first vertex written twice. The routine that steps round a
+    /// turn draws to the place of each step from the place it moved to, the step of no angle
+    /// included, so its stroke begins with a segment of no length; a stroke that only ends
+    /// where it started does not. On the paired sheets every closed stroke of chords on a
+    /// coarse grid that the reference has as a `CIRCLE` begins so (608, of 3 to 148 chords),
+    /// and none of the 29 it has as lines or as arcs.
+    static func isDriverTurn(
+        _ elements: [ArcElement], chords: Int, _ circle: Circle, grid: Double,
+        _ options: PDF.ArcFitting
+    ) -> Bool {
+        guard elements.first?.isPoint == true else { return false }
+        let chord = 2 * circle.radius * sin(.pi / Double(chords))
+        return chord >= options.gridMinimumChord * grid && chord <= options.gridMaximumChord * grid
     }
 
     /// The circle that the subpath `elements` is, where it is chords only, ends where it
@@ -114,6 +154,15 @@ extension CurveClassifier {
     /// once they are rounded, and the search, which holds each chord to 24, reads it as one
     /// or two arcs or as none.
     ///
+    /// A stroke whose mean step is over that (fewer than fifteen chords at the default) is
+    /// asked too, where it has ``fewestCoarseChords`` chords or more and the fewest an arc may
+    /// have, and carries the two marks of a turn the driver cut
+    /// (``isDriverTurn(_:chords:_:grid:_:)``, issue 90): chords of the length a driver cuts,
+    /// and a first vertex written twice. Each of its chords is then held to its own mean step
+    /// and the same allowance. A driver cuts a circle of 2.1 to 4.6 grid steps in radius
+    /// into 7 to 14 chords of two steps, so these are the circles of a quarter of a
+    /// millimetre.
+    ///
     /// So wide a step lets in strokes that are no circle, and a whole turn shows what a piece
     /// does not: the vertices must be those of a circle cut in steps of one angle, each
     /// rounded to the grid (``CircleTest/SteppedCut``). A closed oval of six grid steps by
@@ -132,15 +181,21 @@ extension CurveClassifier {
     ) -> CurveCircle? {
         guard chordGrids.contains(grid), !elements.contains(where: \.isCurve) else { return nil }
         let chords = elements.filter { !$0.isPoint }
-        let least = max(ArcRecovery.firstRun, options.minimumLineSegments)
-        guard chords.count >= least, let first = chords.first, let last = chords.last,
-            first.start == last.end, 360 / Double(chords.count) <= options.maximumLineStepDeg
-        else { return nil }
+        guard let first = chords.first, let last = chords.last, first.start == last.end else {
+            return nil
+        }
+        let mean = 360 / Double(chords.count)
+        let coarse = mean > options.maximumLineStepDeg
+        let least = coarse ? fewestCoarseChords : ArcRecovery.firstRun
+        guard chords.count >= max(least, options.minimumLineSegments) else { return nil }
         // The vertices once each: the last is the first again.
         let vertices = chords.map(\.start)
-        guard let circle = Circle.fitting(vertices), circle.radius > 0 else { return nil }
+        guard let circle = Circle.fitting(vertices), circle.radius > 0,
+            !coarse || isDriverTurn(elements, chords: chords.count, circle, grid: grid, options)
+        else { return nil }
         var wide = chordSearch(options, sigma: sigma)
-        wide.maximumLineStepDeg += 2 * wide.lineTolerance / circle.radius * 180 / .pi
+        wide.maximumLineStepDeg =
+            max(wide.maximumLineStepDeg, mean) + 2 * wide.lineTolerance / circle.radius * 180 / .pi
         guard
             case .feasible(var arc) = ArcRecovery.evaluate(
                 chords, chords.map(\.samples), 0..<chords.count, 0, wide),

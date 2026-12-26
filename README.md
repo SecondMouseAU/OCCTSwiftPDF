@@ -126,8 +126,12 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // half a grid step of its place on a circle stepped round by one angle, which is what a driver's
 // rounding leaves) it is one CIRCLE (`decidedBy == .test`), and the arcs the
 // tolerances made of its pieces are released. That is how a circle under ten grid steps in radius
-// comes to be one circle and not two or three arcs. One the rule refuses is read as before: a
-// circle of fewer than 15 chords (issue 90), and one not cut in equal steps. A run that the test's
+// comes to be one circle and not two or three arcs. A stroke of 7 to 14 chords is asked too, where
+// it carries two marks of a turn a driver cut, since a small polygon is a circle stepped by one
+// angle as well: chords of 1.5 to 3 grid steps on its circle (`gridMinimumChord`,
+// `gridMaximumChord`), and a first vertex written twice. One the rule refuses is read as before:
+// a circle not cut in equal steps, and a stroke of under 15 chords without those marks (a polygon
+// of the size of a symbol, or one a CAD drew). A run that the test's
 // search finds going all the way round is asked the same where its chords average 1.41 grid steps
 // or more, and is a CIRCLE only where it is one.
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
@@ -148,7 +152,7 @@ let arcsOnly = PDF.ArcFitting(
 // without the short runs, but for an arc that a short run carries on, which is one longer arc
 // with it. The splines of chords may differ where a short run took their chords. The read with 8
 // is not the one 0.11.0 made with 8: it has the closed strokes above as circles ("Upgrading from
-// 0.11.0" below).
+// 0.11.0" below), those of seven chords left out.
 let eightOrMore = PDF.ArcFitting(minimumLineSegments: 8)
 
 // For a writer that draws ellipses and splines as Bezier curves: a short piece of one that a
@@ -273,6 +277,24 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   whole turn the search takes, so these figures are of hand-built strokes. The circles the
   tolerances find (ten grid steps of radius and more, `decidedBy == .gates`) are not asked, and
   are as they were.
+- **Upgrading from 0.14.0**, `fittedDrawing()` reads a closed stroke of 7 to 14 chords on a
+  coarse grid as one `CIRCLE` (issue 90) where it is a turn a driver cut: each vertex within
+  half a grid step of its place on a circle stepped round by one angle, as for the longer
+  strokes, and besides that chords of 1.5 to 3 grid steps on that circle (`gridMinimumChord`,
+  `gridMaximumChord`) and a first vertex written twice, which is how the driver's routine
+  begins a turn. Those strokes were `POLYLINE`s. On the 326 paired sheets that is 360 more
+  circles on three sheets of one writer (Acrobat PDFWriter; 0.17 to 0.39 mm in radius), each
+  of them a `CIRCLE` of the reference, and no other fit changes; with
+  `minimumLineSegments = 8` it is 330, the strokes of seven chords left as they were. A
+  caller that counts entities, or that reads small closed `POLYLINE`s for symbols, sees
+  circles there. **The limit:** the two marks are what tells a circle from a polygon, since
+  the vertices of a regular polygon are those of a circle stepped by one angle. A polygon as
+  a CAD draws it (first vertex written once) stays a `POLYLINE` at any size, and so does one
+  of the size of a symbol however it starts (an octagon from 4.5 grid steps of circumradius,
+  twelve sides from 6.5). An octagon of 2 to 3.9 grid steps, twelve sides of 2.9 to 5.8, or
+  a rounded square of 2.5 to 4 steps of half-side, with the first vertex written twice, is
+  read as a circle: a shape of a millimetre across at most at 300 to the inch.
+  `chainCircles = false` turns the rule off with the rest of the test.
 
 ## Line types
 
