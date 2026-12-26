@@ -3412,12 +3412,14 @@ polygon it would refuse.
   7 to 14 chords is on the paired sheets, so this is of hand-built strokes only. Such an
   oval is within half a grid step of the circle it is read as.
 - A polygon of fifteen sides or more is a circle however it starts (above, issue 108).
+  Since changed: "A polygon of many sides is not a circle" below.
 - A circle of 3 to 6 chords is not read: 112 of the reference's on the coarse grid, 0.06
   to 0.18 mm in radius. Under six chords the cut cannot be asked, and at six a hexagon is
   the same vertices.
 - The 9 circles of 25 chords that the reference has as arcs (`wm80000r.pdf`,
   `wm80000s.pdf`, `wm89000.pdf`, `ws1.pdf`, `oh60.pdf`) are not cut in equal steps (the
   worst vertex 1.0 to 2.0 steps from its place) and stay as they were.
+  What they are is in "A circle cut in unequal steps, and the stepped cut" below.
 - The 1,429 closed strokes of six chords on Distiller's sheets where the reference has a
   `CIRCLE` are on fine grids, in paths with other subpaths, and were only counted. The
   part below looks at them: no circle is unread there.
@@ -5750,6 +5752,306 @@ the reference and on no other, not that a person compared the two drawings. Whet
 pairing passed over was not followed up (issue 122 has why the choice among several is
 weak for a short fit). The widths of the reach (`--bound`) other than 0.5 mm were not run
 with the new columns.
+
+### A polygon of many sides is not a circle: the length of the chords (2026-12-26)
+
+Issue 108: a regular polygon of fifteen sides or more, drawn as a closed stroke of chords
+on a coarse grid, was read as a `CIRCLE`. Its vertices are exactly those of a circle cut
+in equal steps, so the question the closed-stroke rule asks of the vertices (the stepped
+cut) takes it at any size, and the marks that tell a polygon of 7 to 14 sides were not
+asked from fifteen.
+
+**The census** (`main` at 0.17.1, the 326 pairs, no layer left out). The pages hold 2,466
+closed strokes of three chords or more. On a coarse grid 541 are of seven chords or
+more: 375 of 7 to 14 and 166 of 15 or more. Of the 166 the rule reads 150 as a `CIRCLE`
+(`2120.pdf` 75, `h15a.pdf` 32, `h15b.pdf` 43, all on the grid of 0.0847 mm). No closed
+stroke of fifteen chords or more is on a finer grid.
+
+| Chords | Strokes | Radius, grid steps | Chord of the turn over their number, steps | First vertex twice | Reference `CIRCLE` within 0.1 mm | Mean vertex distance over the reference's radius | 1/cos(pi/n), where a polygon about that circle would be |
+|---|---|---|---|---|---|---|---|
+| 15 to 16 | 21 | 4.5 to 5.2 | 1.89 to 2.05 | 21 | 21 | 0.980 to 1.028, mean 1.003 | 1.020 to 1.022 |
+| 17 to 19 | 18 | 5.1 to 6.0 | 1.86 to 1.99 | 18 | 18 | 0.983 to 1.024, mean 1.004 | 1.014 to 1.017 |
+| 20 to 24 | 15 | 6.5 to 7.5 | 1.92 to 2.06 | 15 | 15 | 0.990 to 1.016, mean 1.001 | 1.009 to 1.012 |
+| 25 to 31 | 14 | 9.0 to 9.9 | 1.94 to 2.02 | 14 | 14 | 0.995 to 1.009, mean 1.003 | 1.005 to 1.006 |
+| 32 to 47 | 34 | 10.2 to 14.8 | 1.94 to 2.01 | 34 | 29 | 0.993 to 1.006, mean 1.001 | 1.002 to 1.005 |
+| 48 to 99 | 34 | 16.1 to 30.7 | 1.98 to 2.01 | 34 | 33 | 0.997 to 1.004, mean 1.000 | 1.001 to 1.002 |
+| 100 to 557 | 14 | 32.0 to 177.2 | 1.99 to 2.01 | 14 | 13 | 1.000 to 1.002, mean 1.001 | 1.000 |
+
+The three checks of "What 'matched' does not say", for these 150:
+
+- *Lines of the reference on the vertices.* None that is a side. One stroke has two
+  `LINE`s of the reference with both ends within 0.05 mm of its vertices and five have
+  eight within 0.1 mm; each of those lines is 0.05 to 0.06 mm long where the chords are
+  0.16 mm, and no vertex of a reference polyline is on any of them.
+- *On the circle, or out by 1/cos(pi/n).* The vertices are on the reference's circle: the
+  mean distance over the reference's radius is 1.0016 over the 143 (0.980 to 1.028), and
+  where the two can be told at all (the 89 strokes of 40 chords or fewer) the place
+  between the circle at 0 and the circumscribed polygon at 1 is 0.22 with a standard
+  error of 0.09. The rounding is as large as the difference at these sizes, so this is
+  what the vertices are able to say and no more.
+- *Another fit there.* Two strokes of 35 chords on `2120.pdf` (`op14114`, `op30530`) are
+  on a circle the reference has twice; nothing else shares.
+
+Seven have no reference circle within 0.1 mm: one of 557 chords on `h15a.pdf` and six of
+32 to 51 on `h15b.pdf`. They are in the driver's chords as the rest are, and what the
+reference has in their place was not read.
+
+The 16 not read: 7 the reference has as ellipses (`2120.pdf`, first vertex twice, refused
+by the cut), and 9 of 25 chords with the first vertex once, where the reference has one
+`ARC` of 359.8 to 360 degrees (`oh60.pdf`, `wm80000r.pdf` 2, `wm80000s.pdf` 2,
+`wm89000.pdf`, `ws1.pdf` 3; the part on issue 105 below has what they are).
+
+**What the sheets do not hold.** A polygon of fifteen sides or more: of the 166 strokes
+the reference has 143 as circles, 7 as ellipses and 9 as whole arcs, and the other 7 are
+in the same chords. And one application through one driver drew all 150, on three sheets. So no rule can be shown on the pairs to refuse a polygon, only to
+cost no circle.
+
+**What tells them.** The driver steps round a circle by a length and not by an angle:
+the chord is 1.86 to 2.06 grid steps from a radius of 4.5 steps to one of 177, and over
+all 510 closed strokes the rule reads (seven chords and more) it is 1.64 to 2.24. A
+polygon a CAD drew has a number of sides, and its side grows with it. Before this change
+the band of 1.5 to 3 steps (`gridMinimumChord`, `gridMaximumChord`) was asked by the
+tolerances of a run the grid's tolerance lets through, and of a closed stroke of 7 to 14
+chords; of fifteen chords or more neither the closed-stroke rule nor the test's search
+asked it.
+
+A regular polygon of n sides has sides of 2 r sin(pi/n), so it is inside the band between
+0.75/sin(pi/n) and 1.5/sin(pi/n) grid steps of circumradius:
+
+| Sides | In the band, circumradius in steps | Farthest from the circle through its corners there, steps |
+|---|---|---|
+| 15 | 3.6 to 7.2 | 0.158 |
+| 16 | 3.8 to 7.7 | 0.148 |
+| 20 | 4.8 to 9.6 | 0.118 |
+| 24 | 5.7 to 11.5 | 0.098 |
+| 32 | 7.7 to 15.3 | 0.074 |
+
+Inside the band a polygon is a driver's cut of that circle, vertex for vertex, and its
+sides stand off the circle by less than the rounding moves a vertex (half a step). That
+is a limit of the grid and not of the rule: the largest such shape is 15.4 grid steps
+across at 16 sides and 30.6 at 32 (1.3 and 2.6 mm at 300 to the inch).
+
+**The first vertex, measured.** The issue proposed asking the first vertex twice from
+fifteen chords too, as at 7 to 14. Tried in a scratch build, on hand-built regular
+polygons at the 40 placements, first vertex once:
+
+| Rule tried | 15 sides | 16 sides and more |
+|---|---|---|
+| The first vertex twice, in the closed-stroke rule | polyline | still a `CIRCLE`, by the test's search: 16 sides of 40 steps at 39 of 40 and of 60 at 40, 20 sides from 15 steps at 40. A cut circle with the first vertex once is arcs (20 chords at 5 steps: 37 of 40) |
+| The chord's length, in the closed-stroke rule only | polyline | still a `CIRCLE` by the search |
+| The chord's length, there and of the search's whole turn | polyline | no circle, and pieces: an arc of 16 sides of 8 to 30 steps at 1 to 14 placements of 40, a spline of chords of 24 sides at 60 steps at 5 and of 48 at 18 |
+| The same, and the polygon keeps its chords (adopted) | polyline | polyline |
+
+The first row is the weaker rule twice over. It rests on one driver's habit, and it does
+not do what it was for: with the mark it reads every polygon as before, and without it
+the search (which asks a run that goes all the way round the same stepped cut) reads the
+polygon of sixteen sides or more anyway, since such a run needs only a step within 24
+degrees. It would also have cost every circle of fifteen chords or more from a writer
+that writes the first vertex once.
+
+**The change.** A whole turn of chords on a coarse grid whose chord (2 r sin(pi/n), on the
+circle fitted to it) is over `gridMaximumChord` grid steps is a polygon:
+
+- in the closed-stroke rule, asked last, of a stroke that would otherwise be a circle and
+  does not have the marks of a turn the driver cut (those are in the band already);
+- of a run of the test's search that goes all the way round, which the plan then gives
+  up;
+- of a whole circle that the tolerances made of chords on a coarse grid, which is given
+  up too;
+- and the stretch of the turn is marked (the whole of a closed stroke; of a stroke that
+  reaches the turn by a lead, the turn and not the lead), so that its chords stay as they
+  are: no run of its sides is an arc of the search, a short run or a spline of chords,
+  and an arc the tolerances took of the sides of a closed stroke is released.
+
+No option is new. `gridMaximumChord` is the number, as for the two rules that asked it
+already; `.infinity` there reads such a turn as a circle again.
+
+Hand-built regular polygons of 15, 16, 20, 24 and 32 sides, 40 placements, the first
+vertex once and twice alike, circumradius 4 to 60 steps of the grid:
+
+| Grid | Sides over 3 steps | Before | After | Sides of 3 steps or under, before and after |
+|---|---|---|---|---|
+| 0.0847 mm | 1,400 strokes | 1,400 `CIRCLE` | 1,400 `POLYLINE` | 1,153 `CIRCLE`, 6 arcs, 41 `POLYLINE` of 1,200 |
+| 0.0423 mm | 2,320 strokes | 2,320 `CIRCLE` (2 by the tolerances) | 2,320 `POLYLINE` | 280 `CIRCLE` of 280 |
+
+Two of the 2,320 are twenty sides of 20 steps centred on a point of the grid, where every
+rounded corner is within the tolerance of chords (0.003 mm) of one circle, and the
+tolerances read the whole as a circle before any rule of the test is asked. Rounding to a
+coarse grid moves a vertex by up to half a step, so that happens only where the grid
+holds the corners; such a circle in chords over the bound is the same polygon, and is
+given up as the others are.
+
+The same polygons drawn on from a straight lead of 30 steps, so that the stroke does not
+close and only the search can find the turn (20, 24, 32, 48 and 64 sides at 20, 40 and 60
+steps of circumradius, sides of over 3 steps, the stroke ending at the turn or going back
+along the lead; 1,040 strokes):
+
+| | Turn a `CIRCLE` | A spline of chords of its sides | An arc of some sides | Chords only |
+|---|---|---|---|---|
+| 0.17.1 | 1,018 | 0 | 20 | 2 |
+| The search's refusal alone | 0 | 42 | 20 | 978 |
+| With the turn's stretch marked (as committed) | 0 | 0 | 20 | 1,020 |
+
+The middle row is why the mark is put on the search's turn too: refused and left
+unclaimed, 24 sides of 60 steps were a spline at 5 placements of 40 and 48 sides at 16.
+The 20 arcs are the same strokes in all three rows (48 and 64 sides at 40 and 60 steps):
+the tolerances take an arc of a few sides first, the search then does not see the turn
+whole, and nothing here asks the arc again.
+
+**What the rule does not reach.**
+
+- A stroke that does not close and of which the tolerances took an arc of a few sides:
+  the 20 of 1,040 above, as before the rule.
+- A closed stroke one arc of which is also drawn in another subpath (the arc was joined
+  across strokes): it is left as it was read and not marked. Not built.
+- The finer grids. The rule is of the grids of 0.04 to 0.09 mm, and the tolerances read a
+  regular polygon of sixteen sides or more written with unrounded coordinates as a
+  `CIRCLE` at any size (sixteen to thirty-two sides at 2 to 60 pt, 40 of 40; fifteen and
+  fewer are polylines). That is the tolerances' step of 24 degrees, filed as issue 130.
+
+**The cost.** A true circle that a writer cut into equal chords of more than three grid
+steps has the vertices of its polygon and is now read as one: there is nothing in the
+stroke to tell them. One in chords of three steps or fewer is a `CIRCLE` as before,
+whether its first vertex is written once or twice: hand-built, cut in steps of two grid
+steps of arc at radii of 5 to 20 steps (15 to 63 chords), 40 of 40 each way. No such stroke in longer chords
+is on the paired sheets.
+
+**The pairs.** The table of `arc-pairs --detail` is the same bytes before and after, by
+default and with `--min-lines 8`: 261,653 fits, 56,207 of them circles, 249,579 matched,
+7,844 circles on a point of the reference, 4,230 unmatched, 117,623 of the reference
+with no fit. `digest` is the same, and so are the tables of `typed` on the synthetic
+pairs. No circle is lost. For the 510 strokes the closed-stroke rule reads that follows
+from their chords, the longest of which is 2.24 steps; for a whole turn the search finds
+and for a circle of the tolerances no such census was made, and what covers them is the
+tables being the same bytes.
+
+**Not verified.** No sheet with a polygon of fifteen sides or more through such a driver
+was found, so the refusal is shown on hand-built strokes only. A driver that cuts circles
+into chords of over three grid steps would lose its circles to this rule; none is in the
+corpus (the tolerances were measured on the same band). Polygons whose sides are not
+equal were not built. On the finer grids (0.021 mm and under) the closed-stroke rules do
+not run and nothing changes; there a hand-built regular polygon with rounded corners is a
+polyline at most placements, with arcs and splines of chords at some (0.021 mm: 2,398
+polylines, 142 splines, 52 arcs, 8 circles of 2,600), which was measured on `main` and
+is filed as issue 131.
+
+### A circle cut in unequal steps, and the stepped cut (2026-12-26)
+
+Issue 105: since 0.14.0 a whole turn of chords on a coarse grid is asked whether its
+vertices are those of a circle stepped round by one angle (the stepped cut), and a true
+circle that was cut in steps that are not equal is refused. This part measures the loss,
+looks for it on the paired sheets, and tries the question without the one angle. The
+read is not changed.
+
+**What was built.** The probe the issue's figures came from was not kept, so these are
+not the same strokes. A true circle, cut into n chords whose steps are the mean times
+1 + s u, with u drawn evenly from -1 to 1 by a seeded generator and the steps then
+scaled to close; each vertex rounded to the grid; a vertex that rounds onto the one
+before it written once; the first vertex written once (a copy with it written twice was
+read too, and the counts are the same). The set of 480: radii of 7, 8 and 9 grid steps,
+22, 24, 26 and 28 chords, spreads s of 0.2, 0.267, 0.333 and 0.4, ten placements each, on
+the grid of 0.0847 mm.
+
+| | `CIRCLE` of 480 | by spread 0.2, 0.267, 0.333, 0.4 (of 120) |
+|---|---|---|
+| 0.13.0 | 362 | 112, 92, 91, 67 |
+| `main` (0.17.1) | 14 | 9, 3, 2, 0 |
+
+The issue has 242 and 4 for its own 480. `main` leaves 220 of these as arcs and 246 as
+polylines. By spread, over radii of 5 to 9 steps (16 to 28 chords, 160 strokes each):
+
+| Spread of the steps | 0 | 0.05 | 0.1 | 0.2 | 0.267 | 0.333 | 0.4 |
+|---|---|---|---|---|---|---|---|
+| 0.13.0 | 159 | 160 | 159 | 144 | 127 | 107 | 76 |
+| `main` | 160 | 139 | 76 | 16 | 7 | 8 | 0 |
+
+From a radius of ten grid steps (12, 16 and 30 were built) every one is a `CIRCLE` on
+both, at every spread, 60 of 60: the tolerances read those before the cut is asked. The
+grid of 0.0423 mm gives the same counts at the same sizes in its own steps. On
+Distiller's grid of 0.021 mm all are polylines on both versions at every spread, the
+equal cut included: the closed-stroke rules are for the coarse grids.
+
+**What the unequal cut does to the question.** The stepped cut asks that vertex k be
+within half a grid step, in x and in y, of the place at the first angle plus k steps.
+The driver's chord is two grid steps of arc, so a vertex that is a quarter of a step of
+angle early or late is already half a grid step along the circle from its place, and the
+errors of unequal steps add up round the turn. A spread of 0.05 loses 13 in 100 and one
+of 0.1 half. The question is of the cut, and it cannot tell a circle that was cut
+otherwise from a shape that is not a circle: both have vertices off the places.
+
+**Whether a real writer does it.** On the 326 pairs, no. Of the closed strokes of chords
+on a coarse grid of seven chords or more, the reference has a `CIRCLE` within 0.1 mm at
+503, and `main` reads all 503 as a `CIRCLE`. The reference's circles that stay chords are
+of 3 to 6 chords (166, the 112 of "Closed strokes of 7 to 14 chords" among them), where
+there is no cut to ask.
+
+Nine strokes are the nearest thing: 25 chords, the first vertex once, on five sheets
+(`oh60.pdf`; `wm80000r.pdf` and `wm80000s.pdf` 2 each; `wm89000.pdf`; `ws1.pdf` 3), on
+the grid of 0.0423 mm, where the reference has one `ARC` of 359.8 to 360 degrees. Their
+steps round the centre are, on `wm80000r.pdf`, 7, 5, 7, 30, 7, 5, 37, 5, 7, 31 degrees
+and so on, the same in each quarter, and their chords 1 to 7.07 grid steps. They are not
+a circle cut in steps: they are a circle of 7 or 11 grid steps drawn from one point of
+the grid to the next, with each straight run written as one chord (on the larger, six
+steps along an axis and five on a diagonal). A circle does pass through the rounding square of every vertex
+(inside by 0.29 to 0.31 of a step), and the stepped cut misses by 1.0 to 2.0 steps. But
+0.14.0 did not lose them: 0.13.0 has no fit on any of the nine either. Their largest step
+is 32 to 37 degrees, over the 24 the search allows a chord, and with the stepped cut
+replaced by the weaker question (below) only the one of 7 steps becomes a circle. What
+else refuses the eight of 11 steps was not followed up. The nine are filed as issue 129.
+
+So the loss of issue 105 is of hand-built strokes, with no sheet behind it: the one
+driver whose closed strokes these are steps evenly, and the one family of strokes that
+does not is of another kind and was never read.
+
+**The question without one angle.** Tried in a scratch build in place of the stepped cut,
+for the closed stroke and for the search's whole turn alike: is there a circle that
+passes through the rounding square of every vertex (searched from the fitted circle; a
+search that fails says nothing, so the counts are a lower bound), then also that the
+vertices go round in one sense, then also that every step is within 3 times, twice or
+1.5 times of the mean. The negatives are those of issues 89 and 94 on the grid of 0.0847
+mm, 40 placements each: 11 ovals of 5 to 12 steps whose axes differ by 5 to 15 in 100,
+7 squares and 5 hexagons with rounded corners, 2 triangles.
+
+| Read as a `CIRCLE` | Stepped cut (`main`) | Any circle through the squares | and in one sense | steps within 3 times | within twice | within 1.5 times |
+|---|---|---|---|---|---|---|
+| True circles in unequal steps, of 480 | 14 | 480 | 469 | 469 | 467 | 458 |
+| Ovals, of 440 | 59 | 295 | 236 | 236 | 235 | 218 |
+| Rounded squares, of 280 | 0 | 106 | 80 | 78 | 43 | 10 |
+| Rounded hexagons, of 200 | 95 | 180 | 169 | 169 | 144 | 106 |
+| Rounded triangles, of 80 | 0 | 14 | 8 | 8 | 5 | 0 |
+| True circles in equal steps, of 280 | 280 | 280 | 280 | 280 | 280 | 280 |
+| The 326 pairs, rows of `arc-pairs` changed | 0 | 2 new | not run | not run | not run | not run |
+
+The two new rows on the pairs are one of the nine strokes above (`oh60.pdf`, the one of 7
+grid steps, matched with its `ARC`; the eight of 11 steps stay chords) and one stroke of 15
+chords on `2120.pdf` that the reference has as an ellipse, read as a `CIRCLE` with no
+reference: one gained and one wrong.
+
+(39 of the ovals and 68 of the hexagons in the first column, the largest of each, are
+read by the tolerances, which no form of the question touches. Regular polygons
+pass every form, as they pass the stepped cut: that is the part above.)
+
+The question without the angle takes the unequal circles back and the ovals with them:
+five times as many ovals as now, and the rounded squares and hexagons of issue 89 that
+the stepped cut was written to refuse. Bounding the steps does not help with the ovals,
+whose steps are as even as a circle's. An oval of 8 by 7.6 steps and a circle of 7.8
+round to vertices that one circle passes within the rounding of, so once the places are
+not asked there is nothing left in the vertices to tell them.
+
+**Outcome.** Nothing is changed. The stepped cut stays as it is and stays on: what it
+costs is a circle of under ten grid steps cut unevenly, which no sheet of the corpus
+has, and what it keeps out was found on hand-built strokes of shapes a drawing does have
+(slots, rounded squares, hexagons with rounded corners). A caller with such a writer has
+`chainCircles = false` and the tolerances, which read these from ten steps. The limit is
+stated with the option.
+
+**Not verified.** All 541 closed strokes of seven chords or more on a coarse grid are
+from one driver (Acrobat PDFWriter, 540 of them one version of it) and one application,
+and "no real writer cuts unevenly" is of that one. Steps
+that differ by a rule and not by chance (a writer that cuts by chord error, or flattens
+a Bezier curve, gives longer steps where the curve is flatter, and on a true circle
+equal ones) were not built. The search for a circle through the squares is local and can
+miss one.
 
 ### A fit along its reference arc, seen from the arc's centre (2026-12-26)
 
