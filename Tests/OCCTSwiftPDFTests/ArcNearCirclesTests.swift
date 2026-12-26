@@ -149,33 +149,4 @@ struct ArcNearCirclesTests {
             #expect(match.referenceIsCircle)
         }
     }
-
-    @Test("a fit shorter than the 0.1 mm still has the nearer circle, whatever its angles")
-    func shorterThanTheWindow() throws {
-        // A quarter turn at 0.053 mm, 0.083 mm long. This states a limit and no wish: every
-        // reference the fit touches lies along it within 0.1 mm of the most, so the length
-        // tells nothing and the nearer circle is taken, as before issue 110. A window that
-        // is a share of the fit was measured and makes the pairing worse on the real sheets
-        // (`okf/experiments/option-1-spike.md`, "A fit shorter than the 0.1 mm").
-        let arc = ArcShapes.bezierArc(
-            centre: ArcShapes.P(300, 400), radius: 0.15, from: 30, sweep: 90, curves: 2)
-        let page = try FittedDrawingTests.page(FittedDrawingTests.operators(arc) + " S")
-        let fitted = page.fittedDrawing()
-        let fit = try #require(fitted.fits.first)
-        try #require(fitted.fits.count == 1 && fit.shape == .arc && abs(fit.sweepDeg - 90) < 1)
-        try #require(fit.radius * Double.pi / 2 < 0.1)
-        let elsewhere = Self.arc(
-            by: fit, from: fit.startDeg - 100, to: fit.startDeg + 1, offset: 0.005)
-        let own = Self.arc(by: fit, from: fit.startDeg, to: fit.endDeg, offset: 0.015)
-        for (entities, expected) in [([elsewhere, own], 0), ([own, elsewhere], 1)] {
-            let (match, result) = try Self.match(fitted, 0, entities)
-            #expect(match.reference == expected)
-            #expect(abs(match.radiusError + 0.005) < 0.001, "\(match.radiusError)")
-            #expect(result.unmatchedReference.map(\.index) == [1 - expected])
-        }
-        // Alone, its own arc is what it has.
-        let (match, _) = try Self.match(fitted, 0, [own])
-        let ends = try #require(match.endpointError)
-        #expect(ends < 0.02, "\(ends)")
-    }
 }

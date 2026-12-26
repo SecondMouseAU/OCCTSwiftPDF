@@ -4504,8 +4504,7 @@ says nothing and the nearest circle is taken whatever the angles, which is the f
 issue 110 as it was; and of any fit, two references whose lengths along it differ by less
 than 0.1 mm are told apart by the circle alone. A quarter turn at 0.053 mm (0.083 mm
 long), an arc elsewhere on a circle 0.005 mm out that runs one degree into it, and its own
-arc on a circle 0.015 mm out: it has the first (`ArcNearCirclesTests.shorterThanTheWindow`
-holds that as the limit it is).
+arc on a circle 0.015 mm out: it has the first. No test holds that: it is a limit, filed as issue 122.
 
 | On the 326 pairs, of the 249,985 matched fits | All | On two or more circles (23,614) |
 |---|---|---|
