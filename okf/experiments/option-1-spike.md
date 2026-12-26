@@ -6838,9 +6838,18 @@ page: the greatest step, in thousandths of a point, that the start of every stro
 and the end of every straight segment is a whole number of, as differences from the first
 (`PageGrid`). Curves are not asked (their inner control points keep four decimals, and the
 ends of the driver's quarter circles lie on half units) and neither are paths that are only
-filled. A page has a grid where at least 32 positions agree on a step of 0.01 point or more
-and of 0.09 mm or less on the paper (the coarsest grid arc recovery knows). Over the 326
-paired sheets:
+filled. A page has a grid where it has at least 32 such positions and the step is 0.01 point
+or more and 0.09 mm or less on the paper (the coarsest grid arc recovery knows). Every
+position must lie on the step; it is not the step most of them share. So one stray position
+leaves the page with no grid (the divisor falls to a thousandth) or, where it is off by a
+fraction of the step, with a finer one: half a step off on a page of 0.12 point leaves 0.06,
+of which the driver's gap is a whole step, and the rule then finds nothing on that page. A
+stray position can only turn the rule off. No page has one: all 119 pages of PDFWriter's in
+the paired folder have the driver's 0.12 or 0.24 point, every whole turn of curves on them
+has its ends 0.50 of the step found apart, and no page with a grid has a whole turn with
+its ends 0.6 to 3.1 steps apart. So the grid is left as strict as this, and a step that
+most positions share, which would need a vote and a share to state, was not built. Over the
+326 paired sheets:
 
 | Writer | Sheets | Grid found | Step (points) |
 | --- | --- | --- | --- |
@@ -6886,7 +6895,8 @@ degrees or more (two on `el23.pdf` of 353.9 degrees with ends 0.32 mm apart, one
 The nearest any of the 125 comes to the rule is `es28.pdf` (Distiller, grid of 0.06 pt),
 three rings of 336 to 339 degrees whose ends are 0.12 to 0.14 mm apart, which is 5.8 units.
 On pages with no grid the ends come as near as 0.021 mm (`el39.pdf`, a ring of 347 degrees
-of radius 0.09 mm that is paired with a reference arc of 180 degrees), the gap of the driver's circles at 600 to the
+of radius 0.09 mm that is paired with a reference arc of 180 degrees; whether it is a whole
+circle read as an arc is issue 144), the gap of the driver's circles at 600 to the
 inch: a length cannot be the test, and the grid is.
 Reference arcs of 359.8 degrees (issue 129) are drawn from chords on these sheets, not from
 curves, and are not in this census.
@@ -6905,13 +6915,20 @@ LibreOffice and one scanner's writer).
 - the page has a grid;
 - the arc is all that its subpath draws, and every segment of it is a curve: no chord, no
   other subpath joined to it, nothing else in the stroke;
-- the subpath's start and its end are within 0.51 of a step of each other on each axis. A
-  rounding to the grid moves a point by half a step at most, and the hundredth is for the
-  thousandth of a point the grid is read to. One step was the first thought and half is
-  what the file shows; half keeps a ring with an opening of one unit an arc;
+- the subpath's start and its end are within 0.51 of a step of each other, as a distance.
+  The driver's start is half a step from the end along one axis in all 18,394 and in the
+  712, never along both, so an opening of half a step on each axis (0.71 across) is not
+  the driver's and is left an arc. The hundredth is for the thousandth of a point the grid
+  is read to. One step was the first thought and half is what the file shows; half keeps a
+  ring with an opening of one unit an arc;
 - the sweep it lacks is no more than 1.1 times what that gap subtends on its circle, so it
   goes once round and is no short arc between two near points. The file's ratio is 0.983
-  to 1.002.
+  to 1.002;
+- the sweep it lacks is no more than 20 degrees. The smallest circle of the driver's that
+  the tolerances read whole is in a box of three units (radius 1.51, 11,132 of them), and
+  lacks 18.7 degrees; none lacks more. Without this bound the one before scales with the
+  gap alone, and an arc of about 305 degrees at the smallest radius read (0.05 mm), its ends
+  under half a step apart, would close.
 
 The circle is the arc's own fit, so its centre and radius are the ones 0.18.1 had, and so
 are its identity (`p1:op67:0:FITTED`), `decidedBy` (`.gates`), residuals, layer and line
@@ -6958,7 +6975,7 @@ reference `CIRCLE` of radius 0.334 mm 0.26 mm away; the other, of radius 0.128 m
 paired with a half circle of radius 0.119 mm where the PDF draws a whole circle that
 touches two lines. Both are whole circles in the file, read by their coordinates. The
 second now counts among the doubtful of the report (under half along its reference: a
-whole circle on a half), which go from 1,714 to 1,715.
+whole circle on a half), which go from 1,714 to 1,715. The placement is issue 142.
 
 The 819 paired with nothing, on 16 sheets:
 
@@ -6970,7 +6987,7 @@ The 819 paired with nothing, on 16 sheets:
   `to20000s` 65, `tm19000y` 64, `tm5000` 64, `tm50000` 47) are dots of radius 0.064, 0.106
   and 0.149 mm in rows and columns 0.85 and about 1.37 mm apart, where the reference has
   `LINE`s and no circle, arc or point within 2.5 mm. They are whole circles in the file.
-  What they are in the drawing was not established.
+  What they are in the drawing was not established (issue 143).
 
 With `--dashes merged` the table of fits is the one of the default, byte for byte, before
 and after, so every figure above holds there too; the sheets with dashed circles and
@@ -6986,11 +7003,14 @@ point, with the option off and on.
   of 1.5, 3, 6, 12, 50 and 200 units, its `m` on the grid. An opening of half a unit is a
   `CIRCLE` at every radius (40 of 40, from none): it is the driver's stroke. An opening of
   one unit or more is an `ARC` at every radius and placement, before and after. Openings
-  given in degrees follow the same line: of 1, 2, 5, 10 and 20 degrees, those that are under
-  half a unit across are circles (20 degrees at 1.5 units and 5 degrees at 6 units are 0.52
-  of a unit across, and 27 to 29 of 40 are circles; 1 degree at 50 units is 0.87 and none
-  is). The same rings written at full precision, on a page that shows no grid, read the same
-  before and after in every cell.
+  given in degrees follow the same line: of 1, 2, 5, 10 and 20 degrees, those that are half
+  a unit or less across are circles, 40 of 40 (10 degrees at 1.5 units is 0.26 of a unit
+  across, 2 degrees at 12 units 0.42), and the others are arcs, 40 of 40 (20 degrees at 1.5
+  units and 5 degrees at 6 units are 0.52 of a unit across; 1 degree at 50 units is 0.87).
+  The same rings written at full precision, on a page that shows no grid, read the same
+  before and after in every cell. Two more, as tests: a ring whose end is 0.45 of a step
+  from its start on each axis (0.64 across) is left an arc, and so is an arc of 315 degrees
+  at 0.053 mm whose ends are under half a step apart, by the bound of 20 degrees.
 - *Rounded shapes of curves* (the sets of `ClosedCurveCircleTests`: squares and hexagons
   with corners of 0.8, 0.6 and 0.3 of the half width, obrounds 10, 25 and 50 per cent longer
   than wide, at 1.5 to 12 units). Where the stroke ends where it starts the counts are the
@@ -6999,9 +7019,10 @@ point, with the option off and on.
   with the start half a unit along, none was a circle before; after, the shape is a circle
   only in cells where the stroke that closes is one already, and in fewer of them (240 at
   0.24 point, 920 at 0.06). So the rule makes a circle of no shape that 0.17.0 does not
-  make one of. With the start moved to the nearest point of the grid instead, 2 of 40
-  squares with corners of 0.3 at 2 units of 0.06 point (0.085 mm across) are circles
-  where the closed stroke is not.
+  make one of. With the start moved to the nearest point of the grid instead (which the
+  driver does not do), 58 are circles at 0.24 point from 16 and 409 at 0.06 from 171, and
+  one cell goes past the closed stroke: 2 of 40 squares with corners of 0.3 at 2 units of
+  0.06 point (0.085 mm across) are circles where the closed stroke is not.
 - *One turn of a spiral*, the radius growing by 0.1 to 2 units over the turn, at radii of 3
   to 800 units: the same before and after in every cell. Where the growth is over a quarter
   of a unit the tolerances take no arc of the whole turn, so there is nothing to promote;
@@ -7012,9 +7033,18 @@ point, with the option off and on.
 - One driver and one family of sheets: every one of the 18,394, and of the 712 on the
   unpaired files, is from Acrobat PDFWriter 3.0J, with references from one CAD program. No
   other writer's stroke was found that the rule reads.
-- A real ring with an opening of half a device unit or less on a page with a grid is read as
-  a circle. None was found: the nearest real ring on a page with a grid is open by 5.8
-  units.
+- A real ring with an opening of half a device unit or less across, and of 20 degrees or
+  less, on a page with a grid is read as a circle. None was found: the nearest real ring on
+  a page with a grid is open by 5.8 units.
+- A small rounded shape that the tolerances read as one arc is a circle by this rule where
+  its ends are so placed. Hand-built with the driver's start, that is only at sizes where
+  the same shape closing on itself is a circle already; with the start moved to the nearest
+  grid point it is also 2 of 40 squares with corners of 0.3 at 2 units of 0.06 point
+  (0.085 mm across), where the closed stroke is no circle.
+- One stray pen position off the page's grid turns the rule off for that page, without a
+  word: the page is read as 0.18.1 read it. No page of the corpus has one.
+- On a page with no grid nothing is read by this rule, and whole turns there end as near as
+  0.021 mm to their start (issue 144 is one).
 - The stroke must be the subpath. A circle with something else in its subpath, one of whose
   curves another fit took, or one joined from two strokes is left as it was. None of the
   18,394 is such.
@@ -7024,9 +7054,9 @@ point, with the option off and on.
 - A page needs 32 pen positions for a grid. A page of circles alone, each stroke giving one
   position, has a grid from 32 circles on; a page with fewer is read as before.
 - `pdfprobe` has no flag for the option (its `main.swift` is under change in other open
-  pull requests); the baseline here is the binary of 0.18.1.
+  pull requests; issue 145); the baseline here is the binary of 0.18.1.
 
-**Not verified.** What the 679 dots are. Whether a later version of the driver, or the same
+**Not verified.** What the 679 dots are (issue 143). Whether a later version of the driver, or the same
 at another resolution, writes the same stroke. The OCCTSwiftIO side (a closed edge from
 each such circle) was not run.
 

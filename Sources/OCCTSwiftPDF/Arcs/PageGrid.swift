@@ -27,8 +27,11 @@ enum PageGrid {
     ///
     /// It is the greatest common divisor of the differences of those coordinates from the
     /// first, in thousandths of a point, so a translation of the page does not matter and a
-    /// coordinate is on the grid to within half a thousandth. One position off the grid leaves
-    /// no step: the page then has none, which is the careful answer. The points of curves are
+    /// coordinate is on the grid to within half a thousandth. Every position must lie on the
+    /// step, so one stray position makes it finer or leaves none: one that is off by a share
+    /// of a step that is no fraction of it leaves a thousandth, which is no grid, and one that
+    /// is off by half a step leaves a grid of half the step. Either way fewer circles are
+    /// found, never more. The points of curves are
     /// not asked, since a driver that puts its pen on whole units does not put them there. A
     /// path that is only filled is not asked either: the typed read has no entity of it.
     ///

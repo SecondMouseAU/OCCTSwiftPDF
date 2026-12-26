@@ -430,10 +430,13 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   ends within 0.02 mm) read as an arc of 341.3 to 359.7 degrees. Now the gap is judged by
   the grid the page shows. The grid is the greatest step that every pen position of the
   page's strokes (each `m` and the end of each `l`) is a whole number of, and a page has
-  one where at least 32 positions agree on a step of 0.01 point to 0.09 mm. On such a page
+  one where it has at least 32 such positions and that step is 0.01 point to 0.09 mm. All
+  of them must lie on it: one stray position leaves no grid, or a finer one (half the step
+  where it is half a step off), and the page is then read as before. On a page with a grid
   an arc that is the whole of its subpath, every segment a curve, is a circle where its
-  ends are within 0.51 of a step of each other on each axis and the sweep it lacks is no
-  more than 1.1 times what that gap subtends on its circle. **What changes for a caller**:
+  ends are within 0.51 of a step of each other (as a distance) and the sweep it lacks is
+  no more than 1.1 times what that gap subtends on its circle, nor than 20 degrees (the
+  driver's smallest such circle, in a box of three units, lacks 18.7). **What changes for a caller**:
   on such a PDF the entity is a `CIRCLE` where it was an `ARC`, `fittedDrawing().fits`
   has `shape == .circle` there, and the counts of the two kinds move by as many. The
   centre and radius are the ones the arc had (the fit over all the points of the stroke),
@@ -444,12 +447,21 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   at 600 to the inch and 745 at 300): the circles go from 56,207 to 74,601 and the arcs
   from 205,446 to 187,052, and of the 17,575 that are paired with the reference, 17,573
   are on a reference `CIRCLE`. No other fit changes, the pairing is the same row for row,
-  and the synthetic pairs read the same. Sheets from the other writers are untouched: no
-  whole turn on them ends within a step of its start (Distiller's rings are open by 5.8
-  units or more), and a page that shows no grid is read as before. **The limits.** A real
-  ring whose opening is half a device unit or less cannot be told from the driver's
-  circle and is read as a circle; an opening of one unit or more stays an `ARC`
-  (hand-built at 0.5 to 5 units, radii of 1.5 to 200 units, 40 placements each). The rule
+  and the synthetic pairs read the same. Sheets from the other writers are untouched: on
+  their pages with a grid no whole turn ends within a step of its start (Distiller's rings
+  are open by 5.8 units or more), and a page that shows no grid is read as before, though
+  whole turns there end as near as 0.021 mm to their start (one on `el39.pdf` is issue
+  144). **The limits.** A real ring whose opening is half a device unit or less, and 20
+  degrees or less, cannot be told from the driver's circle and is read as a circle; an
+  opening of one unit or more stays an `ARC` (hand-built at 0.5 to 5 units, radii of 1.5
+  to 200 units, 40 placements each). A small rounded shape whose stroke the tolerances
+  read as one arc is a circle by this rule where its ends are so placed: hand-built with
+  the driver's start, only at sizes where the same shape closing on itself is a circle
+  already (0.17.0), and with the start moved to the nearest grid point also 2 of 40
+  squares with corners of 0.3 of the half width, 0.085 mm across on a grid of 0.06 point,
+  where the closed stroke is no circle.
+  One stray pen position off the page's grid turns the rule off for that page (none of
+  the corpus's pages has one). The rule
   asks that the stroke is the subpath, so a circle drawn with something else in its
   subpath, or one of whose curves the reader gave to another fit, is left as it was. It
   does not read the circle of one device unit (issue 139), which is an arc of two curves

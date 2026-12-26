@@ -399,8 +399,9 @@ extension PDF {
         /// the page: the greatest step that the start of every stroked subpath and the end of
         /// every straight segment is a whole number of. Where the page shows one, an arc that
         /// is the whole of its subpath, with no chord in it, is a circle where its ends are
-        /// within 0.51 of a step of each other on each axis and the sweep it lacks is no more
-        /// than 1.1 times what that gap subtends on its circle. The circle is the fit the arc
+        /// within 0.51 of a step of each other and the sweep it lacks is no more than 1.1
+        /// times what that gap subtends on its circle, nor than 20 degrees.
+        /// The circle is the fit the arc
         /// had, and ``ArcFit/decidedBy`` is what it was. A page that shows no grid is read as
         /// before, and `false` gives the read of 0.18.1 everywhere: such a circle is an `ARC`
         /// of 341 to 359.7 degrees.

@@ -7,13 +7,21 @@
 import Foundation
 
 extension PDF.Page {
-    /// The farthest apart, in steps of the page's grid on either axis, that the two ends of
-    /// a whole circle may be written.
+    /// The farthest apart, in steps of the page's grid, that the two ends of a whole circle
+    /// may be written, as a distance.
     ///
-    /// A driver that rounds the start of a stroke to its grid moves it by half a step at
-    /// most on each axis. The other end is not moved, so the two are no further apart than
-    /// that; the hundredth over is for the thousandth of a point the grid is read to.
+    /// The driver's start is half a step from the end of its last curve along one axis, in
+    /// every one of the 18,394 such circles of the paired sheets, and never along both. The
+    /// hundredth over is for the thousandth of a point the grid is read to.
     static let gridGapSteps = 0.51
+
+    /// The most of the turn, in radians, that such a circle may lack: 20 degrees.
+    ///
+    /// The driver's smallest circle that the tolerances read whole is in a box of three
+    /// steps, and half a step subtends 18.7 degrees on it; a larger circle lacks less. So
+    /// the bound is on what the driver can write, and a tiny arc whose opening happens to be
+    /// under half a step (one of 280 degrees a tenth of a millimetre across) is no circle.
+    static let gridGapMaximumLacking = 20 * Double.pi / 180
 
     /// The share by which the sweep a run lacks of the whole turn may be over what the gap
     /// between its ends subtends at the centre of its circle.
@@ -38,10 +46,10 @@ extension PDF.Page {
     ///
     /// - it is all that its subpath draws, and every segment of it is a curve;
     /// - the subpath's start and end are no further apart than ``gridGapSteps`` of the
-    ///   page's grid on each axis;
+    ///   page's grid;
     /// - the sweep it lacks is no more than that gap subtends on its circle, by
     ///   ``gridGapSlack``, so it goes once round and is no short arc between two near
-    ///   points.
+    ///   points, and no more than ``gridGapMaximumLacking``.
     ///
     /// The circle is the arc's own: the fit over all its points, which passed the tolerance
     /// the arc was taken by. Nothing is fitted again and nothing is released. A page that
@@ -67,15 +75,16 @@ extension PDF.Page {
                 let curves = subpath.segments.filter {
                     if case .curve = $0 { true } else { false }
                 }
+                let apart = hypot(subpath.start.x - last.end.x, subpath.start.y - last.end.y)
                 guard !arc.isCircle, arc.lines == 0, placed.segments == curves.count,
-                    abs(subpath.start.x - last.end.x) <= reach,
-                    abs(subpath.start.y - last.end.y) <= reach
+                    apart <= reach
                 else { continue }
-                let gap =
-                    hypot(subpath.start.x - last.end.x, subpath.start.y - last.end.y) * scale
+                let gap = apart * scale
                 let subtended = 2 * asin(min(1, gap / (2 * arc.circle.radius)))
                 let lacking = 2 * Double.pi - abs(arc.sweep)
-                guard lacking <= subtended * (1 + Self.gridGapSlack) else { continue }
+                guard lacking <= subtended * (1 + Self.gridGapSlack),
+                    lacking <= Self.gridGapMaximumLacking
+                else { continue }
                 arcs.arcs[Int(id)].arc.isCircle = true
             }
         }

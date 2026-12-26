@@ -92,6 +92,46 @@ struct GridGapCircleTests {
         return out + "\nS"
     }
 
+    /// An arc of four curves from `start` the long way round to `end`, counter-clockwise, on
+    /// a circle of `radius` points: the start written to two decimals, the rest to four.
+    static func ring(from start: CGPoint, to end: CGPoint, radius: Double) -> String {
+        let chord = hypot(end.x - start.x, end.y - start.y)
+        let height = (radius * radius - chord * chord / 4).squareRoot()
+        // The centre is to the left of the way from the start to the end, so that the short
+        // way from the start to the end is clockwise and the long way is not.
+        let centre = CGPoint(
+            x: (start.x + end.x) / 2 - (end.y - start.y) / chord * height,
+            y: (start.y + end.y) / 2 + (end.x - start.x) / chord * height)
+        let first = atan2(start.y - centre.y, start.x - centre.x)
+        let sweep = 2 * Double.pi - 2 * asin(chord / (2 * radius))
+        let step = sweep / 4
+        let handle = 4.0 / 3.0 * tan(step / 4) * radius
+        func on(_ angle: Double) -> CGPoint {
+            CGPoint(x: centre.x + radius * cos(angle), y: centre.y + radius * sin(angle))
+        }
+        func text(_ point: CGPoint) -> String { String(format: "%.4f %.4f", point.x, point.y) }
+        var out = String(format: "%.2f %.2f m", start.x, start.y)
+        for piece in 0..<4 {
+            let from = first + Double(piece) * step
+            let to = from + step
+            let a = on(from)
+            let b = on(to)
+            let one = CGPoint(x: a.x - handle * sin(from), y: a.y + handle * cos(from))
+            let two = CGPoint(x: b.x + handle * sin(to), y: b.y - handle * cos(to))
+            out += "\n\(text(one)) \(text(two)) \(text(b)) c"
+        }
+        return out + "\nS"
+    }
+
+    /// Whether the read of `page` is, entity for entity and fit for fit, the read with the
+    /// option off: the rule did nothing there.
+    static func untouched(_ page: PDF.Page) -> Bool {
+        let on = page.fittedDrawing()
+        let off = page.fittedDrawing(PDF.ArcFitting(gridGapCircles: false))
+        return on.fits == off.fits && !on.fits.isEmpty
+            && String(describing: on.drawing.entities) == String(describing: off.drawing.entities)
+    }
+
     @Test("the driver's circle at 300 to the inch is one CIRCLE, with the fit the arc had")
     func coarseCircle() throws {
         let page = try Self.page(Self.coarse, unit: 0.24)
@@ -150,26 +190,66 @@ struct GridGapCircleTests {
         #expect(fit.sweepDeg > 355 && fit.sweepDeg < 356)
     }
 
-    @Test("on a page that shows no grid the gap is judged as it was, and the stroke is an ARC")
+    @Test("on a page that shows no grid the rule does nothing")
     func noGrid() throws {
         // The same stroke, with each of the page's lines its own few hundredths of a point off
         // any step.
         let page = try Self.page(Self.coarse, unit: 0.24, offset: 0.0173)
         #expect(PageGrid.step(of: page.paths, scale: 25.4 / 72) == 0)
-        #expect(Self.kinds(page.fittedDrawing()) == (0, 1, 0))
+        #expect(Self.untouched(page))
     }
 
-    @Test("too few pen positions show no grid")
+    @Test("too few pen positions show no grid, and the rule does nothing")
     func fewPositions() throws {
         // Fifteen lines and the circle's start are 31 positions, all on the grid: one short.
         let few = try FittedDrawingTests.page(
             "0.24 w\n" + Self.lines(unit: 0.24, count: 15) + "\n" + Self.coarse)
         #expect(PageGrid.step(of: few.paths, scale: 25.4 / 72) == 0)
-        #expect(Self.kinds(few.fittedDrawing()) == (0, 1, 0))
+        #expect(Self.untouched(few))
         let enough = try FittedDrawingTests.page(
             "0.24 w\n" + Self.lines(unit: 0.24, count: 16) + "\n" + Self.coarse)
         #expect(abs(PageGrid.step(of: enough.paths, scale: 25.4 / 72) - 0.24) < 1e-9)
         #expect(Self.kinds(enough.fittedDrawing()) == (1, 0, 0))
+        #expect(!Self.untouched(enough))
+    }
+
+    @Test("one position half a step off the grid halves the step, and the rule does nothing")
+    func strayPosition() throws {
+        // A line that starts 0.12 point off a grid of 0.24: every position is on 0.12, which
+        // is then the page's grid, and the driver's gap of 0.12 point is a whole step of it.
+        let page = try Self.page(Self.coarse + "\n100.92 100.08 m 120 130.08 l S", unit: 0.24)
+        #expect(abs(PageGrid.step(of: page.paths, scale: 25.4 / 72) - 0.12) < 1e-9)
+        #expect(Self.untouched(page))
+    }
+
+    @Test("a ring whose opening is under half a step on each axis and over it across is untouched")
+    func diagonalGap() throws {
+        // The end is 0.45 of a step from the start on each axis, 0.64 across, on a circle of
+        // ten steps: the sweep lacking is what the gap subtends, 3.6 degrees.
+        let unit = 0.24
+        let start = CGPoint(x: 314.4, y: 432.24)
+        let end = CGPoint(x: start.x - 0.45 * unit, y: start.y - 0.45 * unit)
+        let page = try Self.page(Self.ring(from: start, to: end, radius: 10 * unit), unit: unit)
+        #expect(abs(PageGrid.step(of: page.paths, scale: 25.4 / 72) - unit) < 1e-9)
+        #expect(Self.untouched(page))
+        // The same ring with the end 0.45 of a step along one axis is the driver's kind.
+        let along = CGPoint(x: start.x, y: start.y - 0.45 * unit)
+        let near = try Self.page(Self.ring(from: start, to: along, radius: 10 * unit), unit: unit)
+        #expect(Self.kinds(near.fittedDrawing()) == (1, 0, 0))
+    }
+
+    @Test("a tiny arc that lacks 45 degrees with its ends under half a step apart is untouched")
+    func tinyArc() throws {
+        // Radius 0.15 point (0.053 mm): the chord of 45 degrees is 0.115 point, under the
+        // 0.122 of half a step, and the sweep lacking is just what it subtends.
+        let unit = 0.24
+        let radius = 0.15
+        let start = CGPoint(x: 314.4, y: 432.24)
+        let chord = 2 * radius * sin(22.5 * Double.pi / 180)
+        let end = CGPoint(x: start.x, y: start.y - chord)
+        let page = try Self.page(Self.ring(from: start, to: end, radius: radius), unit: unit)
+        #expect(abs(PageGrid.step(of: page.paths, scale: 25.4 / 72) - unit) < 1e-9)
+        #expect(Self.untouched(page))
     }
 
     @Test("the grid is the step of the pen positions, whatever the points of the curves")

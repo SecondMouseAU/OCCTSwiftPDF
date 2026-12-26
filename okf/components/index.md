@@ -365,15 +365,21 @@ timestamp: 2026-12-26
       greatest step, in thousandths of a point, that the start of every stroked subpath and
       the end of every straight segment is a whole number of, as differences from the
       first. The points of curves are not asked (their inner control points keep four
-      decimals and their ends lie on half units), nor are paths that are only filled. One
-      position off the grid, fewer than 32 positions, a step under 0.01 point or one over
-      0.09 mm on the paper leave the page with no grid. **The rule**: an arc that is all its
+      decimals and their ends lie on half units), nor are paths that are only filled. Every
+      position must lie on the step. Fewer than 32 positions, a step under 0.01 point or one
+      over 0.09 mm on the paper leave the page with no grid, and so does one stray position
+      unless it is off by a fraction of the step: half a step off leaves a grid of half the
+      step, of which the driver's gap is a whole step, so the rule finds nothing on that
+      page. A stray position can only turn the rule off, and no page of the corpus has
+      one. **The rule**: an arc that is all its
       subpath draws, every segment of it a curve, is a circle where the subpath's start and
-      end are within 0.51 of a step of each other on each axis (a rounding moves a point by
-      half a step at most, and the hundredth is for the thousandth of a point the grid is
-      read to) and the sweep it lacks of the turn is no more than 1.1 times what that gap
-      subtends on its circle (so it goes once round, and is no short arc between two near
-      points). The circle is the arc's own fit, over all its points, the rounded start
+      end are within 0.51 of a step of each other as a distance (the driver's start is half a
+      step along one axis in every case, and the hundredth is for the thousandth of a point
+      the grid is read to) and the sweep it lacks of the turn is no more than 1.1 times what
+      that gap subtends on its circle (so it goes once round, and is no short arc between
+      two near points) nor than 20 degrees (the driver's smallest such circle, in a box of
+      three units, lacks 18.7; without the bound an arc of about 305 degrees a tenth of a
+      millimetre across would close). The circle is the arc's own fit, over all its points, the rounded start
       among them; `decidedBy`, the residuals, `radiusSigma` and the identity are what the
       arc had, and the entity is in the arc's place. No entity is left over: the stroke has
       no operator for the gap. A page that shows no grid is read as before (the 0.02 mm
@@ -381,9 +387,13 @@ timestamp: 2026-12-26
       whose subpath draws anything else. A stroke closed by `h` or `s` is outside the rule
       and needs none: its closing line of half a unit is a segment, the run of four curves
       and that chord ends where it starts, and it is a `CIRCLE` by the closing test already
-      (`drawing()` has a `LINE` of half a unit there, the typed read none). **The limit**: a
-      real ring with a gap of half a step or less on each axis on such a page is read as a
-      circle. No device at that resolution shows such a gap, and none was found on the
+      (`drawing()` has a `LINE` of half a unit there, the typed read none). **The limits**: a
+      real ring with a gap of half a step or less across, and of 20 degrees or less, on such
+      a page is read as a circle; and a small rounded shape that the tolerances read as one
+      arc is a circle where its ends are so placed (hand-built with the driver's start, only
+      at sizes where the stroke that closes is a circle already; with the start moved to the
+      nearest grid point also 2 of 40 squares with corners of 0.3 of the half width, 0.085 mm
+      across on a grid of 0.06 point, where the closed stroke is no circle). No device at that resolution shows such a gap, and none was found on the
       paired or the unpaired sheets; a gap of one step or more stays an `ARC` at every size
       and placement tried. The circle of one device unit (issue 139) is not read by this:
       the tolerances take two of its four curves as an arc and the rest is a spline, so no
