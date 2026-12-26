@@ -3273,9 +3273,11 @@ vertex is written twice, and its chords are of a driver's length
 (`CurveClassifier.isDriverTurn`); each chord is then held to the stroke's own mean step
 and the allowance for the tolerance, and all that the rule asks of a longer stroke is
 asked: every vertex within three and a half sigma of one circle, once round one way, and
-the cut. Seven is the floor because the cut needs one vertex more than its unknowns to
-say anything of a stroke that is not regular, and the test's read of the stroke is given
-that floor in place of its eight for a closed stroke. A stroke of seven chords has no run
+the cut. Seven is the floor because at six the cut has six vertices for its five
+unknowns (centre, radius, first angle, step) and a hexagon, the commonest polygon of a
+drawing, has the same vertices; the 29 reference circles of six chords are left. The
+test's read of the stroke is given that floor in place of its eight distinct points, for
+a closed stroke only. A stroke of seven chords has no run
 of eight, so it is read in the first phase only where the options allow seven
 (`--min-lines 8` leaves it).
 
@@ -3304,11 +3306,9 @@ at the default (330 with 8, the 30 of seven chords left), on `2120.pdf` (225), `
 on a grid of 0.085), by chords 7: 30, 8: 70, 9: 91, 10: 103, 11: 39, 12: 10, 13: 14,
 14: 3. The fifteen symbols are their chords, as before. The synthetic pairs' `typed`
 tables (`truth`, `conics`, `fits`; 364 pairs) and `digest` over the 326 sheets are the
-same bytes before and after.
-The cost of the read
-(`pdfprobe arcs` over the 326 sheets, instructions retired, two runs each): 498.4 and
-498.9 thousand million before, 498.1 and 498.2 after, which is no difference that two
-runs show.
+same bytes before and after. The cost of the read (`pdfprobe arcs` over the 326 sheets,
+instructions retired, two runs each): 498.4 and 498.9 thousand million before, 498.1 and
+498.2 after, which is no difference that two runs show.
 
 **Hand-built strokes**, each at 40 placements on the grid (`FewChordCircleTests`), radius
 or circumradius in grid steps; "marked" is with the first vertex written twice:
