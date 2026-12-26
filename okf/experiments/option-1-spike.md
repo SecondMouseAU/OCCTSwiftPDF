@@ -4568,23 +4568,37 @@ are then released.
   behind the furthest point reached by more than the noise of two points. The walk of a
   chain asks that of each point and the one before it, and a stroke of four steps that
   backs up a quarter does it in steps each smaller than that.
-- Where it is the noise that allows more than the tolerance (a grid of 0.01 mm or coarser),
-  the distance of its points from the circle, by the angle about the centre, has no
-  significant harmonic from the second to the sixth (`TurnHarmonics`): the ten coefficients
-  together, over their covariance at the file's noise, are under 23.21, the 1 per cent point
-  of chi square with ten degrees of freedom. The first harmonic is the circle moved, which
-  the fit takes; the second is an oval, the third to the sixth a polygon of three to six
-  sides with rounded corners.
-- Where the tolerance is the wider (numbers finer than Distiller's), nothing more is asked,
-  as arc recovery asks nothing more of a run: the harmonics of points known that well are
-  all significant, and the tolerance is what says how far from a circle a circle may be.
+- Where 3.5 noises are at least the tolerance in force, which is the larger of `tolerance`
+  and `relativeTolerance` times the radius, the distance of its points from the circle, by
+  the angle about the centre, has no significant harmonic from the second to the sixth
+  (`TurnHarmonics`): the ten coefficients together, over the covariance they would have were
+  every sampled point its own measurement at the file's noise, are under 23.21, which is the
+  1 per cent point of chi square with ten degrees of freedom. The level is nominal and not a
+  calibrated one ("The level of the harmonics", below). The first harmonic is the circle
+  moved, which the fit takes; the second is an oval, the third to the sixth a polygon of
+  three to six sides with rounded corners. At the defaults the condition holds on a grid of
+  0.0099 mm or coarser for a circle of up to 2,526 grid steps in radius: on Distiller's grid
+  of 0.0212 mm, where 3.5 noises are 0.0214 mm, one of up to 53.5 mm on the paper. A caller's
+  `tolerance` of 0.0215 mm or more takes the harmonics away on that grid.
+- Otherwise (numbers finer than Distiller's, a circle of over 53.5 mm on its grid, or a
+  wide tolerance of the caller's) nothing more is asked, as arc recovery asks nothing more
+  of a run: the tolerance is what says how far from a circle a circle may be, and a rounded
+  square that is within the tolerance of a circle all the way round is one there. The
+  harmonics cannot be asked always. The five circles of the pairs that pass so (below) are
+  0.0046 to 0.0066 mm from their circles in numbers of three decimals: at their own noise
+  their harmonics give 1,039 to 1,479, and at the noise the tolerance stands for, a 3.5th of
+  it, 31.8 to 45.3, so all five would be the arcs of 355 to 360 degrees they were.
 
-The numbers are the tolerance and the 3.5 noises the read has, and the level of the test of
-chains (1 per cent) at the degrees of freedom of five harmonics. It is asked after the
-ellipses and on any grid. A stroke the tolerances took no arc of is left to the test of
+The numbers are the tolerance and the 3.5 noises the read has, and the nominal level of the
+test of chains (1 per cent) at the degrees of freedom of five harmonics. It is asked after
+the ellipses and on any grid. A stroke the tolerances took no arc of is left to the test of
 chains and the splines as before; so are one with a chord in it, one of which an ellipse or a
 spline took a part, one that is a circle by the tolerances, one that stops short of its
 start, goes twice round or backs up, and one with an arc that goes on in another subpath.
+`PDF.ArcFitting.closedCurveCircles` (on by default) turns the rule off alone, and
+`chainCircles` off turns it off with the rest of the test; `pdfprobe` has
+`--no-closed-curve-circles`. With the option off the 326 pairs read as 0.16.0 read them,
+row for row.
 
 **How the rule came to this** (the review of the first version, the same day). The first
 version asked the test of chains of the whole stroke, from each of its joints in turn: that
@@ -4630,46 +4644,143 @@ take arcs of each, so each is asked):
 | The sheet's stroke with one quarter drawn forwards, backwards and forwards | 0.70 | 15.7 | refused: it backs up |
 | The circle of 65 steps twice round | 0.30 | under the limit | refused: two turns |
 
-**The limit: what is as near a circle as a circle is.** The noise of a coordinate is 0.29
-of a step, and a shape whose outline is within about a quarter of a step of a circle all
-the way round leaves harmonics no larger than a rounded circle's. Hand-built strokes of
-exact curves, each stored point rounded to the grid, at 40 placements on it (a square or a
-hexagon of inradius a with corners of radius 0.3, 0.6 and 0.8 of a; an obround of two half
-circles of radius a, 10, 25 and 50 per cent longer than it is wide; sides as straight
-curves). How many of 40 are a `CIRCLE`, on the grid of 0.085 mm (0.24 point):
+**The limit: what the harmonics do not tell from a circle.** The noise of a coordinate is
+0.29 of a step, and a shape whose outline leaves harmonics no larger than a rounded
+circle's is read as a circle. Hand-built strokes of exact curves, each stored point rounded
+to the grid, at 40 placements on it: a circle of radius a in four curves; a square, a
+hexagon or a triangle of inradius a with corners of radius 0.3, 0.6 and 0.8 of a; an
+obround of two half circles of radius a, 10, 25 and 50 per cent longer than it is wide;
+sides as straight curves; a from 1.5 to 12 grid steps. How many of 40 are a `CIRCLE`, with
+how many 0.16.0 read as one in brackets where it read any.
 
-| Shape | a = 3 steps | 4 | 5 | 6 | 8 | 12 |
-|---|---|---|---|---|---|---|
-| Circle | 40 | 40 | 40 | 40 | 40 | 40 |
-| Square, corners 0.8 a | 40 | 33 | 33 | 0 | 0 | 0 |
-| Square, corners 0.6 a | 14 | 0 | 0 | 0 | 0 | 0 |
-| Square, corners 0.3 a | 0 | 0 | 0 | 0 | 0 | 0 |
-| Hexagon, corners 0.8 a | 27 | 26 | 34 | 13 | 15 | 16 |
-| Hexagon, corners 0.6 a | 32 | 17 | 4 | 12 | 0 | 0 |
-| Hexagon, corners 0.3 a | 7 | 0 | 0 | 0 | 0 | 0 |
-| Triangle, corners 0.8 a | 6 | 0 | 0 | 0 | 0 | 0 |
-| Obround, 10 per cent longer | 34 | 24 | 29 | 15 | 0 | 0 |
-| Obround, 25 or 50 per cent longer | 0 | 0 | 0 | 0 | 0 | 0 |
+On the grid of 0.085 mm (0.24 point):
 
-A square with corners of 0.8 a departs from its circle by 4 per cent of a either way, a
-fifth of a step at a = 5 and a quarter at 6; a hexagon with corners of 0.8 a by 1.5 per
-cent, under a fifth of a step at 12. Over all sizes and roundings, of 720 strokes of each
-shape (240 circles):
+| Shape | a = 1.5 steps | 2 | 3 | 4 | 5 | 6 | 8 | 12 |
+|---|---|---|---|---|---|---|---|---|
+| Circle | 40 | 40 (24) | 40 (8) | 40 (33) | 40 (31) | 40 (24) | 40 | 40 (4) |
+| Square, corners 0.8 a | 40 | 40 (1) | 40 | 34 | 33 | 0 | 0 | 0 |
+| Square, corners 0.6 a | 39 | 40 | 14 | 0 | 0 | 0 | 0 | 0 |
+| Square, corners 0.3 a | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Hexagon, corners 0.8 a | 21 | 21 | 26 | 26 | 34 | 12 | 15 | 15 |
+| Hexagon, corners 0.6 a | 9 | 10 | 32 | 18 | 3 | 12 | 0 | 0 |
+| Hexagon, corners 0.3 a | 12 | 11 | 8 | 0 | 0 | 0 | 0 | 0 |
+| Triangle, corners 0.8 a | 32 | 22 | 6 | 0 | 0 | 0 | 0 | 0 |
+| Triangle, corners 0.6 a | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Triangle, corners 0.3 a | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Obround, 10 per cent longer | 40 | 38 (11) | 34 (9) | 24 (5) | 29 | 15 | 0 | 0 |
+| Obround, 25 per cent longer | 26 | 25 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Obround, 50 per cent longer | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+On Distiller's grid of 0.021 mm (0.06 point), where nothing of 1.5 or 2 steps is read as a
+circle, a circle included (its radius is under `minimumRadius`, 0.05 mm):
+
+| Shape | a = 1.5 steps | 2 | 3 | 4 | 5 | 6 | 8 | 12 |
+|---|---|---|---|---|---|---|---|---|
+| Circle | 0 | 0 | 40 (40) | 40 (40) | 40 (40) | 40 (40) | 40 (40) | 40 (40) |
+| Square, corners 0.8 a | 0 | 0 | 40 (1) | 34 | 33 | 0 | 0 | 0 |
+| Square, corners 0.6 a | 0 | 0 | 40 (38) | 1 (1) | 0 | 0 | 0 | 0 |
+| Square, corners 0.3 a | 0 | 0 | 10 (10) | 0 | 0 | 0 | 0 | 0 |
+| Hexagon, corners 0.8 a | 0 | 0 | 25 (2) | 26 (3) | 34 | 12 | 15 | 15 |
+| Hexagon, corners 0.6 a | 0 | 0 | 14 | 18 | 3 | 12 | 0 | 0 |
+| Hexagon, corners 0.3 a | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 0 |
+| Triangle, corners 0.8 a | 0 | 0 | 6 | 0 | 0 | 0 | 0 | 0 |
+| Triangle, corners 0.6 or 0.3 a | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Obround, 10 per cent longer | 0 | 0 | 40 (40) | 40 (40) | 40 (40) | 29 (29) | 7 (7) | 0 |
+| Obround, 25 per cent longer | 0 | 0 | 14 (14) | 0 | 0 | 0 | 0 | 0 |
+| Obround, 50 per cent longer | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+What the tables show, and no rule of thumb beyond them:
+
+- **Under 3 grid steps of half-width, on a grid coarse enough for the shape to be read at
+  all, nearly every rounded shape tried is a circle**: a square with corners of 0.6 a or
+  more at 39 or 40 placements of 40, a triangle with corners of 0.8 a at 22 to 32, an
+  obround a quarter longer than it is wide at 25 or 26, one half as long again at 6 where
+  it is 1.5 steps, a hexagon at 9 to 21. Those taken are up to 0.71 of a step from their
+  circle (the hexagons; the squares up to 0.42, the obrounds up to 0.42), so "within a
+  quarter of a step", which an earlier form of this page gave as the limit, does not hold
+  there. A shape of three or four steps across has too few distinct places on the grid for
+  five harmonics to be told from the rounding. Only the square with corners of 0.3 a and
+  the triangles with corners of 0.3 a are never one.
+- **From 3 steps** a square is a circle only with corners of 0.6 a (at 3 steps) or 0.8 a
+  (to 5 steps), but for the 10 with corners of 0.3 a at 3 steps that 0.16.0's own test
+  takes on the fine grid; an obround only where it is a tenth longer than wide (to 6 steps, to 8 on
+  the fine grid by the tolerances), a triangle at 6 of 40 at 3 steps with corners of 0.8 a
+  and not otherwise, and **a hexagon with corners of 0.8 a at 12 to 34 of 40 at every size
+  to the largest tried**, 12 steps: it departs from its circle by 1.5 per cent of a, under
+  a fifth of a step at 12. A square with corners of 0.8 a departs by 4 per cent of a either
+  way, a fifth of a step at a = 5 and a quarter at 6, where it is refused at all 40.
+- **A read that is now wrong, and was right.** An obround of 4 grid steps by 5 on the grid
+  of 0.085 mm (half circles of 2 steps, 25 per cent longer than wide; the row of 2 steps
+  above) was two arcs of 199 degrees in 0.16.0 and in the first version of this rule, and
+  a test (`coarserGrid`) said so. It is 0.28 of a step from its best circle and its
+  harmonics give 17.0, so it is a `CIRCLE` of 0.188 mm now, and the test was taken out and
+  not turned round.
+
+Over all sizes and roundings, of 960 strokes of each shape (320 circles), and in brackets
+of the 720 (240) of 3 steps or more:
 
 | | Circles | Squares | Hexagons | Triangles | Obrounds |
 |---|---|---|---|---|---|
-| 0.085 mm grid, 0.16.0 | 101 | 0 | 0 | 0 | 15 |
-| 0.085 mm grid, the first version | 240 | 334 | 398 | 27 | not run |
-| 0.085 mm grid, now | 240 | 120 | 203 | 6 | 102 |
-| 0.021 mm grid, 0.16.0 | 240 | 53 | 6 | 0 | 167 |
-| 0.021 mm grid, the first version | 240 | 333 | 374 | 27 | not run |
-| 0.021 mm grid, now | 240 | 159 | 181 | 6 | 167 |
+| 0.085 mm grid, 0.16.0 | 124 (100) | 1 (0) | 0 | 0 | 25 (14) |
+| 0.085 mm grid, now | 320 (240) | 280 (121) | 285 (201) | 65 (6) | 237 (102) |
+| 0.085 mm grid, with the calibrated statistic (not taken up, below) | 320 (240) | 318 (145) | 511 (337) | 78 (13) | 364 (189) |
+| 0.021 mm grid, 0.16.0 | 240 (240) | 50 (50) | 5 (5) | 0 | 170 (170) |
+| 0.021 mm grid, now | 240 (240) | 158 (158) | 182 (182) | 6 (6) | 170 (170) |
+| 0.021 mm grid, with the calibrated statistic | 240 (240) | 182 (182) | 313 (313) | 13 (13) | 189 (189) |
 
-The rule reads every circle on the coarse grid, where 0.16.0 read 101 of 240 (the others
-were arcs). The squares and obrounds 0.16.0 reads as circles on Distiller's grid are taken
-by the test of chains and the tolerances, which this change does not touch; 104 of the 106
-more squares there have corners of 0.8 a. A file of exact numbers is outside all of
-this: there the tolerance is what is asked.
+The first version of the rule (the test of chains from every joint) took 334 squares, 398
+hexagons and 27 triangles of the 720 of 3 steps or more on the coarse grid and 333, 374 and
+27 on the fine, on a set of placements that differed by one step of the sequence from this
+one (on which the rule as it is took 120, 203 and 6, and 159, 181 and 6). The rule reads
+every circle on the coarse grid, where 0.16.0 read 124 of 320 (the others were arcs). The
+squares and obrounds 0.16.0 reads as circles on Distiller's grid are taken by the test of
+chains and the tolerances, which this change does not touch. A file of exact numbers, and
+a circle large enough for the relative tolerance to be the wider, are outside all of this:
+there the tolerance is what is asked.
+
+**The level of the harmonics is nominal, and it errs towards refusing.** 23.21 is the 1 per
+cent point of chi square with ten degrees of freedom, but the statistic does not follow
+that distribution, so "1 per cent" is the name of the number and not a rate. It is worked
+out as if each of the eight points sampled along a curve were its own measurement with the
+noise of a coordinate. They are not: a curve has three stored points of its own, and the
+eight are weighted means of those, so along one curve they move together. The more curves a
+circle is cut into, the more of them a low harmonic spans, the less the eight count for,
+and the larger the statistic of a true circle. True circles, their stored points rounded to
+the grid: 15 radii from 2 to 300 steps, each at 40 places between the grid's lines, from 40
+angles and up to three tenths larger, so 600 for each number of curves (the statistic is
+the same on either grid, since it is in steps).
+
+| Curves | Median of the statistic (9.34 if it were chi square) | Of 600, over 23.21 | `CIRCLE` on the 0.021 mm grid: 0.16.0, now | `CIRCLE` on the 0.085 mm grid: 0.16.0, now |
+|---|---|---|---|---|
+| 4 | 6.9 | 0% | 534, 574 | 13, 599 |
+| 6 | 11.8 | 6% | 456, 551 | 0, 564 |
+| 8 | 16.0 | 22% | 380, 492 | 0, 468 |
+| 12 | 22.0 | 47% | 237, 374 | 0, 319 |
+| 16 | 25.1 | 56% | 142, 275 | 11, 266 |
+| 32 | 29.2 | 66% | 24, 190 | 51, 228 |
+
+So a true circle in six curves or fewer is taken nearly always (the 26 of 4 curves not read
+on the fine grid are those of 2 steps, under `minimumRadius`), and one in 12 curves or more
+is refused about half the time or more and stays the arcs and splines it was in 0.16.0.
+Nothing is lost by it: on both grids every circle 0.16.0 read is a circle still, and the
+rule adds 40 to 166 of 600 on the fine grid and 177 to 586 on the coarse. What is left
+unread of 600 is 26, 49, 108, 226, 325 and 410 on the fine grid and 1, 36, 132, 281, 334
+and 372 on the coarse. The pairs have none such that is known: the circles the rule takes
+there are of six curves.
+
+**A statistic that is calibrated was tried and is not taken up.** With the covariance the
+stored points give (each stored coordinate its own noise, each sampled point its weighted
+mean of four), the same ten coefficients have a median of 9.2 to 10.7 at every number of
+curves and are over 23.21 for 0, 0, 0, 1, 2 and 11 per cent of the 600, and the rule with
+it reads 574, 575, 565, 545, 513 and 442 of them on the fine grid and 600, 597, 597, 595,
+588 and 518 on the coarse. But a square is eight curves and a hexagon twelve, and what
+refuses half the true circles of twelve curves is what refuses the hexagons: with the
+calibrated statistic the hexagons read as circles go from 285 to 511 of 960 on the coarse
+grid and from 182 to 313 on the fine, the obrounds from 237 to 364, the squares from 280 to
+318 and the triangles from 65 to 78 (the third and sixth rows of the table above). A true
+circle left as arcs is the read of 0.16.0; a hexagon read as a circle is a wrong shape. So
+the conservative statistic stays, and the price is the right-hand side of the table of
+true circles.
 
 **The pairs** (326, `arc-pairs --detail --table`, the default options; before is
 `origin/main` at `d6055c1`, the reader of 0.16.0, and after is this change merged onto it,
@@ -4689,7 +4800,8 @@ each as five runs over a fifth of the pairs, scored with the match of 0.16.0).
 828 arcs are gone and 422 circles are new, on 13 sheets, all Distiller's; the other 313
 sheets read the same, row for row of the table (shape, input, segments, sweep, radius, what
 decided, and whether it is paired). Every arc gone was paired with the reference and every
-circle is, so "matched" falls by the 406 fits fewer and nothing else moves. The first
+circle is, so "matched" falls by the 406 fits fewer and nothing else moves. With
+`closedCurveCircles` off the table is that of 0.16.0, row for row. The first
 version took 400 of the 422, on 12 of the sheets, and no circle it took is lost; the 22 more
 are 21 of the symbol on `en01.pdf`, which it refused from one of their joints, and one
 circle on `en49.pdf`.
@@ -4781,13 +4893,15 @@ and is no circle.
 
 **Not verified.** One writer: all 13 sheets are Distiller's, 406 of the 422 circles are one
 symbol on three sheets, and nothing is known of how the rule does on another writer's
-rounding. The level of the harmonics is the nominal one: the samples along a curve are not
-independent measurements (three stored points give eight), and the chi square was not
-calibrated on simulated circles as that of chains was, beyond the 240 hand-built circles
-of the table, all taken, and the 13 sheets. The shapes of the limit are those of the table:
+rounding. The level of the harmonics is nominal (above): its refusal of true circles was
+measured on hand-built circles of equal curves, not on a driver's, and the rounding of a
+real writer need not be the independent rounding of each stored point that the measurement
+and the calibrated statistic both assume. The shapes of the limit are those of the tables:
 no pentagon, no ellipse (the ellipses are asked before this rule), no shape with sides
 written as lines (those are never asked), 40 placements with no turning of the shape
-against the grid. The 16 strokes on the eleven sheets were not looked at one by one beyond
+against the grid, and no size between those tried. The calibrated statistic was run on the
+hand-built strokes alone, not on the pairs. The 16 strokes on the eleven sheets were not
+looked at one by one beyond
 `ec11.pdf`. The guards against a part an ellipse took and an arc that goes on in another
 subpath are tested on a plan made by hand, since no stroke was found that reaches them.
 `--dashes marked` and `merged` and `--min-lines 8` were not run on this version (the first

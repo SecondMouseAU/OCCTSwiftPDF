@@ -16,8 +16,16 @@ enum TurnHarmonics {
     /// corners, the shapes of a symbol that is no circle.
     static let orders = 2...6
 
-    /// The 1 per cent point of chi square with ten degrees of freedom, two for each harmonic:
-    /// the level ``CircleTest/chiSquareLimit`` is at for its two.
+    /// The most the statistic may be for the harmonics to be taken for noise.
+    ///
+    /// It is the 1 per cent point of chi square with ten degrees of freedom, two for each
+    /// harmonic, as ``CircleTest/chiSquareLimit`` is for its two. That level is nominal: the
+    /// statistic takes each sampled point for a measurement of its own, and the eight along a
+    /// curve are weighted means of its few stored points, so it does not follow chi square.
+    /// Of true circles rounded to a grid it is over this for none in 4 curves, 6 per cent in
+    /// 6, 22 in 8, 47 in 12, 56 in 16 and 66 in 32, which errs towards refusing. A statistic
+    /// with the stored points' covariance keeps to the level (0 to 2 per cent up to 16
+    /// curves) and reads nearly twice the rounded hexagons as circles, so it is not used.
     static let chiSquareLimit = 23.21
 
     /// The significance of the harmonics together in the distances of `points` from `circle`,

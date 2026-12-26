@@ -336,6 +336,147 @@ struct ClosedCurveCircleTests {
         #expect(try Self.pieces(Self.fromHook, scale: 1.0031, digits: 3).map(\.segments) == [5])
     }
 
+    @Test("with the rule's own option off the read is what 0.16.0 gave, and the rest is as it was")
+    func optionOff() throws {
+        #expect(PDF.ArcFitting().closedCurveCircles)
+        let off = PDF.ArcFitting(closedCurveCircles: false)
+        #expect(off.chainCircles && off.splineChains && off.ellipses)
+        for (stroke, segments) in [(Self.fromCorner, [4, 1]), (Self.fromLeft, [2, 3])] {
+            let page = try Self.page(stroke)
+            let fits = page.fittedDrawing(off).fits
+            #expect(fits.map(\.segments) == segments)
+            #expect(fits.allSatisfy { $0.shape == .arc && $0.decidedBy == .gates })
+            // The arcs of 0.16.0, which are those of the read with the whole test off.
+            let before = try Self.pieces(stroke)
+            #expect(fits.map(\.sweepDeg) == before.map(\.sweepDeg))
+            #expect(fits.map(\.radius) == before.map(\.radius))
+            #expect(page.fittedDrawing().fits.map(\.shape) == [.circle])
+        }
+        // The option turns off this rule alone: a circle the tolerances take is one still.
+        let chain = try Self.page(Self.fourCurves).fittedDrawing(off)
+        #expect(chain.fits.map(\.shape) == [.circle])
+        // And the whole test off turns the rule off too, whatever the option says.
+        let neither = PDF.ArcFitting(chainCircles: false, closedCurveCircles: true)
+        #expect(
+            try Self.page(Self.fromCorner).fittedDrawing(neither).fits.map(\.segments) == [4, 1])
+    }
+
+    // MARK: Circles rounded to a grid
+
+    /// Circles of `radius` grid steps, each in `count` curves of equal sweep, their stored
+    /// points rounded to a grid of `gridPoints`: `placements` of them, each at its own place
+    /// between the grid's lines, from its own angle and up to three tenths larger.
+    static func rounded(
+        curves count: Int, radius: Double, gridPoints: Double, placements: Int
+    ) throws -> (page: PDF.Page, circles: [Circle]) {
+        func part(_ value: Double) -> Double { value - value.rounded(.down) }
+        var content = "0.36 w"
+        var circles: [Circle] = []
+        let millimetres = gridPoints * 25.4 / 72
+        for placement in 1...placements {
+            let size = radius * (1 + 0.3 * part(Double(placement) * 0.3247179572))
+            let turn = 2 * Double.pi * part(Double(placement) * 0.5698402910)
+            let centre = P(
+                Double(placement % 8 + 1) * 6 * radius + part(Double(placement) * 0.6180339887),
+                Double(placement / 8 + 1) * 6 * radius + part(Double(placement) * 0.7548776662))
+            circles.append(Circle(centre: centre * millimetres, radius: size * millimetres))
+            func text(_ point: P) -> String {
+                String(
+                    format: "%.2f %.2f", (centre.x + point.x).rounded() * gridPoints,
+                    (centre.y + point.y).rounded() * gridPoints)
+            }
+            let step = 2 * Double.pi / Double(count)
+            let handle = 4.0 / 3.0 * tan(step / 4) * size
+            func on(_ angle: Double) -> P { size * P(cos(angle), sin(angle)) }
+            func along(_ angle: Double) -> P { handle * P(-sin(angle), cos(angle)) }
+            content += " " + text(on(turn)) + " m"
+            for index in 0..<count {
+                let from = turn + Double(index) * step
+                let to = index == count - 1 ? turn : from + step
+                content +=
+                    " " + text(on(from) + along(from)) + " " + text(on(to) - along(to)) + " "
+                    + text(on(to)) + " c"
+            }
+            content += " S"
+        }
+        return (try FittedDrawingTests.page(content), circles)
+    }
+
+    /// The circle among `fits` that is `circle`, to within `steps` of `grid` in its centre and
+    /// its radius.
+    static func found(_ circle: Circle, in fits: [PDF.ArcFit], grid: Double, steps: Double = 1)
+        -> PDF.ArcFit?
+    {
+        fits.first {
+            $0.shape == .circle
+                && hypot($0.center.x - circle.centre.x, $0.center.y - circle.centre.y)
+                    < steps * grid
+                && abs($0.radius - circle.radius) < steps * grid
+        }
+    }
+
+    @Test("on a grid of 0.085 mm a circle in four curves is one circle, where it was arcs")
+    func coarseGrid() throws {
+        let coarse = 0.24 * 25.4 / 72
+        let (page, circles) = try Self.rounded(
+            curves: 4, radius: 5, gridPoints: 0.24, placements: 40)
+        let fitted = page.fittedDrawing()
+        let before = page.fittedDrawing(PDF.ArcFitting(closedCurveCircles: false))
+        #expect(circles.count == 40)
+        var gained = 0
+        for circle in circles {
+            let fit = try #require(Self.found(circle, in: fitted.fits, grid: coarse))
+            #expect(abs(fit.gridStep - coarse) < 1e-9 && fit.segments == 4)
+            if Self.found(circle, in: before.fits, grid: coarse) == nil {
+                gained += 1
+                #expect(fit.decidedBy == .test)
+            }
+        }
+        // Without the rule most are arcs of two circles: the tolerance is an eighth of a step
+        // of this grid.
+        #expect(gained > 20)
+        #expect(fitted.fits.count == 40)
+        // The symbol of the sheet at four times its size is on this grid too.
+        let symbol = try Self.page(Self.fromCorner, scale: 4).fittedDrawing()
+        #expect(symbol.fits.map(\.shape) == [.circle])
+        if let fit = symbol.fits.first {
+            #expect(abs(fit.gridStep - coarse) < 1e-9 && abs(fit.radius - 4 * 0.0848) < 0.0008)
+            #expect(fit.decidedBy == .test)
+        }
+    }
+
+    @Test("a circle in many curves is the true circle where the rule takes it, and no fewer are")
+    func manyCurves() throws {
+        // The harmonics are asked at a level that is nominal: the points sampled along a
+        // curve share its few stored points, and the more curves the more often a true
+        // circle is refused and stays the arcs it was. What must hold is that the rule
+        // takes nothing from the read and that what it gives is the circle.
+        for (count, gridPoints) in [(12, 0.06), (16, 0.06), (12, 0.24), (32, 0.24)] {
+            let grid = gridPoints * 25.4 / 72
+            let (page, circles) = try Self.rounded(
+                curves: count, radius: 12, gridPoints: gridPoints, placements: 40)
+            let fitted = page.fittedDrawing()
+            let before = page.fittedDrawing(PDF.ArcFitting(closedCurveCircles: false))
+            var was = 0
+            var now = 0
+            for circle in circles {
+                let old = Self.found(circle, in: before.fits, grid: grid)
+                let new = Self.found(circle, in: fitted.fits, grid: grid)
+                was += old == nil ? 0 : 1
+                now += new == nil ? 0 : 1
+                // A circle the read had is a circle still.
+                if old != nil { #expect(new != nil) }
+                if let new, old == nil {
+                    #expect(new.decidedBy == .test && new.segments == count)
+                    #expect(new.maxResidual <= 3.5 * grid / 12.0.squareRoot())
+                }
+            }
+            // No circle of the read is anything but one of the forty, within a step.
+            #expect(fitted.fits.filter { $0.shape == .circle }.count == now)
+            #expect(now > was, "\(count) curves on \(gridPoints): \(was) before, \(now) now")
+        }
+    }
+
     // MARK: What is no circle
 
     @Test("in a file of finer numbers, a stroke further from its circle than the tolerance is not")

@@ -133,7 +133,9 @@ extension PDF.Page {
                     sigma: noise.sigma(grid: grid).value, jointGrid: noise.jointGrid(grid: grid))
                 if options.ellipses { planEllipses(work, long, &arcs, &plan) }
                 if options.chainCircles { planClosedChordCircle(work, options, &arcs, plan) }
-                if options.chainCircles { planClosedCurveCircle(work, long, &arcs, plan) }
+                if options.chainCircles && options.closedCurveCircles {
+                    planClosedCurveCircle(work, long, &arcs, plan)
+                }
                 refused.append(
                     options.chainCircles ? planChordCircles(work, long, &arcs, plan) : [])
                 works.append(work)

@@ -13,8 +13,9 @@
     /// `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`,
     /// `--min-radius`, `--max-radius`, the grid flags, `--noise <mm|producer>`, `--corner`,
     /// `--single-curve <noises>`, `--continuation never|changing|always`,
-    /// `--continuation-curvature`, `--no-spline-chains`, `--no-chain-circles`, `--no-ellipses`
-    /// and `--no-smooth-chords`, and what is left of the arguments.
+    /// `--continuation-curvature`, `--no-spline-chains`, `--no-chain-circles`,
+    /// `--no-closed-curve-circles`, `--no-ellipses` and `--no-smooth-chords`, and what is left
+    /// of the arguments.
     ///
     /// A flag whose value is not a number, or not one of its words, ends the run with a message.
     func arcOptions(_ raw: [String]) -> (options: PDF.ArcFitting, rest: [String]) {
@@ -138,6 +139,10 @@
         if let at = rest.firstIndex(of: "--no-chain-circles") {
             rest.remove(at: at)
             options.chainCircles = false
+        }
+        if let at = rest.firstIndex(of: "--no-closed-curve-circles") {
+            rest.remove(at: at)
+            options.closedCurveCircles = false
         }
         return (options, rest)
     }

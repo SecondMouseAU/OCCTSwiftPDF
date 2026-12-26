@@ -27,15 +27,18 @@ extension CurveClassifier {
     /// one way and once round, with no part of the circle drawn twice. The points are given
     /// once each, the last being the first again.
     ///
-    /// Where it is the noise that allows more than the tolerance, the stroke must also leave
-    /// nothing a circle does not: the second to the sixth harmonic of its distance from the
-    /// circle are together not significant at that noise (``TurnHarmonics``). That is what
+    /// Where 3.5 `sigma` are at least the tolerance in force (the larger of the tolerance and
+    /// the relative tolerance times the radius), the stroke must also leave nothing a circle
+    /// does not: the second to the sixth harmonic of its distance from the circle are
+    /// together under a limit at that noise (``TurnHarmonics``). That is what
     /// tells the circle from a square or a hexagon with rounded corners a few steps across,
     /// which is as near its circle as the rounding puts a circle's own points, and the
     /// answer is the same wherever the stroke starts. Where the tolerance is the wider (a
-    /// file whose numbers are finer than it), nothing more is asked, as arc recovery asks
-    /// nothing more of a run: the harmonics of points that are known that well are all
-    /// significant, and the tolerance is what says how far from a circle a circle may be.
+    /// file whose numbers are finer than it, a circle large enough for the relative
+    /// tolerance, or a wide tolerance of the caller's), nothing more is asked, as arc
+    /// recovery asks nothing more of a run: the harmonics of points that are known that well
+    /// are all significant, and the tolerance is what says how far from a circle a circle
+    /// may be.
     static func closedCurveCircle(
         _ elements: [ArcElement], sigma: Double, grid: Double, _ options: PDF.ArcFitting
     ) -> CurveCircle? {
