@@ -31,9 +31,9 @@ struct GridGapCircleTests {
         S
         """
 
-    /// Strokes of one line each, twenty unless said, on whole multiples of `unit` points, as the rest of
-    /// such a sheet is: what shows the page's grid. `offset` moves each off it by its own
-    /// multiple.
+    /// Strokes of one line each, twenty unless said, on whole multiples of `unit` points, as
+    /// the rest of such a sheet is: what shows the page's grid. `offset` moves each off it by
+    /// its own multiple.
     static func lines(unit: Double, offset: Double = 0, count: Int = 20) -> String {
         (0..<count).map { index -> String in
             let x = Double(170 + index * 7) * unit + offset * Double(index + 1)
@@ -259,6 +259,29 @@ struct GridGapCircleTests {
             let page = try Self.page(stroke, unit: 0.12)
             let fitted = page.fittedDrawing(PDF.ArcFitting(gridGapCircles: on))
             #expect(Self.kinds(fitted) == (1, 0, 0))
+        }
+    }
+
+    @Test(
+        "the 109 whole turns of a PDFWriter sheet at 300 to the inch are CIRCLEs",
+        .enabled(if: CorpusTests.exists("tecs-pairs/dd16.pdf")))
+    func aSheetOfTheDriver() throws {
+        let page = try #require(
+            try PDF.read(contentsOf: CorpusTests.file("tecs-pairs/dd16.pdf"), maximumPages: 1)
+                .pages.first)
+        #expect(abs(PageGrid.step(of: page.paths, scale: 25.4 / 72) - 0.24) < 1e-9)
+        let before = page.fittedDrawing(PDF.ArcFitting(gridGapCircles: false))
+        let after = page.fittedDrawing()
+        #expect(before.fits.count { $0.shape == .circle } == 0)
+        #expect(after.fits.count { $0.shape == .circle } == 109)
+        #expect(after.fits.count == before.fits.count)
+        #expect(after.drawing.entities.count == before.drawing.entities.count)
+        // Each is the arc it was, but for its kind.
+        for (was, now) in zip(before.fits, after.fits) {
+            var same = now
+            (same.shape, same.startDeg, same.endDeg) = (was.shape, was.startDeg, was.endDeg)
+            #expect(same == was)
+            if now.shape == .circle { #expect(was.shape == .arc && was.segments == 4) }
         }
     }
 }

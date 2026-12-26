@@ -149,6 +149,10 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // turn. Where the 3.5 noises are at least the tolerance (a grid of 0.0099 mm or coarser, and a
 // circle of up to 2,526 grid steps in radius), its second to sixth harmonics must also be under
 // a limit; on a finer file, or with a wider `tolerance`, the tolerance alone decides.
+// A stroke of curves alone that goes once round and ends half a step of the page's own grid from
+// where it starts is a CIRCLE too (`gridGapCircles`, on by default): a printer driver that
+// writes each `m` as a whole number of device units starts its circles so ("Upgrading from
+// 0.18.1" below).
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
 // Every entity says how it was stroked, as a DXF's does ("Line types" below; a dashed line that
 // the writer drew dash by dash is recovered only with `PDF.ArcFitting(dashedLines: .merged)`).
@@ -418,6 +422,40 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   .infinity)` (`--grid-max-chord` in `pdfprobe`) reads such a turn as a circle again, and
   also lifts the bound where the tolerances ask it. No option is new, and `drawing()` is
   unchanged.
+- **Upgrading from 0.18.1**, a whole circle that Acrobat PDFWriter drew from curves is a
+  `CIRCLE` and no longer an `ARC` just short of the turn (issue 138). The driver writes the
+  `m` of a stroke as a whole number of device units (0.24 point at 300 to the inch, 0.12 at
+  600) and draws a circle as four curves that end on a half unit, so the stroke ends half a
+  unit from where it starts: 0.042 or 0.021 mm, which the closing test (359 degrees, and
+  ends within 0.02 mm) read as an arc of 341.3 to 359.7 degrees. Now the gap is judged by
+  the grid the page shows. The grid is the greatest step that every pen position of the
+  page's strokes (each `m` and the end of each `l`) is a whole number of, and a page has
+  one where at least 32 positions agree on a step of 0.01 point to 0.09 mm. On such a page
+  an arc that is the whole of its subpath, every segment a curve, is a circle where its
+  ends are within 0.51 of a step of each other on each axis and the sweep it lacks is no
+  more than 1.1 times what that gap subtends on its circle. **What changes for a caller**:
+  on such a PDF the entity is a `CIRCLE` where it was an `ARC`, `fittedDrawing().fits`
+  has `shape == .circle` there, and the counts of the two kinds move by as many. The
+  centre and radius are the ones the arc had (the fit over all the points of the stroke),
+  and so are the identity (`p1:op67:0:FITTED`), `decidedBy` (`.gates`), the layer, the
+  line type and the residuals; no entity is added or removed, and no other entity changes.
+  In OCCTSwiftIO such a circle becomes a closed edge where it was an open one. On the 326
+  paired sheets 18,394 arcs on 82 sheets become circles, all from that one driver (17,649
+  at 600 to the inch and 745 at 300): the circles go from 56,207 to 74,601 and the arcs
+  from 205,446 to 187,052, and of the 17,575 that are paired with the reference, 17,573
+  are on a reference `CIRCLE`. No other fit changes, the pairing is the same row for row,
+  and the synthetic pairs read the same. Sheets from the other writers are untouched: no
+  whole turn on them ends within a step of its start (Distiller's rings are open by 5.8
+  units or more), and a page that shows no grid is read as before. **The limits.** A real
+  ring whose opening is half a device unit or less cannot be told from the driver's
+  circle and is read as a circle; an opening of one unit or more stays an `ARC`
+  (hand-built at 0.5 to 5 units, radii of 1.5 to 200 units, 40 placements each). The rule
+  asks that the stroke is the subpath, so a circle drawn with something else in its
+  subpath, or one of whose curves the reader gave to another fit, is left as it was. It
+  does not read the circle of one device unit (issue 139), which is an arc of two curves
+  and a spline. This is one driver and one family of sheets. **One option is new:**
+  `PDF.ArcFitting(gridGapCircles: false)` turns the rule off and nothing else, which
+  gives the read of 0.18.1. `drawing()` is unchanged.
 
 ## Line types
 
