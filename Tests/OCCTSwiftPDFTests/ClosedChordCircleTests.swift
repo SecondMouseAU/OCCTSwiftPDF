@@ -96,10 +96,11 @@ struct ClosedChordCircleTests {
         #expect((steps.max() ?? 0) > limit && (steps.max() ?? 0) < 30)
     }
 
-    @Test("a closed stroke of twelve chords is cut too coarsely to be asked whole")
+    @Test("a closed stroke of twelve chords is asked whole only with the driver's first vertex")
     func twelveChords() throws {
         // Four steps in radius in steps of 30 degrees: the mean step is over the largest a
-        // chord may have, so the whole is not asked, whatever the rounding explains.
+        // chord may have, so the whole is not asked, whatever the rounding explains, unless
+        // the stroke starts as a turn of the driver's does (issue 90).
         let vertices: [(Int, Int)] = (0...12).map {
             let t = Double($0 % 12) * .pi / 6
             return (Int((4 * cos(t)).rounded()), Int((4 * sin(t)).rounded()))
@@ -110,6 +111,11 @@ struct ClosedChordCircleTests {
         #expect(
             CurveClassifier.closedChordCircle(elements, sigma: sigma, grid: grid, PDF.ArcFitting())
                 == nil)
+        let marked = Self.elements(FewChordCircleTests.marked(vertices)).elements
+        #expect(marked.count == 13 && marked[0].isPoint)
+        #expect(
+            CurveClassifier.closedChordCircle(marked, sigma: sigma, grid: grid, PDF.ArcFitting())
+                != nil)
         // With the largest step set to 30 degrees the same stroke is asked, and is a circle.
         var coarse = PDF.ArcFitting()
         coarse.maximumLineStepDeg = 30
