@@ -134,6 +134,14 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // of the size of a symbol, or one a CAD drew). A run that the test's
 // search finds going all the way round is asked the same where its chords average 1.41 grid steps
 // or more, and is a CIRCLE only where it is one.
+// At any number of chords, a whole turn in chords of over 3 grid steps on its circle
+// (`gridMaximumChord`) is a polygon and stays its chords, though its vertices are those of a
+// circle cut in equal steps: a driver cuts a circle of any size into chords of about two steps,
+// and the sides of a polygon a CAD drew grow with it (16 sides are over 3 steps from 7.7 grid
+// steps of circumradius). Three things it does not reach: an arc the tolerances took of a few
+// sides of a stroke that does not close, a stroke one arc of which is also drawn in another
+// subpath, and a polygon of 16 sides or more on a finer grid, which the tolerances read as a
+// circle (issue 130).
 // A stroke of curves alone that closes on itself, where the tolerances made arcs of its pieces,
 // is asked whole too (`closedCurveCircles`, on by default): where it is within the tolerance, or
 // 3.5 noises where that is more, of one circle and once round, it is one CIRCLE
@@ -275,7 +283,10 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   a chord. A closed oval, or a square or hexagon with rounded corners, that is within the
   rounding of a circle and has no chord over 24 degrees is then no longer a `CIRCLE`: it stays
   its chords, or the arcs the read finds of its pieces. So does a circle in such chords that was
-  not cut in equal steps, where its radius is under ten grid steps. An oval of 8 grid steps by
+  not cut in equal steps, where its radius is under ten grid steps (issue 105: hand-built,
+  of 160 such circles of 5 to 9 steps 139 are still read where the steps are within 5 in 100
+  of their mean, 76 within 10 and 16 within 20; no stroke of the paired sheets is one, and
+  the rule stays as it is). An oval of 8 grid steps by
   7.6 in 25 chords was a circle at 33 placements of 40 and is one at 7, where its vertices are
   those of a circle. **The limit:** finer chords are not asked, because rounding can put two
   places of a finer cut on one vertex, and such shapes are read as before. The same oval in 40
@@ -310,7 +321,8 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   hand-built oval of 3.0 by 2.6 grid steps that begins so is a `CIRCLE` at 33 placements of
   40, one of 4.5 by 4.0 at 22. A polygon of 15 sides or more is outside this rule: it is
   asked without the marks, as in 0.14.0, and a regular one of 16 or 20 sides is a `CIRCLE`
-  at every placement and size tried, 4 to 40 grid steps (issue 108). `chainCircles = false`
+  at every placement and size tried, 4 to 40 grid steps (issue 108; since changed, see
+  "Upgrading from 0.17.1" below). `chainCircles = false`
   turns the rule off with the rest of the test.
 - **Upgrading from 0.16.0**, `fittedDrawing()` asks a closed stroke of curves whole (above),
   where the tolerances made arcs of its pieces (issue 98). What changes: such a stroke that is
@@ -375,6 +387,37 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   for row); `chainCircles: false` turns it off too, with everything else the calibrated
   test finds. `pdfprobe arcs` and `arc-pairs` take `--no-closed-curve-circles`. `drawing()`
   is unchanged.
+- **Upgrading from 0.17.1**, a regular polygon of many sides is no longer a `CIRCLE` on a
+  printer driver's grid (issue 108). The vertices of a regular polygon are those of a circle
+  cut in equal steps, so a closed stroke of 15 chords or more was a circle at any size, and
+  so was a run of 16 or more that the test's search found going all the way round. What
+  tells them is the length of the chords: a driver cuts a circle of any size into chords of
+  about two grid steps (1.64 to 2.24 over the 510 closed strokes the rule reads on the
+  paired sheets, 7 to 557 chords, one application through one driver), and the sides of a
+  polygon grow with it. So a whole turn of chords on a coarse grid whose chord, on its
+  circle, is over `gridMaximumChord` grid steps (3) is a polygon: a closed stroke is one
+  `POLYLINE` with no fit, a turn that a stroke reaches by a lead stays the chords of that
+  stroke, and the search, the short runs and the splines of chords make nothing of its
+  sides. A whole circle that the tolerances made of such chords on a coarse grid is given up
+  too. Hand-built polygons of 15, 16, 20,
+  24 and 32 sides in sides of over 3 steps, at 40 placements and up to 60 grid steps of
+  circumradius: 1,400 of 1,400 were a `CIRCLE` on the 0.085 mm grid and all are a
+  `POLYLINE` now, with the first vertex written once or twice. On the paired corpus the
+  read is the same, row for row. The limits. A polygon in sides of 3 grid steps or fewer
+  is within 0.16 of a step of the circle through its corners and is still read as that
+  circle: 16 sides up to 7.7 grid steps of circumradius, 20 up to 9.6, 24 up to 11.5, 32
+  up to 15.3. And a true circle that a writer cut into equal chords of over 3 grid steps
+  has the vertices of its polygon and is now a `POLYLINE`; one in shorter chords is a
+  `CIRCLE` as before, however its stroke starts. Where the tolerances took an arc of a
+  few sides of a polygon whose stroke does not close, the search does not see the turn
+  whole and the arc stays (hand-built with a lead, 20 of 1,040, as before this change);
+  a closed stroke one arc of which is joined with another subpath is left as it was read;
+  and the rule is of the coarse grids only: a polygon of 16 sides or more written at full
+  precision is a `CIRCLE` by the tolerances at any size (issue 130).
+  `PDF.ArcFitting(gridMaximumChord:
+  .infinity)` (`--grid-max-chord` in `pdfprobe`) reads such a turn as a circle again, and
+  also lifts the bound where the tolerances ask it. No option is new, and `drawing()` is
+  unchanged.
 
 ## Line types
 

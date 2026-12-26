@@ -106,9 +106,15 @@ extension PDF {
         ///
         /// A driver at device resolution draws chords of one and a half to three steps. Longer
         /// ones are a CAD's own polyline, which this was not measured on. It is also the longest
-        /// chord, on its circle, of a closed stroke of fewer chords than
-        /// ``maximumLineStepDeg`` allows that is asked whole (``chainCircles``): a polygon of
-        /// the size of a symbol has sides of more steps than that.
+        /// chord, on its circle, of a whole turn of chords on such a grid that the calibrated
+        /// test takes for a circle (``chainCircles``): a closed stroke asked whole, of any
+        /// number of chords, and a run of the test's search that goes all the way round. A
+        /// regular polygon has the vertices of a circle cut in equal steps, and one of the
+        /// size of a symbol has sides of more steps than that, so a whole turn in longer
+        /// chords is a polygon and stays its chords (issue 108), and so does a whole circle
+        /// the tolerances made of such chords there. A true circle that a writer cut into
+        /// longer chords stays its chords with it: `.infinity` reads such a turn as a circle
+        /// again, polygons included.
         public var gridMaximumChord: Double
         /// Whether a run taken under ``gridLineTolerance`` takes in a shorter chord at either end
         /// that lies on its circle too.
@@ -161,6 +167,31 @@ extension PDF {
         /// circle, fitted to its vertices with the closing one counted once. A stroke that
         /// is refused is read as it is without the rule.
         ///
+        /// The places are those of equal steps, so a true circle of under ten grid steps
+        /// that a writer cut unevenly is refused with the ovals (issue 105): of 160
+        /// hand-built ones of 5 to 9 steps, 139 are a circle where the steps are within 5
+        /// in 100 of their mean, 76 within 10 and 16 within 20. No stroke of the paired
+        /// sheets is such a circle, and asking only for a circle through the rounding of
+        /// each vertex reads five times the ovals this does. From ten grid steps the
+        /// tolerances read such a circle before the rule is asked.
+        ///
+        /// The vertices of a regular polygon are those of such a cut, so the length of the
+        /// chords is asked too (issue 108): where the chord of the turn over their number, on
+        /// the stroke's circle, is over ``gridMaximumChord`` grid steps, the stroke is a
+        /// polygon. It stays its chords: the arcs the tolerances took of its sides are
+        /// released, and neither the test's search nor the splines of chords make anything
+        /// of them. Three things this does not reach. A stroke one arc of which is also
+        /// drawn in another subpath is left as it was read. Where a polygon's stroke does
+        /// not close and the tolerances took an arc of a few of its sides, the search does
+        /// not see the turn whole and the arc stays. And the rule is of these grids only: on
+        /// a finer one, or at full precision, the tolerances read a regular polygon of
+        /// sixteen sides or more as a circle (issue 130). A driver
+        /// cuts a circle of any size into chords of about two grid steps, and a polygon of
+        /// sixteen sides has sides of over three from a circumradius of 7.7 steps, one of
+        /// thirty-two from 15.3. A polygon in shorter sides is within 0.16 of a grid step of
+        /// the circle through its corners, which is under the rounding, and is read as that
+        /// circle.
+        ///
         /// A stroke whose mean step is over ``maximumLineStepDeg`` (7 to 14 chords at the
         /// default: a circle of a quarter of a millimetre on a grid of 300 to the inch) is
         /// asked the same where it has seven chords or more and two marks of a turn a driver
@@ -179,12 +210,13 @@ extension PDF {
         /// 1.14 mm at 300 to the inch) is read as the circle through its corners, which it
         /// stands off by 0.35 of a grid step at most. So is a small oval that starts so,
         /// since the driver's ellipses do: one of 3.0 by 2.6 grid steps at 33 placements of
-        /// 40. And a polygon of fifteen sides or more is asked without the marks, so a
-        /// regular one is a circle (issue 108).
+        /// 40. A stroke of fifteen chords or more is asked without the marks, whatever its
+        /// first vertex: only the length of its chords tells a polygon there.
         ///
         /// A run of chords that the test's own search finds going all the way round is asked
         /// the same of its vertices, and is no circle where they are not those of such a
-        /// cut, provided its circle has 1.41 grid steps or more of circumference to a chord.
+        /// cut, or where its chords are over ``gridMaximumChord`` grid steps, provided its
+        /// circle has 1.41 grid steps or more of circumference to a chord.
         /// A finer run is read by the test alone, since rounding can put two places of a
         /// finer cut on one vertex: a closed oval or a square with rounded corners in such
         /// chords can still be read as a circle.
