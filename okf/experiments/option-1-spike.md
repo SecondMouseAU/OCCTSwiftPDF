@@ -6542,9 +6542,18 @@ Issue 135: on the `dd` sheets, rings are fitted about 0.1 mm inside the referenc
 circles. Issue 118: a circle symbol of `es06.pdf` is read a fifth small. Both were traced
 by coordinates, from the operators of the content stream to the reference's entities, and
 then counted over the 326 pairs (reader of 0.18.0, no layer left out, reach 0.5 mm:
-261,653 fits, 249,579 matched). **Outcome: the reader reads these curves where the PDF
-has them, to 0.0013 mm. The PDF draws each circle smaller than the reference has it, by
-half a device unit to one and a half. Nothing is changed in the reader.**
+261,653 fits, 249,579 matched with the pairing of 0.18.0; where a figure is of the
+pairing of 0.18.1 it says so). **Outcome: the radius and the centre of these fits are
+those of the curves the PDF has. Acrobat PDFWriter 3.0J draws each whole circle smaller
+than the reference has it, by half a device unit to one and a half; Distiller 5.0 by
+nothing to one unit. Nothing is changed in the reader.** The outcome is of the radius
+and the centre only. What was measured for it: on the whole turns of four curves of
+PDFWriter's 82 sheets with a unit, the fitted radius is within 0.0013 mm of half the
+box of the curves, and the largest residual of such a fit is 0.005 to 0.006 mm. Arcs
+and fits from chords were not checked against a box. The same strokes are read as the
+wrong entity: an `ARC` where the reference has a `CIRCLE` (issue 138), and an arc and a
+spline for a circle of one unit (issue 139); both are at the end of this part. What
+the scoring makes of these sheets is issue 140.
 
 **What the PDF holds.** The six sheets the issue names are written by Acrobat PDFWriter
 3.0J, with no `cm` and no fill operator on the page: every path is stroked (`S`). On
@@ -6628,32 +6637,48 @@ from the coordinates; the application was not run.
   inside its own is sometimes nearer the next ring in. On `dd16` at (255.144, 95.547)
   the strokes of 0.3818 and 0.2126 mm are the reference's 0.5003 and 0.3127, and both
   are paired with 0.3127; at (269.791, 87.419) the stroke of 1.6518 mm is the
-  reference's 1.7510 and is paired with 1.5634. Over the pairs 21 whole turns are paired
-  with a reference the rule does not give (19 on the sheets at 300 to the inch, 2 at
-  600); those two were read, and eight more have the same radii. With the pairing that
-  parts two fits on one reference ("Two fits on one reference, and a reference beside it
-  with none", merged while this was measured) 10 are left, 8 and 2. Six of them are one
-  stroke on the three `dd13` sheets: 0.6358 mm for the reference's 0.7504, paired with
-  the 0.6253 it is 0.010 mm from, so the wrong ring is the one with the small error.
+  reference's 1.7510 and is paired with 1.5634; on `dd13s` at (94.955, 146.940) the
+  stroke of 0.6358 mm is the reference's 0.7504 and is paired with the 0.6253 it is
+  0.010 mm from, so there the wrong ring is the one with the small error. Those three
+  places were read. With the pairing of 0.18.0, 21 matched whole turns on PDFWriter's
+  sheets have a reference the rule does not give, 19 on the sheets at 300 to the inch
+  and 2 at 600. By the radii of the fit and of its reference, 16 are of the three
+  kinds read: 5 as the first (4 on `dd16`, 1 on `dd11b`), 5 as the second (all on
+  `dd16`) and 6 as the third (the one symbol at two places on each of `dd13r`, `dd13s`
+  and `dd13t`). They are taken for wrong pairings by that likeness; 13 of the 16 were
+  not read. The other 5 were not read and are not known to be wrong pairings: 3 strokes
+  of 0.2972 mm paired with a reference of 0.2502 (one on each `dd13` sheet), and the 2
+  at 600 to the inch, strokes of 0.0640 mm on `tm5000.pdf` paired with a reference of
+  0.1501. With the pairing of 0.18.1, which parts two fits on one reference ("Two fits
+  on one reference, and a reference beside it with none", merged while this was
+  measured), 10 are left: the 6 of the third kind, one of each of the first two, and
+  the 2 of `tm5000.pdf`.
 
 **Issue 118 is the same kind, at a finer unit.** `es06.pdf` (Acrobat Distiller 5.0, no
 `cm`, pen 0.18 point) has all its coordinates on 0.06 point (0.0212 mm, 1200 to the
 inch). The circle at (59.423, 130.710) is four curves and a line of no length in a box
 from 296.28 to 296.70 by 168.24 to 168.66 points: 7 units, a radius of 0.0741 mm, fitted
-as a `CIRCLE` of 0.0748. The reference's `CIRCLE` is 0.0939 mm, 4.43 units, so `2k - 1`
-again. The shape of six curves is two half circles in a box of 8 units (0.0847 mm;
+as a `CIRCLE` of 0.0748. The reference's `CIRCLE` is 0.0939 mm, 4.43 units: a box of
+`2k - 1` again, with `k` here the whole number nearest the radius (the census below
+has why it is the nearest for Distiller and not the fraction dropped). The shape of
+six curves is two half circles in a box of 8 units (0.0847 mm;
 fitted 0.0848), where the reference has two `ARC`s of 4.43 units on `es06.pdf` and of
 3.54 units on `el06.pdf`: a half circle is drawn at the whole number of units nearest
-its radius, so the two sizes are one shape in the PDF, as the issue found. Nothing else
+its radius, 0.43 of a unit under on the one sheet and 0.46 over on the other, so the two
+sizes are one shape in the PDF, as the issue found. (Of the 418 matched circles of six
+curves on Distiller's 44 sheets with a unit, 405 are 4 units for 4.43 and one 4 for
+3.54; the other 12 are 27 for 27.19, 15 for 14.76, 30 for 29.57 and 16 for 16.39, the
+nearest each time.) Nothing else
 in the file gives the size: there is no transform, and the pen is 3 units on both.
 `radiusSigma` is no warning either. It is the error of the fit to the points the PDF has
 (0.0002 to 0.003 mm on these strokes) and says nothing of how far the application moved
 the circle before it was written.
 
 **The census.** 26,793 of the 249,579 matched fits differ from their reference by more
-than 0.05 mm in radius, on 282 of the 326 sheets. (With the parting, which pairs 915
-fits otherwise and changes no fit: 26,967 of 249,849, of which 8,305 whole turns, 17,061
-arcs of curves and 1,601 from chords. The tables below are those of 0.18.0.) Every one is a stroke (none filled,
+than 0.05 mm in radius, on 282 of the 326 sheets, with the pairing of 0.18.0. (With
+that of 0.18.1, which pairs 915 fits otherwise and changes no fit: 26,967 of 249,849,
+of which 8,305 whole turns, 17,061 arcs of curves and 1,601 from chords. The tables
+and the counts below are those of 0.18.0.) Every one is a stroke (none filled,
 none filled and stroked: `drawing()` leaves fills out, so no fit comes from one).
 
 | Kind | Fits | Sheets | Writers |
@@ -6672,7 +6697,8 @@ By the fitted radius (mm):
 
 By the width of the stroke (mm): the whole turns 0.0423 (642), 0.0635 (2), 0.0847
 (7,146) and 0.1693 (513); the arcs of curves 0.0635 (11,151), 0.0847 (3,924) and seven
-other widths (1,818); the fits from chords 0.0847 (1,306), 0.1693 (247) and 44 others.
+other widths (1,818 fits); the fits from chords 0.0847 (1,306), 0.1693 (247) and four
+other widths (44 fits).
 The sheets with most: `ec23` 333, `ka3000` 309, `ka2000` 303, `tk900` 266, `dd16` 244,
 `es04` 244. Of the named sheets: `dd16` 244 of 409 matched, `dd11b` 213 of 401, `dd13r`
 190 of 585, `dd13s` 155 of 555, `dd13t` 161 of 571, `tk900` 266 of 600, `es06` 134 of
@@ -6688,32 +6714,72 @@ The sheets with most: `ec23` 333, `ka3000` 309, `ka2000` 303, `tk900` 266, `dd16
   reference of `k` to `k + 1`: under by 0.049 mm at the median (0.024 to 0.061 from the
   5th to the 95th percentile), and 7,725 are over 0.05. On the 10, 584 of 603: under by
   0.072 mm at the median (0.048 to 0.122), 575 over 0.05. So 8,289 of the 8,303 are the
-  rule, 12 are the pairings with another ring above, and 2 are Distiller's. On
-  Distiller's 44 sheets 26,731 of 27,836 are on the half unit and are under by nothing
-  to one unit (the reference is within half a unit of the whole number): 0.019 mm at the
-  median, none over 0.05, which is issue 118 and the 15,925 circles at 0.797 to 0.799 of
-  their reference in "A small fit, and what can be asked of it".
+  rule, 12 are off it (10 of the first two kinds of pairing above and the 2 of
+  `tm5000.pdf`), and 2 are Distiller's, on sheets with no unit.
+- **Distiller's rule is the nearest unit, not the fraction dropped.** On its 44 sheets
+  27,836 whole turns are matched with a reference `CIRCLE`, all `CIRCLE`s of four
+  curves. 26,731 have a radius within 0.06 of a whole number of units and a half. Of
+  those, 19,764 are under their reference by up to one unit, 6,967 are its radius to
+  0.06 of a unit, and none is over or more than a unit under: 0.62 of a unit under at
+  the mean, 0.93 at the median (0.019 mm), none over 0.05 mm. All 26,731 are `k - 1/2`
+  units with `k` the whole number nearest the reference's radius, and 16,817 with `k`
+  its radius with the fraction dropped, so PDFWriter's rule does not hold of them. Put
+  as a diameter it is the same rule, the largest odd number of units not over the
+  reference's diameter, and the data cannot tell the two wordings apart. This is issue
+  118 and the 15,925 circles at 0.797 to 0.799 of their reference in "A small fit, and
+  what can be asked of it". The other 1,105 are circles of four curves with a radius
+  0.06 to 0.2 of a unit from the half (6.62, 13.42, 8.59 and 10.56 units the most
+  frequent), 0.010 mm from their reference at the median and 0.023 at most; they were
+  not looked at further.
 - **The arcs of curves are short arcs.** 10,403 sweep 45 degrees or less (of 18,720
   matched arcs of curves that short, 56 per cent), 5,777 sweep 45 to 90 (7 per cent of
   84,616), 713 sweep 90 to 180 (1.4 per cent of 52,379), and none of the 14,485 over
-  180 degrees. That is the loose radius of a short arc (issues 121 and 122), not this.
-  481 of the 713 are the smallest circles of the sheets at 300 to the inch, below.
-- **The fits from chords** are PDFWriter's flattened arcs, under their reference by a
-  third of a unit at the median (0.029 mm of 1,226 at 300 to the inch, 0.014 of 6,573 at
-  600), as "Arcs" above has it: its circles are smaller on the paper than the CAD's.
+  180 degrees. 481 of the 713 are the smallest circles of the sheets at 300 to the inch,
+  below (issue 139), each 0.82 to 1.12 units under. Of the rest, the layout in units was
+  asked where it can be: 3,051 are on Distiller's 44 sheets with a unit, and their
+  fitted radii fall evenly over the quarters of a unit (733, 735, 655 and 928), their
+  errors are 2.5 to 13 units (5th to 95th percentile, 4.85 at the median) and 1,573
+  are smaller than the reference and 1,478 larger: not a shortfall of a unit. The
+  other 13,361 are on sheets where no unit was found, so the question was not asked of
+  them. What was measured of all 16,886 that sweep 180 degrees or less is the bulge of
+  the fit over its own chord against that of the reference's circle over the same
+  chord: they differ by 0.008 mm at the median, 0.015 at the 90th percentile and 0.025
+  at the 99th, and by less than a unit of 1200 to the inch (0.0212 mm) for 16,604. So
+  the points are on the reference's arc to a grid step and the radius is loose, as
+  issues 121 and 122 have it of short arcs.
+- **The fits from chords are short arcs for the most part, and are not told apart
+  further.** 1,597 of the 14,285 matched fits from chords are over 0.05 mm: all 5 that
+  sweep 45 degrees or less, 690 of 1,749 from 45 to 60 (39 per cent), 685 of 7,868 from
+  60 to 90 (9 per cent), 168 of 2,960 from 90 to 180, 19 of 1,003 from 180 to 340 and
+  30 of 700 whole turns. 1,396 are smaller than their reference and 201 larger. In
+  units: 1.04 at the median on the sheets at 300 to the inch (375 fits, 2.8 at most)
+  and 1.53 at 600 (621 fits, 3.8 at the 95th percentile, 6.1 at most); 588 are on
+  sheets with no unit found (559 of PDFWriter's, on its grids of 0.042 and 0.085 mm),
+  0.069 mm out at the median. The bulge over the chord differs from the reference's by
+  0.012 mm at the median and 0.033 at the 90th percentile for the 1,540 that sweep 180
+  degrees or less. Over all its matched fits from chords PDFWriter is a third of a
+  unit under at the median (0.029 mm of 1,226 at 300 to the inch, 0.014 of 6,573 at
+  600), which does not explain an error of one to six units. How much of these 1,597
+  is the loose radius of a short arc of chords on a grid and how much a layout in
+  units was not determined.
 
 **What the right read is.** The package's rule is that a recovered circle is the curve
 the drawing means. What the drawing meant here is not in the file: two reference radii
-a unit apart are one box, and the fraction that was dropped is gone. The circle the PDF
+within the same whole unit (7.1 and 7.9 units, say) are one box, and the fraction that
+was dropped is gone. The circle the PDF
 draws is the only one the reader can give, and it gives it. A consumer that builds
 edges from these sheets has circles of the right centre to the placement and a radius
 that is 0.5 to 1.5 units small, which on a sheet at 300 to the inch and 1:80 is 3 to 10
-mm at full size. Adding a unit to every circle of such a sheet would halve the error
-and would be a guess keyed on one driver and one application; it was not built.
+mm at full size. Over the 17,552 whole turns of PDFWriter's that follow the rule the
+shortfall is 1.12 units at the mean (0.96 at 300 to the inch, 1.13 at 600). Adding a
+unit to every such radius would leave 0.27 of a unit at the mean and half a unit at
+most, where it is 1.5 at most now; adding half a unit would leave 0.62 at the mean and
+one unit at most. Either is a guess keyed on one driver and one application, and
+neither was built.
 
-**What the scoring should do.** Nothing here is a wrong read, so the figures that count
-it as one are the scoring's to change (not done here; the files of the comparison are
-in an open pull request):
+**What the scoring should do** (issue 140). The radius and the centre of these fits are
+not wrong reads, so the figures that count them as such are the scoring's to change.
+That was not done here: it is outside what this part set out to do.
 
 - State the radius error of a whole turn in the sheet's own units where the sheet shows
   one, or keep these sheets apart in the summary. The radius ratio of issue 121 flags
@@ -6721,14 +6787,16 @@ in an open pull request):
 - Where a fit has two reference circles about one centre within reach, the nearer in
   radius is the wrong one for a circle drawn inside its own. On a sheet with a unit,
   the reference of a whole turn of `k - 1/2` units is the one between `k` and `k + 1`
-  where there is one: 21 fits with the pairing of 0.18.0, 10 with the parting.
+  where there is one: 21 fits are off the rule with the pairing of 0.18.0 and 10 with
+  that of 0.18.1, 16 and 8 of them of the kinds read above.
 - The centre error on these sheets is the placement's (0.05 to 0.06 mm at the median)
   and not the fit's.
 
-**Two other things the dumps showed, neither changed here** (the first is decided in
-`ArcRecovery.closed`, a file an open pull request changes):
+**Two wrong reads the dumps showed, neither changed here** (the first is decided in
+`ArcRecovery.closed`, in a file an open pull request changes). The matter is not closed
+by this part: they are issues 138 and 139.
 
-- **Every whole circle of these sheets is an `ARC`.** The stroke begins half a unit
+- **Every whole circle of these sheets is an `ARC`** (issue 138). The stroke begins half a unit
   from where it ends: the `m` is at 432.24 above and the last curve ends at 432.12,
   while the first control point is that of a quarter from 432.12. The centre is on a
   half unit and the first point was rounded to a whole one. So the run sweeps 341.3 to
@@ -6740,7 +6808,7 @@ in an open pull request):
   a run of curves alone is a circle where its ends are no farther apart than a step of
   the grid its vertices lie on and the sweep it lacks is no more than that gap
   subtends. Not built, not measured.
-- **A circle of one unit is an arc and a spline.** On the sheets at 300 to the inch a
+- **A circle of one unit is an arc and a spline** (issue 139). On the sheets at 300 to the inch a
   reference circle of 1.0 to 1.9 units (0.088 to 0.163 mm) is four curves in a box of
   one unit, the first of them bent back by the same half unit. 1,907 such strokes are
   read as an `ARC` of two curves of 107 degrees at 0.056 mm and a spline of the rest;
@@ -6750,7 +6818,8 @@ in an open pull request):
 (Acrobat PDFWriter 3.0J, 82 sheets) or from Distiller 5.0 (44), with references from one
 CAD program, and the ten sheets at 300 to the inch are all `dd` sheets. The rule was
 checked on the matched whole turns, so a circle paired with no reference is not in it.
-The 21 pairings with another ring were found by the rule; two were read. Which program
+The 21 fits off the rule were found by the rule; three places were read, 16 of the 21
+are like them by their radii, and 5 are not accounted for. Which program
 printed the sheets, and whether it cuts the radius or the corners of the box, is
 inferred from the coordinates. The reference's own pen widths were not read (the model
 has none). `digest` and the synthetic pairs' `typed` tables were not run again: no
