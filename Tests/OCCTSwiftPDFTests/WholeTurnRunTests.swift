@@ -149,7 +149,7 @@ struct WholeTurnRunTests {
         // Eight steps in radius cut into 50: the places are a step apart, and two that round
         // to one vertex are written once. What is left is not the places of a cut in turn,
         // and is a circle by the test as it was.
-        var circles = 0
+        var lost = 0
         var uncut = 0
         for start in 0..<20 {
             var vertices: [(Int, Int)] = []
@@ -165,20 +165,23 @@ struct WholeTurnRunTests {
                 vertices.append(first)
             }
             guard vertices.count < 51 else { continue }
+            // Only the runs that are no cut say anything: the others are circles either way.
             let runs = Self.wholeRuns(vertices)
-            if runs.contains(where: { !$0.cut }) { uncut += 1 }
+            guard runs.contains(where: { !$0.cut }) else { continue }
+            uncut += 1
+            for run in runs where !run.cut { #expect(run.circle, "\(start)") }
             let fitted = try ClosedChordCircleTests.page(vertices).fittedDrawing()
-            if fitted.fits.contains(where: { $0.shape == .circle && $0.decidedBy == .test }) {
-                circles += 1
+            if !fitted.fits.contains(where: { $0.shape == .circle && $0.decidedBy == .test }) {
+                lost += 1
             }
         }
-        #expect(uncut >= 10 && circles >= uncut, "\(uncut) \(circles)")
+        #expect(uncut >= 10 && lost == 0, "\(uncut) \(lost)")
     }
 
     @Test("a circle drawn on from a straight lead is one, and a rounded square so drawn is not")
     func afterLead() throws {
-        // The stroke does not close: it starts five steps to the right of the shape and runs
-        // into it. The closed-stroke rule is not asked, and the search finds the turn.
+        // The stroke does not close: it starts 30 grid steps to the right of the shape's first
+        // vertex and runs into it in two chords of 15. The closed-stroke rule is not asked, and the search finds the turn.
         func led(_ vertices: [(Int, Int)]) -> [(Int, Int)] {
             let first = vertices[0]
             return [(first.0 + 30, first.1), (first.0 + 15, first.1)] + vertices

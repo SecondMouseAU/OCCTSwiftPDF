@@ -201,8 +201,10 @@ timestamp: 2026-12-26
       the search is given up and the stroke refused). The test's chi square is not asked of a stroke that
       passes: it takes the errors of rounding as independent, and round a circle centred on
       a grid point or half a step from one they repeat with the grid's symmetry. The rule
-      costs the circles a driver did not cut in equal steps, which stay the arcs of their
-      pieces or their chords. The circle is fitted to the vertices once each: the last
+      costs the circles a driver did not cut in equal steps: in chords of 1.41 grid steps
+      of the circle or more they stay the arcs of their pieces or their chords, the search
+      asking the same of a whole turn, and in finer chords the search does not ask and they
+      can still be a circle by the test. The circle is fitted to the vertices once each: the last
       is the first again and is one measurement, in the fit, the test and the radius's sigma.
       **A run of the test's own search that goes all the way round** (it ends where it
       started, or within a degree of a whole turn), in chords of the square root of two
@@ -212,7 +214,11 @@ timestamp: 2026-12-26
       took them. Where the answer is yes the chi square is not asked of the run either.
       Shorter chords are not asked: two places of a cut less than the diagonal of a grid
       square apart can round to one vertex, and a driver that writes it once leaves a run
-      that is not the places of the cut in turn. A run that stops short of a whole turn is
+      that is not the places of the cut in turn. So the shapes that are no circle are still
+      read as one where they are drawn that finely: an oval of 8 grid steps by 7.6 in 40
+      chords at 26 placements of 40 (28 before), and a square of half-side 8 with corners
+      of 6 in 41 to 44 chords at 30 (30 before). The steps are counted over the vertices
+      once each, so a repeated vertex does not make a stroke finer. A run that stops short of a whole turn is
       read by the test as before, and the circles the tolerances find are not asked.
       The arcs the tolerances took of the subpath's chords are
       released, as an ellipse releases them, provided each lies wholly in it. A subpath an

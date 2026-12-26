@@ -64,8 +64,11 @@ extension CircleTest {
         /// ends within a step short of its start, or within ``ArcRecovery/overdraw`` of it on
         /// either side.
         ///
-        /// Returns `nil` for fewer than six points, which five unknowns always fit, no grid,
-        /// a programme that did not end, or more steps than ``mostProgrammes``.
+        /// Returns `nil` for fewer than six points, no grid, a programme that did not end, or
+        /// more steps than ``mostProgrammes``. Six is a floor and not where the question
+        /// begins to say something: the centre, the radius, the first angle and the step are
+        /// five unknowns, which two points always fit and three or more need not, and the
+        /// callers ask of no fewer than seven chords.
         static func of(_ points: [SIMD2<Double>], closed: Bool, grid: Double) -> Self? {
             let count = points.count
             guard count >= 6, grid > 0 else { return nil }

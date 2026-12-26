@@ -18,10 +18,13 @@ enum MinimaxFit {
     /// unknowns apart) of the equations are off by `t`, with signs no `x` can better.
     ///
     /// Returns `nil` for no equations, a number of coefficients that is not `columns` for
-    /// each, or a programme that did not end within its limit of steps.
+    /// each, a coefficient or a value that is not a finite number, or a programme that did
+    /// not end within its limit of steps.
     static func leastError(rows: [Double], columns: Int, values: [Double]) -> Double? {
         let count = values.count
-        guard count > 0, columns > 0, rows.count == count * columns else { return nil }
+        guard count > 0, columns > 0, rows.count == count * columns,
+            rows.allSatisfy(\.isFinite), values.allSatisfy(\.isFinite)
+        else { return nil }
         // The dual: weights u and w, none negative, one of each for an equation, that sum to
         // one and whose differences are orthogonal to each column; the most of the
         // differences times the values. One row for each column, then the row of the sum.
@@ -112,11 +115,16 @@ enum MinimaxFit {
         guard solve(&costs, entering: structural) else { return nil }
         for i in 0..<height where basis[i] >= structural {
             guard abs(table[i * width + last]) <= 1e-7 else { return nil }
-            // Still there at nothing: any column of the equations takes its place, and where
-            // there is none the row says nothing the others do not.
-            if let column = (0..<structural).first(where: { abs(table[i * width + $0]) > 1e-9 }) {
-                pivot(i, column, &costs)
+            // Still there at nothing: the column of the equations with the most in the row
+            // takes its place, the division being by that, and where the row has nothing
+            // (to the rounding of the steps so far) it says nothing the others do not.
+            var column = -1
+            var most = 1e-9 * scale
+            for j in 0..<structural where abs(table[i * width + j]) > most {
+                most = abs(table[i * width + j])
+                column = j
             }
+            if column >= 0 { pivot(i, column, &costs) }
         }
         cost = [Double](repeating: 0, count: width - 1)
         for k in 0..<count {

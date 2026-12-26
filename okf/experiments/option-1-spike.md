@@ -3050,10 +3050,55 @@ the test decided, by the closed-stroke rule or the search: each before (0.12.1) 
   stepped evenly, to the grid point, and on this grid are that circle.
 - The hexagon with corners of 4 about 2 is not asked: its 28 to 30 chords are 1.3 steps of
   its circle each, under the square root of two. The closed-stroke rule takes it once in 40
-  and the search 29 times as before, and it is the one shape of this table still read as a
-  circle that is none.
+  and the search 29 times as before. It is the one shape of this table still read as a
+  circle that is none, and the table after this one has more.
 - The other squares, triangles and hexagons of the section above were never taken by the
   search, having a chord over 24 degrees, and are not: 0 of 40 each, before and after.
+
+**The same shapes in finer chords, which are not asked.** 40 placements each (another seed,
+all turned at random), the read as a `CIRCLE` the test decided, 0.13.0 against this change.
+"Steps to a chord" is the circumference of the run's circle over its chords, the number
+held to the square root of two (1.41).
+
+| Stroke (grid steps) | Chords | Steps to a chord | 0.13.0 | Now |
+|---|---|---|---|---|
+| Oval, 8 by 7.6 | 25 | 1.96 | 33 | 7 |
+| Oval, 8 by 7.6 | 32 | 1.53 | 32 | 2 |
+| Oval, 8 by 7.6 | 36 | 1.36 | 33 | 31 |
+| Oval, 8 by 7.6 | 39 to 40 | 1.23 | 28 | 26 |
+| Oval, 8 by 7.2 | 25 | 1.91 | 9 | 0 |
+| Oval, 8 by 7.2 | 39 to 40 | 1.20 | 1 | 1 |
+| Oval, 8 by 6.8 | 37 to 40 | 1.17 | 0 | 0 |
+| Oval, 6 by 5.4 | 20 | 1.79 | 17 | 2 |
+| Oval, 6 by 5.4 | 29 to 30 | 1.20 | 16 | 14 |
+| Oval, 9.5 by 9 | 46 to 48 | 1.22 | 21 | 21 |
+| Square, half-side 8, corners 6, 7 chords a corner and 2 a side | 36 | 1.5 | 6 | 0 |
+| The same, 9 a corner and 2 a side | 41 to 44 | 1.2 | 30 | 30 |
+| The same, 9 a corner and 3 a side | 45 to 48 | 1.1 | 31 | 31 |
+| Square, half-side 9, corners 6.5, 10 a corner and 3 a side | 48 to 52 | 1.2 | 19 | 19 |
+| Hexagon, corners 4 about 2 | 27 to 30 | 1.3 | 30 | 26 |
+| Hexagon, corners 6 about 3, 6 a corner and 2 a side | 45 to 48 | 1.2 | 39 | 39 |
+| Oval, 8 by 7.6, 25 chords, every second vertex written twice | 25 | 1.96 | 33 | 7 |
+| Oval, 8 by 7.2, the same | 25 | 1.91 | 9 | 0 |
+| Square of 36 chords above, every third vertex written twice | 36 | 1.5 | 32 | 0 |
+| Circle, radius 8, 25 chords, every second vertex written twice | 25 | 2.0 | 40 | 40 |
+| Circle, radius 8, 40 places | 39 to 40 | 1.26 | 39 | 40 |
+
+- Under 1.41 steps to a chord the rows are as 0.13.0 read them, to a few placements that
+  the closed-stroke rule now refuses: an oval of 8 by 7.6 in 40 chords is a `CIRCLE` at 26
+  placements of 40, and the square of half-side 8 in 41 to 44 chords at 30. This is the
+  limit of the change, and it is where the issue's shapes are drawn finely.
+- The steps are counted over the vertices once each. Counted over the chords as written, a
+  vertex a writer repeats would bring a coarse stroke under the number and out of the
+  question: the three rows with repeated vertices are read as the same strokes without.
+- What would ask the finer runs. Where a driver writes a vertex twice for two places that
+  rounded together, the places are all there and the question could be put to them with
+  the repeats kept, with no search; no row above is of that kind, and it was not built.
+  Where the vertex is written once the places left out have to be found, which is the
+  search not written. A weaker question needs neither, whether a circle passes within half
+  a step of every vertex with nothing said of the steps, but it lets through what is
+  within a step of a circle across, which is most of the table.
+
 - Not this issue, and not changed: the tolerances read some of these as a `CIRCLE` before
   the test is asked, from ten grid steps of radius, where the grid's tolerance of a whole
   step applies (`decidedBy == .gates`). The hexagon with corners of 6 about 6 is one at 31
@@ -3077,6 +3122,36 @@ the test decided, by the closed-stroke rule or the search: each before (0.12.1) 
 - Time: `pdfprobe arcs` over the 326 sheets ran 502.2 and 502.1 thousand million
   instructions, against 502.9 and 502.1 the commit before and 501.2 and 501.9 before both.
 
+**On 0.13.0.** The figures above were measured before 0.13.0 (the join of two half
+circles of chords, and the scoring of reference arcs laid end to end) was merged into the
+change; "0.12.1" in this section and the one above is the reader of that measurement. Both
+changes together, measured again on the merged tree against a release binary of 0.13.0:
+
+| | Fits | Matched | Unmatched | Reference with no fit |
+|---|---|---|---|---|
+| All, 0.13.0 and now | 261,699 | 250,122 | 3,737 | 118,617 |
+| PDFWriter (116), 0.13.0 and now | 36,143 | 32,601 | 1,093 | 67,496 |
+| All with `--min-lines 8`, 0.13.0 and now | 257,723 | 246,220 | 3,663 | 122,478 |
+
+- One row differs, in both tables, the one of the section above: `h15a.pdf` `p1:op19421`,
+  an unmatched arc of 358.7 degrees that is an unmatched circle. The other 325 sheets have
+  the same rows.
+- The 23 circles 0.13.0 joins of two half strokes are the same rows. Neither question is
+  asked of them: each half is a run short of a whole turn, and the join comes after the
+  test and does not go through it.
+- `pdfprobe digest` and the three tables of `pdfprobe typed` are the same to the byte.
+- Time: `pdfprobe arcs` ran 503.3 and 502.6 thousand million instructions on 0.13.0 and
+  502.9 and 502.3 now (two runs each).
+- The time of one refused stroke, which the pairs do not show: a circle cut into 500, 2,000
+  and 8,000 chords of 1.7 grid steps with one vertex moved a step, two moved, or the whole
+  squeezed by 0.8 of a step, in even steps and in steps that do not divide the turn (six of
+  each size). The slowest refusal took 3.6 ms, 22 ms and 133 ms of processor time in 12, 20
+  and 28 programmes, and taking the circle itself as long (5.0, 23 and 132 ms in 18, 19
+  and 28). A programme is some tens of steps over a table as wide as the stroke, so the
+  time grows a little faster than the chords and the number of programmes hardly at all.
+  These six are not shown to be the slowest there are; the limit of 20,000 programmes is
+  what bounds a stroke.
+
 **Limits.** As the section above: the cut is read off three sheets of one writer.
 
 - A true circle that a driver did not cut in equal steps, on a coarse grid, under ten grid
@@ -3086,8 +3161,8 @@ the test decided, by the closed-stroke rule or the search: each before (0.12.1) 
   equal, would be the case to look at.
 - A run that goes all the way round and is drawn on past its start by more than a degree
   was never a circle, and is not asked.
-- A whole turn of finer chords is read as 0.12.1 read it, the shapes that are no circle
-  with it. To ask it the question needs the cut with places left out, which is a search
+- A whole turn of finer chords is read as before, the shapes that are no circle with it
+  (the second table above). To ask it the question needs the cut with places left out, which is a search
   over which were, and was not written.
 
 Not verified. As the section above; and no sheet was found on which the search takes a whole

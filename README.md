@@ -251,23 +251,28 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   (`minimumLineSegments` under 8), which was not seen on the corpus.
 - **Upgrading from 0.13.0**, the closed stroke above is taken for a circle on another question:
   whether each vertex is within half a grid step, in x and in y, of its place on a circle stepped
-  round by one angle (issue 94). 0.12.0 to 0.13.0 asked three chi squares of it, and then the test's own,
-  which take the errors of rounding as independent. What changes: a true circle centred on a
-  point of the grid, or half a step from one, which 0.12.1 refused up to 4 times in 10 and read
-  as arcs of its pieces or as chords, is one `CIRCLE`, and so is a circle stepped by an angle
-  that does not divide the turn, whose last chord is shorter than the others. On the paired
-  corpus one entity differs: an `ARC` of 358.7 degrees on `h15a.pdf`, which the reference does
-  not have, is a `CIRCLE` of all its 557 chords. The 75 circles 0.12.1 read from closed strokes
-  are the same, row for row. A run of chords that the test's own search finds going all the way
-  round, in chords of 1.41 grid steps or more on average, is asked the same (issue 89), so a
-  closed oval, or a square or hexagon with rounded corners, that is within the rounding of a
-  circle and has no chord over 24 degrees is no longer a `CIRCLE`: it stays its chords, or the
-  arcs the read finds of its pieces. So does a circle of such chords that was not cut in equal
-  steps, where its radius is under ten grid steps. 0.12.1 read an
-  oval of 8 grid steps by 7.6 as a circle at 36 placements in 40, and this reads it so at 6,
-  where its vertices are those of a circle. No sheet of the paired corpus has such a stroke.
-  The circles the tolerances find (ten grid steps of radius and more, `decidedBy == .gates`)
-  are not asked, and are as they were.
+  round by one angle (issue 94). 0.12.0 to 0.13.0 asked three chi squares of it, and then the
+  test's own, which take the errors of rounding as independent. What changes: a true circle
+  centred on a point of the grid, or half a step from one, which they refused up to 4 times in
+  10 and read as arcs of its pieces or as chords, is one `CIRCLE`, and so is a circle stepped by
+  an angle that does not divide the turn, whose last chord is shorter than the others. On the
+  paired corpus one entity differs: an `ARC` of 358.7 degrees on `h15a.pdf`, which the reference
+  does not have, is a `CIRCLE` of all its 557 chords. The 75 circles 0.13.0 read from closed
+  strokes are the same, row for row.
+- **Also from 0.13.0**, a run of chords that the test's own search finds going all the way round
+  is asked the same (issue 89), where its circle has 1.41 grid steps or more of circumference to
+  a chord. A closed oval, or a square or hexagon with rounded corners, that is within the
+  rounding of a circle and has no chord over 24 degrees is then no longer a `CIRCLE`: it stays
+  its chords, or the arcs the read finds of its pieces. So does a circle in such chords that was
+  not cut in equal steps, where its radius is under ten grid steps. An oval of 8 grid steps by
+  7.6 in 25 chords was a circle at 33 placements of 40 and is one at 7, where its vertices are
+  those of a circle. **The limit:** finer chords are not asked, because rounding can put two
+  places of a finer cut on one vertex, and such shapes are read as before. The same oval in 40
+  chords is a `CIRCLE` at 26 placements of 40 (28 in 0.13.0), and a square of half-side 8 with
+  corners of 6 in 41 to 44 chords at 30 (30 in 0.13.0). No sheet of the paired corpus has a
+  whole turn the search takes, so these figures are of hand-built strokes. The circles the
+  tolerances find (ten grid steps of radius and more, `decidedBy == .gates`) are not asked, and
+  are as they were.
 
 ## Line types
 

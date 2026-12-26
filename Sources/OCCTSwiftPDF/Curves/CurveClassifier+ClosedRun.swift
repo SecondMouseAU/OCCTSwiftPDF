@@ -58,7 +58,9 @@ extension CurveClassifier {
             .drop(while: \.isPoint).count
         let once = closed ? arc.points.count - 1 : arc.points.count
         guard written > 0, length / Double(written) >= grid else { return nil }
-        let step = 2 * .pi * arc.circle.radius / Double(written)
+        // Each vertex once: one a writer repeats is no place of a finer cut.
+        let chords = max(1, DistinctPoints.of(arc.points).points.count - 1)
+        let step = 2 * .pi * arc.circle.radius / Double(chords)
         let asked = !closed && arc.isCircle && step >= grid * 2.squareRoot()
         let cut = closed || (asked && isCut(arc, grid: grid))
         guard cut || !asked,
@@ -117,8 +119,10 @@ extension CurveClassifier {
     /// rounded to the grid (``CircleTest/SteppedCut``). A closed oval of six grid steps by
     /// five, a square of three steps a side cut into sixteen chords and a square with rounded
     /// corners are each within the tolerance of a circle, and none is a circle so cut. It
-    /// costs the circles a driver did not cut in equal steps: the search asks the same of a
-    /// whole turn, so they stay the arcs of their pieces or their chords.
+    /// costs the circles a driver did not cut in equal steps. The search asks the same of a
+    /// whole turn in chords of `2.squareRoot()` grid steps of the circle or more, so such a
+    /// circle in those chords stays the arcs of its pieces or its chords; in finer chords the
+    /// search does not ask, and it can still be a circle by the test.
     ///
     /// The circle is fitted to the vertices once each, the last being the first again, and
     /// the test is given the same. The points the subpath repeats are in the circle's range

@@ -142,6 +142,19 @@ struct MinimaxFitTests {
         #expect(compared == 30)
     }
 
+    @Test("a value or a coefficient that is no number gives nothing, not an error of nothing")
+    func notFinite() {
+        // A NaN compares false with everything: no column would enter, the programme would
+        // end where it began, and an error of nothing would read as a fit.
+        let rows: [Double] = [1, 0, 1, 1, 1, 2]
+        #expect(MinimaxFit.leastError(rows: rows, columns: 2, values: [0, 1, 2]) != nil)
+        #expect(MinimaxFit.leastError(rows: rows, columns: 2, values: [0, .nan, 2]) == nil)
+        #expect(MinimaxFit.leastError(rows: rows, columns: 2, values: [0, .infinity, 2]) == nil)
+        var bad = rows
+        bad[3] = .nan
+        #expect(MinimaxFit.leastError(rows: bad, columns: 2, values: [0, 1, 2]) == nil)
+    }
+
     @Test("no equations, or coefficients that do not match them, give nothing")
     func malformed() {
         #expect(MinimaxFit.leastError(rows: [], columns: 2, values: []) == nil)
