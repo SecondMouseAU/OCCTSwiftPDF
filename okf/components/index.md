@@ -817,10 +817,24 @@ timestamp: 2026-12-26
     of each drawing lies within the tolerance of the other, with the reference's uncovered
     geometry by layer and entity type. The result's `placement` (`PDF.Placement`: scale, rotation,
     translation) is where the reference lies on the paper.
-  - `PDF.compareArcs(_:with:placedBy:within:)` (spike tooling) matches a `FittedDrawing`'s circles
-    and arcs with the reference's, placed by that transform: each fit to the reference circle or
-    arc nearest in centre and radius within the bound (angles overlapping, for arcs), with the
-    radius, centre and endpoint errors. Where the reference holds several arcs of that circle
+  - `PDF.compareArcs(_:with:placedBy:within:onCircle:)` (spike tooling) matches a
+    `FittedDrawing`'s circles and arcs with the reference's, placed by that transform: each fit to the reference circle or
+    arc nearest in centre and radius within the bound (angles overlapping, for arcs), of those
+    whose circle the fit is on, with the radius, centre and endpoint errors. A fit is on a
+    circle where every point of it is within `onCircle` of it, which is
+    `PDF.onCircleTolerance` (0.2 mm on the paper) unless the caller gives another figure, as
+    one whose reference is placed worse than the paired sheets must; it is measured by
+    `PDF.farthest(of:fromCircleAt:radius:)` (`ArcOnCircle`; issue 99), and the result's
+    `onCircle` holds the figure used beside its `bound`. `PDF.compareDashedArcs` takes the
+    same two parameters and applies the same rule to the circles and arcs recovered from
+    dashes. The
+    centre and the radius alone say too little both ways: a short arc fixes them loosely (an
+    arc of 28 degrees fitted at 7.47 mm lies within 0.011 mm of its reference's circle of
+    7.89 mm, whose centre is 0.42 mm away), and a circle 0.3 mm inside another about one
+    centre is within the bound in both and nowhere on it. The 0.2 mm is what the same circle
+    is found apart by on the paired sheets: the worst placement of a reference with the error
+    of a radius ([the experiment](../experiments/option-1-spike.md), "A fit on the circle of
+    its reference"). Where the reference holds several arcs of that circle
     (centres and radii within 0.0001 mm on the paper, which is what single precision in a
     reference leaves of one circle written twice), the fit is paired with the one it lies along
     for the greatest length; of those within 0.1 mm of the greatest (the noise of two ends, so
@@ -978,7 +992,7 @@ timestamp: 2026-12-26
   thousandths of a point), `ArcEndChords` (the chord a driver leaves at the end of a flattened
   arc, taken into it), `Page+ArcPlan` (what the page's
   paths hold, across subpaths and strokes, before anything is put in the drawing) and
-  `ArcComparison`, `ArcSpan`, `ArcChains`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
+  `ArcComparison`, `ArcOnCircle`, `ArcSpan`, `ArcChains`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
   unrecovered, and what the page draws along them and at their ends). `Page+Drawing.swift` puts the plan in the
   drawing. An arc of Bezier curves only is taken from `minimumCurveSweepDeg` (25 degrees), where
   one of chords, or of chords and curves, needs `minimumSweepDeg` (45); the first is never larger
@@ -1054,7 +1068,13 @@ timestamp: 2026-12-26
   splines lie on a circle or, by `EllipseThrough`, an ellipse), `RecoveredCurve` (the recovered
   curves moved by the stated `SheetTransform`), `PairScorer` (recall by truth kind, precision by
   recovered kind, conic parameters, splines, corners), `ProducerTolerance` and
-  `DeviationHistogram`. Its caller is `pdfprobe typed`; `TypedScoringTests` holds the hand-built
+  `DeviationHistogram`. A score keeps its lengths by outcome in dictionaries, whose order differs
+  from one run of the program to the next, so every total of them is added from the least to
+  the greatest (`sumInOrder`, in `OrderedSum`) and is the same number each time (issue 92):
+  `PairScore`'s `truthLength`, `share`, `scoredLength`, `falseLength` and `wrongLength` (the
+  "on another kind" column of the report), and the two lengths `PairScorer` asks of one
+  recovered curve (`Lie.onGeometry`, `Lie.onSplines`). Its
+  caller is `pdfprobe typed`; `TypedScoringTests` and `OrderedSumTests` hold the hand-built
   cases ([the experiment](../experiments/typed-pairs.md)).
 - **`pdfprobe`** (executable): `pdfprobe [--detail] <file-or-folder>...` reports what each PDF is
   made of; `pdfprobe arcs [--detail] <file-or-folder>...` counts the circles and arcs recovered
@@ -1063,17 +1083,20 @@ timestamp: 2026-12-26
   `--max-radius`, `--grid-line-tolerance`, `--grid-min-step`, `--grid-max-step`, `--grid-radius`,
   `--grid-chord`, `--grid-max-chord` and `--grid-end-chords 0|1` set the options; `--detail` prints each fit with its grid
   step);
-  `pdfprobe typed [--tsv <dir>] <folder>` scores `fittedDrawing` against synthetic pairs by kind;
-  `pdfprobe arc-pairs [--detail] [--bound <mm>] [--table <file>] <folder>` compares them with the
-  circles and arcs of each PDF's DXF or JWW by coordinates
+  `pdfprobe typed [--tsv <dir>] <folder>` scores `fittedDrawing` against synthetic pairs by kind
+  (the times of the run go to standard error, so that the report is the same bytes each time);
+  `pdfprobe arc-pairs [--detail] [--bound <mm>] [--on-circle <mm>] [--table <file>] <folder>`
+  compares them with the circles and arcs of each PDF's DXF or JWW by coordinates (`--bound`
+  and `--on-circle` are the `within:` and `onCircle:` of `PDF.compareArcs`, 0.5 and 0.2 mm)
   (`PDFPROBE_PLACEMENTS=<file>` keeps the placements between runs); `pdfprobe arc-misses
-  [--bound <mm>] [--misses <file>] [--fits <file>] <folder>` writes a row for each reference arc
+  [--bound <mm>] [--on-circle <mm>] [--misses <file>] [--fits <file>] <folder>` writes a row for each reference arc
   no fit matched, and for each fit, with what the page has along and at the ends of it (it takes
   the options of `arcs`, uses the placements `arc-pairs` kept and makes the missing ones, and
   `--look <pdf> --refs <n,...>` prints the geometry round chosen arcs instead; a fit row has the
   `grid` step of its subpath). A miss row has a
   `shadowed` column: how many fits lie on that reference arc (centre and radius within the bound,
-  angles overlapping) but were paired with another reference arc, as happens where a reference is
+  every point within `--on-circle` of its circle, angles overlapping) but were paired
+  with another reference arc, as happens where a reference is
   drawn twice or arcs are concentric; `Scripts/arc-misses-summary.py misses` gives the table
   without them. The run columns measure the longest run of chords on the arc's circle, and of
   runs of one length the first in the page's drawing, so two runs of the command write the
@@ -1104,7 +1127,8 @@ timestamp: 2026-12-26
   reference geometry (`recovered on solid`, `recovered circle on solid`, `recovered arc on
   solid`), which is every case the recovery may have taken wrongly; with `--dashes`,
   `arc-pairs` also compares the circles and arcs recovered from dashes with the reference's
-  (`DashedArcPairs.swift`: how many match one by centre and radius, how many of those in shape
+  (`DashedArcPairs.swift`: how many match one by the rule of the fits, centre and radius
+  within the bound and every point on the reference's circle, how many of those in shape
   and ends, and the reference circles and arcs that neither a fit nor one of these matches),
   with a row for each under `--dashed-table <file>`, and the ellipses recovered from dashes
   with the chords the reference has round each (`DashedEllipsePairs.swift`: how many are

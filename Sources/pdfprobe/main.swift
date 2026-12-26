@@ -8,12 +8,14 @@
 //   pdfprobe pairs <folder>                     every <name>.pdf beside <name>_dxf.zip, or beside
 //                                               <name>_jww.zip or .lzh where that is missing
 //   pdfprobe arcs [--detail] <file-or-folder>...  the circles and arcs recovered, by producer
-//   pdfprobe arc-pairs [--detail] [--bound <mm>] [--table <file>] [--dashed-table <file>]
-//                      <folder>                 the same against the circles and arcs of each
+//   pdfprobe arc-pairs [--detail] [--bound <mm>] [--on-circle <mm>] [--table <file>]
+//                      [--dashed-table <file>] <folder>
+//                                               the same against the circles and arcs of each
 //                                               PDF's paired DXF or JWW, by coordinates; with
 //                                               `--dashes`, the circles and arcs recovered from
 //                                               dashes too, counted apart (DashedArcPairs.swift)
-//   pdfprobe arc-misses [--bound <mm>] [--misses <file>] [--fits <file>] <folder>
+//   pdfprobe arc-misses [--bound <mm>] [--on-circle <mm>] [--misses <file>] [--fits <file>]
+//                       <folder>
 //   pdfprobe arc-misses --look <pdf name> --refs <n,...> <folder>
 //                                               the reference arcs no fit matched, and the fits,
 //                                               with what the page has along and at their ends;
@@ -394,6 +396,15 @@ import Foundation
             bound = value
             rest.removeSubrange(at...(at + 1))
         }
+        var onCircle = PDF.onCircleTolerance
+        if let at = rest.firstIndex(of: "--on-circle") {
+            guard at + 1 < rest.count, let value = Double(rest[at + 1]) else {
+                print("--on-circle needs a number")
+                exit(2)
+            }
+            onCircle = value
+            rest.removeSubrange(at...(at + 1))
+        }
         var table: String?
         if let at = rest.firstIndex(of: "--table") {
             guard at + 1 < rest.count else {
@@ -418,7 +429,7 @@ import Foundation
         }
         let results = arcPairs(
             URL(fileURLWithPath: folder), options, excluded: excludedLayers, detail: detail,
-            bound: bound, table: table, dashedTable: dashedTable)
+            bound: bound, onCircle: onCircle, table: table, dashedTable: dashedTable)
         printArcPairSummary(results)
         printDashedArcSummary(results)
         printDashedEllipseSummary(results)
@@ -445,6 +456,14 @@ import Foundation
             }
             bound = number
         }
+        var onCircle = PDF.onCircleTolerance
+        if let value = take("--on-circle") {
+            guard let number = Double(value) else {
+                print("--on-circle needs a number")
+                exit(2)
+            }
+            onCircle = number
+        }
         misses = take("--misses")
         fits = take("--fits")
         var look: (file: String, refs: Set<Int>)?
@@ -463,7 +482,7 @@ import Foundation
         }
         let done = arcMisses(
             URL(fileURLWithPath: folder), options, excluded: excludedLayers, bound: bound,
-            missesPath: misses, fitsPath: fits, look: look)
+            onCircle: onCircle, missesPath: misses, fitsPath: fits, look: look)
         if !done { exit(1) }
     case "curve-study":
         curveStudy(output: arguments.count > 1 ? arguments[1] : nil)
