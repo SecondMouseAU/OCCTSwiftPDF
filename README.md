@@ -579,7 +579,10 @@ default) with `--continuation-curvature <fraction>`, and `--no-spline-chains`, `
 `--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near the centre and the radius of a reference circle must be, on the paper, to
 match; 0.5), `--on-circle <mm>` (how near that circle every point of the fit must also be; 0.2,
 `PDF.onCircleTolerance`, to be widened for a reference placed worse than that; `arc-misses` takes both
-too) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
+too; `--bound` is the reach of the search and not a measure: a fit no wider than 0.4 mm is on
+every circle that passes through it, so a wider reach matches such fits with circles of several
+times their radius, and 0.5 is kept for that. A fitted circle is on a reference `POINT` where its
+centre is within `--on-circle` of the point, whatever the reach) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
 placements between runs. A kept placement is the one a fresh run makes, to the bit, as long as the
 reader's `drawing()`, `PDF.compare` and the two files are what they were when it was kept: the file
 is keyed by the folder, the two files' names and sizes and the layers left out, so after a change

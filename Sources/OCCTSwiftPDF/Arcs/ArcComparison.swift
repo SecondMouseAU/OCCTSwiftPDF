@@ -59,7 +59,9 @@ extension PDF {
         /// Positions in ``FittedDrawing/fits`` of circles centred on a `POINT` of the reference.
         ///
         /// Jw_cad prints each point as a small circle, so these are circles the PDF has and the
-        /// reference holds as points.
+        /// reference holds as points. The centre is within ``onCircle`` of the point, which is
+        /// what a reference is placed apart by: the bound is the reach of the search for
+        /// circles and is not asked of a point (issue 111).
         public var pointMarkers: [Int]
         /// Positions in ``FittedDrawing/fits`` of fits with no such reference circle or arc.
         ///
@@ -73,7 +75,8 @@ extension PDF {
         public var support: [Double]
         /// The reference's circles and arcs no fit matched, placed on the paper.
         public var unmatchedReference: [ReferenceRound]
-        /// The bound used, in millimetres on the paper.
+        /// The bound used, in millimetres on the paper: how far the centre and the radius of a
+        /// reference circle or arc could be from a fit's for the two to be compared at all.
         public var bound: Double
         /// How far a point of a fit could be from its reference's circle, in millimetres on the
         /// paper.
@@ -98,6 +101,13 @@ extension PDF {
     /// circles have as much of the fit, as for a fitted circle on two circles about one
     /// centre, and not where its arc is somewhere else (issue 110). A reference `ARC` whose
     /// two angles are equal is a whole turn.
+    ///
+    /// `bound` is the reach of the search and no measure of a match. A fit no wider than
+    /// `tolerance` or so is on every circle that passes through it, so the reach is all that
+    /// says which circle such a fit may have, and a wider one gives it circles of several times
+    /// its radius: `okf/experiments/option-1-spike.md`, "The reach of the search", has what
+    /// 1, 2 and 5 mm let in. A fitted circle with no reference circle or arc is on a reference
+    /// `POINT` where its centre is within `tolerance` of the point, whatever the reach.
     ///
     /// A reference may draw as two or more arcs laid end to end what the PDF draws as one. Arcs
     /// of one circle that meet end to end (``endJoinTolerance``) and that the fit covers, lying
@@ -333,7 +343,7 @@ extension PDF {
             let along = found.filter { $0.common.length >= longest - Self.sharedLengthTolerance }
             guard let nearest = along.min(by: { $0.apart < $1.apart }) else {
                 if fit.shape == .circle,
-                    points.contains(where: { $0.distance(to: centre) <= bound })
+                    points.contains(where: { $0.distance(to: centre) <= tolerance })
                 {
                     markers.append(position)
                 } else {

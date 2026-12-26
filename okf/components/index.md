@@ -867,9 +867,16 @@ timestamp: 2026-12-26
     one reference; a reference arc that several fits lie on is matched by each,
     and each one's endpoint error is measured against the whole reference arc, so a piece of a
     longer arc reports what it leaves uncovered (issue 68: before, the first arc in the file
-    was taken, and an endpoint error could be another arc's length). It also gives
+    was taken, and an endpoint error could be another arc's length). The bound (`within:`,
+    0.5 mm) is the reach of the search and no measure of a match: a fit no wider than twice
+    the on-circle tolerance is on every circle that passes through it, so for such a fit the
+    reach is all that says which circle it may have, and a wider one matches it with circles
+    of several times its radius ([the experiment](../experiments/option-1-spike.md), "The
+    reach of the search", issue 111). It also gives
     the circles centred on a reference `POINT` (Jw_cad prints
-    points as small circles); the fits with no reference circle or arc; the reference's that no
+    points as small circles): fitted circles with no reference circle or arc whose centre is
+    within `onCircle` of the point, which is what a reference is placed apart by, whatever
+    the reach (before issue 111 the reach was asked of points too); the fits with no reference circle or arc; the reference's that no
     fit matched (an arc of a chain has a fit where one covers it); and for each fit the fraction of its length within 0.1 mm of any reference
     geometry.
   - `PDF.compareLineTypes(_:with:placedBy:within:coverage:)` (spike tooling) matches each stroked

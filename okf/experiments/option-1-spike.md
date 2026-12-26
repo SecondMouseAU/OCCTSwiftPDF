@@ -4176,7 +4176,8 @@ radii are apart together, so with the bound at 0.5 an `--on-circle` of 1 refuses
 bound lets through: `arc-pairs --detail --on-circle 1` writes the report and the table of
 main, and `arc-misses --on-circle 1` its report and two tables, each to the byte.
 
-**The bound of 0.5 mm, which stays.** It is the reach of the search now, and a short arc can
+**The bound of 0.5 mm, which stays** (issue 111, "The reach of the search" below, has what
+the 312 are, and takes the bound from the test of a `POINT`). It is the reach of the search now, and a short arc can
 be on its reference's circle with a centre and a radius beyond it. With `--bound 2` and the
 rule, 250,297 fits are matched where 0.5 gives 249,985, 312 more (249,937 for 249,625 on
 0.14.0), and 3,910 are unmatched
@@ -4476,6 +4477,170 @@ the trials, were not read beyond the examples. The counts by circle take two ref
 circles as one within 0.0001 mm, as the pairing does. No sheet outside the 326 pairs has a
 reference, and `typed` on the synthetic pairs was not run. Figures of earlier parts were
 not measured again on the readers they describe.
+
+### The reach of the search (2026-12-26)
+
+Issue 111: `PDF.compareArcs` looks for a fit's reference among the circles and arcs whose
+centre and radius are within 0.5 mm of its own, and took a fitted circle for a reference
+`POINT` within the same 0.5 mm. The figure was the default the function was first written
+with and nothing measured it. Measured here, on main with the rule of "A fit on two circles
+of the reference" (the 326 pairs, no layer left out, a build that printed each fit's
+candidates and its nearest point, not committed). The reader's output is the same before
+and after.
+
+**What comes of it.** The reach stays at 0.5 mm, and what it is for is said: it is not a
+measure of a match, it is all that keeps a small fit from circles of quite another radius.
+A fitted circle is on a reference point where its centre is within the on-circle tolerance
+(0.2 mm) of the point, and no longer within the reach: 5 circles of `dt71.pdf` are
+unmatched that were on a point.
+
+**The matches by the reach** (`--bound`; the last two columns with points as they are now).
+
+| Reach, mm | Matched | More than at 0.5 | On a reference point | Unmatched |
+|---|---|---|---|---|
+| 0.5 | 249,985 | | 7,844 | 4,230 |
+| 1 | 250,248 | 263 | 7,844 | 3,967 |
+| 2 | 250,297 | 312 | 7,839 | 3,923 |
+| 5 | 250,388 | 403 | 7,784 | 3,887 |
+
+No fit loses its match at a wider reach. 11 fits that are matched at 0.5 have another
+reference at 1 mm and 12 at 2 and at 5, ten or eleven of them with a larger end error.
+Inside the reach there is no gap either: of the fits matched at 0.5 mm, 1,980 have a centre
+0.2 to 0.3 mm from their reference's, 539 from 0.3 to 0.4, 129 from 0.4 to 0.45 and 90
+from 0.45 to 0.5.
+
+**What the extra matches are.** A fit is *wide* here where its chord, or for more than a half
+turn its diameter, is over 0.4 mm, twice the on-circle tolerance.
+
+| Extra matches at a reach of | 1 mm | 2 mm | 5 mm |
+|---|---|---|---|
+| Wide arcs on an arc, end error up to 0.1 mm | 164 | 170 | 170 |
+| Wide arcs on a reference `CIRCLE` | 3 | 3 | 3 |
+| Wide arcs, end error 0.1 to 0.5 mm | 13 | 14 | 14 |
+| Wide arcs, end error over 0.5 mm | 4 | 8 | 10 |
+| Arcs no wider than 0.4 mm | 79 | 112 | 146 |
+| Fitted circles, each of 0.2 mm or less in radius, that were on a reference point | 0 | 5 | 60 |
+| All | 263 | 312 | 403 |
+
+- **The 170 are right, and are what the issue guessed.** Short arcs whose fitted centre and
+  radius are loose: 28.9 degrees at 4.84 mm at the median, the reference's radius 1.13
+  times theirs at the median and 1.99 at the most, its centre 0.58 mm away, and each end
+  within 0.1 mm of an end of the reference arc. `en54.pdf`, 26.1 degrees fitted at 1.122
+  mm: every point within 0.007 mm of an arc of 1.916 mm whose centre is 0.80 mm away, and
+  its ends 0.033 mm from that arc's. 164 of the 170 are there at 1 mm. The 3 on a circle
+  (`au13.pdf`, 25.4 degrees at 4.33 mm on circles of 5.06 mm, 0.012 to 0.077 mm off them)
+  are of the same kind.
+- **The arcs no wider than 0.4 mm are not matches.** At 2 mm: 39.5 degrees at 0.077 mm at
+  the median, 0.05 mm long, each paired with a circle of 9.5 times its radius at the median
+  and 31.9 at the most, about a centre 0.78 mm away. `el14.pdf`: 73.6 degrees at 0.057 mm,
+  0.07 mm long, on an arc of 1.800 mm (an end error of 3.342 mm). A fit that small has no
+  point further than 0.2 mm from any curve that passes through it, so the on-circle
+  tolerance says nothing of it, and the reach is all that does.
+- **So are the fitted circles.** A circle of 0.07 to 0.18 mm in radius that the reference
+  holds as a `POINT` is taken by an arc of 1.0 to 1.25 mm that passes through it
+  (`hkpc2.pdf`, `rinjikus.pdf`): 5 at 2 mm, and 60 at 5 mm, the largest of them arcs of
+  4.5 to 5.0 mm (`danmen1.pdf`).
+- **The wide arcs over 0.5 mm are wrong or pieces.** `ec33.pdf` and `ec34.pdf`, 92.7
+  degrees at 0.289 mm on arcs of 1.11 mm (1.71 mm); `h15a.pdf`, 45.3 degrees at 7.33 mm on
+  an arc of 5.80 mm, 0.19 mm off it (4.42 mm). The 14 between were not read.
+
+So of the 312 the issue counted at 2 mm, 173 are matches the reach of 0.5 mm loses, 125
+are not matches (the 112, the 5 and the 8), and 14 are not told. A wider reach lets wrong
+matches in, and what would bound it is the width of the fit and not its sweep: 39.5 degrees
+are 0.05 mm at a radius of 0.07 mm and 3.3 mm at 4.84.
+
+**The reach was left at 0.5 mm.** Widened as it is, it adds about two wrong matches for
+three right ones. Widened for wide fits alone (a reach of 2 mm for a fit over 0.4 mm wide
+and 0.5 for the others) it would add the 173 with 8 wrong and 14 not told, which is 0.07
+per cent of the matched fits for one more figure and one more condition; and 8 end errors
+over 0.5 mm in 195 is four times the rate the matches have (1,696 in 182,362). Not done.
+The 0.5 mm has this much behind it now: the same circle is found up to 0.2 mm apart, a
+short arc can leave its centre and radius open by more than any reach worth having (0.80
+mm for 26 degrees above), and below about 0.5 mm a wider reach buys little that is right.
+
+**The reach is what a small fit is matched by, and it is loose for that.** 127,725 of the
+249,985 matched fits are no wider than 0.4 mm (93,140 arcs and 34,585 circles): the sheets
+are full of them. For these the on-circle tolerance is no test, and a centre and a radius
+within 0.5 mm is all that was asked. 1,012 of them are paired with a reference of more
+than twice their radius or less than half of it (71 of more than three times, 30 of more
+than five): 525 have an end error, 0.035 mm at the median, over 0.1 mm for 92 and over 0.5
+mm for 43. `es15.pdf`: 73.6 degrees at 0.056 mm paired with an arc of 0.500 mm (0.692 mm).
+So some hundreds of the matched fits are matched for being small, at the default. What
+would ask more of a small fit (a bound on the radius as a share of it fails for the reason
+of "A fit on the circle of its reference": PDFWriter draws a circle of 0.125 mm as 0.064)
+was not studied.
+
+**Circles on a reference point.** Jw_cad prints a point as a small circle, and a fitted
+circle with no reference circle or arc was taken for one where a `POINT` lay within the
+reach of its centre. Of the 8,060 such circles, 8,014 are on sheets with a point; from the
+centre to the nearest point:
+
+| Distance, mm | Circles | |
+|---|---|---|
+| under 0.01 | 2,498 | |
+| 0.01 to 0.02 | 1,974 | |
+| 0.02 to 0.05 | 2,426 | |
+| 0.05 to 0.1 | 911 | |
+| 0.1 to 0.15 | 23 | `dml30.pdf` 12, `dmh17.pdf` 5, `i_kyuzan.pdf` 3, `au13.pdf` 2, `dt71.pdf` 1 |
+| 0.15 to 0.2 | 12 | `dmh17.pdf`, 0.152 to 0.190 |
+| 0.2 to 0.3 | 0 | |
+| 0.3 to 0.5 | 5 | `dt71.pdf`, 0.303 to 0.470 |
+| 0.5 to 2 | 8 | `dt71.pdf`, 0.530 to 1.502 |
+| 2 to 5 | 0 | |
+| over 5 | 157 | circles that are no point |
+
+Of the 7,849 within 0.5 mm the median is 0.017 mm, nine in ten are within 0.055 and 99 in
+a hundred within 0.081, on 131 sheets; the circles are 0.07 to 0.30 mm in radius (0.276 at the median). The distance
+is the placement of the reference and nothing else, a point having no radius to be out by:
+the two sheets furthest out are the two "A fit on the circle of its reference" found placed
+0.15 and 0.11 mm off (`dmh17.pdf`, nine in ten of its 24 within 0.186 mm; `dml30.pdf`,
+0.139), and nothing lies between 0.190 and 0.303 mm. Beyond are 13 circles of `dt71.pdf`
+alone, the sheet part of which lies 0.2 to 0.45 mm from its reference: the 0.5 mm took 5 of
+them and left 8, a cut through one group.
+
+So a circle is on a point within the on-circle tolerance, 0.2 mm, which is the same
+question with the same answer (what the same thing is found apart by), and the caller's to
+widen with it. The reach is not asked of a point any more: `--bound 2` took 8 more circles
+for points (and lost 5 to arcs), and takes none now.
+
+**Result** (`arc-pairs --detail --table`, 326 pairs, release binaries of the change before
+and of this one, the same placements, no layer left out; dash recovery off).
+
+| | Before | After |
+|---|---|---|
+| Fits, matched | 262,059, 249,985 | the same |
+| Circles on a reference point | 7,849 | 7,844 |
+| Unmatched fits | 4,225 | 4,230 |
+| ... Distiller (173 pairs) | 2,430 | 2,435 |
+| ... PDFWriter (116), MicroArts (35), Ghostscript (1), PDF-XChange (1) | 1,152, 592, 21, 30 | the same |
+| Reference circles and arcs with no fit, of 364,776 | 117,629 | the same |
+| Arc on arc, arc on circle, circle on arc, circle on circle | 182,362, 19,898, 37, 47,688 | the same |
+| Radius, centre and end errors, every figure of the table above | | the same |
+
+5 rows of the table differ, in `marker` alone: five circles of `dt71.pdf`, 0.285 mm in
+radius, 0.303 to 0.470 mm from a point. With `--dashes merged` the fits and their table are
+the same and so is every row of the circles and arcs from dashes, none of which is on a
+point. `arc-misses` writes the same rows of misses to the byte, and its fits table differs
+in `matched` in the 5 rows, which counts a circle on a point as matched.
+
+**Figures in this page measured before this.** Every count of circles on a reference point
+and of unmatched fits dated before this part: 5 fewer and 5 more on main. `arc-pairs
+--on-circle 1`, which "A fit on the circle of its reference" ran to show the bound alone
+gives the matches of main before it, widens the points with the circles now and would take
+6 circles of `dt71.pdf` more than that run.
+
+**Reads that must not change.** `pdfprobe digest` over the 461 PDFs of the pairs folder is
+the same to the byte before and after. In the table of `arc-pairs`, with and without
+`--dashes merged`, every column but `marker` is the same in all 262,059 rows. Two runs of
+`arc-misses` with the change write the same bytes.
+
+Not verified. Of the extra matches only those named were read; the kinds are counted from
+their radii, sweeps and end errors, and an end error up to 0.1 mm is taken for a right
+match. The 1,012 small fits on a circle of another radius were not read, and how many of
+them are wrong is not known. Whether `dt71.pdf` is drawn or placed apart from its
+reference was not looked into. Reaches under 0.5 mm were not run, nor the reach for wide
+fits alone. The default of `pdfprobe` is in `main.swift`, which was not touched. No sheet
+outside the 326 pairs has a reference.
 
 ### Known limits of the spike reader
 
