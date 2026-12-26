@@ -126,7 +126,16 @@ timestamp: 2026-12-25
     next to either end that is no longer than its longest, no other arc took, keeps it going the
     same way round, and moves the radius by no more than a step (`ArcEndChords`,
     `gridAbsorbEndChords`): the driver's last chord is shorter, and the rounding can push it past
-    the step ratio, which would leave the arc a chord short.
+    the step ratio, which would leave the arc a chord short. The step ratio is not asked of the
+    longer run, so the chord is marked (`RecoveredArc.endChords`), and where the arc is joined
+    to another across strokes the join asks the ratio twice: of all the chords against their
+    limit, as it always did, and where that fails of the chords it was asked of in the
+    members, against the limit of those chords, the marked ones left out of both. Either will
+    do, so a mark never takes a join away (the limit of the chords asked can be the lower of
+    the two, where a marked chord is shorter than the average). Without the second question
+    a circle drawn as two half circles of chords stayed two arcs, each over the limit that
+    the two together were then held to (a limit that falls as the chords grow longer, and an
+    end chord of such a half is a long one).
 
     What the tolerances leave is typed by `Curves/Page+CurvePlan.swift`, in this order, each
     switchable on `PDF.ArcFitting` and on by default. The noise of the file's coordinates comes
