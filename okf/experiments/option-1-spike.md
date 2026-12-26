@@ -3448,9 +3448,17 @@ on the vertices and at the centre, within 0.1 mm:
 | 6 | 4 | `LINE`s of a shape that is not regular (`el12.pdf` 2, `en05.pdf`, `en08.pdf`) | 3 |
 | 8, 12 | 9 | polygons of `LINE`s that are not regular (`en43.pdf`, `el17.pdf`) | 2 |
 
-The issue's 311 strokes "where the reference has `LINE`s" are the 299 of three and four
-chords and the hexagons with no circle near: no stroke of six chords was ever a circle
-set against a hexagon. The 1,429 are on 73 sheets: `el` 493, `ec` 448, `en` 301, `es` 128,
+The issue counted 311 strokes "where the reference has `LINE`s" and 22 where it has
+nothing: 333, which is the 299 of three and four chords and the 34 of six chords with no
+`CIRCLE` within 0.1 mm. This census divides the 333 otherwise: 317 where the reference
+has, for a stroke of n chords, n - 1 `LINE`s or more with both ends on its vertices (the
+299, the 14 of `el15.pdf` and the 4 shapes that are not regular) and 16 where it has
+fewer or none (`ec33.pdf`). The six
+strokes that make the difference were not identified: the rule the earlier census took a
+`LINE` by was not kept. Either way the two classes the issue set against each other, a
+circle of six chords and a hexagon of six lines, are not on these sheets: the strokes
+with a `CIRCLE` are hexagons too, and most of those without one are oblongs. The 1,429
+are on 73 sheets: `el` 493, `ec` 448, `en` 301, `es` 128,
 `et` 59 (`el06.pdf` 128, `el07.pdf` 71, `en28.pdf` 61, `el19.pdf` 50, `en60.pdf` 48, and
 2 to 33 on each of the others). No other writer of the pairs has a closed stroke of six
 chords on a finer grid.
@@ -3476,8 +3484,8 @@ whatever wrote the PostScript, and whether it closes is the order the lines came
 **The 1,429 in the PDF.** Each is `m` and six `l`, the sixth back to the first point: no
 `h`, no vertex written twice, seven points. All are stroked, black, solid, in no optional
 content group; 1,428 are one subpath among several of a path (35 at the median, 55 at
-most) and one is a path of its own. The width is 0.18 point (0.063 mm) at 1,287, 0.24 at
-105, 0.30 at 33 and 0.54 at 4. The coordinates are multiples of 0.06 point (0.0212 mm,
+most) and one is a path of its own. The width is 0.18 point (0.063 mm) at 1,287 of them, 0.24
+point at 105, 0.30 point at 33 and 0.54 point at 4. The coordinates are multiples of 0.06 point (0.0212 mm,
 1,200 to the inch), to a thousandth of a point on 41 sheets where a translation was
 rounded. The corners are 4.0 to 20.7 grid steps from their centre, and on the grid they
 are a regular hexagon only roughly: the corners differ in distance from the centre by up
@@ -3486,9 +3494,9 @@ two corners is 4.4 degrees off 60 at the median. They go round clockwise at 694 
 other way at 735, and the first vertex is at any of the corners (330 degrees at 269,
 210 at 256, 285 at 168, 255 at 165, 105 at 150, 75 at 143, to the nearest 15).
 
-The circle is there too. Within 0.05 mm of the reference's centre the PDF has a closed
-subpath of curves at 1,399 (at the rest the placement is that far off), in the same path
-as the hexagon at 1,345, and written `m c c l c c` at 1,393: two curves, a segment of no
+The circle is there too. At 1,399 of them one subpath with curves has the middle of its
+box within 0.05 mm of the reference's centre: it is in the same path as the hexagon at
+1,345, and written `m c c l c c` at 1,393: two curves, a segment of no
 length, two curves. From `ec05.pdf` `p1:op10445`, the circle and then its hexagon:
 
 ```
@@ -3509,9 +3517,13 @@ length, two curves. From `ec05.pdf` `p1:op10445`, the circle and then its hexago
 
 The read takes that circle as a `CIRCLE` of four curves. At 1,420 of the 1,429 a circle
 it recovered from curves is within 0.05 mm in centre and 0.03 mm in radius of the
-reference's (radius error at most 0.022 mm, which is a grid step). The other nine are on
-`ec34.pdf`, where the placement of the reference is 0.05 to 0.1 mm off and a circle of
-four curves is read at each. In `arc-pairs` of `main` a matched circle of curves of the
+reference's (radius error at most 0.022 mm, which is a grid step). That is 21 more than
+the 1,399, and the two counts measure different things: the 1,399 is of one subpath whose
+box is centred there, the 1,420 of the circle the read made. At those 21 no single
+subpath is centred on the circle and the read has a circle of four curves all the same,
+so the curves are in more than one subpath; they were not looked at one by one. The
+other nine are on `ec34.pdf`, where the placement of the reference is 0.05 to 0.1 mm off
+and a circle of four curves is read at each. In `arc-pairs` of `main` a matched circle of curves of the
 reference's radius is among the fits of the hexagon's own path at 1,406.
 
 **Does this writer cut circles into chords at all.** No. On the 173 sheets the read
@@ -3531,9 +3543,9 @@ points): 1,093 hexagons on Distiller's sheets become a `CIRCLE` of six chords, a
 match allows what the census allowed. Their radii are 7.7 to 22.9 per cent over the
 reference's (15.6 at the median), and each lies about a circle the read already has. So
 the table of `arc-pairs` would have shown 1,086 more matched fits for 1,093 circles that
-are wrong, with nothing lost by its count. A gain in matched fits is no evidence for a
-rule on closed strokes of few chords unless the reference's `LINE`s at the same place are
-looked at too.
+are wrong, with nothing lost by its count (issue 115). A gain in matched fits is no
+evidence for a rule on closed strokes of few chords unless the reference's `LINE`s at the
+same place are looked at too.
 
 **Nothing separates two classes, since there is one.** The questions the issue asked,
 answered: the strokes are regular hexagons to the grid; the first vertex is written once
@@ -3543,19 +3555,28 @@ six lines. The closed strokes of six chords that the reference has no circle at 
 the same hexagon where the reference is misplaced or has no circle, and four other
 shapes.
 
-**What was changed.** The read: nothing. `HexagonSymbolTests` pins what it does: the
-symbol of `ec05.pdf` above is one `CIRCLE` of four curves and one polyline of six chords,
-and a page of 40 regular hexagons, each a subpath of one path at its own place on the
-grid, is 40 polylines and no fit, at circumradii of 4, 6.5, 10, 20.7, 40 and 120 grid
-steps, with a corner at 0, 15 and 30 degrees, the first vertex written once and twice, on
-Distiller's grid and on the 300 to the inch of PDFWriter's (36 pages a grid). With the
-rule forced open as above, both tests fail.
-
-A closed stroke of six chords is not asked for two reasons that each hold alone: six
-chords are under `minimumLineSegments` and under the floor of the closed-stroke rule; and
-seven points show no grid of their own (`CoordinateGrid` asks eight), so the stroke is on
-none of the grids the rule and the test for chords apply to. Were the grid read from the
+**What was changed.** The read: nothing. Four things each keep a hexagon from the
+closed-stroke rule: six chords are under its floor (`fewestCoarseChords`, and
+`minimumLineSegments` at its default of seven); seven points show no grid of their own
+(`CoordinateGrid` asks eight), so the stroke is on none of the grids the rule and the
+test for chords apply to; the sides of these hexagons, 4 steps and more, are longer than
+a driver's chords; and the first vertex is written once. Were the grid read from the
 page, Distiller's 0.021 mm is under those grids as well.
+
+`HexagonSymbolTests` has four tests, and what each guards was found by making the change
+in the code and running them:
+
+| Test | What it gives | Fails with |
+|---|---|---|
+| `floor` | 160 hexagons of 1.6 to 2.9 steps on the coarse grid, the first vertex twice, the grid handed to the rule, a caller that allows six chords | `fewestCoarseChords` at six, alone: 151 of the 160 are taken |
+| `page` | the same hexagons, 40 to a page, read by `fittedDrawing` with `minimumLineSegments` at six | the floor at six and a grid read from seven points, together; passes with either alone |
+| `hexagons` | 40 to a page at 4, 6.5, 10, 20.7, 40 and 120 steps, a corner at 0, 15 and 30 degrees, the first vertex once and twice, on both grids, at the defaults | only with every question gone (the floor, the grid, the length of the chords, the first vertex), as in the scratch build above |
+| `sheet` | the symbol of `ec05.pdf` above: one `CIRCLE` of four curves and one polyline of six chords | the same as `hexagons` |
+
+So `floor` is the test that a lowered floor meets first: a regular hexagon in a
+driver's chords that begins twice passes everything else the rule asks, the cut
+included, at 151 of 160 placements. `hexagons` and `sheet` pin what the pages of the
+sheets read as, and no one loosening reaches them.
 
 **Limits.**
 
@@ -3577,7 +3598,7 @@ took classes at 0.1 mm, so where a placement is off by more (as on `ec33.pdf`) a
 is counted as having no circle. The 4,061 symbols whose hexagon is drawn in pieces were
 counted from the reference and not looked at in the PDF one by one; 104 of their circles
 have no recovered circle within 0.06 mm in centre and 0.03 mm in radius, and those were
-not traced. No sheet outside the 326 pairs was looked at.
+not traced (issue 116). No sheet outside the 326 pairs was looked at.
 
 ### The closed-stroke circles of the coarse grid, checked as the hexagons were (2026-12-26)
 
@@ -3587,7 +3608,9 @@ were shown by that same match, so they were checked the way the hexagons were: t
 7 to 14 chords read since 0.15.0 (issue 90; `2120.pdf` 225, `h15a.pdf` 81, `h15b.pdf` 54),
 the 150 of 15 chords and more read since 0.12.0 (the same three sheets: 75, 32 and 43),
 and the 112 of 3 to 6 chords that are not read (issue 107, all on `2120.pdf`). None is a
-polygon by any of the three checks. Same dump, same reader (`main` at 0.16.0).
+polygon by the reference's lines or by what else is drawn there; by where the vertices
+lie the strokes of up to 11 chords are on the circle, and the 27 of 12 to 14 chords
+cannot be told by that, the two cases being within the rounding of each other. Same dump, same reader (`main` at 0.16.0).
 
 | | 3 to 6 chords (112, unread) | 7 to 14 (360, read) | 15 and more (150, read) |
 |---|---|---|---|
@@ -3600,9 +3623,10 @@ polygon by any of the three checks. Same dump, same reader (`main` at 0.16.0).
 | First vertex written twice | 112 | 360 | 150 |
 
 - **Lines.** The lines found are no sides: one of 0.115 mm at a stroke of 13 chords
-  (`h15b.pdf`), two of 0.06 mm at each of four strokes of 19 chords of half a millimetre in
-  radius (`h15a.pdf`, `h15b.pdf`), whose chords are some 0.16 mm, and one of 0.05 mm at a
-  circle of 88 chords. The hexagons had six lines each, of the length of a side.
+  (`h15b.pdf`), seven of 0.06 mm at four strokes of 19 chords of half a millimetre in radius
+  (two at three of them and one at the fourth; `h15a.pdf`, `h15b.pdf`), whose chords are
+  some 0.16 mm, and one of 0.05 mm at a circle of 88 chords on `2120.pdf`: eight lines at
+  five strokes. The hexagons had six lines each, of the length of a side.
 - **Duplicates.** The two fits with another beside them are two circles of 35 chords on
   `2120.pdf` (`p1:op14114`, `p1:op30530`) drawn at one place, and the reference has two
   `CIRCLE`s there. No stroke has a circle of curves or a second stroke at its centre that
@@ -3639,11 +3663,16 @@ polygon by any of the three checks. Same dump, same reader (`main` at 0.16.0).
   values differ by 0.2 per cent); they have no line, and begin twice.
 - **A JWW circle is a circle.** For the three sheets the reference is the JWW. Its
   records, as SwiftJWW reads them, are a line, an arc (a whole circle is one marked full,
-  with a ratio of its axes for an ellipse), a point, a text, a block reference and a
-  dimension: there is no polygon record, so a polygon in Jw_cad is its lines, and those
-  come through as `LINE`s. A `CIRCLE` of the reference here is a circle someone drew.
-  The 15 symbols of nine chords that the rule refuses are in the same files as two arcs
-  and two lines, which is that at work.
+  with a ratio of its axes for an ellipse), a point, a text, a block reference, a
+  dimension and a solid. The solid (`CDataSolid`) is a filled shape of four corners, not
+  an outline; SwiftJWW counts it and skips its coordinates, so it is not in the reference
+  at all, and it could hide a filled polygon. The three files have none: the count of
+  solids skipped is 0 for `2120`, `h15a` and `h15b`, at the top level and in blocks. No
+  record is an outlined polygon, so a polygon in Jw_cad is its lines, and those come
+  through as `LINE`s. A `CIRCLE` of the reference here is a circle someone drew. The 15
+  symbols of nine chords that the rule refuses, on four other sheets whose reference is
+  a JWW too (`dd12.pdf` 12, `dd50a.pdf`, `dd50b.pdf` and `ter1.pdf` one each), are in
+  their files as two arcs and two lines, which is that at work.
 
 So the evidence of the part "Closed strokes of 7 to 14 chords" stands with this added to
 it: the 360 are matched with a `CIRCLE`, the reference has no line on their vertices, the
@@ -3651,9 +3680,14 @@ vertices are on the circle, and nothing else is drawn there.
 
 Not verified. The scale of 0 to 1 pools strokes of different chord counts, and at 12 to
 14 chords (27 strokes) the two cases are within the rounding of each other, so for those
-the lines and the first vertex carry the conclusion, not the distances. The 7 strokes of
-15 chords and more with no reference circle within 0.1 mm (the 14 of the earlier census
-by another count) were not looked at again. How SwiftJWW's reader maps Jw_cad's records
+the lines and the first vertex carry the conclusion, not the distances. Of the 166 closed
+strokes of 15 chords and more this census has a reference `CIRCLE` at 143, each within
+0.03 mm in centre and in radius, and all 143 are read; the table of "Closed
+strokes of 7 to 14 chords" has 136, with 14 of the 150 read where the reference has
+nothing. The seven that differ were not traced: the earlier census's code was not kept,
+and it took the same 0.1 mm. The 7 read here with no reference circle within 0.1 mm are
+one of 557 chords on `h15a.pdf` (15 mm in radius) and six on `h15b.pdf` (0.86 to 1.37
+mm); what the reference has there was not looked at. How SwiftJWW's reader maps Jw_cad's records
 was read from its source, not checked against Jw_cad.
 
 ### The pairing of a fit with a reference arc (2026-12-25)
