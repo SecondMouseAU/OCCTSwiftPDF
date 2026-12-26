@@ -818,8 +818,8 @@ timestamp: 2026-12-26
     geometry by layer and entity type. The result's `placement` (`PDF.Placement`: scale, rotation,
     translation) is where the reference lies on the paper.
   - `PDF.compareArcs(_:with:placedBy:within:onCircle:)` (spike tooling) matches a
-    `FittedDrawing`'s circles and arcs with the reference's, placed by that transform: each fit to the reference circle or
-    arc nearest in centre and radius within the bound (angles overlapping, for arcs), of those
+    `FittedDrawing`'s circles and arcs with the reference's, placed by that transform: each fit to one of the reference
+    circles and arcs within the bound in centre and radius (angles overlapping, for arcs)
     whose circle the fit is on, with the radius, centre and endpoint errors. A fit is on a
     circle where every point of it is within `onCircle` of it, which is
     `PDF.onCircleTolerance` (0.2 mm on the paper) unless the caller gives another figure, as
@@ -834,14 +834,20 @@ timestamp: 2026-12-26
     centre is within the bound in both and nowhere on it. The 0.2 mm is what the same circle
     is found apart by on the paired sheets: the worst placement of a reference with the error
     of a radius ([the experiment](../experiments/option-1-spike.md), "A fit on the circle of
-    its reference"). Where the reference holds several arcs of that circle
-    (centres and radii within 0.0001 mm on the paper, which is what single precision in a
-    reference leaves of one circle written twice), the fit is paired with the one it lies along
-    for the greatest length; of those within 0.1 mm of the greatest (the noise of two ends, so
-    an end a little past its arc does not give the fit to a circle under it), with the one
-    whose angles correspond best to its own, measured as the angles in both over the angles in
-    either (`PDF.ArcSpan`, internal); and of those that correspond alike, with the first in the
-    file. A circle counts as 360 degrees, and so does a reference `ARC` whose two angles are
+    its reference"). A fit may be on several circles of the reference, and each may hold
+    several arcs. The fit is paired with the one it lies along for the greatest length, in
+    millimetres measured on the fit so that it says the same of two radii; of those within
+    0.1 mm of the greatest (the noise of two ends, so an end a little past its arc does not
+    give the fit to a circle under it), with one of the circle nearest its own in centre and
+    radius (arcs are of one circle where their centres and radii are within 0.0001 mm on the
+    paper, which is what single precision in a reference leaves of one circle written twice);
+    of the arcs of that circle, with the one whose angles correspond best to its own, measured
+    as the angles in both over the angles in either (`PDF.ArcSpan`, internal); and of those
+    that correspond alike, with the first in the file. The length is asked before the circle
+    (issue 110: before, the nearest circle was taken whatever its angles, so a fit could be
+    paired with an arc elsewhere on the nearer of two circles and be charged that arc's
+    ends), and the nearest circle still decides where two have as much of the fit, as for a
+    fitted circle on two circles about one centre. A circle counts as 360 degrees, and so does a reference `ARC` whose two angles are
     equal, as `missedArcs` reads it. A reference may draw one arc as two or more laid end to
     end (an arc cut where it crosses 0 degrees), which a PDF of the same sheet may draw as one.
     So reference arcs of one circle that meet end to end (the end of one within 0.001 mm on the
