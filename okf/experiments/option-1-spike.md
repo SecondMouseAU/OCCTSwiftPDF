@@ -5062,7 +5062,13 @@ for issue 98: there the two fits of `ec11.pdf` are `CIRCLE`s, and on `main` they
 a degree short of a turn. On `en01.pdf` the two fits had been paired with a larger circle
 about the same centre, which had all of their length where a half had half of it; the two
 halves together have all of it too and are nearer in radius. `ec11.pdf` has four reference
-arcs fewer with no fit and `en01.pdf` two.
+arcs fewer with no fit and `en01.pdf` two, one at each of six places: at two more places
+on `ec11.pdf` the fit is a `CIRCLE` that was matched with one half and is matched with
+both, and a circle on an arc has no end error, so its row reads the same in the columns
+the table had. The list of `arc-misses` is shorter by those six arcs (halves of 180
+degrees, entities 2469, 2602, 2977 and 3236 of `ec11.pdf` and 5924 and 5959 of `en01.pdf`)
+and by nothing else, its file of fits is the same to the byte, and two runs of it write
+the same bytes. `digest` is the same to the byte over the 462 pages of the pairs' folder.
 
 `ArcChainTests`: `drawnTwice` (an arc of 30 degrees and one of 60 that meet, the second in
 the file twice, in every order of the file, and each of them two and three times),
@@ -5168,7 +5174,11 @@ them.
 
 **The headline count is not changed.** The flags are columns and a line of the summary.
 A polygon on the pairs is no match to take away, there being none, and the fits that share
-are not all wrong: one of each group is usually right.
+are not all wrong: one of each group is usually right. With this part and the next in,
+the counts of `arc-pairs` are those of the part above (262,059 fits, 249,985 matched), the
+20 columns the table had are the same in every row but the four of that part, `digest` is
+the same to the byte, two runs of `arc-misses` write the same bytes, and the report of
+`typed` on the synthetic pairs is the same to the byte.
 
 `ArcMatchQualityTests`: `hexagonRoundACircle` (the symbol of the issue written by hand, a
 circle of 0.138 mm and the hexagon round it as a second `CIRCLE` of six chords, as drawn
