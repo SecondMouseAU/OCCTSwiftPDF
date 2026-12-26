@@ -160,12 +160,12 @@ struct ClosedChordCircleTests {
         #expect(!fitted.fits.contains { $0.shape == .circle })
     }
 
-    @Test("a closed oval a grid step off its best circle is told from one by its harmonics")
+    @Test("a closed oval a grid step off its best circle is no circle cut in equal steps")
     func nearOval() throws {
         // Semi-axes of 6.5 and 5.5 steps in twenty chords: every vertex is within the
         // tolerance of one circle and the test takes the run, as it takes the circle of six
-        // and a half steps above. Over the whole turn it is off twice round, which a circle
-        // on the grid is not.
+        // and a half steps above. No circle cut in equal steps has a vertex within half a
+        // step of each of its vertices.
         let vertices: [(Int, Int)] = (0...20).map {
             let t = Double($0 % 20) * .pi / 10 + 0.15
             return (Int((6.5 * cos(t)).rounded()), Int((5.5 * sin(t)).rounded()))
@@ -184,69 +184,30 @@ struct ClosedChordCircleTests {
         }
         arc.grid = grid
         #expect(arc.isCircle)
-        #expect(CurveClassifier.chordCircle(arc, elements, sigma: sigma, grid: grid) != nil)
-        let turn = try Self.turn(vertices)
-        #expect(turn.harmonics > CircleTest.WholeTurn.limit(degrees: 6), "\(turn)")
+        let circle = try #require(Circle.fitting(elements.map(\.start)))
+        let test = try #require(
+            CircleTest.run(
+                points: elements.map(\.start),
+                positions: (0..<20).map { Double($0) }, length: 20, sigma: sigma))
+        #expect(test.isCircular && abs(test.circle.radius - circle.radius) < 1e-9)
+        let cut = try Self.cut(vertices)
+        #expect(cut.points == 20 && !cut.isRounding)
+        #expect(cut.worst > 0.6 * grid, "\(cut.worst / grid)")
         #expect(
             CurveClassifier.closedChordCircle(elements, sigma: sigma, grid: grid, options) == nil)
-        // The read of the page is not asked here: the search that comes after has no such
-        // check, and takes an oval whose chords are all under the largest step for a circle,
-        // as it did before this rule (issue 89).
-        // The circles of the paired sheets are under all three limits.
+        // The circles of the paired sheets are each a circle so cut.
         for circle in [Self.thirty, Self.twentyNine, Self.twenty] {
-            let turn = try Self.turn(circle)
-            #expect(turn.isRound, "\(turn)")
-            #expect(turn.harmonics < CircleTest.WholeTurn.limit(degrees: 6) / 2, "\(turn)")
+            let cut = try Self.cut(circle)
+            #expect(cut.isRounding && cut.worst > 0.3 * grid, "\(cut)")
         }
     }
 
-    /// What the whole turn of `vertices`, a closed stroke in grid steps, says of its circle.
-    static func turn(_ vertices: [(Int, Int)]) throws -> CircleTest.WholeTurn {
+    /// What the whole turn of `vertices`, a closed stroke in grid steps, says of how it was
+    /// cut.
+    static func cut(_ vertices: [(Int, Int)]) throws -> CircleTest.SteppedCut {
         let (elements, grid) = Self.elements(vertices)
         let once = elements.filter { !$0.isPoint }.map(\.start)
-        let circle = try #require(Circle.fitting(once))
-        return try #require(
-            CircleTest.WholeTurn.of(once, about: circle, sigma: grid / 12.0.squareRoot()))
-    }
-
-    @Test("a harmonic of an exact circle is nothing, and of an ellipse what its axes say")
-    func harmonics() throws {
-        let centre = P(3, 4)
-        let circle = Circle(centre: centre, radius: 2)
-        func read(_ points: [P]) -> (residuals: [Double], angles: [Double]) {
-            (
-                points.map { circle.deviation(of: $0) },
-                points.map { atan2($0.y - centre.y, $0.x - centre.x) }
-            )
-        }
-        let round = read((0..<24).map { ArcShapes.point(centre, 2, Double($0) * 15) })
-        for order in CircleTest.WholeTurn.orders {
-            #expect(
-                CircleTest.WholeTurn.harmonic(order, of: round.residuals, at: round.angles) < 1e-20)
-        }
-        // Semi-axes of 2.05 and 1.95 are 0.05 off the circle of 2 at the cosine of twice the
-        // angle: the power of the second harmonic is 24 times 0.05 squared over 2.
-        let ellipse = (0..<24).map { index -> P in
-            let t = Double(index) * .pi / 12
-            return P(centre.x + 2.05 * cos(t), centre.y + 1.95 * sin(t))
-        }
-        let oval = read(ellipse)
-        let second = CircleTest.WholeTurn.harmonic(2, of: oval.residuals, at: oval.angles)
-        #expect(abs(second - 24 * 0.0025 / 2) < 0.02 * second)
-        #expect(CircleTest.WholeTurn.harmonic(3, of: oval.residuals, at: oval.angles) < 1e-12)
-        #expect(
-            CircleTest.WholeTurn.harmonic(4, of: oval.residuals, at: oval.angles) < 0.01 * second)
-        // At noise of 0.01 that is a chi square of 300, and the whole is no circle.
-        let turn = try #require(CircleTest.WholeTurn.of(ellipse, about: circle, sigma: 0.01))
-        #expect(abs(turn.harmonics - 300) < 10 && !turn.isRound && turn.points == 24)
-        // Eight points leave the fourth harmonic unread.
-        #expect(
-            CircleTest.WholeTurn.of(Array(ellipse.prefix(8)), about: circle, sigma: 0.01) == nil)
-        // The 1 per cent points, against the tabulated ones.
-        for (degrees, tabulated) in [(6, 16.81), (12, 26.22), (17, 33.41), (27, 46.96)] {
-            let limit = CircleTest.WholeTurn.limit(degrees: degrees)
-            #expect(abs(limit - tabulated) < 0.003 * tabulated, "\(degrees): \(limit)")
-        }
+        return try #require(CircleTest.SteppedCut.of(once, closed: true, grid: grid))
     }
 
     @Test("the whole is asked only of chords, on a coarse grid, and of enough of them")

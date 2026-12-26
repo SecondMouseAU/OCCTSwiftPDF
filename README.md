@@ -122,11 +122,12 @@ let fitted = page.fittedDrawing()
 for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fit.decidedBy) }
 // A stroke of chords alone that closes on itself, on a writer's coarse grid (0.04 to 0.09 mm), is
 // also asked whole whether it is one circle: after the tolerances and the ellipses have read it
-// and before the test searches it for runs. Where it is one (15 chords or more, cut evenly, within
-// the rounding of one circle) it is one CIRCLE (`decidedBy == .test`), and the arcs the
+// and before the test searches it for runs. Where it is one (15 chords or more, each vertex within
+// half a grid step of its place on a circle stepped round by one angle, which is what a driver's
+// rounding leaves) it is one CIRCLE (`decidedBy == .test`), and the arcs the
 // tolerances made of its pieces are released. That is how a circle under ten grid steps in radius
 // comes to be one circle and not two or three arcs. One the rule refuses is read as before: a
-// circle of fewer than 15 chords (issue 90), one not cut evenly, and now and then a true one.
+// circle of fewer than 15 chords (issue 90), and one not cut in equal steps.
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
 // Every entity says how it was stroked, as a DXF's does ("Line types" below; a dashed line that
 // the writer drew dash by dash is recovered only with `PDF.ArcFitting(dashedLines: .merged)`).
@@ -230,6 +231,16 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   micrometres apart, on circles of 0.48 to 0.64 mm). So "the read with 8" that the documentation of `minimumLineSegments`
   speaks of is no longer what 0.11.0 gave with 8. `PDF.ArcFitting(chainCircles: false)` turns
   the rule off, with everything else the calibrated test finds.
+- **Upgrading from 0.12.1**, the closed stroke above is taken for a circle on another question:
+  whether each vertex is within half a grid step, in x and in y, of its place on a circle stepped
+  round by one angle (issue 94). 0.12.1 asked three chi squares of it, and then the test's own,
+  which take the errors of rounding as independent. What changes: a true circle centred on a
+  point of the grid, or half a step from one, which 0.12.1 refused up to 4 times in 10 and read
+  as arcs of its pieces or as chords, is one `CIRCLE`, and so is a circle stepped by an angle
+  that does not divide the turn, whose last chord is shorter than the others. On the paired
+  corpus one entity differs: an `ARC` of 358.7 degrees on `h15a.pdf`, which the reference does
+  not have, is a `CIRCLE` of all its 557 chords. The 75 circles 0.12.1 read from closed strokes
+  are the same, row for row.
 
 ## Line types
 
