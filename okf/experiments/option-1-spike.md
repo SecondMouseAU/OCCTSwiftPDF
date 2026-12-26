@@ -3579,6 +3579,83 @@ counted from the reference and not looked at in the PDF one by one; 104 of their
 have no recovered circle within 0.06 mm in centre and 0.03 mm in radius, and those were
 not traced. No sheet outside the 326 pairs was looked at.
 
+### The closed-stroke circles of the coarse grid, checked as the hexagons were (2026-12-26)
+
+The part above shows that a fit matched with a reference `CIRCLE` can be a polygon drawn
+round that circle. The closed strokes the rule reads on Acrobat PDFWriter's coarse grid
+were shown by that same match, so they were checked the way the hexagons were: the 360 of
+7 to 14 chords read since 0.15.0 (issue 90; `2120.pdf` 225, `h15a.pdf` 81, `h15b.pdf` 54),
+the 150 of 15 chords and more read since 0.12.0 (the same three sheets: 75, 32 and 43),
+and the 112 of 3 to 6 chords that are not read (issue 107, all on `2120.pdf`). None is a
+polygon by any of the three checks. Same dump, same reader (`main` at 0.16.0).
+
+| | 3 to 6 chords (112, unread) | 7 to 14 (360, read) | 15 and more (150, read) |
+|---|---|---|---|
+| Reference `CIRCLE` within 0.1 mm in centre and radius | 112 | 360 | 143 |
+| Reference `LINE`s with both ends on vertices, within 0.05 mm | 0 | 0 | 1 stroke, 2 lines |
+| The same within 0.1 mm | 0 | 1 stroke, 1 line | 5 strokes, 8 lines |
+| Reference polyline with a vertex on one | 0 | 0 | 0 |
+| Another fit within 0.05 mm in centre and 0.03 in radius | none is read | 0 | 2 |
+| Another subpath of the PDF of that size at that centre | 0 | 0 | 2 |
+| First vertex written twice | 112 | 360 | 150 |
+
+- **Lines.** The lines found are no sides: one of 0.115 mm at a stroke of 13 chords
+  (`h15b.pdf`), two of 0.06 mm at each of four strokes of 19 chords of half a millimetre in
+  radius (`h15a.pdf`, `h15b.pdf`), whose chords are some 0.16 mm, and one of 0.05 mm at a
+  circle of 88 chords. The hexagons had six lines each, of the length of a side.
+- **Duplicates.** The two fits with another beside them are two circles of 35 chords on
+  `2120.pdf` (`p1:op14114`, `p1:op30530`) drawn at one place, and the reference has two
+  `CIRCLE`s there. No stroke has a circle of curves or a second stroke at its centre that
+  the reference does not have, so no `CIRCLE` the rule adds is a copy of one already read.
+- **Where the vertices lie.** The mean distance of a stroke's vertices from the
+  reference's centre, over the reference's radius, is 1 for a circle cut into chords and
+  1 over the cosine of pi over n for a polygon drawn round it:
+
+| Chords | Strokes | Least | Median | Mean | Most | Polygon round the circle | Nearer 1 |
+|---|---|---|---|---|---|---|---|
+| 3 | 25 | 0.916 | 1.049 | 1.163 | 1.567 | 2.000 | 21 |
+| 4 | 4 | 0.927 | 0.999 | 1.022 | 1.164 | 1.414 | 4 |
+| 5 | 54 | 0.843 | 0.997 | 1.018 | 1.154 | 1.236 | 44 |
+| 6 | 29 | 0.938 | 1.032 | 1.028 | 1.121 | 1.155 | 24 |
+| 7 | 30 | 0.940 | 1.012 | 1.017 | 1.098 | 1.110 | 26 |
+| 8 | 70 | 0.916 | 1.009 | 1.012 | 1.115 | 1.082 | 49 |
+| 9 | 91 | 0.950 | 1.020 | 1.008 | 1.083 | 1.064 | 83 |
+| 10 | 103 | 0.924 | 1.010 | 1.003 | 1.065 | 1.051 | 70 |
+| 11 | 39 | 0.955 | 0.997 | 1.003 | 1.047 | 1.042 | 30 |
+| 12 | 10 | 0.987 | 1.006 | 1.011 | 1.036 | 1.035 | 6 |
+| 13 | 14 | 0.965 | 0.993 | 0.989 | 1.015 | 1.030 | 14 |
+| 14 | 3 | 1.025 | 1.029 | 1.028 | 1.030 | 1.026 | 0 |
+| 15 and more | 143 | 0.980 | 1.001 | 1.002 | 1.027 | under 1.023 | |
+
+  One stroke says little: the circles are 2 to 4.6 grid steps in radius and each vertex
+  is rounded by up to 0.71 of a step, so the ratio of one stroke is spread by several per
+  cent, as wide as the gap to the polygon from eight chords up. Together they say it. Put
+  on a scale where 0 is the circle and 1 the polygon, the 360 have a mean of 0.10 with a
+  standard error of 0.03 (the 112 of 3 to 6 chords 0.12 with 0.03), and the mean ratio of
+  the 360 is 1.007. Rounding alone moves the mean distance out by about the variance of a
+  coordinate over twice the radius, which at 3 steps is 0.5 per cent. So the vertices
+  are on the reference's circle, as a driver's cut leaves them, and not outside it by a
+  polygon's factor. The three strokes of 14 chords are too few to say alone (their two
+  values differ by 0.2 per cent); they have no line, and begin twice.
+- **A JWW circle is a circle.** For the three sheets the reference is the JWW. Its
+  records, as SwiftJWW reads them, are a line, an arc (a whole circle is one marked full,
+  with a ratio of its axes for an ellipse), a point, a text, a block reference and a
+  dimension: there is no polygon record, so a polygon in Jw_cad is its lines, and those
+  come through as `LINE`s. A `CIRCLE` of the reference here is a circle someone drew.
+  The 15 symbols of nine chords that the rule refuses are in the same files as two arcs
+  and two lines, which is that at work.
+
+So the evidence of the part "Closed strokes of 7 to 14 chords" stands with this added to
+it: the 360 are matched with a `CIRCLE`, the reference has no line on their vertices, the
+vertices are on the circle, and nothing else is drawn there.
+
+Not verified. The scale of 0 to 1 pools strokes of different chord counts, and at 12 to
+14 chords (27 strokes) the two cases are within the rounding of each other, so for those
+the lines and the first vertex carry the conclusion, not the distances. The 7 strokes of
+15 chords and more with no reference circle within 0.1 mm (the 14 of the earlier census
+by another count) were not looked at again. How SwiftJWW's reader maps Jw_cad's records
+was read from its source, not checked against Jw_cad.
+
 ### The pairing of a fit with a reference arc (2026-12-25)
 
 The figures of this part were measured on the reader as it was before the part above ("A
