@@ -56,6 +56,15 @@ extension PDF {
             return min(first + second, min(sweep, other.sweep))
         }
 
+        /// The degrees between the two spans the shorter way round: 0 where they share an angle
+        /// or touch.
+        func gap(to other: ArcSpan) -> Double {
+            let after = Page.normalised(other.start - start)
+            let before = Page.normalised(start - other.start)
+            guard after > sweep, before > other.sweep else { return 0 }
+            return min(after - sweep, before - other.sweep)
+        }
+
         /// How well the two spans correspond: the degrees in both over the degrees in either, 1
         /// for the same span and 0 for spans that share no more than a point.
         func correspondence(with other: ArcSpan) -> Double {

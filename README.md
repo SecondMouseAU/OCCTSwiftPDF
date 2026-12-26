@@ -698,14 +698,27 @@ too; `--bound` is the reach of the search and not a measure: a fit no wider than
 through its middle, so a wider reach matches such fits with circles of several
 times their radius (issue 121), and 0.5 is kept for that. A fitted circle is on a reference `POINT` where its
 centre is within `--on-circle` of the point, whatever the reach) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
-placements between runs. "Matched" says that a fit is on the circle of a reference within
+placements between runs. A fit is paired with a reference arc only where it lies along it as seen
+from the arc's centre (half of the shorter of the two in both, or all of the fit but 0.05 mm and
+the fit no more than 0.05 mm from the arc, or, for a fitted arc and not a fitted circle,
+the fit within `--on-circle` of the arc along its circle and half of the shorter in both by the
+fit's own angles, which is the arc itself where the reference is placed off by more than the
+fit's radius), and no longer where the two share an angle as each has it about its own centre
+(issue 126). Two different fits that are given the same stretch of one reference are parted
+where one of them may have another reference that no fit has (nor a copy of it, where the
+reference draws it twice) and is no more than 0.05 mm worse
+on it, by its end error or, where it has none, by its distance off the circle. Of all such moves
+on a sheet the least worse is made first, so the result does not depend on the order of the
+fits; no fit loses its reference by it, and the copies of a stroke drawn twice move together or
+stay (issue 127). "Matched" says that a fit is on the circle of a reference within
 `--on-circle`, which a polygon drawn round a small circle is and which says little of a fit
 no wider than that, so the summary of `arc-pairs` also counts the matched fits that are
-doubtful (issues 115 and 121): those that share a stretch of their reference with another
-fit, those under half along their reference as seen from its centre, those of a radius over
+doubtful (issues 115 and 121): those that still share a stretch of their reference with another
+fit, those under half along their reference as seen from its centre (a fit that covers half of
+a shorter arc, a piece past an end by under 0.05 mm, or a reference placed off), those of a radius over
 twice or under half the reference's, and the fits from chords that have a polygon of the
 reference's `LINE`s on them; and it gives the fit's radius over the reference's by the width
-of the fit. None of these changes which fits are matched. The table has them as columns added
+of the fit. None of these counts changes which fits are matched; the parting above goes by the same sharing of a stretch, and the count is of what shares after it. The table has them as columns added
 after `grid`, at the end, so the columns it had are where they were: `radiusRatio`, `sharing`,
 `sides`, `sideShare`, `width`, `reference` (the position of the reference entity), `centreX`,
 `centreY`, `along` and `doubt` (a letter for each flag: `s`, `r`, `a`, `p`). In the library
