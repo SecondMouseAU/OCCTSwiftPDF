@@ -234,7 +234,7 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   speaks of is no longer what 0.11.0 gave with 8. `PDF.ArcFitting(chainCircles: false)` turns
   the rule off, with everything else the calibrated test finds.
 - **Upgrading from 0.12.1**, `fittedDrawing()` joins two arcs of chords on a coarse grid that
-  meet on one circle in two strokes where each took in the chord at its end
+  meet on one circle in two strokes where at least one of them took in a chord at an end
   (`gridAbsorbEndChords`), as it joins any other two: a circle a driver drew as two half circles
   of chords is one `CIRCLE` with both strokes in `sources`, where 0.12.1 gave two `ARC`s. On
   the paired corpus that is 23 circles in place of 46 arcs on 16 sheets of Acrobat PDFWriter's
