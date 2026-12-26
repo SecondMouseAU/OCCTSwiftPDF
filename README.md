@@ -94,6 +94,16 @@ half is a figure to start from), and not
 `kind == .raster` alone or whether the drawing has entities: an OCR text layer gives a scan
 entities, and a scan with something drawn and 200 or more segments painted over it is `.mixed`.
 
+The pixels of a scan are not read, but a caller can have them, with where each is on the sheet:
+`PDF.Document.raster(of:onPage:)` gives the part of the page an image covers as an 8-bit grey
+`CGImage` at the image's own density, and `raster(ofPage:area:pixelsPerUnit:)` gives any part of a
+page at a density the caller names. Each is a `PDF.PageRaster`, whose `toPaper` takes a pixel
+position (from the picture's top left corner, y down) to millimetres on the upright sheet, the
+coordinates of `drawing()`. So a tracer or a text recogniser outside this package can put what it
+finds on the same sheet as what was read. An image whose sides lie along the page's comes back
+with its own count of pixels each way. The page's content stream is rendered by CoreGraphics, so
+the pixels are the image and whatever is painted over it; annotations are not drawn.
+
 On any page, filled-only paths (arrowheads, text drawn as filled outlines), images, text with no
 characters and a closed rectangular outline on the crop box's edge (a page border) are not drawn
 either. `drawing().skipped` counts them under `FILL`, `IMAGE`, `TEXT` and `PAGE BORDER`.
@@ -168,6 +178,13 @@ let eightOrMore = PDF.ArcFitting(minimumLineSegments: 8)
 // same curvature runs on from (a transition curve, a blend), and arcs of one circle whose radii
 // do not quite agree; under .changing fewer, small ones (the experiment page has the counts).
 let pieces = PDF.ArcFitting(curveContinuation: .changing)   // or .always
+
+// A scanned page: its pixels, and where each is on the sheet, for a tracer or OCR of the caller's.
+if let scan = page.images.max(by: { $0.area < $1.area }),
+    let raster = try document.raster(of: scan, onPage: page.number)
+{
+    let onSheet = CGPoint(x: 10.5, y: 20.5).applying(raster.toPaper)   // a pixel centre, in mm
+}
 
 // Only when asked: text a writer drew as shapes, recovered by OCR where it agrees with the shapes.
 let recovery = try document.recoveringShapeText()
@@ -629,6 +646,7 @@ swift run pdfprobe digest <file-or-folder>...         # a hash of each page's dr
 swift run pdfprobe line-types <file-or-folder>...     # entities and length by line type, and solid strokes that look like dashes
 swift run pdfprobe line-type-pairs [--detail] [--dashes off|marked|merged] <folder>  # each entity's line type against the reference entity it lies along
 swift run pdfprobe ocr [--compare] [--detail] [--pages N] <pdf>...   # text drawn as shapes, by OCR
+swift run pdfprobe raster [--page N] [--dpi D] <pdf> <png>   # a page's pixels as a PNG, and the transform from a pixel to the sheet
 swift run pdfprobe dimensions [flags] <file-or-folder>...   # dimensions, scale and evidence of each PDF
 swift run pdfprobe dimension-pairs [flags] <folder>   # the same, against the DXF or JWW beside each PDF
 swift run -c release pdfprobe typed [--tsv <dir>] <folder>   # kinds of fittedDrawing() against synthetic pairs

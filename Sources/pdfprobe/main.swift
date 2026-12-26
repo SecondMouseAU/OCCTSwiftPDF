@@ -25,6 +25,9 @@
 //   pdfprobe ocr [--compare] [--detail] [--pages N] <file-or-folder>...
 //                                               text drawn as shapes, recovered by OCR where it
 //                                               agrees with the geometry (ShapeTextProbe.swift)
+//   pdfprobe raster [--page N] [--dpi D] <pdf> <png>
+//                                               a page's pixels as a PNG, and where each is on
+//                                               the sheet (RasterProbe.swift)
 //   pdfprobe dimensions <file-or-folder>...     the dimensions, scale and evidence of each PDF
 //   pdfprobe dimension-pairs <folder>           the same, against the DXF or JWW beside each PDF
 //   pdfprobe line-types <file-or-folder>...     the line types of each PDF's drawing, and the
@@ -368,6 +371,8 @@ import Foundation
         dimensionPairsCommand(Array(arguments.dropFirst()), excluded: excludedLayers)
     case "ocr":
         ShapeTextProbe.run(Array(arguments.dropFirst()), files: pdfs(in:))
+    case "raster":
+        RasterProbe.run(Array(arguments.dropFirst()))
     case "arcs" where arguments.count >= 2:
         var (options, rest) = arcOptions(Array(arguments.dropFirst()))
         let detail = rest.contains("--detail")
@@ -560,6 +565,7 @@ import Foundation
                     + "arcs [--detail] <file-or-folder>... | arc-pairs [--detail] <folder> | "
                     + "arc-misses <folder> | debug-text <pdf> <text> | "
                     + "ocr [--compare] [--detail] [--pages N] <file-or-folder>... | "
+                    + "raster [--page N] [--dpi D] <pdf> <png> | "
                     + "dimensions [flags] <file-or-folder>... | dimension-pairs [flags] <folder> | "
                     + "typed [--tsv <folder>] <folder> | line-types <file-or-folder>... | "
                     + "line-type-pairs [--detail] <folder>; "
