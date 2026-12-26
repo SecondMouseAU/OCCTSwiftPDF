@@ -32,7 +32,7 @@
                 .map { "\(Self.name($0.key)) \(pct($0.value, of: total))" }
             return "  \(pad(kind.rawValue, 15)) \(left(String(format: "%.0f", total), 9))"
                 + " \(left(pct(landings[.right] ?? 0, of: total), 7))"
-                + " \(left(pct(wrong.values.reduce(0, +), of: total), 11))"
+                + " \(left(pct(wrong.values.sumInOrder(), of: total), 11))"
                 + " \(left(pct(landings[.nothingInView] ?? 0, of: total), 14))"
                 + " \(left(pct(landings[.nothingOutside] ?? 0, of: total), 17))"
                 + " \(left(String(format: "%.0f", landings[.furniture] ?? 0), 13))  "

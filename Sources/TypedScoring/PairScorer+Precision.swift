@@ -28,12 +28,12 @@ extension PairScorer {
 
         /// The length on view geometry, of any family.
         var onGeometry: Double {
-            landings.reduce(0) { total, entry in
-                switch entry.key {
-                case .right, .wrong: total + entry.value
-                default: total
+            landings.filter {
+                switch $0.key {
+                case .right, .wrong: true
+                default: false
                 }
-            }
+            }.values.sumInOrder()
         }
     }
 
@@ -160,13 +160,9 @@ extension PairScorer {
     private func deviation(
         of curve: RecoveredCurve, _ lie: Lie, _ geometry: SegmentGrid
     ) -> SplineDeviation {
-        let onSplines = lie.supports.reduce(0.0) { total, entry in
-            if case .truth(let kind) = entry.key, kind.isSpline {
-                total + entry.value
-            } else {
-                total
-            }
-        }
+        let onSplines = lie.supports.filter {
+            if case .truth(let kind) = $0.key { kind.isSpline } else { false }
+        }.values.sumInOrder()
         return SplineDeviation(
             kind: curve.kind, length: curve.curve.length,
             maxDistance: farthest(curve.curve, from: geometry),

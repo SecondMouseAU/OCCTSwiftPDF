@@ -3379,7 +3379,8 @@ Not verified. Two runs show a difference and do not show there is none: a sum of
 taken in the order of a dictionary (`PairScore`'s totals in `typed`) can differ in its last
 digit from run to run and was not seen to, and `ocr` orders its reasons by count alone and
 was not run. The 326 pairs were run twice for `arc-misses` only; the other subcommands on
-the 13.
+the 13. (The sums and the seconds of `typed` are dealt with in "Sums and times in the report
+of `typed`" below, issue 92; `ocr` is as it was.)
 
 ### Two half circles of chords (2026-12-26)
 
@@ -3671,6 +3672,49 @@ fit that spans two reference arcs is the PDF's one arc or two of the PDF's that 
 joined was not counted. The half of "covers" was not tried at other values, nor a rule
 that asks more of an arc before a circle in pieces is its reference. No sheet outside the
 326 pairs has a reference.
+
+### Sums and times in the report of `typed` (2026-12-26)
+
+Issue 92, what "The same rows from two runs" left: three places where two runs of `pdfprobe`
+on the same input could still write different bytes. None of them is in the reader.
+
+- **The sums of `typed`.** A score keeps its lengths by outcome in dictionaries (`PairScore`'s
+  `recall` and `precision`, and what one recovered curve lies on in `PairScorer`), and its
+  totals added their values in the dictionary's order, which differs from one run of the
+  program to the next. A sum of floating-point numbers depends on that order in its last
+  digit: 0.1, 0.2 and 0.3 add to 0.6 or to the next number above it. Every such total is
+  now added from the least to the greatest (`sumInOrder`): the truth length of a kind and
+  the shares of it, the scored and the false length of a recovered kind, the "on another
+  kind" column of the precision table, and the two sums a recovered curve is asked for
+  (whether half of it is on view geometry, and whether half of a spline is on truth
+  splines). The last two are compared with half the curve's length, so the order could have
+  moved a count and not only a digit.
+- **The times of `typed`.** The report's first seven lines held the wall time, the time
+  summed over the pairs, and the slowest pair of each producer with its seconds. They go to
+  standard error now, each line begun `pdfprobe:`, as the tool's other messages that are not
+  results do (`dimensions`), and standard output holds the counts alone. No flag was added.
+- **The reasons of `ocr`** (`Sources/pdfprobe/ShapeTextProbe.swift`) are still ordered by
+  count alone, so reasons with equal counts come out in a dictionary's order, and its
+  "recovered in" line prints seconds on standard output. Left as they are: that file is being
+  changed under issue 49, and the change belongs with it.
+
+**Measured** (`pdfprobe typed --tsv`, the 364 synthetic pairs, release binaries of main at
+`acffdcb` and of the change).
+
+| | Main | The change |
+|---|---|---|
+| Two runs: the report on standard output | differs in its times (7 lines of 434 hold them) | the same bytes |
+| Two runs: the three tables | the same bytes | the same bytes |
+| Against main: the report | | the 7 lines of times, and no other |
+| Against main: the three tables | | the same bytes |
+
+The row for main's two runs is from "The same rows from two runs": main was run once here.
+So the sums, taken in another order, print the same digits on these pairs as they did, and
+no count moved.
+
+Not verified. That a sum did differ between two runs of main was never seen, here or before:
+the defect was read from the code, and the test (`OrderedSumTests`) shows the two results a
+sum of three lengths has by its order. `ocr` was not run.
 
 ### Known limits of the spike reader
 

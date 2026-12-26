@@ -1028,7 +1028,10 @@ timestamp: 2026-12-26
   splines lie on a circle or, by `EllipseThrough`, an ellipse), `RecoveredCurve` (the recovered
   curves moved by the stated `SheetTransform`), `PairScorer` (recall by truth kind, precision by
   recovered kind, conic parameters, splines, corners), `ProducerTolerance` and
-  `DeviationHistogram`. Its caller is `pdfprobe typed`; `TypedScoringTests` holds the hand-built
+  `DeviationHistogram`. A score keeps its lengths by outcome in dictionaries, whose order differs
+  from one run of the program to the next, so every total of them is added from the least to
+  the greatest (`sumInOrder`, in `OrderedSum`) and is the same number each time (issue 92). Its
+  caller is `pdfprobe typed`; `TypedScoringTests` and `OrderedSumTests` hold the hand-built
   cases ([the experiment](../experiments/typed-pairs.md)).
 - **`pdfprobe`** (executable): `pdfprobe [--detail] <file-or-folder>...` reports what each PDF is
   made of; `pdfprobe arcs [--detail] <file-or-folder>...` counts the circles and arcs recovered
@@ -1037,7 +1040,8 @@ timestamp: 2026-12-26
   `--max-radius`, `--grid-line-tolerance`, `--grid-min-step`, `--grid-max-step`, `--grid-radius`,
   `--grid-chord`, `--grid-max-chord` and `--grid-end-chords 0|1` set the options; `--detail` prints each fit with its grid
   step);
-  `pdfprobe typed [--tsv <dir>] <folder>` scores `fittedDrawing` against synthetic pairs by kind;
+  `pdfprobe typed [--tsv <dir>] <folder>` scores `fittedDrawing` against synthetic pairs by kind
+  (the times of the run go to standard error, so that the report is the same bytes each time);
   `pdfprobe arc-pairs [--detail] [--bound <mm>] [--table <file>] <folder>` compares them with the
   circles and arcs of each PDF's DXF or JWW by coordinates
   (`PDFPROBE_PLACEMENTS=<file>` keeps the placements between runs); `pdfprobe arc-misses

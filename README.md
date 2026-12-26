@@ -554,7 +554,9 @@ comes back as the same kind, another, or not at all, how much recovered length i
 the conics are off. It moves the page by the manifest's transform and fits nothing. It also takes
 `--jobs N`, `--producer`, `--solid`, `--sheet` and `--no-sensitivity`, and the options of `arcs`
 (`--single-curve 3.5`, say) for `fittedDrawing()`; `--tsv <dir>` writes a row per truth entity,
-conic and fit. The results are in `okf/experiments/typed-pairs.md`.
+conic and fit. The report and the three tables are the same bytes each time it is run on the same
+pairs: the times of the run (the wall time, the sum over the pairs and the slowest pair of each
+producer) go to standard error. The results are in `okf/experiments/typed-pairs.md`.
 
 `dimensions` and `dimension-pairs` take `--detail`, `--numbers thousands|decimal|plain`, `--scale N`,
 `--scale-range LOW HIGH`, `--tolerance MM`, `--view-gap MM`, `--no-views` and `--no-arrowheads`; they

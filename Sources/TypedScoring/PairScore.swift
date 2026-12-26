@@ -124,14 +124,14 @@ public struct PairScore: Sendable {
 
     /// The truth length of `kind`.
     public func truthLength(_ kind: TruthKind) -> Double {
-        recall[kind]?.values.reduce(0, +) ?? 0
+        recall[kind]?.values.sumInOrder() ?? 0
     }
 
     /// The share of the truth length of `kind` whose outcome passes `test`, from 0 to 1.
     public func share(_ kind: TruthKind, where test: (RecallOutcome) -> Bool) -> Double {
         let total = truthLength(kind)
         guard total > 0 else { return 0 }
-        return (recall[kind] ?? [:]).filter { test($0.key) }.values.reduce(0, +) / total
+        return (recall[kind] ?? [:]).filter { test($0.key) }.values.sumInOrder() / total
     }
 
     /// The share of the truth length of `kind` recovered as the same kind, or joined into the
@@ -147,12 +147,12 @@ public struct PairScore: Sendable {
 
     /// The length of recovered curves of `kind` that is scored: all but what lies on furniture.
     public func scoredLength(_ kind: CurveKind) -> Double {
-        (precision[kind] ?? [:]).filter { $0.key != .furniture }.values.reduce(0, +)
+        (precision[kind] ?? [:]).filter { $0.key != .furniture }.values.sumInOrder()
     }
 
     /// The length of recovered curves of `kind` on truth of another family, or on nothing.
     public func falseLength(_ kind: CurveKind) -> Double {
         (precision[kind] ?? [:]).filter { $0.key != .furniture && $0.key != .right }.values
-            .reduce(0, +)
+            .sumInOrder()
     }
 }
