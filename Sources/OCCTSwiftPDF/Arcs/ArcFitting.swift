@@ -191,8 +191,10 @@ extension PDF {
         ///
         /// A stroke of curves alone that closes on itself, of which arc recovery's tolerances
         /// took arcs that are no whole circle, is asked whole as well, on any grid: it is one
-        /// circle where the test takes all of it for one from each of its joints in turn,
-        /// and the arcs are then released.
+        /// circle where all of it is within the tolerance, or 3.5 noises where that is more, of
+        /// one circle, goes once round it, and, where it is the noise that allows the more,
+        /// leaves no harmonic from the second to the sixth that is significant at that noise
+        /// (``TurnHarmonics``). The arcs are then released.
         public var chainCircles: Bool
         /// The largest turn, in degrees, that two curves may make where they meet and still be one
         /// chain, whatever the rounding of the file allows.

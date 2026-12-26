@@ -260,20 +260,38 @@ timestamp: 2026-12-26
       takes the longest run that does fit, and what is left is an arc of another circle: four
       curves over 270 degrees at 0.086 mm and one over 106 at 0.056, which is 376 degrees of a
       stroke that goes once round, or two over 165 and three over 195 where the same stroke
-      starts at its other joint. The whole is one `CIRCLE` with `decidedBy == .test` where the
-      test takes it for a circle at the file's noise, it is within the tolerance, or 3.5
-      noises where that is more, of every vertex and of the points sampled along every curve,
-      and it goes once round one way. The point that closes the stroke is given to the test
-      once. The test reads what the circle leaves along the stroke from where it starts, and
-      what is left at the ends of the stretch weighs more than what is left in its middle; a
-      stroke that closes could start at any joint, so it is asked from each joint in turn and
-      must take the stroke from every one (the chi squares of the stroke above are 8.7 from
-      the joint beside its worst vertex and 0.4 to 4.6 from the others, against 9.21). The
-      arcs are released as above. No number is new. A stroke the tolerances took no arc of
-      (its stretches go to the test and the splines as before), one with a chord in it, one an
-      ellipse took, one that is a circle already, one that stops short of its start or goes
-      twice round, and one with an arc that is joined to an arc of another subpath are left as
-      they were read.
+      starts at its other joint. And a stroke that starts on a curve too small to be an arc
+      (the step or two a driver puts between two halves) is an arc of all its curves but that
+      one, a degree or two short of the turn. The whole is one `CIRCLE` with
+      `decidedBy == .test` where it is within the tolerance, or 3.5 noises where that is more,
+      of every vertex and of the points sampled along every curve, and goes once round one
+      way with no part drawn twice (no point falls behind the furthest point reached by more
+      than the noise of two points). The points that close the stroke are its first again and
+      are given once. **Where it is the noise that allows more than the tolerance** (a grid of
+      0.01 mm or coarser), the stroke must also leave nothing a circle does not: its distance
+      from the circle, by the angle about the centre, is regressed on the second to the sixth
+      harmonic, which are what an oval and a polygon of three to six sides with rounded
+      corners leave, and the ten coefficients together must not be significant at the 1 per
+      cent point of chi square with ten degrees of freedom, 23.21 (`TurnHarmonics`; the
+      stroke above has 14.8, a square of ten steps with corners of three 99.6). The angle of
+      a point is its own, so the answer does not depend on where the writer started the
+      stroke and the cost is that of one fit (the test of chains reads a residual against the
+      length from the start of a stretch, and gives the stroke above 8.7 from one joint and
+      0.4 from another, issue 119). Where the tolerance is the wider (numbers finer than
+      Distiller's), nothing more is asked, as arc recovery asks nothing more of a run. The
+      arcs are released as above. A stroke the tolerances took no arc of (its stretches go to
+      the test and the splines as before), one with a chord in it, one of which an ellipse or
+      a spline took a part, one that is a circle already, one that stops short of its start,
+      goes twice round or backs up, and one with an arc that goes on in another subpath are
+      left as they were read. **The limit:** a shape that is within about a quarter of a grid
+      step of a circle all the way round is read as one, since the rounding moves a circle's
+      own points further than that (the noise of a coordinate is 0.29 of a step). At 40
+      placements on the grid, a square with corners of 0.8 of its half-width is a `CIRCLE`
+      at 40, 33 and 33 placements for half-widths of 3, 4 and 5 steps and at none from 6; one
+      with corners of 0.6 at 14 of 40 for 3 steps (on the 0.085 mm grid) and at none from 4;
+      a hexagon with corners of 0.8 of its inradius at 13 to 34 of 40 up to 12 steps; an
+      obround a tenth longer than it is wide at 15 to 34 of 40 up to 6 steps. The figures by
+      shape and size are in the experiment page.
     - `splineChains`: each chain of two or more Bezier curves that no circle, arc or ellipse took,
       cut where a joint turns by more than `cornerDeg` (10) plus what the rounding explains, is ONE
       spline, exactly the curves (`BezierChain`: a double knot where two meet with one tangent;

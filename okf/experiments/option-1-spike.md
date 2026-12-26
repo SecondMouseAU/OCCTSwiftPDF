@@ -4229,8 +4229,8 @@ do not use the match and were not run.
 Issue 98: on `es06.pdf` 191 small circles are each read as two `ARC`s that lie over one
 another, one of 270 degrees from four curves and one of 106 from one, where the reference
 draws each as two half arcs that close a circle. One sheet and one writer (Acrobat Distiller
-5.0) in the issue; the measurement below found the same stroke once more on `el06.pdf` and
-a like defect in 15 strokes of ten other sheets of that writer.
+5.0) in the issue; the measurement below found the same symbol on `el06.pdf` (1) and
+`en01.pdf` (21), and a like defect in 16 strokes of eleven sheets of that writer.
 
 **The strokes.** The sheet draws the symbol, a circle of 7.5 in the drawing (0.094 mm on the
 paper, 4.4 steps of Distiller's grid of 0.06 point), in three ways. The coordinates below are
@@ -4280,155 +4280,243 @@ step.
 **The rule.** A subpath of curves alone that ends on the point it starts at, of which the
 tolerances took arcs that are no whole circle, is asked whole
 (`CurveClassifier.closedCurveCircle`), as a closed subpath of chords is: the run it would be
-is known. It is one `CIRCLE` with `decidedBy == .test` where the test of chains takes all
-of it for a circle at the file's noise, within the tolerance or 3.5 noises of every vertex
-and sample (0.0214 mm here), once round one way; the arcs are released. Two things differ
-from how the test is asked of a chain that does not close.
+is known. It is one `CIRCLE` with `decidedBy == .test` where all of this holds, and the arcs
+are then released.
 
-- The point that closes the stroke is given once. Given twice, as the last point and the
-  first, the stroke from the corner has a chi square of 12.4 and is refused; given once, 8.7.
-- The stroke is asked from every joint in turn and must be taken from each. The test reads
-  the cubic and quartic terms of what the circle leaves along the stretch from its start,
-  where what is left at the two ends weighs most, and a closed stroke could start at any
-  joint. The six starts of this stroke give 8.7 (from the joint at the vertex that is off),
-  0.9, 0.4, 4.6, 1.9 and 2.2, against the limit of 9.21.
+- It is within the tolerance, or 3.5 noises where that is more (0.0214 mm here), of every
+  vertex and of the points sampled along every curve of one circle. The points that close
+  the stroke are its first again and are given once, however many they are (a curve of no
+  length at the end leaves more than one).
+- It goes once round, one way, with no part of the circle drawn twice: no point falls
+  behind the furthest point reached by more than the noise of two points. The walk of a
+  chain asks that of each point and the one before it, and a stroke of four steps that
+  backs up a quarter does it in steps each smaller than that.
+- Where it is the noise that allows more than the tolerance (a grid of 0.01 mm or coarser),
+  the distance of its points from the circle, by the angle about the centre, has no
+  significant harmonic from the second to the sixth (`TurnHarmonics`): the ten coefficients
+  together, over their covariance at the file's noise, are under 23.21, the 1 per cent point
+  of chi square with ten degrees of freedom. The first harmonic is the circle moved, which
+  the fit takes; the second is an oval, the third to the sixth a polygon of three to six
+  sides with rounded corners.
+- Where the tolerance is the wider (numbers finer than Distiller's), nothing more is asked,
+  as arc recovery asks nothing more of a run: the harmonics of points known that well are
+  all significant, and the tolerance is what says how far from a circle a circle may be.
 
-No number is new. It is asked after the ellipses and on any grid. A stroke the tolerances
-took no arc of is left to the test of chains and the splines as before; so are one with a
-chord in it, one an ellipse took, one that is a circle by the tolerances, one that stops
-short of its start or goes twice round, and one with an arc that is joined to an arc of
-another subpath.
+The numbers are the tolerance and the 3.5 noises the read has, and the level of the test of
+chains (1 per cent) at the degrees of freedom of five harmonics. It is asked after the
+ellipses and on any grid. A stroke the tolerances took no arc of is left to the test of
+chains and the splines as before; so are one with a chord in it, one of which an ellipse or a
+spline took a part, one that is a circle by the tolerances, one that stops short of its
+start, goes twice round or backs up, and one with an arc that goes on in another subpath.
 
-**What the test refuses**, on hand-built strokes on the same grid (two half circles joined
-by two straight curves, and one circle with a vertex moved; the tolerances take arcs of each,
-so each is asked):
+**How the rule came to this** (the review of the first version, the same day). The first
+version asked the test of chains of the whole stroke, from each of its joints in turn: that
+test reads the cubic and quartic terms of what the circle leaves against the length from
+the start of a stretch, so its answer depends on the start (the six starts of this stroke
+give 8.7, 0.9, 0.4, 4.6, 1.9 and 2.2, against 9.21; 12.4 with the closing point given
+twice; issue 119). Three faults were found in it.
 
-| Stroke | Furthest from its circle, steps | Chi square, by joint | |
+- **A rounded square was a circle.** The cubic and quartic terms over a whole turn hardly
+  see a fourfold shape: a square of ten steps with corners of three, its sides straight
+  curves, is 0.54 of a step from its best circle (nearer than the sheet's circle is to its
+  own, 0.67) and passed from every joint, on the grid of 0.021 mm and of 0.085. 0.16.0 reads
+  it as four arcs and a spline or four; with its sides written as lines it has chords and
+  was never asked. Its harmonics give 99.6. Of 720 hand-built rounded squares on the 0.085
+  mm grid the first version took 334 and of 720 hexagons 398; the rule as it is takes 120
+  and 203 (below).
+- **The cost was the square of the curves**, each joint a new fit of the same points. The
+  harmonics are one fit: 1,000 and 16,000 curves grow as the size (`CostGrowth`), where the
+  loop put back takes 39 s for 1,000.
+- **A curve of no length at the end** left the closing point at both ends of the stretch.
+
+No bound on the distance alone could have told the square from the circle: the sheet's
+circle is further from its circle than the square is. Nor could one on the stored points:
+the driver's control points are not those of a circle's quarter rounded to the grid (the
+curve from (4,5) to (0,1) has handles of 3 and 2 steps, where a quarter of radius 4 has
+2.2), and the stroke has two curves of one step that are straight, so "no straight curve"
+and "the control points within half a step of a circle's" both refuse the 406 circles of
+the symbol.
+
+**What it takes and refuses**, on hand-built strokes on Distiller's grid (the tolerances
+take arcs of each, so each is asked):
+
+| Stroke | Furthest from its circle, steps | Chi square of the harmonics | |
 |---|---|---|---|
-| The stroke of the sheet | 0.67 | 0.4 to 8.7 | circle |
-| Obround of 8 steps by 13 | 1.34 | 89 to 215 | further than 3.5 noises (1.01 steps), and refused |
-| Obround of 10 steps by 13 | 0.79 | 86 to 98 | refused from every joint |
-| Obround of 8 by 10 on a grid of twice the step (4 by 5) | 0.28 | 8.5 from the first joint, 10.3 from the second | refused from the second |
-| Circle of 5 steps with its top vertex moved two steps and one | 0.80 | 3.9, 28.7, 21.8, 4.3 | refused |
+| The stroke of the sheet, from either joint | 0.67 | 14.8 | circle |
+| A circle of 65 steps from the curve of a step between its halves (`ec11.pdf`) | 0.30 | 10.1 | circle |
+| The same with numbers of three decimals, a third of a per cent larger | 0.006 mm | not asked (over ten times the limit at that noise) | circle, by the tolerance |
+| The sheet's stroke with numbers of three decimals | 0.014 mm | not asked | refused: over the tolerance |
+| Square of 10 steps, corners of 3 | 0.54 | 99.6 | refused |
+| Obround of 8 steps by 13 | 1.34 | 378 | refused, and further than 3.5 noises (1.01 steps) |
+| Obround of 10 steps by 13 | 0.79 | 188 | refused |
+| Circle of 5 steps with its top vertex moved two steps and one | 0.80 | 57.2 | refused |
+| The sheet's stroke with one quarter drawn forwards, backwards and forwards | 0.70 | 15.7 | refused: it backs up |
+| The circle of 65 steps twice round | 0.30 | under the limit | refused: two turns |
 
-The margin of the sheet's stroke is thin: 8.7 against 9.21 from one of its joints. A symbol
-that the same driver rounded a little worse would be refused and stay the arcs it is now.
+**The limit: what is as near a circle as a circle is.** The noise of a coordinate is 0.29
+of a step, and a shape whose outline is within about a quarter of a step of a circle all
+the way round leaves harmonics no larger than a rounded circle's. Hand-built strokes of
+exact curves, each stored point rounded to the grid, at 40 placements on it (a square or a
+hexagon of inradius a with corners of radius 0.3, 0.6 and 0.8 of a; an obround of two half
+circles of radius a, 10, 25 and 50 per cent longer than it is wide; sides as straight
+curves). How many of 40 are a `CIRCLE`, on the grid of 0.085 mm (0.24 point):
 
-**The pairs** (326, `arc-pairs --detail --table`, the default options; the base is
-`origin/main` at `acffdcb`).
+| Shape | a = 3 steps | 4 | 5 | 6 | 8 | 12 |
+|---|---|---|---|---|---|---|
+| Circle | 40 | 40 | 40 | 40 | 40 | 40 |
+| Square, corners 0.8 a | 40 | 33 | 33 | 0 | 0 | 0 |
+| Square, corners 0.6 a | 14 | 0 | 0 | 0 | 0 | 0 |
+| Square, corners 0.3 a | 0 | 0 | 0 | 0 | 0 | 0 |
+| Hexagon, corners 0.8 a | 27 | 26 | 34 | 13 | 15 | 16 |
+| Hexagon, corners 0.6 a | 32 | 17 | 4 | 12 | 0 | 0 |
+| Hexagon, corners 0.3 a | 7 | 0 | 0 | 0 | 0 | 0 |
+| Triangle, corners 0.8 a | 6 | 0 | 0 | 0 | 0 | 0 |
+| Obround, 10 per cent longer | 34 | 24 | 29 | 15 | 0 | 0 |
+| Obround, 25 or 50 per cent longer | 0 | 0 | 0 | 0 | 0 | 0 |
+
+A square with corners of 0.8 a departs from its circle by 4 per cent of a either way, a
+fifth of a step at a = 5 and a quarter at 6; a hexagon with corners of 0.8 a by 1.5 per
+cent, under a fifth of a step at 12. Over all sizes and roundings, of 720 strokes of each
+shape (240 circles):
+
+| | Circles | Squares | Hexagons | Triangles | Obrounds |
+|---|---|---|---|---|---|
+| 0.085 mm grid, 0.16.0 | 101 | 0 | 0 | 0 | 15 |
+| 0.085 mm grid, the first version | 240 | 334 | 398 | 27 | not run |
+| 0.085 mm grid, now | 240 | 120 | 203 | 6 | 102 |
+| 0.021 mm grid, 0.16.0 | 240 | 53 | 6 | 0 | 167 |
+| 0.021 mm grid, the first version | 240 | 333 | 374 | 27 | not run |
+| 0.021 mm grid, now | 240 | 159 | 181 | 6 | 167 |
+
+The rule reads every circle on the coarse grid, where 0.16.0 read 101 of 240 (the others
+were arcs). The squares and obrounds 0.16.0 reads as circles on Distiller's grid are taken
+by the test of chains and the tolerances, which this change does not touch; 104 of the 106
+more squares there have corners of 0.8 a. A file of exact numbers is outside all of
+this: there the tolerance is what is asked.
+
+**The pairs** (326, `arc-pairs --detail --table`, the default options; before is
+`origin/main` at `d6055c1`, the reader of 0.16.0, and after is this change merged onto it,
+each as five runs over a fifth of the pairs, scored with the match of 0.16.0).
 
 | | Before | After |
 |---|---|---|
-| Fits | 262,059 | 261,674 |
-| Circles | 55,785 | 56,185 |
-| Arcs | 206,274 | 205,489 |
-| Matched | 249,985 | 249,600 |
+| Fits | 262,059 | 261,653 |
+| Circles | 55,785 | 56,207 |
+| Arcs | 206,274 | 205,446 |
+| Matched | 249,985 | 249,579 |
 | Circles on a reference point | 7,849 | 7,849 |
 | Unmatched fits | 4,225 | 4,225 |
 | Reference circles and arcs | 364,776 | 364,776 |
 | ... with no fit | 117,962 | 117,962 |
 
-Before is the reader of 0.16.0 and after is this change merged onto it, each as five runs
-over a fifth of the pairs, scored with the match of 0.16.0 (every point of a fit within
-0.2 mm of the reference's circle). On the reader of 0.14.0 with its looser match, and with
-`--min-lines 8` there, the rows that differ were the same 785 and 400.
-
-785 arcs are gone and 400 circles are new, on 12 sheets, all Distiller's; the other 314
+828 arcs are gone and 422 circles are new, on 13 sheets, all Distiller's; the other 313
 sheets read the same, row for row of the table (shape, input, segments, sweep, radius, what
 decided, and whether it is paired). Every arc gone was paired with the reference and every
-circle is, so "matched" falls by the 385 fits fewer and nothing else moves.
+circle is, so "matched" falls by the 406 fits fewer and nothing else moves. The first
+version took 400 of the 422, on 12 of the sheets, and no circle it took is lost; the 22 more
+are 21 of the symbol on `en01.pdf`, which it refused from one of their joints, and one
+circle on `en49.pdf`.
 
 **Each new circle against its reference.** "Matched" alone says little (issue 115), so for
-each of the 400:
+each of the 422:
 
-| Sheet | Circles | Radius, fit and reference (mm) | Error as a share of the radius | Reference lines that end on the circle | Another fit on it |
-|---|---|---|---|---|---|
-| `es06.pdf` | 384 | 0.0848, 0.0939 | 9.6% under | none | none |
-| `el06.pdf` | 1 | 0.0848, 0.0750 | 13.1% over | none | none |
-| `el23.pdf` | 1 | 0.3184, 0.3125 | 1.9% | 2 ends, no line across | none |
-| `en01.pdf` | 1 | 0.3383, 0.3468 | 2.5% | 2 ends, no line across | an arc of 2 curves |
-| `en12.pdf` | 2 | 0.6143, 0.6237 | 1.5% | none | none |
-| `en09.pdf`, `en10.pdf`, `en14.pdf` | 6 | 0.7834, 0.7796 | 0.5% | none | none |
-| `el18.pdf` | 1 | 1.0998, 1.0939 | 0.5% | none | none |
-| `ec11.pdf` | 2 | 1.3753, 1.3775 | 0.2% | none | an arc of 3 curves |
-| `el34.pdf` | 1 | 1.6716, 1.6787 | 0.4% | 2 ends, no line across | none |
-| `el31.pdf` | 1 | 2.2854, 2.2796 | 0.3% | 12 ends, 2 lines across | none |
+| Sheet | Circles | Radius, fit and reference (mm) | Error as a share of the radius | Reference lines that end on the circle | Another fit on it | Asked |
+|---|---|---|---|---|---|---|
+| `es06.pdf` | 384 | 0.0848, 0.0939 | 9.6% under | none | none | harmonics |
+| `en01.pdf` | 21 | 0.0848, 0.0937 | 9.5% under | none | none | harmonics |
+| `el06.pdf` | 1 | 0.0848, 0.0750 | 13.1% over | none | none | harmonics |
+| `en49.pdf` | 1 | 0.2536, 0.2639 | 3.9% | 4 ends, no line across | none | tolerance |
+| `el23.pdf` | 1 | 0.3184, 0.3125 | 1.9% | 2 ends, no line across | none | harmonics |
+| `en01.pdf` | 1 | 0.3383, 0.3468 | 2.5% | 2 ends, no line across | an arc of 2 curves | tolerance |
+| `en12.pdf` | 2 | 0.6143, 0.6237 | 1.5% | none | none | harmonics |
+| `en09.pdf`, `en10.pdf`, `en14.pdf` | 6 | 0.7834, 0.7796 | 0.5% | none | none | harmonics |
+| `el18.pdf` | 1 | 1.0998, 1.0939 | 0.5% | none | none | tolerance |
+| `ec11.pdf` | 2 | 1.3753, 1.3775 | 0.2% | none | an arc of 3 curves | harmonics |
+| `el34.pdf` | 1 | 1.6716, 1.6787 | 0.4% | 2 ends, no line across | none | tolerance |
+| `el31.pdf` | 1 | 2.2854, 2.2796 | 0.3% | 12 ends, 2 lines across | none | tolerance |
 
-- **The radius of the small symbol is a tenth out, and was.** The stroke on `es06.pdf` and
-  `el06.pdf` is the same six curves, 4 grid steps in radius, for a circle of 0.0939 mm on
-  one sheet and 0.0750 on the other: the writer's rounding left one shape for both, and the
-  fit is to the shape. The arcs it replaces had 0.0864, 0.0560, 0.0778 and 0.0848 mm, and
-  the 227 circles of four curves that the tolerances find at the same symbol on `es06.pdf`
-  have 0.0748 against 0.0939, a fifth under. The rule does not make this and does not mend
-  it.
+- **The radius of the small symbol is a tenth out, and was** (issue 118). The stroke on
+  `es06.pdf`, `en01.pdf` and `el06.pdf` is the same six curves, 4 grid steps in radius, for
+  a circle of 0.094 mm on two sheets and 0.075 on the third: the writer's rounding left one
+  shape for all, and the fit is to the shape. The arcs it replaces had 0.0864, 0.0560,
+  0.0778 and 0.0848 mm, and the 227 circles of four curves that the tolerances find at the
+  same symbol on `es06.pdf` have 0.0748 against 0.0939, a fifth under. The rule does not
+  make this and does not mend it.
 - **No reference line is a side of a polygon there.** A line "ends on the circle" where an
-  end is within 0.03 mm of it on the paper, and is "across" where both are. On 397 of the
-  400 no line ends on the circle; `el23.pdf`, `en01.pdf` and `el34.pdf` have two ends of
-  lines that run to the circle from outside; `el31.pdf` has 12 ends and 2 lines across a
-  circle of 2.29 mm that the reference draws as a `CIRCLE`. Polylines of the reference
-  were counted as their sides.
+  end is within 0.03 mm of it on the paper, and is "across" where both are. On 417 of the
+  422 no line ends on the circle; four have two or four ends of lines that run to the
+  circle from outside; `el31.pdf` has 12 ends and 2 lines across a circle of 2.29 mm that
+  the reference draws as a `CIRCLE`. Polylines of the reference were counted as their sides.
 - **Another fit on the circle** (centre within 0.05 mm, radius within 0.03) is on 3 of the
-  400, the 3 whose reference draws one half twice: the PDF draws that half twice too, and
+  422, the 3 whose reference draws one half twice: the PDF draws that half twice too, and
   the arc was there beside the arc of 356 or 359 degrees before. No circle doubles one the
   read had.
+- **Five are asked the tolerance alone.** Their numbers have three decimals (the subpath
+  shows no grid of Distiller's) and they are 0.0046 to 0.0066 mm from their circles, where
+  0.01 is allowed; each was an arc of 355 to 360 degrees by that same tolerance.
 
 | Sheet | Gone | New | The reference there |
 |---|---|---|---|
 | `es06.pdf` | 191 arcs of 269.6 degrees (4 curves, 0.0864 mm) and 191 of 105.5 (1 curve, 0.0560 mm) | 191 circles of 0.0848 mm | a circle of 0.0939 mm in two halves |
 | `es06.pdf` | 193 arcs of 165.0 degrees (2 curves, 0.0778 mm) and 193 of 194.6 (3 curves, 0.0848 mm) | 193 circles of 0.0848 mm | the same |
+| `en01.pdf` | 21 arcs of 165.0 degrees (2 curves, 0.0778 mm) and 21 of 180.5 (2 curves, 0.0847 mm) | 21 circles of 0.0848 mm | a circle of 0.0937 mm in two halves |
 | `el06.pdf` | one arc of 269.6 degrees and one of 105.5, the same stroke | 1 circle of 0.0848 mm | a circle of 0.0750 mm |
-| `el18.pdf`, `el23.pdf`, `el31.pdf`, `el34.pdf` (1 each), `en09.pdf`, `en10.pdf`, `en12.pdf`, `en14.pdf` (2 each) | 12 arcs of 356.2 to 359.5 degrees (5 curves, 0.32 to 2.29 mm) | 12 circles | a circle |
+| `el18.pdf`, `el23.pdf`, `el31.pdf`, `el34.pdf`, `en49.pdf` (1 each), `en09.pdf`, `en10.pdf`, `en12.pdf`, `en14.pdf` (2 each) | 13 arcs of 355.3 to 359.5 degrees (5 curves, 0.25 to 2.29 mm) | 13 circles | a circle |
 | `ec11.pdf` (2), `en01.pdf` (1) | 3 arcs of 356.5 and 359.1 degrees (5 curves, 0.34 and 1.37 mm) | 3 circles | a circle in two halves, one of them drawn twice |
 
-- **The 386 arcs of 165 and 195 degrees on `es06.pdf` were paired with the reference's two
-  halves as arcs**, which is how the reference draws the symbol, and they are now 193
-  circles paired with the two halves as a circle. This is the one place where the read had
-  what the reference has and no longer has it in that form. The stroke is the stroke that is
-  read as 270 and 106 degrees from its other joint, and the rule cannot tell them apart: it
-  asks nothing of where a stroke starts. The radius is 0.0848 mm either way, 0.0090 under
-  the reference's; the arcs had 0.0778 and 0.0848.
+- **The 428 arcs of 165 and 181 or 195 degrees on `es06.pdf` and `en01.pdf` were paired
+  with the reference's two halves as arcs**, which is how the reference draws the symbol,
+  and they are now 214 circles paired with the two halves as a circle. This is the one
+  place where the read had what the reference has and no longer has it in that form. The
+  stroke is the stroke that is read as 270 and 106 degrees from its other joint, and the
+  rule does not tell them apart: it asks nothing of where a stroke starts. The radius is
+  0.0848 mm either way, 0.009 under the reference's; the arcs had 0.0778 and 0.0848.
 - The 191 arcs of 269.6 degrees were scored as arcs on a circle (a mismatch in shape) and
   the 191 of 105.5 as arcs of the reference's radius 0.038 mm out, four tenths of it.
-- **The 15 arcs of 356 to 360 degrees are the same defect on a larger circle**, found by
+- **The 16 arcs of 355 to 360 degrees are the same defect on a larger circle**, found by
   this measurement and not by the issue. The driver writes a circle as two halves with a
   curve of a step or two between them (`ec11.pdf`: a hook of one step, 65 steps in
   radius). Where the stroke starts on that curve the search cannot start: the curve alone
   has a radius under the least (0.05 mm), so no run from it fits, and the five curves from
   the second are an arc that stops a degree or two short. Where the same shape starts on a
-  half it is a circle by the tolerances (`ec11.pdf` has two of each). 12 of the 15 were
+  half it is a circle by the tolerances (`ec11.pdf` has two of each). 13 of the 16 were
   arcs on a reference circle and are circles on it.
 - The other 3 are scored as a circle on a reference arc, a mismatch in shape, and before as
   an arc on that arc with its ends 2.74, 2.75 and 0.66 mm out. The reference has the
   circle there (`ec11.pdf` at radius 110.2: one arc from 90 to 270 degrees twice and one
   from 270 to 90), and a joint where a third arc of the circle ends is not chained
-  ("Reference arcs laid end to end"), so the scoring sees a half. That is the measure's.
+  ("Reference arcs laid end to end"), so the scoring sees a half. That is the measure's
+  (issue 120).
 - `pdfprobe digest` over the 461 PDFs of the folder is the same to the byte: `drawing()` is
   unchanged.
 - The synthetic pairs (`typed --tsv`, 364 pairs): `truth.tsv`, `fits.tsv` and `conics.tsv`
-  are the same to the byte, and the report but for its timings.
+  are the same to the byte.
 
 **Elsewhere in the pairs.** A count of the content streams, outside the reader: 7,461
 strokes of six curves alone that end where they start, on 59 sheets, and 46,123 of four on
-172. The rule took 400 of the six: the others are circles by the tolerances already (they
+172. The rule took 422 of the six: the others are circles by the tolerances already (they
 are not asked) or were refused, and which of the two was not counted.
 
-**Cost.** The processor time of `pdfprobe arcs` on one sheet, the middle of 11 runs on a
-loaded machine, on the reader of 0.14.0: `es06.pdf` 0.23 s before and 0.27 after (384 circles
-taken), `en01.pdf` 0.38 and 0.40 (one taken), `tr-pc1.pdf` 0.26 and 0.25 (none; 1,118 closed
-strokes of six curves, circles already). `arc-pairs` over the 326 pairs, on 0.16.0, took 440 s
-of processor time before and 437 after, five runs side by side each. The rule asks the test
-once for each joint of a stroke, and only of a closed stroke of curves that has arcs and is
-no circle.
+**Cost.** `arc-pairs` over the 326 pairs took 135 s of processor time before and 136
+after, as five runs each, the ten side by side on a loaded machine. The rule fits the
+stroke once and its harmonics once, and only for a closed stroke of curves that has arcs
+and is no circle.
 
-**Not verified.** One writer: all 12 sheets are Distiller's, 384 of the 400 circles are one
-symbol on one sheet, and nothing is known of how the rule does on another writer's
-rounding. No closed stroke that is no circle and that the rule takes was found among those
-built by hand; the search for one was five shapes, not a study. The 15 strokes on the ten
-other sheets were not looked at one by one beyond `ec11.pdf`. The guard against an arc that
-is joined to an arc of another subpath has no test. `--dashes marked` and `merged` were not
-run. `--min-lines 8` and the times of single sheets were measured on the reader of 0.14.0
-and not again after the merge. The lines of the reference were looked for by their ends
-alone: a line that passes through a circle and ends elsewhere is not counted.
+**Not verified.** One writer: all 13 sheets are Distiller's, 406 of the 422 circles are one
+symbol on three sheets, and nothing is known of how the rule does on another writer's
+rounding. The level of the harmonics is the nominal one: the samples along a curve are not
+independent measurements (three stored points give eight), and the chi square was not
+calibrated on simulated circles as that of chains was, beyond the 240 hand-built circles
+of the table, all taken, and the 13 sheets. The shapes of the limit are those of the table:
+no pentagon, no ellipse (the ellipses are asked before this rule), no shape with sides
+written as lines (those are never asked), 40 placements with no turning of the shape
+against the grid. The 16 strokes on the eleven sheets were not looked at one by one beyond
+`ec11.pdf`. The guards against a part an ellipse took and an arc that goes on in another
+subpath are tested on a plan made by hand, since no stroke was found that reaches them.
+`--dashes marked` and `merged` and `--min-lines 8` were not run on this version (the first
+version changed the same rows with `--min-lines 8` as without). The lines of the reference
+were looked for by their ends alone: a line that passes through a circle and ends elsewhere
+is not counted.
 
 ### Known limits of the spike reader
 

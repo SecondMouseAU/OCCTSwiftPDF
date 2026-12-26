@@ -56,22 +56,35 @@ enum CurveClassifier {
     /// within the legacy tolerance or 3.5 sigma of it where that is more, to go one way round and
     /// not more than once, and to sweep at least the floor for curves. A point the subpath
     /// repeats between two of the curves is in `range` and is none of them.
-    ///
-    /// With `wholeTurn` the curves are a stroke that ends where it starts
-    /// (``closedCurveCircle(_:sigma:grid:_:)``): the test is given its points once each, the
-    /// last being the first again and one measurement.
     static func circle(
         _ elements: [ArcElement], range: Range<Int>, sigma: Double, grid: Double,
-        _ options: PDF.ArcFitting, wholeTurn: Bool = false
+        _ options: PDF.ArcFitting
     ) -> CurveCircle? {
         let curves = elements[range].filter { !$0.isPoint }
         let (points, positions) = samples(curves)
-        let once = wholeTurn ? points.count - 1 : points.count
         guard
             let test = CircleTest.run(
-                points: Array(points.prefix(once)), positions: Array(positions.prefix(once)),
-                length: positions[positions.count - 1], sigma: sigma),
-            test.isCircular, test.circle.radius >= options.minimumRadius,
+                points: points, positions: positions, length: positions[positions.count - 1],
+                sigma: sigma),
+            test.isCircular
+        else { return nil }
+        return built(
+            test, points: points, curves: curves, range: range, sigma: sigma, grid: grid, options)
+    }
+
+    /// The circle or arc of `test` as the fit of `curves`, whose samples are `points`, if it is
+    /// of a size the options allow, the points lie within the legacy tolerance or 3.5 sigma of
+    /// it where that is more, and they go one way round, not more than once, over at least the
+    /// floor for curves.
+    ///
+    /// Whether the points are a circle's is the caller's to ask: by the test's own verdict for
+    /// a chain (``circle(_:range:sigma:grid:_:)``), by the harmonics of a whole turn for a
+    /// stroke that closes (``closedCurveCircle(_:sigma:grid:_:)``).
+    static func built(
+        _ test: CircleTest, points: [SIMD2<Double>], curves: [ArcElement], range: Range<Int>,
+        sigma: Double, grid: Double, _ options: PDF.ArcFitting
+    ) -> CurveCircle? {
+        guard test.circle.radius >= options.minimumRadius,
             test.circle.radius <= options.maximumRadius
         else { return nil }
         let tolerance = max(

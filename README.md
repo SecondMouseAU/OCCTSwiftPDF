@@ -135,8 +135,9 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // search finds going all the way round is asked the same where its chords average 1.41 grid steps
 // or more, and is a CIRCLE only where it is one.
 // A stroke of curves alone that closes on itself, where the tolerances made arcs of its pieces,
-// is asked whole too, on any grid: where the test takes it for one circle from every joint it
-// is one CIRCLE (`decidedBy == .test`), not two arcs that lie over one another.
+// is asked whole too, on any grid: where it is within the noise of one circle, once round, and
+// its second to sixth harmonics are not significant, it is one CIRCLE (`decidedBy == .test`),
+// not two arcs that lie over one another or an arc a degree short of the turn.
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
 // Every entity says how it was stroked, as a DXF's does ("Line types" below; a dashed line that
 // the writer drew dash by dash is recovered only with `PDF.ArcFitting(dashedLines: .merged)`).
@@ -309,23 +310,45 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   at every placement and size tried, 4 to 40 grid steps (issue 108). `chainCircles = false`
   turns the rule off with the rest of the test.
 - **Upgrading from 0.16.0**, `fittedDrawing()` asks a closed stroke of curves whole (above),
-  where the tolerances made arcs of its pieces (issue 98). What changes: such a stroke that the
-  test takes for one circle from each of its joints is one `CIRCLE` with `decidedBy == .test`,
-  where 0.16.0 gave two `ARC`s of two circles, which lay over one another or met by where the
-  writer started the stroke, and left one of its curves a spline of its own. The circle is
-  fitted to the whole stroke and can be further from it than `tolerance`, up to 3.5 times the
-  noise of the file's coordinates, as any fit with `decidedBy == .test` can. On the paired
-  corpus that is 400 circles in place of 785 arcs on 12 sheets of Acrobat Distiller's, each on
-  a circle of the reference; the other 314 sheets read the same, row for row. The radius of
-  the 385 small ones is 0.0848 mm against 0.0939 and 0.0750 in the reference, a tenth out,
-  as the arcs they replace were: the writer's rounding left one shape of 4 grid steps for both. 384 of the 400
-  are one symbol on one sheet (`es06.pdf`, a circle of 4 grid steps in radius in six curves),
-  and for 193 of those 0.16.0 gave the two halves the reference draws the circle as (165 and
-  195 degrees), which are now the one circle. One more is that symbol on `el06.pdf`. The
-  other 15, on ten sheets, were an `ARC` of 356 to 360 degrees from five of a circle's six
-  curves, where the stroke starts on the curve of a step or two that the driver puts between
-  the two halves. No option is new: `PDF.ArcFitting(chainCircles: false)` turns the
-  rule off, with everything else the calibrated test finds. `drawing()` is unchanged.
+  where the tolerances made arcs of its pieces (issue 98). What changes: such a stroke that is
+  within the tolerance, or 3.5 times the noise of the file's coordinates where that is more, of
+  one circle, goes once round it, and (where the noise is what allows the more) has no
+  significant harmonic from the second to the sixth, is one `CIRCLE` with
+  `decidedBy == .test`. 0.16.0 gave either two `ARC`s of two circles, which lay over one
+  another or met by where the writer started the stroke, or one `ARC` of 355 to 360 degrees
+  from all but one of the curves, with the curve left over a spline of its own. The entities
+  of such a sheet are fewer and their identities change: the circle has an identity of its
+  own, where each arc and the spline had one, so a caller that keeps identities across
+  versions finds those gone. The circle is fitted to the whole stroke and can be further from
+  it than `tolerance`, as any fit with `decidedBy == .test` can. On the paired corpus that is
+  422 circles in place of 828 arcs on 13 sheets of Acrobat Distiller's, each on a circle of
+  the reference; the other 313 sheets read the same, row for row. 406 of the 422 are one
+  symbol on three sheets (384 on `es06.pdf`, 21 on `en01.pdf`, 1 on `el06.pdf`: a circle of
+  4 grid steps in radius in six curves), and for 214 of those 0.16.0 gave the two halves the
+  reference draws the circle as (165 and 181 or 195 degrees), which are now the one circle.
+  The radius of these 406 is 0.0848 mm: 9.6 per cent under the reference's 0.0939 on
+  `es06.pdf` and 0.0937 on `en01.pdf`, and 13.1 per cent over its 0.0750 on `el06.pdf`, as the
+  arcs they replace were out, since the writer's rounding left one shape of 4 grid steps for
+  all three (issue 118). The other 16, on eleven sheets, were the one `ARC` of 355 to 360
+  degrees, where the stroke starts on the curve of a step or two that the driver puts between
+  the two halves. **The limit:** on a grid, a closed stroke of curves that is within about a
+  quarter of a grid step of a circle all the way round is read as a `CIRCLE`, because the
+  rounding moves a circle's own points further than that. Of hand-built strokes at 40
+  placements on a grid of 0.085 mm: a square with corners rounded to 0.8 of its half-width
+  is a `CIRCLE` at 40, 33 and 33 placements where the half-width is 3, 4 and 5 steps and at
+  none from 6 steps; one with corners of 0.6 at 14 where it is 3 steps and at none from 4 (a
+  square of ten steps with corners of three is refused at all 40); a hexagon with corners of
+  0.8 of its inradius at 13 to 34 up to 12 steps of inradius, one with corners of 0.3 at 7
+  where it is 3 steps and at none from 4; an obround a tenth longer than it is wide at 15 to
+  34 up to 6 steps and at none from 8, and one a quarter longer at none. 0.16.0 read none of
+  the squares and hexagons on that grid as a circle (they were arcs and splines), and on
+  Distiller's grid of 0.021 mm it read 53 of 720 such squares and 167 of 720 such obrounds as
+  circles already, by the test of chains and the tolerances. A caller that must tell a
+  rounded square or hexagon of a few grid steps from a circle cannot do it from a circle with
+  `decidedBy == .test` (`fit.gridStep` is the step, `fit.maxResidual` how far the stroke is
+  from the circle). No option is new:
+  `PDF.ArcFitting(chainCircles: false)` turns the rule off, with everything else the
+  calibrated test finds. `drawing()` is unchanged.
 
 ## Line types
 

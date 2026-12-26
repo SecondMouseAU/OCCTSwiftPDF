@@ -8,7 +8,7 @@ import Foundation
 
 extension CurveClassifier {
     /// The circle that the subpath `elements` is, where it is curves only, ends where it
-    /// starts, and the test takes the whole of it for one circle from every joint.
+    /// starts, and the whole of it is one circle.
     ///
     /// This is asked of a stroke the tolerances cut into arcs (issue 98). A writer that rounds
     /// to a grid leaves a circle of a few steps in radius further from any circle than the
@@ -16,39 +16,74 @@ extension CurveClassifier {
     /// from its best circle, where 0.01 is allowed. The search from the left then takes the
     /// longest run that does fit, and what is left is an arc of another circle: four curves
     /// over 270 degrees at 0.086 mm and one over 106 at 0.056, or two over 165 and three over
-    /// 195 where the same stroke starts at its other joint. A subpath that closes needs no
-    /// search, since the run it would be is known: all of it.
+    /// 195 where the same stroke starts at its other joint. And a stroke that starts on a
+    /// curve too small to be an arc (a step or two between a driver's two halves) is an arc
+    /// of all its curves but that one, a degree or two short of the turn. A subpath that
+    /// closes needs no search, since the run it would be is known: all of it.
     ///
-    /// The whole is held to what the test holds a chain of curves to
-    /// (``circle(_:range:sigma:grid:_:wholeTurn:)``): taken for a circle at noise `sigma`,
-    /// within the tolerance, or 3.5 `sigma` where that is more, of every vertex and of the
-    /// points sampled along every curve, going one way and once round. The points are given
+    /// The whole is held to what a chain of curves is held to
+    /// (``built(_:points:curves:range:sigma:grid:_:)``): within the tolerance, or 3.5 `sigma`
+    /// where that is more, of every vertex and of the points sampled along every curve, going
+    /// one way and once round, with no part of the circle drawn twice. The points are given
     /// once each, the last being the first again.
     ///
-    /// The test reads what the circle leaves along the stroke from where it starts, and a
-    /// stroke that closes could start at any of its joints: so it is asked from each of them
-    /// in turn and must take the stroke from all. What it leaves at the ends of the stretch
-    /// weighs more than what it leaves in the middle, and the two strokes above, which are one
-    /// shape, have chi squares of 8.7 and 1.9 from their own starts.
+    /// Where it is the noise that allows more than the tolerance, the stroke must also leave
+    /// nothing a circle does not: the second to the sixth harmonic of its distance from the
+    /// circle are together not significant at that noise (``TurnHarmonics``). That is what
+    /// tells the circle from a square or a hexagon with rounded corners a few steps across,
+    /// which is as near its circle as the rounding puts a circle's own points, and the
+    /// answer is the same wherever the stroke starts. Where the tolerance is the wider (a
+    /// file whose numbers are finer than it), nothing more is asked, as arc recovery asks
+    /// nothing more of a run: the harmonics of points that are known that well are all
+    /// significant, and the tolerance is what says how far from a circle a circle may be.
     static func closedCurveCircle(
         _ elements: [ArcElement], sigma: Double, grid: Double, _ options: PDF.ArcFitting
     ) -> CurveCircle? {
         let curves = elements.filter { !$0.isPoint }
         guard let first = curves.first, let last = curves.last, curves.allSatisfy(\.isCurve),
-            first.start == last.end,
-            let found = circle(
-                elements, range: 0..<elements.count, sigma: sigma, grid: grid, options,
-                wholeTurn: true)
+            first.start == last.end
         else { return nil }
-        for start in curves.indices.dropFirst() {
-            let (points, positions) = samples(Array(curves[start...] + curves[..<start]))
+        let (points, positions) = samples(curves)
+        // Once round: the points that close the stroke are its first again. A curve of no
+        // length at the end leaves more than one of them.
+        var once = points.count
+        while once > 1,
+            ArcRecovery.distance(points[once - 1], points[0]) <= DistinctPoints.coincidence
+        {
+            once -= 1
+        }
+        guard
+            let test = CircleTest.run(
+                points: Array(points[..<once]), positions: Array(positions[..<once]),
+                length: positions[positions.count - 1], sigma: sigma)
+        else { return nil }
+        let allowed = max(options.tolerance, options.relativeTolerance * test.circle.radius)
+        if 3.5 * sigma >= allowed {
+            let distinct = DistinctPoints.indices(Array(points[..<once])).map { points[$0] }
             guard
-                let test = CircleTest.run(
-                    points: Array(points.dropLast()), positions: Array(positions.dropLast()),
-                    length: positions[positions.count - 1], sigma: sigma),
-                test.isCircular
+                let chiSquare = TurnHarmonics.chiSquare(
+                    of: distinct, about: test.circle, sigma: sigma),
+                chiSquare < TurnHarmonics.chiSquareLimit
             else { return nil }
         }
-        return found
+        // Once round is once over every part of the circle. The walk of a chain asks that no
+        // point falls behind the one before it by more than the noise of two points; a stroke
+        // a few steps across that backs up and draws a part again does that in steps each
+        // smaller than the noise, so here no point may fall that far behind the furthest
+        // point reached.
+        let (turn, steps) = ArcRecovery.walk(
+            DistinctPoints.indices(points).map { points[$0] }, about: test.circle)
+        let backwards = ArcRecovery.backwardsBound(
+            tolerance: max(allowed, 3.5 * sigma), radius: test.circle.radius)
+        var place = 0.0
+        var furthest = 0.0
+        for step in steps {
+            place += turn >= 0 ? step : -step
+            furthest = max(furthest, place)
+            guard furthest - place <= backwards else { return nil }
+        }
+        return built(
+            test, points: points, curves: curves, range: 0..<elements.count, sigma: sigma,
+            grid: grid, options)
     }
 }

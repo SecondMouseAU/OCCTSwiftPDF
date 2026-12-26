@@ -61,13 +61,34 @@ struct ClosedCurveCircleTests {
         [(-10, -3), (-8, -5), (-5, -5)], [(-2, -5), (0, -3), (0, 0)],
     ]
 
-    static func operators(_ stroke: Stroke, from start: (Double, Double) = (296.7, 371.16))
-        -> String
-    {
+    /// A stroke of `ec11.pdf`, one of two that start so: a circle of 65 steps in radius as two
+    /// halves with a curve of a step or two between them, from the first of those curves.
+    static let fromHook: Stroke = [
+        [(0, -1), (0, -1), (0, 1)], [(0, 36), (-30, 66), (-65, 66)],
+        [(-101, 66), (-130, 36), (-130, 1)], [(-130, -1), (-130, -1), (-130, 0)],
+        [(-130, -36), (-101, -64), (-65, -64)], [(-30, -64), (-1, -36), (0, 0)],
+    ]
+
+    /// A square of ten steps with corners of three, its sides curves that are straight: half
+    /// a step from its best circle (the review of issue 98).
+    static let roundedSquare: Stroke = [
+        [(1, 0), (3, 0), (4, 0)], [(6, 0), (7, 1), (7, 3)], [(7, 4), (7, 6), (7, 7)],
+        [(7, 9), (6, 10), (4, 10)], [(3, 10), (1, 10), (0, 10)], [(-2, 10), (-3, 9), (-3, 7)],
+        [(-3, 6), (-3, 4), (-3, 3)], [(-3, 1), (-2, 0), (0, 0)],
+    ]
+
+    /// The operators of a stroke whose steps are `scale` of Distiller's, written to `digits`
+    /// decimals: with three and a scale that is no whole number, the numbers of a file that
+    /// keeps more than Distiller does.
+    static func operators(
+        _ stroke: Stroke, from start: (Double, Double) = (296.7, 371.16), scale: Double = 1,
+        digits: Int = 2
+    ) -> String {
         func place(_ point: (Int, Int)) -> String {
             String(
-                format: "%.2f %.2f", start.0 + Double(point.0) * stepPoints,
-                start.1 + Double(point.1) * stepPoints)
+                format: "%.\(digits)f %.\(digits)f",
+                start.0 + Double(point.0) * stepPoints * scale,
+                start.1 + Double(point.1) * stepPoints * scale)
         }
         var out = String(format: "%.2f %.2f m", start.0, start.1)
         for points in stroke {
@@ -77,22 +98,70 @@ struct ClosedCurveCircleTests {
         return out
     }
 
-    static func page(_ stroke: Stroke) throws -> PDF.Page {
-        try FittedDrawingTests.page("0.36 w " + operators(stroke) + " S")
+    static func page(_ stroke: Stroke, scale: Double = 1, digits: Int = 2) throws -> PDF.Page {
+        try FittedDrawingTests.page(
+            "0.36 w " + operators(stroke, scale: scale, digits: digits) + " S")
+    }
+
+    /// One stroke as the read meets it: its elements in millimetres on the paper, the grid
+    /// they show and the noise the page gives a coordinate of it.
+    struct Read {
+        var page: PDF.Page
+        var elements: [ArcElement]
+        var grid: Double
+        var sigma: Double
+
+        /// The stroke's points once round, as the whole is asked: without those that close it.
+        var once: [SIMD2<Double>] {
+            let points = CurveClassifier.samples(elements.filter { !$0.isPoint }).points
+            var count = points.count
+            while count > 1,
+                ArcRecovery.distance(points[count - 1], points[0]) <= DistinctPoints.coincidence
+            {
+                count -= 1
+            }
+            return DistinctPoints.of(Array(points[..<count])).points
+        }
+
+        /// How far the stroke is from its best circle, and the chi square of the harmonics.
+        func asked() throws -> (worst: Double, chiSquare: Double) {
+            let points = once
+            let circle = try #require(Circle.fitting(points))
+            let chiSquare = try #require(
+                TurnHarmonics.chiSquare(of: points, about: circle, sigma: sigma))
+            return (ArcRecovery.residuals(of: points, about: circle).worst, chiSquare)
+        }
+
+        /// The circle the whole stroke is, by the rule.
+        var whole: CurveCircle? {
+            CurveClassifier.closedCurveCircle(
+                elements, sigma: sigma, grid: grid, PDF.ArcFitting())
+        }
+    }
+
+    static func read(_ stroke: Stroke, scale: Double = 1, digits: Int = 2) throws -> Read {
+        let page = try page(stroke, scale: scale, digits: digits)
+        let subpath = try #require(page.paths.first?.subpaths.first)
+        let grids = page.subpathGrids()
+        let noise = page.coordinateNoise(
+            PDF.ArcFitting(), grids: grids, searched: page.searchedSubpaths())
+        return Read(
+            page: page, elements: page.elements(of: subpath), grid: grids[0][0],
+            sigma: noise.sigma(grid: grids[0][0]).value)
     }
 
     /// The stroke's elements in millimetres on the paper and the grid they show.
     static func elements(_ stroke: Stroke) throws -> (elements: [ArcElement], grid: Double) {
-        let page = try page(stroke)
-        let subpath = try #require(page.paths.first?.subpaths.first)
-        return (page.elements(of: subpath), page.subpathGrids()[0][0])
+        let read = try read(stroke)
+        return (read.elements, read.grid)
     }
 
     /// The read with the calibrated test off, which is the read before the rule.
-    static func pieces(_ stroke: Stroke) throws -> [PDF.ArcFit] {
+    static func pieces(_ stroke: Stroke, scale: Double = 1, digits: Int = 2) throws -> [PDF.ArcFit]
+    {
         var options = PDF.ArcFitting()
         options.chainCircles = false
-        return try page(stroke).fittedDrawing(options).fits
+        return try page(stroke, scale: scale, digits: digits).fittedDrawing(options).fits
     }
 
     // MARK: The circle
@@ -182,32 +251,25 @@ struct ClosedCurveCircleTests {
         #expect(!run.isCircle && abs(abs(run.sweep) * 180 / .pi - 269.6) < 0.1)
     }
 
-    @Test("the test takes the stroke from every joint")
-    func everyJoint() throws {
-        let (elements, grid) = try Self.elements(Self.fromCorner)
-        let sigma = grid / 12.0.squareRoot()
+    @Test("the stroke is asked one question, with one answer, wherever it starts")
+    func whereverItStarts() throws {
+        let corner = try Self.read(Self.fromCorner)
+        #expect(abs(corner.sigma - Self.sigma) < 1e-12)
         var chiSquares: [Double] = []
-        for start in elements.indices {
-            let turned = Array(elements[start...] + elements[..<start])
-            let (points, positions) = CurveClassifier.samples(turned)
-            let test = try #require(
-                CircleTest.run(
-                    points: Array(points.dropLast()), positions: Array(positions.dropLast()),
-                    length: positions[positions.count - 1], sigma: sigma))
-            #expect(test.isCircular && test.chiSquare < CircleTest.chiSquareLimit)
-            chiSquares.append(test.chiSquare)
+        for start in corner.elements.indices {
+            var turned = corner
+            turned.elements = Array(corner.elements[start...] + corner.elements[..<start])
+            chiSquares.append(try turned.asked().chiSquare)
+            let found = try #require(turned.whole)
+            #expect(found.arc.isCircle && found.arc.curves == 6 && found.arc.range == 0..<6)
         }
-        // From its own start, with the vertex furthest from the circle at both ends of the
-        // stretch, it is nearest the limit of 9.21; from the others 0.4 to 4.6.
-        #expect(chiSquares.count == 6)
-        if chiSquares.count == 6 {
-            #expect(abs(chiSquares[0] - 8.7) < 0.1)
-            #expect(chiSquares.dropFirst().allSatisfy { $0 < 5 })
-        }
-        let found = try #require(
-            CurveClassifier.closedCurveCircle(
-                elements, sigma: sigma, grid: grid, PDF.ArcFitting()))
-        #expect(found.arc.isCircle && found.arc.curves == 6 && found.arc.range == 0..<6)
+        chiSquares.append(try Self.read(Self.fromLeft).asked().chiSquare)
+        // 14.8 where 23.21 is the limit. The test of chains, which reads the residual against
+        // the length from the start, gives this stroke 8.7 from one joint and 0.4 from
+        // another, where 9.21 is its limit.
+        #expect(chiSquares.count == 7)
+        #expect(chiSquares.allSatisfy { abs($0 - 14.77) < 0.01 })
+        #expect(TurnHarmonics.chiSquareLimit == 23.21)
     }
 
     @Test(
@@ -235,7 +297,103 @@ struct ClosedCurveCircleTests {
         #expect(paired.count == 384 && paired.allSatisfy(\.referenceIsCircle))
     }
 
+    @Test("a stroke that starts on the curve of a step between two halves is one circle")
+    func fromTheHook() throws {
+        // The search cannot start on a curve too small to be an arc, so the five curves from
+        // the second were an arc a degree short of the turn and the first a spline.
+        let pieces = try Self.pieces(Self.fromHook)
+        #expect(pieces.map(\.segments) == [5])
+        if let arc = pieces.first {
+            #expect(arc.shape == .arc && abs(arc.sweepDeg - 359.1) < 0.1)
+        }
+        let fitted = try Self.page(Self.fromHook).fittedDrawing()
+        #expect(RepeatedPointTests.kinds(fitted.drawing) == ["CIRCLE"])
+        let fit = try #require(fitted.fits.first)
+        #expect(fit.shape == .circle && fit.segments == 6 && fit.decidedBy == .test)
+        #expect(abs(fit.radius - 1.3753) < 0.0002)
+        // Within the tolerance, and the harmonics are asked all the same on this grid.
+        let read = try Self.read(Self.fromHook)
+        let asked = try read.asked()
+        #expect(asked.worst < PDF.ArcFitting().tolerance)
+        #expect(3.5 * read.sigma > PDF.ArcFitting().tolerance)
+        #expect(asked.chiSquare < TurnHarmonics.chiSquareLimit)
+    }
+
+    @Test("in a file of finer numbers than the tolerance, the tolerance is what is asked")
+    func finerNumbers() throws {
+        // The same stroke a third of a per cent larger, written to three decimals: its
+        // numbers are on no grid a writer rounds to, and the noise is the floor.
+        let read = try Self.read(Self.fromHook, scale: 1.0031, digits: 3)
+        #expect(read.grid < 0.001 && 3.5 * read.sigma < PDF.ArcFitting().tolerance)
+        let asked = try read.asked()
+        // 0.006 mm from its circle: every harmonic of points known that well is significant.
+        #expect(asked.worst < PDF.ArcFitting().tolerance && asked.worst > 3.5 * read.sigma)
+        #expect(asked.chiSquare > 10 * TurnHarmonics.chiSquareLimit)
+        #expect(read.whole != nil)
+        let fitted = read.page.fittedDrawing()
+        #expect(RepeatedPointTests.kinds(fitted.drawing) == ["CIRCLE"])
+        #expect(fitted.fits.first?.segments == 6)
+        #expect(try Self.pieces(Self.fromHook, scale: 1.0031, digits: 3).map(\.segments) == [5])
+    }
+
     // MARK: What is no circle
+
+    @Test("in a file of finer numbers, a stroke further from its circle than the tolerance is not")
+    func finerNumbersTooFar() throws {
+        // The sheet's stroke with numbers of three decimals: 0.014 mm from its circle is no
+        // rounding of such a file's.
+        let read = try Self.read(Self.fromCorner, scale: 1.0031, digits: 3)
+        #expect(read.grid < 0.001 && 3.5 * read.sigma < PDF.ArcFitting().tolerance)
+        #expect(try read.asked().worst > PDF.ArcFitting().tolerance)
+        #expect(read.whole == nil)
+        let fitted = read.page.fittedDrawing()
+        #expect(fitted.fits.map(\.segments) == [4, 1])
+        #expect(fitted.fits.allSatisfy { $0.shape == .arc })
+    }
+
+    @Test("a square of ten steps with rounded corners is the arcs it was, on either grid")
+    func roundedSquare() throws {
+        for scale in [1.0, 4.0] {
+            let read = try Self.read(Self.roundedSquare, scale: scale)
+            #expect(abs(read.grid - scale * Self.step) < 1e-9)
+            // Half a step from its best circle, where the noise allows one: nearer than the
+            // sheet's circle is to its own. It is the fourth harmonic that says what it is.
+            let asked = try read.asked()
+            #expect(abs(asked.worst / read.grid - 0.543) < 0.001)
+            #expect(asked.worst < 3.5 * read.sigma)
+            #expect(abs(asked.chiSquare - 99.6) < 0.1)
+            #expect(read.whole == nil)
+            let fitted = read.page.fittedDrawing()
+            // The tolerances take its corners, so the whole is asked.
+            #expect(fitted.fits.count >= 4)
+            #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.decidedBy == .gates })
+            #expect(!RepeatedPointTests.kinds(fitted.drawing).contains("CIRCLE"))
+        }
+        // With its sides written as lines it has chords, and is not asked.
+        var lined = Self.roundedSquare
+        for side in [0, 2, 4, 6] { lined[side] = [lined[side][2]] }
+        let fitted = try Self.page(lined).fittedDrawing()
+        #expect(
+            RepeatedPointTests.kinds(fitted.drawing)
+                == ["LINE", "ARC", "LINE", "ARC", "LINE", "ARC", "LINE", "ARC"])
+    }
+
+    @Test("a stroke that backs up and draws a quarter again is the arcs it was")
+    func backsUp() throws {
+        // The sheet's stroke with its second curve drawn forwards, backwards and forwards.
+        var stroke = Self.fromCorner
+        stroke.insert(contentsOf: [[(-1, 5), (1, 3), (1, 1)], Self.fromCorner[1]], at: 2)
+        let read = try Self.read(stroke)
+        // It is as near its circle as the stroke that does not back up, and each step back
+        // along a curve of 90 degrees is smaller than the noise of two points.
+        let asked = try read.asked()
+        #expect(asked.worst < 3.5 * read.sigma)
+        #expect(asked.chiSquare < TurnHarmonics.chiSquareLimit)
+        #expect(read.whole == nil)
+        let fitted = read.page.fittedDrawing()
+        #expect(fitted.fits.map(\.segments) == [6, 1])
+        #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.decidedBy == .gates })
+    }
 
     @Test("a stroke that stops a curve short of its start is the arcs it was")
     func stopsShort() throws {
@@ -252,79 +410,54 @@ struct ClosedCurveCircleTests {
                 elements, sigma: Self.sigma, grid: grid, PDF.ArcFitting()) == nil)
     }
 
-    @Test("a stroke that goes twice round is the arcs it was")
+    @Test("a stroke that goes twice round is not asked for one turn")
     func twiceRound() throws {
-        let twice = Self.fromCorner + Self.fromCorner
-        let fitted = try Self.page(twice).fittedDrawing()
-        #expect(fitted.fits.map(\.segments) == [4, 1, 4, 1])
-        #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.decidedBy == .gates })
-        let (elements, grid) = try Self.elements(twice)
-        #expect(elements.count == 12 && elements[0].start == elements[11].end)
-        let points = [elements[0].start] + elements.flatMap(\.samples)
+        // The stroke of 65 steps twice over: it is as near its circle as once, and its
+        // harmonics are not significant, so it is the turn that refuses it.
+        let twice = Self.fromHook + Self.fromHook
+        let read = try Self.read(twice)
+        #expect(read.elements.count == 12 && read.elements[0].start == read.elements[11].end)
+        let asked = try read.asked()
+        #expect(asked.worst < PDF.ArcFitting().tolerance)
+        #expect(asked.chiSquare < TurnHarmonics.chiSquareLimit)
+        let points = [read.elements[0].start] + read.elements.flatMap(\.samples)
         let circle = try #require(Circle.fitting(points))
         #expect(abs(abs(ArcRecovery.walk(points, about: circle).total) - 4 * .pi) < 1e-9)
-        #expect(
-            CurveClassifier.closedCurveCircle(
-                elements, sigma: Self.sigma, grid: grid, PDF.ArcFitting()) == nil)
+        #expect(read.whole == nil)
+        let fitted = read.page.fittedDrawing()
+        // The read is the tolerances' own, as it was: a circle of the six curves from the
+        // second, and an arc of the last five.
+        #expect(fitted.fits.map(\.segments) == [6, 5])
+        #expect(fitted.fits.allSatisfy { $0.decidedBy == .gates })
     }
 
     @Test("an obround of eight steps by thirteen is further from a circle than the noise")
     func obroundTooFar() throws {
         let stroke = Self.obround(radius: 4, handle: 2, apart: 5)
-        let fitted = try Self.page(stroke).fittedDrawing()
+        let read = try Self.read(stroke)
+        #expect(abs(read.grid - Self.step) < 1e-9)
+        #expect(try read.asked().worst > 3.5 * read.sigma)
+        #expect(read.whole == nil)
         // Its two half circles are arcs by the tolerances, so the whole is asked.
+        let fitted = read.page.fittedDrawing()
         #expect(fitted.fits.count == 2)
         #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.segments == 2 })
-        #expect(fitted.fits.allSatisfy { abs($0.gridStep - Self.step) < 1e-9 })
-        let (elements, _) = try Self.elements(stroke)
-        let points = [elements[0].start] + elements.flatMap(\.samples)
-        let circle = try #require(Circle.fitting(points))
-        #expect(ArcRecovery.residuals(of: points, about: circle).worst > 3.5 * Self.sigma)
     }
 
-    @Test("an obround of ten steps by thirteen is within the noise, and the test refuses it")
+    @Test("an obround of ten steps by thirteen is within the noise, and its harmonics refuse it")
     func obroundRefused() throws {
         let stroke = Self.obround(radius: 5, handle: 3, apart: 3)
-        let fitted = try Self.page(stroke).fittedDrawing()
-        // The tolerances take arcs of it, so the whole is asked.
-        #expect(!fitted.fits.isEmpty)
-        #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.decidedBy == .gates })
-        #expect(fitted.fits.allSatisfy { abs($0.gridStep - Self.step) < 1e-9 })
-        let (elements, grid) = try Self.elements(stroke)
-        let (points, positions) = CurveClassifier.samples(elements)
-        let circle = try #require(Circle.fitting(points))
+        let read = try Self.read(stroke)
+        #expect(abs(read.grid - Self.step) < 1e-9)
         // 0.79 of a step from the best circle, where 1.01 is allowed.
-        #expect(ArcRecovery.residuals(of: points, about: circle).worst < 3.5 * Self.sigma)
-        let test = try #require(
-            CircleTest.run(
-                points: Array(points.dropLast()), positions: Array(positions.dropLast()),
-                length: positions[positions.count - 1], sigma: grid / 12.0.squareRoot()))
-        #expect(!test.isCircular && test.chiSquare > 3 * CircleTest.chiSquareLimit)
-    }
-
-    @Test("an obround of four steps by five of a coarser grid is refused from its second joint")
-    func coarserGrid() throws {
-        // Every coordinate of this stroke is even, so its grid is 0.042 mm and its noise twice
-        // Distiller's: the test takes it from its own start and not from the next joint.
-        let stroke = Self.obround(radius: 4, handle: 2, apart: 2)
-        let fitted = try Self.page(stroke).fittedDrawing()
+        let asked = try read.asked()
+        #expect(asked.worst < 3.5 * read.sigma && asked.worst > 0.75 * read.grid)
+        #expect(asked.chiSquare > 5 * TurnHarmonics.chiSquareLimit)
+        #expect(read.whole == nil)
+        // The tolerances take arcs of it, so the whole is asked.
+        let fitted = read.page.fittedDrawing()
         #expect(!fitted.fits.isEmpty)
         #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.decidedBy == .gates })
-        #expect(fitted.fits.allSatisfy { abs($0.gridStep - 2 * Self.step) < 1e-9 })
-        let (elements, grid) = try Self.elements(stroke)
-        let sigma = grid / 12.0.squareRoot()
-        var verdicts: [Bool] = []
-        for start in elements.indices {
-            let turned = Array(elements[start...] + elements[..<start])
-            let (points, positions) = CurveClassifier.samples(turned)
-            let test = try #require(
-                CircleTest.run(
-                    points: Array(points.dropLast()), positions: Array(positions.dropLast()),
-                    length: positions[positions.count - 1], sigma: sigma))
-            #expect(test.maxResidual < 3.5 * sigma)
-            verdicts.append(test.isCircular)
-        }
-        #expect(verdicts.first == true && verdicts.dropFirst().first == false)
     }
 
     @Test("a stroke the tolerances took no arc of is left to the search of chains")
@@ -344,29 +477,16 @@ struct ClosedCurveCircleTests {
                 elements, sigma: grid / 12.0.squareRoot(), grid: grid, options) != nil)
     }
 
-    @Test("a stroke the test takes from its start and not from another joint is no circle")
-    func anotherJoint() throws {
-        let (elements, grid) = try Self.elements(Self.dented)
-        let sigma = grid / 12.0.squareRoot()
-        var verdicts: [Bool] = []
-        for start in elements.indices {
-            let turned = Array(elements[start...] + elements[..<start])
-            let (points, positions) = CurveClassifier.samples(turned)
-            let test = try #require(
-                CircleTest.run(
-                    points: Array(points.dropLast()), positions: Array(positions.dropLast()),
-                    length: positions[positions.count - 1], sigma: sigma))
-            #expect(test.maxResidual < 3.5 * sigma)
-            verdicts.append(test.isCircular)
-        }
-        // From the start, with the dent a quarter of the way along, the chi square is 3.9;
-        // from the next joint, with the dent at the end, 28.7.
-        #expect(verdicts == [true, false, false, true])
-        #expect(
-            CurveClassifier.closedCurveCircle(elements, sigma: sigma, grid: grid, PDF.ArcFitting())
-                == nil)
+    @Test("a circle of five steps with one vertex moved two steps is refused")
+    func dentedCircle() throws {
+        let read = try Self.read(Self.dented)
+        // 0.80 of a step from its best circle, within the noise.
+        let asked = try read.asked()
+        #expect(asked.worst < 3.5 * read.sigma && asked.worst > 0.75 * read.grid)
+        #expect(asked.chiSquare > 2 * TurnHarmonics.chiSquareLimit)
+        #expect(read.whole == nil)
         // The tolerances take its lower half, so the whole is asked.
-        let fitted = try Self.page(Self.dented).fittedDrawing()
+        let fitted = read.page.fittedDrawing()
         #expect(!fitted.fits.isEmpty && fitted.fits.allSatisfy { $0.shape == .arc })
     }
 
@@ -391,5 +511,132 @@ struct ClosedCurveCircleTests {
         let fit = try #require(fitted.fits.first)
         #expect(fit.shape == .circle && fit.segments == 4 && fit.decidedBy == .gates)
         #expect(abs(fit.radius - 0.0748) < 0.0002)
+    }
+
+    // MARK: The stroke as it is written
+
+    @Test("a curve of no length at the end of the stroke changes nothing of the circle")
+    func curveOfNoLength() throws {
+        let plain = try #require(try Self.page(Self.fromCorner).fittedDrawing().fits.first)
+        // Four equal points: a curve, and no point the subpath repeats.
+        let stroke = Self.fromCorner + [[(0, 0), (0, 0), (0, 0)]]
+        let read = try Self.read(stroke)
+        #expect(read.elements.count == 7 && read.elements.allSatisfy(\.isCurve))
+        let fitted = read.page.fittedDrawing()
+        #expect(RepeatedPointTests.kinds(fitted.drawing) == ["CIRCLE"])
+        let fit = try #require(fitted.fits.first)
+        #expect(fit.shape == .circle && fit.segments == 7)
+        // The points that close the stroke are its first again, however many: counted, they
+        // would pull the circle to that vertex (0.0845 mm).
+        #expect(abs(fit.radius - plain.radius) < 1e-9)
+        #expect(abs(fit.maxResidual - plain.maxResidual) < 1e-9)
+    }
+
+    // MARK: What the stroke's pieces are
+
+    /// The plan of a page of one stroke as the rule meets it: the arcs the tolerances took
+    /// and nothing else planned.
+    static func planned(_ stroke: Stroke) throws -> (
+        page: PDF.Page, work: PDF.Page.SubpathWork, arcs: PDF.Page.ArcPlan, plan: PDF.Page.CurvePlan
+    ) {
+        let read = try read(stroke)
+        let page = read.page
+        let options = PDF.ArcFitting()
+        let grids = page.subpathGrids()
+        let searched = page.searchedSubpaths()
+        let noise = page.coordinateNoise(options, grids: grids, searched: searched)
+        let arcs = page.arcPlan(options, grids: grids, searched: searched, noise: noise)
+        var plan = PDF.Page.CurvePlan()
+        plan.items = [[[:]]]
+        let work = PDF.Page.SubpathWork(
+            path: page.paths[0], pathIndex: 0, subpathIndex: 0, elements: read.elements,
+            grid: read.grid, sigma: read.sigma, jointGrid: noise.jointGrid(grid: read.grid))
+        return (page, work, arcs, plan)
+    }
+
+    @Test("the arcs of the stroke give way to the circle")
+    func arcsGiveWay() throws {
+        let planned = try Self.planned(Self.fromLeft)
+        var arcs = planned.arcs
+        #expect(arcs.arcs.map(\.segments) == [2, 3])
+        #expect(arcs.owner[0][0] == [0, 0, -1, 1, 1, 1])
+        planned.page.planClosedCurveCircle(planned.work, PDF.ArcFitting(), &arcs, planned.plan)
+        #expect(arcs.arcs.count == 3 && arcs.owner[0][0] == [2, 2, 2, 2, 2, 2])
+        if let circle = arcs.arcs.last { #expect(circle.arc.isCircle && circle.segments == 6) }
+    }
+
+    @Test("a stroke of which an ellipse or a spline took a part is left as it is")
+    func partTaken() throws {
+        let planned = try Self.planned(Self.fromLeft)
+        let work = planned.work
+        var arcs = planned.arcs
+        var plan = planned.plan
+        // The curve the arcs left, planned as something else.
+        let spline = try #require(
+            CurveClassifier.spline(
+                work.elements, range: 1..<3, sigma: work.sigma, grid: work.grid, PDF.ArcFitting()))
+        plan.items[0][0][2] = .spline(
+            PDF.Page.SplinePlaced(
+                range: 2..<3, spline: spline.spline,
+                report: PDF.CurveChain(
+                    entityIndex: 0, curves: 1, controlPoints: spline.spline.control.count,
+                    sources: [work.path.source])))
+        planned.page.planClosedCurveCircle(work, PDF.ArcFitting(), &arcs, plan)
+        #expect(arcs.arcs.count == 2 && arcs.owner[0][0] == [0, 0, -1, 1, 1, 1])
+    }
+
+    @Test("a stroke with an arc that goes on in another subpath is left as it is")
+    func arcGoesOn() throws {
+        let planned = try Self.planned(Self.fromLeft)
+        var arcs = planned.arcs
+        // As joining leaves an arc that takes a segment of another stroke as well: it
+        // replaces more segments than it has here.
+        arcs.arcs[1].segments += 1
+        planned.page.planClosedCurveCircle(planned.work, PDF.ArcFitting(), &arcs, planned.plan)
+        #expect(arcs.arcs.count == 2 && arcs.owner[0][0] == [0, 0, -1, 1, 1, 1])
+    }
+
+    // MARK: Cost
+
+    /// A circle of 50 mm in `count` equal curves, as elements.
+    static func circle(curves count: Int) -> [ArcElement] {
+        let radius = 50.0
+        let step = 2 * Double.pi / Double(count)
+        let handle = 4.0 / 3.0 * tan(step / 4) * radius
+        func point(_ index: Int) -> P {
+            index % count == 0
+                ? P(radius, 0) : radius * P(cos(Double(index) * step), sin(Double(index) * step))
+        }
+        func along(_ index: Int) -> P {
+            P(-sin(Double(index) * step), cos(Double(index) * step))
+        }
+        return (0..<count).map {
+            .curve(
+                point($0), point($0) + handle * along($0), point($0 + 1) - handle * along($0 + 1),
+                point($0 + 1))
+        }
+    }
+
+    @Test(
+        "asking a stroke whole costs as its curves, not as their square",
+        .timeLimit(CostGrowth.backstop))
+    func linear() {
+        // Asking the stroke again from each of its joints, as the rule first did, is the
+        // square: with that put back 1,000 curves take 39 s (the cost from 62 grows as the
+        // size to the 1.98) and the 16,000 are not run.
+        let (growth, results) = CostGrowth.measure(
+            small: 1_000, large: 16_000, input: { Self.circle(curves: $0) },
+            work: {
+                CurveClassifier.closedCurveCircle(
+                    $0, sigma: Self.sigma, grid: Self.step, PDF.ArcFitting())
+            })
+        #expect(growth.isLinear, "\(growth)")
+        for (result, count) in [(results.small, 1_000), (results.large, 16_000)] {
+            if let found = result ?? nil {
+                #expect(found.arc.isCircle && found.arc.curves == count)
+            } else {
+                Issue.record("no circle of \(count) curves")
+            }
+        }
     }
 }
