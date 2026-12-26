@@ -233,9 +233,25 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   micrometres apart, on circles of 0.48 to 0.64 mm). So "the read with 8" that the documentation of `minimumLineSegments`
   speaks of is no longer what 0.11.0 gave with 8. `PDF.ArcFitting(chainCircles: false)` turns
   the rule off, with everything else the calibrated test finds.
-- **Upgrading from 0.12.1**, the closed stroke above is taken for a circle on another question:
+- **Upgrading from 0.12.1**, `fittedDrawing()` joins two arcs of chords on a coarse grid that
+  meet on one circle in two strokes where each took in the chord at its end
+  (`gridAbsorbEndChords`), as it joins any other two: a circle a driver drew as two half circles
+  of chords is one `CIRCLE` with both strokes in `sources`, where 0.12.1 gave two `ARC`s. On
+  the paired corpus that is 23 circles in place of 46 arcs on 16 sheets of Acrobat PDFWriter's
+  (each paired with a circle of the reference), and on one of those sheets one arc of 180
+  degrees in place of two of 89, a half circle that the reference draws as two arcs laid end to
+  end; the other 310 sheets read the same, row for row. One writer and one family of sheets.
+  What holds beyond those sheets: the join asks first what 0.12.1 asked (the step ratio of
+  all the chords against their limit) and only where that fails asks it of the chords the
+  arcs did not take in at an end, so a run of chords that 0.12.1 fitted as one joined arc or
+  circle is still fitted as one, and the change can only let through a run it refused. Arcs
+  that took no chord in, arcs with curves, and a read with `gridAbsorbEndChords = false` or
+  `gridLineTolerance = 0` are joined exactly as before. No option is new. An arc or circle
+  joined this way can in turn be what a short run of chords is joined to
+  (`minimumLineSegments` under 8), which was not seen on the corpus.
+- **Upgrading from 0.13.0**, the closed stroke above is taken for a circle on another question:
   whether each vertex is within half a grid step, in x and in y, of its place on a circle stepped
-  round by one angle (issue 94). 0.12.1 asked three chi squares of it, and then the test's own,
+  round by one angle (issue 94). 0.12.0 to 0.13.0 asked three chi squares of it, and then the test's own,
   which take the errors of rounding as independent. What changes: a true circle centred on a
   point of the grid, or half a step from one, which 0.12.1 refused up to 4 times in 10 and read
   as arcs of its pieces or as chords, is one `CIRCLE`, and so is a circle stepped by an angle

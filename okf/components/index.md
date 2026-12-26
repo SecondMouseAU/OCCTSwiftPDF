@@ -126,7 +126,16 @@ timestamp: 2026-12-26
     next to either end that is no longer than its longest, no other arc took, keeps it going the
     same way round, and moves the radius by no more than a step (`ArcEndChords`,
     `gridAbsorbEndChords`): the driver's last chord is shorter, and the rounding can push it past
-    the step ratio, which would leave the arc a chord short.
+    the step ratio, which would leave the arc a chord short. The step ratio is not asked of the
+    longer run, so the chord is marked (`RecoveredArc.endChords`), and where the arc is joined
+    to another across strokes the join asks the ratio twice: of all the chords against their
+    limit, as it always did, and where that fails of the chords it was asked of in the
+    members, against the limit of those chords, the marked ones left out of both. Either will
+    do, so a mark never takes a join away (the limit of the chords asked can be the lower of
+    the two, where a marked chord is shorter than the average). Without the second question
+    a circle drawn as two half circles of chords stayed two arcs, each over the limit that
+    the two together were then held to (a limit that falls as the chords grow longer, and an
+    end chord of such a half is a long one).
 
     What the tolerances leave is typed by `Curves/Page+CurvePlan.swift`, in this order, each
     switchable on `PDF.ArcFitting` and on by default. The noise of the file's coordinates comes
@@ -787,13 +796,29 @@ timestamp: 2026-12-26
     whose angles correspond best to its own, measured as the angles in both over the angles in
     either (`PDF.ArcSpan`, internal); and of those that correspond alike, with the first in the
     file. A circle counts as 360 degrees, and so does a reference `ARC` whose two angles are
-    equal, as `missedArcs` reads it. A fit has one reference; a reference arc that several fits lie on is matched by each,
+    equal, as `missedArcs` reads it. A reference may draw one arc as two or more laid end to
+    end (an arc cut where it crosses 0 degrees), which a PDF of the same sheet may draw as one.
+    So reference arcs of one circle that meet end to end (the end of one within 0.001 mm on the
+    paper of the start of the next, and no third arc of the circle ending or starting there;
+    `PDF.ArcChains`, internal) and that the fit covers, which is to lie along more than half of
+    each, are one arc to pair with: `ArcMatch.references` lists them in order along the circle,
+    `reference` is the one of them the fit lies along for the greatest length, and the endpoint
+    error is from the start of the first and the end of the last. Arcs that together close a
+    circle (their sweeps add to a turn) and are all covered are a whole circle
+    (`referenceIsCircle`): an arc that covers them all is an arc on a circle, with no endpoint
+    error however much it leaves out, as on a reference `CIRCLE`. An arc of a whole turn, an
+    arc no longer than the 0.001 mm, and arcs end to end that together pass a turn are in no
+    chain. The runs of a chain are found once for each fit, in one pass. An arc of the chain
+    that the fit does not cover stays an arc on its own, so arcs with a gap between them are
+    never joined, and a fit on one piece of an arc drawn in pieces is scored against that
+    piece (issue 91: before, a fit over two such arcs was charged the length of one). A fit has
+    one reference; a reference arc that several fits lie on is matched by each,
     and each one's endpoint error is measured against the whole reference arc, so a piece of a
     longer arc reports what it leaves uncovered (issue 68: before, the first arc in the file
     was taken, and an endpoint error could be another arc's length). It also gives
     the circles centred on a reference `POINT` (Jw_cad prints
     points as small circles); the fits with no reference circle or arc; the reference's that no
-    fit matched; and for each fit the fraction of its length within 0.1 mm of any reference
+    fit matched (an arc of a chain has a fit where one covers it); and for each fit the fraction of its length within 0.1 mm of any reference
     geometry.
   - `PDF.compareLineTypes(_:with:placedBy:within:coverage:)` (spike tooling) matches each stroked
     entity of a page's drawing with the reference geometry it lies along (points every 0.25 mm
@@ -921,7 +946,7 @@ timestamp: 2026-12-26
   thousandths of a point), `ArcEndChords` (the chord a driver leaves at the end of a flattened
   arc, taken into it), `Page+ArcPlan` (what the page's
   paths hold, across subpaths and strokes, before anything is put in the drawing) and
-  `ArcComparison`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
+  `ArcComparison`, `ArcSpan`, `ArcChains`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
   unrecovered, and what the page draws along them and at their ends). `Page+Drawing.swift` puts the plan in the
   drawing. An arc of Bezier curves only is taken from `minimumCurveSweepDeg` (25 degrees), where
   one of chords, or of chords and curves, needs `minimumSweepDeg` (45); the first is never larger

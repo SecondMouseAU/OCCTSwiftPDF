@@ -32,6 +32,12 @@ extension PDF {
         /// turning the reference onto the paper can leave of a difference of none.
         static let leastSweep = 1e-9
 
+        /// The span counterclockwise from `start` for `sweep` degrees, which is from 0 to 360.
+        init(from start: Double, sweeping sweep: Double) {
+            self.start = Page.normalised(start)
+            self.sweep = sweep
+        }
+
         private init(start: Double, sweep: Double) {
             self.start = start
             self.sweep = sweep
