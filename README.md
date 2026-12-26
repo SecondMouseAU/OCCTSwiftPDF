@@ -580,7 +580,14 @@ default) with `--continuation-curvature <fraction>`, and `--no-spline-chains`, `
 match; 0.5), `--on-circle <mm>` (how near that circle every point of the fit must also be; 0.2,
 `PDF.onCircleTolerance`, to be widened for a reference placed worse than that; `arc-misses` takes both
 too) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
-placements between runs.
+placements between runs. A kept placement is the one a fresh run makes, to the bit, as long as the
+reader's `drawing()`, `PDF.compare` and the two files are what they were when it was kept: the file
+is keyed by the folder, the two files' names and sizes and the layers left out, so after a change
+to any of the first three it is stale and is to be deleted. `--exclude-layer` changes what
+`arc-pairs` counts as well as what it compares with: the reference is placed by the geometry that
+is left, so two runs that differ in it are two measurements (on the 326 pairs and the readers of
+0.13.0 and 0.15.0, one matched fit and one unmatched fit more with `ADD_LINE` left out;
+`okf/experiments/option-1-spike.md`, "Two sets of counts one fit apart").
 
 `typed` walks a folder of synthetic pairs (each a folder with a `manifest.json`, `drawing.pdf` and
 `drawing.dxf`) and reports, by truth kind and producer, how much of each length

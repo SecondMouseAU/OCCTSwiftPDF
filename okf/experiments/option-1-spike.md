@@ -4224,6 +4224,73 @@ of 0.14.0 and were not run again. Figures of earlier parts were not
 measured again on the readers they describe. `line-type-pairs` and the census subcommands
 do not use the match and were not run.
 
+### Two sets of counts one fit apart (2026-12-26)
+
+Issue 113: two sets of runs of `arc-pairs --detail --table` on the same reader and the same
+326 pairs differ by one matched fit and one unmatched fit. The cause is an option of the run:
+one set was run with `--exclude-layer ADD_LINE` and the other without. It is not in the
+reader, not in the comparison, and not in the placements kept between runs.
+
+| | No layer left out | `ADD_LINE` left out |
+|---|---|---|
+| Reader of 0.13.0: fits | 261,699 | the same |
+| ... matched, on a reference point, unmatched | 250,121, 7,842, 3,736 | 250,122, 7,840, 3,737 |
+| ... reference circles and arcs with no fit, of 364,776 | 118,619 | 118,617 |
+| Reader of 0.15.0: fits | 262,059 | the same |
+| ... matched, on a reference point, unmatched | 250,481, 7,842, 3,736 | 250,482, 7,840, 3,737 |
+| ... reference circles and arcs with no fit | 118,259 | 118,257 |
+| Main at `d6055c1` (0.16.0): fits | 262,059 | the same |
+| ... matched, on a reference point, unmatched | 249,985, 7,849, 4,225 | the same |
+| ... reference circles and arcs with no fit | 117,962 | 117,960 |
+
+Release binaries of `v0.13.0`, `v0.15.0` and main at `d6055c1`, each run both ways.
+
+- **The layer moves the placement.** The 326 references hold no circle or arc on `ADD_LINE`
+  (364,776 either way), but `PDF.compare` places a reference by its geometry, and without the
+  layer's lines 134 of the 326 are placed elsewhere: by 0.002 mm of translation at the median
+  and 0.082 mm at the most (`dt71.pdf`; `i_kyuzan.pdf` 0.068, `i_tgata.pdf` 0.056). On the
+  reader of 0.15.0 the scale differs in 54,684 rows of the table, the radius and centre
+  errors in 47,469, the end error in 27,514 and the support in 600.
+- **Eleven fits change sides, on four sheets, and they add up to one.** Each has a centre
+  or a radius 0.46 to 0.50 mm from that of the reference it has in one run, at the bound of
+  0.5 mm, and is beyond it in the other. With the layer left out `c5000x.pdf` loses three matched arcs
+  (187 degrees at 0.068 mm, centre errors of 0.4987 to 0.4998 mm); `dt71.pdf` gains three
+  (0.490 to 0.4999 mm) and loses two (0.485 and 0.486); two circles of `i_tgata.pdf` that
+  were on a reference point are matched (0.464 and 0.479 mm); and `jis_mbolt.pdf` gains
+  one (0.4993). Six gained and five lost is the one matched fit more; five matched fits
+  that become unmatched and four unmatched that are matched are the one unmatched fit
+  more; and the two of `i_tgata.pdf` are the two fewer on a point. On main, which asks a
+  fit to be on its reference's circle as well ("A fit on the circle of its reference"),
+  six fits change sides, three each way on `c3000x.pdf`, `dt71.pdf` and `jis_mbolt.pdf`,
+  so the three counts are the same and only the references with no fit differ, by two.
+- **Nothing differs between two runs of one command.** Two fresh runs of the binary of
+  0.15.0 write the same report and the same table to the byte, and so does a run that reads
+  the placements one of them kept (`PDFPROBE_PLACEMENTS`). The file holds each number as
+  the shortest text that reads back as the same `Double`, so nothing is lost in it, and the
+  two files made here (with and without the layer) are the same to the byte as those kept
+  by the work of 2026-12-24 and 25 on earlier readers: no placement had gone stale. A kept
+  file can go stale all the same: its key is the folder, the two files' names and sizes and
+  the layers left out, so a change to `drawing()` or to `PDF.compare` is not seen by it,
+  and the README says to delete it then.
+
+**Which figures on this page were measured which way.** A table with 7,840 circles on a
+reference point, or with 3,737 unmatched fits on the default options of a reader from
+0.11.0 on, was run with the layer left out: "A closed run of chords, asked whole", "A whole
+turn as a circle a driver cut", "The test's search, asked the same of a whole turn" and
+"Closed strokes of 7 to 14 chords", which say so, and the `arc-pairs` rows of
+[the typed pairs](typed-pairs.md). One with 7,842 and 3,736 was run without: "The least
+number of chords", "A longer arc before a run of seven", "The pairing of a fit with a
+reference arc", "Two half circles of chords", "Reference arcs laid end to end" and "A fit
+on the circle of its reference". Each part's before and after were run the same way, so no
+difference a part reports is touched; a count taken from one part is not to be set beside
+a count of the other kind without the two fits.
+
+Not verified. The readers between 0.13.0 and 0.15.0 and those before 0.13.0 were not run
+both ways; their figures differ in the same pattern on this page. Which placement of
+`dt71.pdf`, `i_tgata.pdf`, `c5000x.pdf` and `jis_mbolt.pdf` is the better one was not
+looked into. That eleven fits sit within 0.04 mm of the bound is one more thing the bound
+has no measure behind (issue 111, below).
+
 ### Known limits of the spike reader
 
 - A dashed line is a line type only where the writer used the dash operator, unless

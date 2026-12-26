@@ -1088,7 +1088,10 @@ timestamp: 2026-12-26
   `pdfprobe arc-pairs [--detail] [--bound <mm>] [--on-circle <mm>] [--table <file>] <folder>`
   compares them with the circles and arcs of each PDF's DXF or JWW by coordinates (`--bound`
   and `--on-circle` are the `within:` and `onCircle:` of `PDF.compareArcs`, 0.5 and 0.2 mm)
-  (`PDFPROBE_PLACEMENTS=<file>` keeps the placements between runs); `pdfprobe arc-misses
+  (`PDFPROBE_PLACEMENTS=<file>` keeps the placements between runs: each is the one a fresh run
+  makes, to the bit, until `drawing()`, `PDF.compare` or a file of the pair changes, which the
+  file's key does not see, so it is deleted then; a run with `--exclude-layer` places the
+  reference by what is left and is another measurement, issue 113); `pdfprobe arc-misses
   [--bound <mm>] [--on-circle <mm>] [--misses <file>] [--fits <file>] <folder>` writes a row for each reference arc
   no fit matched, and for each fit, with what the page has along and at the ends of it (it takes
   the options of `arcs`, uses the placements `arc-pairs` kept and makes the missing ones, and
