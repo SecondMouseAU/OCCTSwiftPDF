@@ -155,4 +155,10 @@ public struct PairScore: Sendable {
         (precision[kind] ?? [:]).filter { $0.key != .furniture && $0.key != .right }.values
             .sumInOrder()
     }
+
+    /// The length of recovered curves of `kind` on truth geometry of another family.
+    public func wrongLength(_ kind: CurveKind) -> Double {
+        (precision[kind] ?? [:]).filter { if case .wrong = $0.key { true } else { false } }.values
+            .sumInOrder()
+    }
 }

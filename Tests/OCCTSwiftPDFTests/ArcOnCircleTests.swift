@@ -80,6 +80,91 @@ struct ArcOnCircleTests {
         #expect((seen.min() ?? 1) < 0.15 && (seen.max() ?? 0) > 0.65)
     }
 
+    @Test("the farthest point of an arc through 0 degrees is found as counting along it finds it")
+    func farthestThroughZero() {
+        // From 300 degrees round to 60, and the other way about from 60 to 300: the two reach
+        // the line through the centres in different places, each across 0 or not.
+        var seen: [Double] = []
+        for (start, end) in [(300.0, 60.0), (60.0, 300.0), (350.0, 10.0), (0.0, 180.0)] {
+            let arc = PDF.ArcFit(
+                entityIndex: 0, shape: .arc, input: .lines, center: DXF.Point(50, 40), radius: 10,
+                startDeg: start, endDeg: end, maxResidual: 0, rmsResidual: 0, stepRatio: 1,
+                segments: 24, sources: [], lineWidth: 0.1)
+            let sweep: Double = start < end ? end - start : end - start + 360
+            #expect(abs(arc.sweepDeg - sweep) < 1e-9, "\(start) \(end)")
+            for direction in stride(from: 0.0, to: 360, by: 15) {
+                for offset in [-0.3, 0, 0.25] {
+                    let angle: Double = direction * Double.pi / 180
+                    let centre = DXF.Point2(
+                        arc.center.x + 0.4 * cos(angle), arc.center.y + 0.4 * sin(angle))
+                    let found = PDF.farthest(
+                        of: arc, fromCircleAt: centre, radius: arc.radius + offset)
+                    let counted = Self.counted(arc, centre, arc.radius + offset)
+                    #expect(
+                        abs(found - counted) < 1e-6,
+                        "\(start) \(end) \(direction) \(offset): \(found) \(counted)")
+                    seen.append(found)
+                }
+            }
+        }
+        #expect(seen.count == 4 * 24 * 3)
+        #expect((seen.min() ?? 1) < 0.15 && (seen.max() ?? 0) > 0.65)
+    }
+
+    @Test("a reference placed worse than the tolerance is matched where the caller widens it")
+    func widened() throws {
+        let fitted = try ArcComparisonTests.fitted()
+        try #require(fitted.fits.count == 3)
+        let fit = fitted.fits[0]
+        try #require(fit.shape == .circle)
+        // The same circle, 0.3 mm to one side: within the bound of 0.5 in centre and radius,
+        // and 0.3 mm from the fit where the two are furthest apart.
+        let moved = DXF.Drawing(entities: [Self.circle(by: fit, shift: (0.3, 0))])
+        let usual = PDF.compareArcs(fitted, with: moved, placedBy: Self.placement)
+        #expect(usual.onCircle == PDF.onCircleTolerance)
+        #expect(usual.unmatchedFits.contains(0))
+        #expect(!usual.matches.contains { $0.fit == 0 })
+        #expect(usual.unmatchedReference.map(\.index) == [0])
+        let wide = PDF.compareArcs(fitted, with: moved, placedBy: Self.placement, onCircle: 0.4)
+        #expect(wide.onCircle == 0.4)
+        let match = try #require(wide.matches.first { $0.fit == 0 })
+        #expect(abs(match.centreError - 0.3) < 0.01 && abs(match.radiusError) < 0.01)
+        #expect(wide.unmatchedReference.isEmpty)
+        // Narrowed, the circle 0.12 mm small that the default takes is not taken.
+        let small = DXF.Drawing(entities: [Self.circle(by: fit, offset: -0.12)])
+        let narrow = PDF.compareArcs(fitted, with: small, placedBy: Self.placement, onCircle: 0.1)
+        #expect(narrow.unmatchedFits.contains(0))
+        #expect(PDF.compareArcs(fitted, with: small, placedBy: Self.placement).matches.count == 1)
+    }
+
+    @Test("a circle recovered from dashes is matched by the same rule, and the same parameter")
+    func dashed() throws {
+        let fitted = try FittedDrawingTests.page(DashedArcTests.circle)
+            .fittedDrawing(DashedArcTests.merged)
+        let arc = try #require(fitted.dashedArcs.first)
+        try #require(fitted.dashedArcs.count == 1 && arc.shape == .circle)
+        let asDrawn = PDF.Placement(scale: 1, rotationDeg: 0, translationX: 0, translationY: 0)
+        /// The comparison with a reference circle about the same centre, `offset` larger.
+        func compared(_ offset: Double, onCircle: Double? = nil) -> PDF.ArcComparison {
+            let reference = DXF.Drawing(entities: [
+                .circle(center: arc.center, radius: arc.radius + offset, layer: "0", color: 7)
+            ])
+            guard let onCircle else {
+                return PDF.compareDashedArcs(fitted, with: reference, placedBy: asDrawn)
+            }
+            return PDF.compareDashedArcs(
+                fitted, with: reference, placedBy: asDrawn, onCircle: onCircle)
+        }
+        #expect(compared(0).matches.map(\.fit) == [0])
+        #expect(compared(0.1).matches.map(\.fit) == [0])
+        // 0.3 mm outside is within the bound of 0.5 and off the circle.
+        let outside = compared(0.3)
+        #expect(outside.matches.isEmpty && outside.unmatchedFits == [0])
+        #expect(outside.unmatchedReference.count == 1)
+        let wide = compared(0.3, onCircle: 0.4)
+        #expect(wide.matches.map(\.fit) == [0] && wide.onCircle == 0.4)
+    }
+
     @Test("a circle a little inside or outside the fit's, about the same centre, is not its match")
     func concentricNeighbour() throws {
         let fitted = try ArcComparisonTests.fitted()

@@ -543,7 +543,7 @@ swift run pdfprobe pairs <folder>                     # every <name>.pdf beside 
 swift run pdfprobe debug-text <pdf> <text>            # where this reader and PDFKit put a text
 swift run pdfprobe arcs [--detail] <file-or-folder>... # circles and arcs recovered, by producer
 swift run pdfprobe arc-pairs [--detail] <folder>      # the same against each PDF's DXF, by coordinates
-swift run pdfprobe arc-misses [--bound <mm>] [--misses <f>] [--fits <f>] <folder>
+swift run pdfprobe arc-misses [--bound <mm>] [--on-circle <mm>] [--misses <f>] [--fits <f>] <folder>
                                                       # which reference arcs went unrecovered, and why
 swift run pdfprobe arc-misses --look <pdf> --refs <n,...> <folder>  # the geometry round those arcs
 Scripts/arc-misses-summary.py misses <tsv> [<tsv>]    # the tables of arc-misses --misses, summed, and without
@@ -577,7 +577,9 @@ to the error of a drawn arc and that many noises; off by default), `--continuati
 (give a run of curves that one circle fits back to the longer curve that carries it on; `never` by
 default) with `--continuation-curvature <fraction>`, and `--no-spline-chains`, `--no-chain-circles`,
 `--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near the centre and the radius of a reference circle must be, on the paper, to
-match; every point of the fit must also be within 0.2 mm of that circle, `PDF.onCircleTolerance`) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
+match; 0.5), `--on-circle <mm>` (how near that circle every point of the fit must also be; 0.2,
+`PDF.onCircleTolerance`, to be widened for a reference placed worse than that; `arc-misses` takes both
+too) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
 placements between runs.
 
 `typed` walks a folder of synthetic pairs (each a folder with a `manifest.json`, `drawing.pdf` and
@@ -605,7 +607,8 @@ each kind for each pair, and `--bound <mm>` (0.2) is how near the reference must
 dashed lines, circles and arcs drawn as strokes; `line-type-pairs` then counts the lines and the
 circles and arcs recovered and, under `--detail`, prints each one that has an entity on solid
 reference geometry. With it `arc-pairs` also compares the circles and arcs recovered from dashes
-with the reference's, counted apart from the fits (how many match one by centre and radius, and
+with the reference's, counted apart from the fits (how many match one by the rule of the fits, which is centre and
+radius within `--bound` and every point within `--on-circle` of the reference's circle, and
 how many of those in shape and ends as well), and `--dashed-table <file>` writes a row for each.
 The ellipses recovered from dashes are counted with how many the reference confirms: the
 references of the corpus hold a dashed ellipse as short lines, so an ellipse is confirmed by

@@ -13,12 +13,14 @@ import SwiftDXF
 
 extension PDF {
     /// How far, in millimetres on the paper, a point of a fit may be from the circle of a
-    /// reference circle or arc for ``compareArcs(_:with:placedBy:within:)`` to pair the two.
+    /// reference circle or arc for ``compareArcs(_:with:placedBy:within:onCircle:)`` to pair the
+    /// two, where the caller gives no other figure.
     ///
     /// What the same circle is found apart by on the 326 paired sheets: where the reference is
     /// placed worst (0.18 mm for nine in ten of a sheet's circles) with the 0.02 mm a radius of
     /// Distiller's is out by, or the 0.12 mm Acrobat PDFWriter draws a circle small by with the
-    /// 0.06 to 0.10 mm its sheets are placed within.
+    /// 0.06 to 0.10 mm its sheets are placed within. A reference placed worse than those needs
+    /// more, which is why the comparison takes it as a parameter.
     public static let onCircleTolerance = 0.2
 
     /// The greatest distance from a point of `fit` to the circle of `radius` about `centre`, in

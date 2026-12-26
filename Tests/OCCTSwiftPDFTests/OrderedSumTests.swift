@@ -1,5 +1,6 @@
 import Testing
-import TypedScoring
+
+@testable import TypedScoring
 
 /// The lengths a score keeps by outcome add up to the same number whatever order a dictionary
 /// gives them in, which differs from one run of the program to the next.
@@ -30,28 +31,60 @@ struct OrderedSumTests {
 
     @Test("a score's totals are those of its lengths from the least to the greatest")
     func totals() {
-        // Three outcomes of a truth line and three landings of a recovered line, with the
-        // lengths in each of their six orders: the dictionary's own order is not the test's
-        // to choose, so the totals are asked against the one sum they may be.
+        // Each total is of three lengths, given to the same three keys in each of their six
+        // orders. A dictionary of the same keys, filled in the same order, gives them back in
+        // one order of its own through a run, whichever that is; so the six scores give their
+        // values in all six orders, and a sum added as they come is the greater number for
+        // some of them (`everyOrder`). The test does not depend on which.
         let outcomes: [RecallOutcome] = [.recovered(.line), .recovered(.arc), .missed]
-        let landings: [Landing] = [.right, .wrong(.circle), .nothingInView]
+        let wrong: [Landing] = [.wrong(.circle), .wrong(.arc), .wrong(.spline)]
+        let unfounded: [Landing] = [.wrong(.circle), .nothingInView, .nothingOutside]
         let expected = (0.1 + 0.2) + 0.3
         for order in Self.orders(of: Self.lengths) {
             var score = PairScore()
             for (outcome, length) in zip(outcomes, order) {
                 score.recall[.line, default: [:]][outcome] = length
             }
-            for (landing, length) in zip(landings, order) {
+            #expect(score.truthLength(.line) == expected)
+            #expect(score.share(.line) { _ in true } == 1)
+
+            // On another kind: three kinds of truth, with what is right and what is on nothing
+            // left out of the sum.
+            score.precision[.line] = [.right: 7, .nothingInView: 11, .furniture: 5]
+            for (landing, length) in zip(wrong, order) {
                 score.precision[.line, default: [:]][landing] = length
             }
-            // Furniture is not scored, so it is in neither sum.
-            score.precision[.line, default: [:]][.furniture] = 5
-            #expect(score.truthLength(.line) == expected)
+            #expect(score.wrongLength(.line) == expected)
+
+            // Scored: all but the furniture. False: all but the furniture and what is right,
+            // which here is three lengths, since two add to one number either way round.
+            score.precision[.line] = [.furniture: 5]
+            for (landing, length) in zip(unfounded, order) {
+                score.precision[.line, default: [:]][landing] = length
+            }
             #expect(score.scoredLength(.line) == expected)
-            #expect(score.share(.line) { _ in true } == 1)
-            // What is not right: the two other lengths, the lesser first.
-            let others = order.enumerated().filter { $0.offset != 0 }.map(\.element).sorted()
-            #expect(score.falseLength(.line) == others[0] + others[1])
+            #expect(score.falseLength(.line) == expected)
+            score.precision[.line, default: [:]][.right] = 0
+            #expect(score.falseLength(.line) == expected)
+        }
+    }
+
+    @Test("what one recovered curve lies on adds to the same number in every order")
+    func lie() {
+        // The two sums `PairScorer` compares with half a curve's length.
+        let landings: [Landing] = [.right, .wrong(.circle), .wrong(.spline)]
+        let supports: [Support] = [
+            .truth(.spline), .truth(.circularSpline), .truth(.ellipticSpline),
+        ]
+        let expected = (0.1 + 0.2) + 0.3
+        for order in Self.orders(of: Self.lengths) {
+            var lie = PairScorer.Lie()
+            lie.landings = [.furniture: 5, .nothingInView: 3, .nothingOutside: 2]
+            lie.supports = [.truth(.line): 5, .nothing: 3, .mixed: 2, .furniture("frame"): 4]
+            for (landing, length) in zip(landings, order) { lie.landings[landing] = length }
+            for (support, length) in zip(supports, order) { lie.supports[support] = length }
+            #expect(lie.onGeometry == expected)
+            #expect(lie.onSplines == expected)
         }
     }
 }

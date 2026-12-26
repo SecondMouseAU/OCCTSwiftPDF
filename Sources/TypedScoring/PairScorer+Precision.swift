@@ -20,7 +20,7 @@ extension PairScorer {
     }
 
     /// What one recovered curve lies on, piece by piece.
-    private struct Lie {
+    struct Lie {
         var landings: [Landing: Double] = [:]
         var supports: [Support: Double] = [:]
         /// The length of the curve along each truth curve of its family, by the truth's place.
@@ -33,6 +33,13 @@ extension PairScorer {
                 case .right, .wrong: true
                 default: false
                 }
+            }.values.sumInOrder()
+        }
+
+        /// The length on truth splines, of any of their three kinds.
+        var onSplines: Double {
+            supports.filter {
+                if case .truth(let kind) = $0.key { kind.isSpline } else { false }
             }.values.sumInOrder()
         }
     }
@@ -160,13 +167,10 @@ extension PairScorer {
     private func deviation(
         of curve: RecoveredCurve, _ lie: Lie, _ geometry: SegmentGrid
     ) -> SplineDeviation {
-        let onSplines = lie.supports.filter {
-            if case .truth(let kind) = $0.key { kind.isSpline } else { false }
-        }.values.sumInOrder()
         return SplineDeviation(
             kind: curve.kind, length: curve.curve.length,
             maxDistance: farthest(curve.curve, from: geometry),
-            onSpline: onSplines >= curve.curve.length / 2)
+            onSpline: lie.onSplines >= curve.curve.length / 2)
     }
 
     /// The largest distance of a point of `curve` from the pieces of `grid`, up to the far search.

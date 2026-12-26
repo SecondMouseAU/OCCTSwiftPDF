@@ -18,8 +18,9 @@ a longer curve as an arc" was added on 2026-12-24, on the pairs as regenerated t
 The TECS `arc-pairs` rows of this page (fits, matched, unmatched) were counted with the match as
 it was before 2026-12-26, a reference circle or arc within 0.5 mm in centre and radius. A match
 also needs the fit's points on the reference's circle now ("A fit on the circle of its reference"
-in [the spike](option-1-spike.md), issue 99), which takes 496 of 250,121 matches away on the
-reader of that day; the rows are left as measured. The figures of the synthetic pairs do not
+in [the spike](option-1-spike.md), issue 99), which takes 496 matches away, of the 250,121
+of the reader of 0.14.0 and of the 250,481 of the reader of 0.15.0; the rows are left as
+measured. The figures of the synthetic pairs do not
 depend on it: `typed` writes the same report and tables with the rule and without.
 
 The question: how well does `fittedDrawing()` turn a PDF back into the typed geometry of the DXF it

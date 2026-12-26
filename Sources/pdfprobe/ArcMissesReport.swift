@@ -10,13 +10,15 @@
     import OCCTSwiftPDF
     import SwiftDXF
 
-    /// `pdfprobe arc-misses [--bound <mm>] [--misses <file>] [--fits <file>] <folder>`.
+    /// `pdfprobe arc-misses [--bound <mm>] [--on-circle <mm>] [--misses <file>] [--fits <file>]
+    /// <folder>`.
     ///
     /// Uses the placements `arc-pairs` keeps with `PDFPROBE_PLACEMENTS`, and makes (and keeps,
     /// where that is set) the ones that are missing, which takes minutes over a folder. Returns
     /// `false`, having said why, when no pair was read or a table could not be written.
     func arcMisses(
         _ folder: URL, _ options: PDF.ArcFitting, excluded: Set<String>, bound: Double,
+        onCircle: Double = PDF.onCircleTolerance,
         missesPath: String?, fitsPath: String?, look: (file: String, refs: Set<Int>)? = nil
     ) -> Bool {
         var missRows: [String] = [
@@ -52,7 +54,7 @@
             pairs += 1
             let fitted = page.fittedDrawing(options)
             let comparison = PDF.compareArcs(
-                fitted, with: reference, placedBy: placement, within: bound)
+                fitted, with: reference, placedBy: placement, within: bound, onCircle: onCircle)
             if let look {
                 let drawing = page.drawing()
                 for round in comparison.unmatchedReference where look.refs.contains(round.index) {
@@ -78,7 +80,7 @@
                     String(format: "%.3f", miss.support), String(format: "%.3f", miss.covered),
                     "\(miss.curves)", "\(miss.lines)", String(format: "%.2f", miss.widestPiece),
                     "\(miss.longestRun)", PDF.describe(layerOf: reference.entities[miss.reference]),
-                    "\(rounds[miss.reference].map { shadowingFits($0, fitted.fits, bound) } ?? 0)",
+                    "\(rounds[miss.reference].map { shadowingFits($0, fitted.fits, bound, onCircle) } ?? 0)",
                     run.map { String(format: "%.5f", $0.maxResidual) } ?? "",
                     run.map { String(format: "%.5f", $0.rmsResidual) } ?? "",
                     run.map { String(format: "%.3f", $0.stepRatio) } ?? "",
@@ -134,10 +136,13 @@
     }
 
     /// How many fits satisfy the match for `round` (centre and radius within `bound`, every point
-    /// within `PDF.onCircleTolerance` of its circle, angles overlapping) and were paired with
+    /// within `onCircle` of its circle, angles overlapping) and were paired with
     /// another reference circle or arc: a reference drawn twice, or one a little inside another,
     /// leave all but one of them unmatched though the page has them.
-    func shadowingFits(_ round: PDF.ReferenceRound, _ fits: [PDF.ArcFit], _ bound: Double) -> Int {
+    func shadowingFits(
+        _ round: PDF.ReferenceRound, _ fits: [PDF.ArcFit], _ bound: Double,
+        _ onCircle: Double = PDF.onCircleTolerance
+    ) -> Int {
         func ccw(_ a: Double, _ b: Double) -> Double {
             var d = (b - a).truncatingRemainder(dividingBy: 360)
             if d < 0 { d += 360 }
@@ -150,7 +155,7 @@
             let off = PDF.farthest(
                 of: fit, fromCircleAt: DXF.Point2(round.center.x, round.center.y),
                 radius: round.radius)
-            guard off <= PDF.onCircleTolerance else { continue }
+            guard off <= onCircle else { continue }
             if fit.shape == .arc, let span = round.spanDeg {
                 let lengthB = ccw(span[0], span[1])
                 let overlaps =

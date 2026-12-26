@@ -3300,7 +3300,10 @@ is no longer over the largest step, and is asked all the same). A stroke without
 marks needs eight chords and a mean step within the largest, as before.
 
 **Before and after** (`arc-pairs --detail --table`, release binaries of `main` and of the
-change, 326 pairs):
+change, 326 pairs). Matched and unmatched are by the match of that day: "A fit on the circle
+of its reference" below (issue 99) asks more of one, and on the reader of the "after" rows
+has 249,985 matched and 4,225 unmatched, with each of the 360 circles this part adds still
+matched.
 
 | | Fits | Matched | Circles on a point | Unmatched | Reference with no fit |
 |---|---|---|---|---|---|
@@ -3450,8 +3453,9 @@ paired with, and from that its end error and the count of references with no fit
 **Result** (`arc-pairs --detail --table`, 326 pairs, release binaries of the commit before
 and of the change, the same placements; dash recovery off). The "after" column is with each
 fit paired with one reference arc: issue 91, "Reference arcs laid end to end" below, takes
-it to 2,213 end errors over 0.5 mm and 118,619 references with no fit on today's reader, and
-issue 99, "A fit on the circle of its reference", to 1,843 and 118,322.
+it to 2,213 end errors over 0.5 mm and 118,619 references with no fit on the reader of
+0.14.0, and issue 99, "A fit on the circle of its reference", to 1,843 and 118,322 there
+(1,843 and 117,962 on the reader of 0.15.0, which has 118,259 before it).
 
 | | Before | After |
 |---|---|---|
@@ -3819,8 +3823,8 @@ of a few hundred millimetres.
 **Result** (`arc-pairs --detail --table`, 326 pairs, release binaries of main at `2659d0c`
 and of the change, the same placements; dash recovery off). Matched and unmatched, and the
 errors, are by the match of that day: "A fit on the circle of its reference" below (issue
-99) asks more of one, and takes the end errors over 0.5 mm from 2,213 to 1,843 on today's
-reader.
+99) asks more of one, and takes the end errors over 0.5 mm from 2,213 to 1,843 on the
+readers of 0.14.0 and of 0.15.0 alike.
 
 | | Before | After |
 |---|---|---|
@@ -3950,7 +3954,8 @@ on the same input could still write different bytes. None of them is in the read
   changed under issue 49, and the change belongs with it.
 
 **Measured** (`pdfprobe typed --tsv`, the 364 synthetic pairs, release binaries of main at
-`acffdcb` and of the change).
+`acffdcb` and of the change; the rows of the change were measured again against main at
+`f8a6974`, which is 0.15.0, and are the same).
 
 | | Main | The change |
 |---|---|---|
@@ -3965,12 +3970,19 @@ no count moved.
 
 Not verified. That a sum did differ between two runs of main was never seen, here or before:
 the defect was read from the code, and the test (`OrderedSumTests`) shows the two results a
-sum of three lengths has by its order. `ocr` was not run.
+sum of three lengths has by its order. It gives each total three lengths in each of their
+six orders, so whichever order the dictionary keeps its keys in, a total added as its
+values come is wrong for some of the six: with `sumInOrder` put back to a plain sum, six
+of the seven totals fail (the truth, scored, false and wrong lengths and the two of one
+curve). The seventh, `share`, is a quotient of two sums taken in one order and is not told
+apart. `ocr` was not run.
 
 ### A fit on the circle of its reference (2026-12-26)
 
-The figures of this part were measured on the reader of 0.14.0, before the closed strokes of 7
-to 14 chords were read (360 more circles, each matched); they were not measured again after it.
+The figures of this part are of the reader of 0.15.0 (main at `f8a6974`). The part was
+first measured on the reader of 0.14.0 (main at `acffdcb`), which has 360 circles fewer,
+"Closed strokes of 7 to 14 chords" above; a figure that was another there is given beside
+it, and "The 360 circles of 0.15.0" below says what became of them.
 
 Issue 99: `PDF.compareArcs` took a fit and a reference circle or arc for one circle where
 their centres were within 0.5 mm of one another and their radii within 0.5 mm, and paired the
@@ -3980,24 +3992,24 @@ this page; the first
 comparison on this page used 0.15 mm, and from "Arcs not recovered" on, the default. This is
 a matter of the measure: the reader's output is the same before and after.
 
-**The matches as they were** (326 pairs, the reader of main at `acffdcb`, 250,121 matched
-fits; a build that printed each match with the two circles, not committed). The *distance
+**The matches as they were** (326 pairs, the reader of 0.15.0, 250,481 matched fits, where
+0.14.0 had 250,121; a build that printed each match with the two circles, not committed). The *distance
 off the circle* is the greatest distance from a point of the fit to the reference's circle
 (`PDF.farthest(of:fromCircleAt:radius:)`): the two differences together for a whole circle,
 and less for an arc, which the other centre's direction can favour.
 
 | Matched fits whose reference is further than | | |
 |---|---|---|
-| in radius, of the fit's radius: 1, 2, 5, 10, 25 per cent | 178,274, 153,937, 107,828, 68,104, 44,439 | |
-| in radius: 0.05, 0.1, 0.25 mm | 26,668, 7,775, 1,047 | median 0.0132, 99th percentile 0.180 |
+| in radius, of the fit's radius: 1, 2, 5, 10, 25 per cent | 178,555, 154,154, 107,880, 68,107, 44,439 | |
+| in radius: 0.05, 0.1, 0.25 mm | 26,668, 7,775, 1,047 | median 0.0131, 99th percentile 0.180 |
 | in centre: 0.05, 0.1, 0.25 mm | 33,915, 12,920, 1,801 | median 0.0198, 99th percentile 0.217 |
-| off the circle: 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.5 mm | 30,846, 7,636, 2,978, 1,493, 1,057, 636, 88 | median 0.0189, 99th percentile 0.161 |
+| off the circle: 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.5 mm | 30,848, 7,636, 2,978, 1,493, 1,057, 636, 88 | median 0.0189, 99th percentile 0.161 |
 
-- **A radius apart by a share of itself says nothing here.** 168,131 of the fits are under
-  0.5 mm in radius and 105,681 under 0.2 mm, so what a writer leaves of a radius is a large
-  share of it: of the 68,104 that differ by more than a tenth, 65,157 are under 0.5 mm in
-  radius, and 64,888 are within 0.1 mm of their reference's circle at every point. Acrobat
-  PDFWriter draws a circle small: on its 18,923 circles and arcs of a half turn or more the
+- **A radius apart by a share of itself says nothing here.** 168,491 of the fits are under
+  0.5 mm in radius and 105,731 under 0.2 mm, so what a writer leaves of a radius is a large
+  share of it: of the 68,107 that differ by more than a tenth, 65,160 are under 0.5 mm in
+  radius, and 64,891 are within 0.1 mm of their reference's circle at every point. Acrobat
+  PDFWriter draws a circle small: on its 19,283 circles and arcs of a half turn or more the
   radius is 0.044 mm under the reference's at the median, 0.100 mm for one in a hundred and
   0.122 mm for one in a thousand (`tr6000.pdf`: 0.064 mm drawn where the reference has 0.125).
   A bound relative to the radius would refuse those and pass a neighbour of a large circle.
@@ -4033,7 +4045,7 @@ circle, and both are measured on these sheets:
   for nine in ten (`tm5000.pdf`, `dd50a.pdf`, `dd16.pdf`).
 
 So 0.18 with 0.02, or 0.12 with 0.06 to 0.10: 0.2 mm, `PDF.onCircleTolerance`. The fits with
-one reference circle within the bounds (155,677, which have nothing else to be taken for)
+one reference circle within the bounds (155,949, which have nothing else to be taken for)
 agree: 316 of them, 0.20 per cent, are more than 0.2 mm off it, and 4,021 more than 0.1. So
 do the counts by distance, taken for each fit against the circle within the bounds that it
 is nearest to and without `dmh17.pdf` and `dml30.pdf`: from 0.10 to 0.20 mm they fall in
@@ -4058,39 +4070,45 @@ of 0.020 mm) for one 0.001 mm nearer whose ends are 0.82 mm from its own, and `h
 `p1:op18659` left its own (0.067 mm) for an arc of 0.63 mm where it has 0.375 (1.235 mm).
 The 678 are the other side of it, and are not gained: "Not gained" below.
 
-**Result** (`arc-pairs --detail --table`, 326 pairs, release binaries of main at `acffdcb`
-and of the change, the same placements; dash recovery off).
+**Result** (`arc-pairs --detail --table`, 326 pairs, release binaries of main at `f8a6974`,
+which is 0.15.0, and of the change, the same placements; dash recovery off). The last
+column is the same two binaries' difference on the reader of 0.14.0, where a row differed.
 
-| | Before | After |
-|---|---|---|
-| Fits | 261,699 | the same |
-| Matched | 250,121 | 249,625 |
-| Circles on a reference point | 7,842 | 7,849 |
-| Unmatched fits | 3,736 | 4,225 |
-| ... Distiller (173 pairs): matched, unmatched | 190,698, 2,075 | 190,336, 2,430 |
-| ... PDFWriter (116) | 32,601, 1,093 | 32,542, 1,152 |
-| ... MicroArts (35) | 26,278, 517 | 26,203, 592 |
-| ... Ghostscript (1), PDF-XChange (1) | 255, 21 and 289, 30 | the same |
-| Reference circles and arcs with no fit, of 364,776 | 118,619 | 118,322 |
-| ... Distiller, PDFWriter, MicroArts | 44,788, 67,496, 6,284 | 44,483, 67,490, 6,298 |
-| Arc on arc, arc on circle | 182,573, 20,164 | 182,369, 19,891 |
-| Circle on arc, circle on circle | 44, 47,340 | 38, 47,327 |
-| Radius error of the matched, mm on the paper: median, 90th, 99th percentile | 0.0132, 0.0523, 0.1799 | 0.0131, 0.0525, 0.1924 |
-| Centre error: median, 90th, 99th percentile | 0.0198, 0.0617, 0.2169 | 0.0198, 0.0609, 0.2064 |
-| End error of arcs on arcs, mm on the paper: median | 0.0259 | 0.0258 |
-| ... mean | 0.0545 | 0.0499 |
-| ... 90th percentile | 0.0529 | 0.0514 |
-| ... 99th percentile | 0.5899 | 0.5026 |
-| ... largest | 29.00 | 29.00 |
-| End error over 0.05 mm | 20,183 | 19,210 |
-| ... over 0.1 mm | 8,607 | 7,528 |
-| ... over 0.5 mm | 2,213 | 1,843 |
-| ... over 1 mm | 1,125 | 932 |
-| ... over 5 mm | 164 | 154 |
+| | Before | After | On 0.14.0 |
+|---|---|---|---|
+| Fits | 262,059 | the same | 261,699 |
+| Matched | 250,481 | 249,985 | 250,121 to 249,625 |
+| Circles on a reference point | 7,842 | 7,849 | |
+| Unmatched fits | 3,736 | 4,225 | |
+| ... Distiller (173 pairs): matched, unmatched | 190,698, 2,075 | 190,336, 2,430 | |
+| ... PDFWriter (116) | 32,961, 1,093 | 32,902, 1,152 | 32,601 to 32,542 matched |
+| ... MicroArts (35) | 26,278, 517 | 26,203, 592 | |
+| ... Ghostscript (1), PDF-XChange (1) | 255, 21 and 289, 30 | the same | |
+| Reference circles and arcs with no fit, of 364,776 | 118,259 | 117,962 | 118,619 to 118,322 |
+| ... Distiller, PDFWriter, MicroArts | 44,788, 67,136, 6,284 | 44,483, 67,130, 6,298 | PDFWriter 67,496 to 67,490 |
+| Arc on arc, arc on circle | 182,573, 20,164 | 182,369, 19,891 | |
+| Circle on arc, circle on circle | 44, 47,700 | 38, 47,687 | 47,340 to 47,327 circle on circle |
+| Radius error of the matched, mm on the paper: median, 90th, 99th percentile | 0.0131, 0.0522, 0.1799 | 0.0131, 0.0524, 0.1922 | 0.0132, 0.0523, 0.1799 to 0.0131, 0.0525, 0.1924 |
+| Centre error: median, 90th, 99th percentile | 0.0198, 0.0616, 0.2168 | 0.0198, 0.0608, 0.2064 | 0.0198, 0.0617, 0.2169 to 0.0198, 0.0609, 0.2064 |
+| End error of arcs on arcs, mm on the paper: median | 0.0259 | 0.0258 | |
+| ... mean | 0.0545 | 0.0499 | |
+| ... 90th percentile | 0.0529 | 0.0514 | |
+| ... 99th percentile | 0.5899 | 0.5026 | |
+| ... largest | 29.00 | 29.00 | |
+| End error over 0.05 mm | 20,183 | 19,210 | |
+| ... over 0.1 mm | 8,607 | 7,528 | |
+| ... over 0.5 mm | 2,213 | 1,843 | |
+| ... over 1 mm | 1,125 | 932 | |
+| ... over 5 mm | 164 | 154 | |
 
-No column of the table that describes a fit differs in any of its 261,699 rows.
+No column of the table that describes a fit differs in any of its 262,059 rows. The end
+errors are the same on the two readers: the 360 circles have none.
 
-- **496 fits have no reference now**, on 39 sheets: 489 are unmatched and 7 circles of
+- **The 360 circles of 0.15.0** (closed strokes of 7 to 14 chords on `2120.pdf`, `h15a.pdf`
+  and `h15b.pdf`, each matched with a reference circle before): every one is matched after,
+  with the same reference and the same errors. They are 0.023 mm off their reference's
+  circle at the median and 0.055 at the most, so none is near the 0.2 mm.
+- **496 fits have no reference now**, the same 496 as on 0.14.0, row for row, on 39 sheets: 489 are unmatched and 7 circles of
   `i_angle.pdf` and `i_tgata.pdf`, 0.28 to 0.49 mm from the arc of a quarter turn each was
   paired with, are circles on a reference `POINT`. 477 are arcs and 19 circles; Distiller 362, MicroArts 75,
   PDFWriter 59. What they were paired with:
@@ -4107,7 +4125,8 @@ No column of the table that describes a fit differs in any of its 261,699 rows.
     the reference; whether the drawing or the placement is off there was not looked into,
     and by coordinates the fit is not where the reference has it.
   - 114 others, a radius 0.03 to 0.1 mm apart or another sweep; not looked at one by one.
-- **997 fits have another circle**, on 149 sheets, the one they are on: 826 are arcs under 45
+- **997 fits have another circle**, the same 997 as on 0.14.0 with the same errors before
+  and after, on 149 sheets, the one they are on: 826 are arcs under 45
   degrees and 991 under 90; Distiller 905, PDFWriter 92. They were 0.278 mm off the circle
   they had, at the median. Each is further in centre and radius from the new one, which is
   why it was not taken (the radius error goes from a median of 0.110 mm to 0.205, the
@@ -4127,12 +4146,14 @@ No column of the table that describes a fit differs in any of its 261,699 rows.
   each paired with an arc of 0.05 mm whose centre is 0.16 mm away, which were the 3 "circle
   on arc". Matched goes from 2,150 to 2,147 and unmatched from 35 to 38; "in shape and
   ends" (1,999), the 1,460 arcs on arcs and their end errors are the same; and the
-  references with no fit and none from dashes go from 116,529 to 116,235.
-- `arc-misses` writes 118,322 rows of misses for 118,619: 811 references that had no fit
-  are gone from it and 514 are new. Its `shadowed` column asks the same of a fit as the
-  match does, so it asks this too, and falls: 16,590 of the missed references had a fit
-  that met the match and was paired elsewhere, and 6,187 have. In the 117,808 rows that
-  are in both tables no other column differs.
+  references with no fit and none from dashes go from 116,169 to 115,875 (116,529 to
+  116,235 on 0.14.0).
+- `arc-misses` writes 117,962 rows of misses for 118,259 (118,322 for 118,619 on 0.14.0):
+  811 references that had no fit are gone from it and 514 are new. Its `shadowed` column
+  asks the same of a fit as the match does, so it asks this too, and falls: 16,598 of the
+  missed references had a fit that met the match and was paired elsewhere, and 6,190 have
+  (16,590 and 6,187 on 0.14.0). In the 117,448 rows that are in both tables no other
+  column differs.
 - `typed` on the 364 synthetic pairs, which counts the arcs `arc-pairs` leaves unmatched,
   writes the same report and the same three tables: no fit there loses its reference.
 
@@ -4141,9 +4162,19 @@ within the bounds it is nearest to): at 0.1 mm 6,300 fits would have no referenc
 them on `dmh17.pdf` and `dml30.pdf`; at 0.15 mm 1,781 (906); at 0.2 mm 496 (2); at 0.25 mm
 347; at 0.3 mm 244. Not run as builds.
 
+**The 0.2 mm is the caller's to change.** It is what these 326 sheets ask, and a reference
+placed worse than `ec33.pdf` needs more. `PDF.compareArcs` and `PDF.compareDashedArcs` take
+it as `onCircle:` beside `within:`, with `PDF.onCircleTolerance` where it is not given, and
+the result says which was used; `arc-pairs` and `arc-misses` take `--on-circle <mm>` beside
+`--bound`. A point of a fit is no further from a circle than the two centres and the two
+radii are apart together, so with the bound at 0.5 an `--on-circle` of 1 refuses nothing the
+bound lets through: `arc-pairs --detail --on-circle 1` writes the report and the table of
+main, and `arc-misses --on-circle 1` its report and two tables, each to the byte.
+
 **The bound of 0.5 mm, which stays.** It is the reach of the search now, and a short arc can
 be on its reference's circle with a centre and a radius beyond it. With `--bound 2` and the
-rule, 249,937 fits are matched where 0.5 gives 249,625, 312 more, and 3,910 are unmatched
+rule, 250,297 fits are matched where 0.5 gives 249,985, 312 more (249,937 for 249,625 on
+0.14.0), and 3,910 are unmatched
 (3 more circles are on a reference point, whose test the bound also widens). The bound was
 left at 0.5: 312 fits are 0.1 per cent, and what a fit so far from its reference in centre
 and radius is was not looked at.
@@ -4167,7 +4198,7 @@ radius, centre and end error, dated before this part, here and in
 [the typed pairs](typed-pairs.md) (its `arc-pairs` rows): they are left as measured, each
 beside the reader it was measured on, and the tables of "The pairing of a fit with a
 reference arc", "Two half circles of chords" and "Reference arcs laid end to end" are
-marked where they stand. On today's reader the rule takes 0.2 per cent off the matched
+marked where they stand. On the reader of 0.15.0 the rule takes 0.2 per cent off the matched
 fits, adds 13 per cent to the unmatched, and takes 17 per cent off the end errors over 0.5
 mm and 0.25 per cent off the references with no fit. "Which fits match cannot change", in
 those parts, was true of their changes and is not of this one.
@@ -4175,18 +4206,21 @@ those parts, was true of their changes and is not of this one.
 **Reads that must not change.** `pdfprobe digest` over the 461 PDFs of the pairs folder is
 the same to the byte before and after. In the table of `arc-pairs`, with and without
 `--dashes merged`, every column but `matched`, the three errors and `marker` is the same in
-all 261,699 rows. The fits of `arc-pairs --detail` (shape, segments, radius, input and
-source; 253,857 lines before) are the same but for the 7 circles that are on a reference
+all 262,059 rows. The fits of `arc-pairs --detail` (shape, segments, radius, input and
+source; 254,217 lines before) are the same but for the 7 circles that are on a reference
 point now, which `--detail` does not list. The fits table of `arc-misses` differs in its
 `matched` column alone, in the 496 rows, and two runs of `arc-misses` with the change write
-the same bytes.
+the same bytes. All of it is against main at `f8a6974`, the reader of 0.15.0; against the
+reader of 0.14.0 the same held on 261,699 rows and 253,857 lines.
 
 Not verified. No case was looked at as a picture, and of the fits that lost or changed
 their reference only those named were read one by one; the kinds above are counted from
 their radii, sweeps and centres. Whether `ec33.pdf`, `dt71.pdf`, `dmh17.pdf` and `dml30.pdf`
 are placed badly or drawn apart from their references was not looked into. The 0.2 mm was
-tried at other values from the matches as they were, not as builds, and it rests on these
-326 sheets: no sheet outside them has a reference. Figures of earlier parts were not
+tried at other values from the matches as they were, not as builds (`--on-circle` was run at
+1 alone), and it rests on these 326 sheets: no sheet outside them has a reference. The
+trial of the circle the points are nearest to, and its 949, 678 and 160, are of the reader
+of 0.14.0 and were not run again. Figures of earlier parts were not
 measured again on the readers they describe. `line-type-pairs` and the census subcommands
 do not use the match and were not run.
 
