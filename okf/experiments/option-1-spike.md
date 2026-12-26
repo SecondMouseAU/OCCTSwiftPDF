@@ -3066,11 +3066,20 @@ ratio of all 58 against the limit of all 58, refused what the halves were let th
 The end chord is neither the longest nor the shortest step of its half: leaving it out moves
 the limit alone.
 
-**The rule.** A chord taken in at an end is marked (`RecoveredArc.endChords`), and a join asks
-the step ratio of the chords it was asked of in the members, against the limit of those chords
-(their number and their sweep): the marked chords are left out of both. Where no member took a
-chord in, the join asks what it asked before. No number is new. The largest step a chord may
-subtend is still asked of every chord.
+**The rule.** A chord taken in at an end is marked (`RecoveredArc.endChords`). A join asks the
+step ratio of all its chords against their limit, as before, and where that fails asks it of
+the chords it was asked of in the members, against the limit of those chords (their number and
+their sweep), the marked chords left out of both. Either will do. Where no member took a chord
+in, the join asks what it asked before. No number is new. The largest step a chord may subtend
+is still asked of every chord.
+
+The second question alone, which the first commit of this change asked, could refuse a join
+that the first lets through: a marked chord shorter than the average, and neither the least
+nor the most of the steps, leaves the ratio as it is and raises the average of the rest, which
+lowers their limit. A test builds it (two runs of 28 chords that average 2.5 steps with a
+ratio of 9.1, each with a chord of 2.1 steps taken in: the limit is 9.24 for the 58 and 9.01
+for the 56). No join of the pairs is such a one: the figures below are the same, byte for
+byte, with either form of the rule.
 
 **Before and after** (326 pairs; `pdfprobe arc-pairs --detail --table`, 7 as the least number
 of chords and `--min-lines 8`).

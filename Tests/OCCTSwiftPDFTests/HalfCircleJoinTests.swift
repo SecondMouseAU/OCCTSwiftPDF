@@ -51,6 +51,10 @@ struct HalfCircleJoinTests {
 
     @Test("each half is found a chord short for its step ratio, and takes the chord in")
     func eachHalf() throws {
+        // This is how the halves were read before the join was changed too, but for the marks:
+        // it holds the fixture to the cause of the issue (a half that stands over the limit of
+        // its 29 chords), which the tests of the join below rest on, and fails if the search
+        // or the taking in of an end chord comes to read these strokes another way.
         var plain = PDF.ArcFitting()
         plain.gridAbsorbEndChords = false
         let short = Self.halves(plain)
@@ -93,6 +97,9 @@ struct HalfCircleJoinTests {
     @Test("the chords the ratio was asked of in the halves are still held to it in the join")
     func ratioStillAsked() {
         let options = PDF.ArcFitting()
+        // Both of these were refused before the change as well. They guard against a join
+        // that stops asking the step ratio, or asks it of fewer chords than those the members
+        // did not take in at an end: either would let these two through.
         // Halves that say they took no chord in are held to the limit of all their chords.
         var unmarked = Self.halves()
         #expect(unmarked.count == 2)
@@ -140,6 +147,7 @@ struct HalfCircleJoinTests {
         var plain = PDF.ArcFitting()
         plain.gridAbsorbEndChords = false
         let apart = page.fittedDrawing(plain)
-        #expect(apart.drawing.counts.circle == 0)
+        #expect(apart.drawing.counts.circle == 0 && apart.drawing.counts.arc == 2)
+        #expect(apart.fits.map(\.shape) == [.arc, .arc] && apart.linesReplaced == 56)
     }
 }

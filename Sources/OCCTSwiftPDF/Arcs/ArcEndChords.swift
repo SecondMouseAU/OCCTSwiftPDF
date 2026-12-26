@@ -17,7 +17,7 @@ extension ArcRecovery {
     /// the radius by no more than the grid's step is taken. A chord `taken` marks is another
     /// arc's, though that arc is not among `found`. The step ratio is not asked again of the
     /// longer run, so the chord is listed in ``RecoveredArc/endChords``, for a join to leave it
-    /// out of the ratio as well.
+    /// out of the ratio as well where the ratio of all its chords is over their limit.
     static func absorbingEndChords(
         _ found: [RecoveredArc], _ elements: [ArcElement], _ samples: [[SIMD2<Double>]],
         _ options: PDF.ArcFitting, grid: Double, taken: [Bool]? = nil
@@ -44,12 +44,12 @@ extension ArcRecovery {
                     abs(longer.circle.radius - current.circle.radius) <= allowance
                 {
                     // The ratio was asked of the run as found, not of this chord.
-                    var taken = longer
-                    taken.endChords =
+                    var marked = longer
+                    marked.endChords =
                         atEnd
                         ? current.endChords + [range.count - 1]
                         : [0] + current.endChords.map { $0 + 1 }
-                    current = taken
+                    current = marked
                 }
             }
             arcs[index] = current

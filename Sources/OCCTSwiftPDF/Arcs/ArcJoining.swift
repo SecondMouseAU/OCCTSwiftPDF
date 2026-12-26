@@ -154,9 +154,10 @@ enum ArcJoining {
             total <= 2 * .pi + ArcRecovery.overdraw
         else { return nil }
         // Chords only: the joined run must be cut in steps like any other run of chords. The
-        // ratio is asked of the chords it was asked of in the members: a chord taken in at an
-        // end of one (`RecoveredArc.endChords`) was not held to it there and is not here, and
-        // the limit is that of the chords asked.
+        // ratio of all its chords against their limit is asked first. Where that fails, it is
+        // asked of the chords it was asked of in the members, against the limit of those: a
+        // chord taken in at an end of one (`RecoveredArc.endChords`) was not held to it there
+        // and is not here. Either will do, so marking a chord never takes a join away.
         var stepRatio = arcs.map(\.stepRatio).max() ?? 1
         let endChords = Self.endChords(of: arcs)
         if curves == 0 {
@@ -169,14 +170,19 @@ enum ArcJoining {
                 largest <= options.maximumLineStepDeg * .pi / 180 + moved + 1e-9
             else { return nil }
             stepRatio = largest / smallest
-            let left = Set(endChords)
-            let asked = steps.indices.filter { !left.contains($0) }.map { steps[$0] }
-            let askedSizes = asked.map { abs($0) }.filter { $0 > 1e-12 }
-            guard let most = askedSizes.max(), let least = askedSizes.min() else { return nil }
-            let limit = ArcRecovery.stepRatioLimit(
-                grid: grid, radius: circle.radius, lines: lines - left.count,
-                sweep: asked.reduce(0, +), options)
-            guard most / least <= limit else { return nil }
+            let whole = ArcRecovery.stepRatioLimit(
+                grid: grid, radius: circle.radius, lines: lines, sweep: total, options)
+            if stepRatio > whole {
+                let left = Set(endChords)
+                let asked = steps.indices.filter { !left.contains($0) }.map { steps[$0] }
+                let askedSizes = asked.map { abs($0) }.filter { $0 > 1e-12 }
+                guard !left.isEmpty, let most = askedSizes.max(), let least = askedSizes.min()
+                else { return nil }
+                let limit = ArcRecovery.stepRatioLimit(
+                    grid: grid, radius: circle.radius, lines: lines - left.count,
+                    sweep: asked.reduce(0, +), options)
+                guard most / least <= limit else { return nil }
+            }
         }
         let closes = ArcRecovery.closed(
             first: points[0], last: points[points.count - 1], sweep: total, tolerance)
