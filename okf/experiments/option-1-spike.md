@@ -6533,7 +6533,8 @@ is taken for a better pairing; of the 68 that are worse, 20. Of the 56 fits of `
 that the order of the offers gave another reference, the two columns above were read and
 the rest taken by their end errors. The four moves of `en50.pdf` were not resolved.
 The order of the reference's file was turned in the tests and not on the pairs. The reach other than 0.5 mm was not run. Why the PDF's rings on the `dd` sheets are a
-tenth of a millimetre inside the reference's circles was not looked into (issue 135).
+tenth of a millimetre inside the reference's circles was not looked into (issue 135). It was
+since: "Circles a driver laid out in whole device units" below.
 
 ### Circles a driver laid out in whole device units (2026-12-26)
 
@@ -6629,7 +6630,11 @@ from the coordinates; the application was not run.
   are paired with 0.3127; at (269.791, 87.419) the stroke of 1.6518 mm is the
   reference's 1.7510 and is paired with 1.5634. Over the pairs 21 whole turns are paired
   with a reference the rule does not give (19 on the sheets at 300 to the inch, 2 at
-  600); those two were read, and eight more have the same radii.
+  600); those two were read, and eight more have the same radii. With the pairing that
+  parts two fits on one reference ("Two fits on one reference, and a reference beside it
+  with none", merged while this was measured) 10 are left, 8 and 2. Six of them are one
+  stroke on the three `dd13` sheets: 0.6358 mm for the reference's 0.7504, paired with
+  the 0.6253 it is 0.010 mm from, so the wrong ring is the one with the small error.
 
 **Issue 118 is the same kind, at a finer unit.** `es06.pdf` (Acrobat Distiller 5.0, no
 `cm`, pen 0.18 point) has all its coordinates on 0.06 point (0.0212 mm, 1200 to the
@@ -6646,7 +6651,9 @@ in the file gives the size: there is no transform, and the pen is 3 units on bot
 the circle before it was written.
 
 **The census.** 26,793 of the 249,579 matched fits differ from their reference by more
-than 0.05 mm in radius, on 282 of the 326 sheets. Every one is a stroke (none filled,
+than 0.05 mm in radius, on 282 of the 326 sheets. (With the parting, which pairs 915
+fits otherwise and changes no fit: 26,967 of 249,849, of which 8,305 whole turns, 17,061
+arcs of curves and 1,601 from chords. The tables below are those of 0.18.0.) Every one is a stroke (none filled,
 none filled and stroked: `drawing()` leaves fills out, so no fit comes from one).
 
 | Kind | Fits | Sheets | Writers |
@@ -6714,7 +6721,7 @@ in an open pull request):
 - Where a fit has two reference circles about one centre within reach, the nearer in
   radius is the wrong one for a circle drawn inside its own. On a sheet with a unit,
   the reference of a whole turn of `k - 1/2` units is the one between `k` and `k + 1`
-  where there is one: 21 fits today.
+  where there is one: 21 fits with the pairing of 0.18.0, 10 with the parting.
 - The centre error on these sheets is the placement's (0.05 to 0.06 mm at the median)
   and not the fit's.
 
