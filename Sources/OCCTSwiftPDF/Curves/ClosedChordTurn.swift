@@ -37,11 +37,12 @@ extension CurveClassifier {
     /// A driver cuts to the device and not to an angle. On the paired sheets, which are of
     /// one application through one driver, each of the 510 closed strokes of seven chords or
     /// more that the rule reads as a circle is in chords of 1.64 to 2.24 grid steps, whatever
-    /// its radius: a circle of 5 steps in radius has 16 chords and one of 177 steps has 557. A polygon that a CAD draws has as many sides at
-    /// any size, so its sides grow with it: sixteen sides are over three steps each from a
-    /// circumradius of 7.7 steps, and thirty-two from 15.3. The number is the one the
-    /// tolerances ask of a run the grid's tolerance lets through, and the closed-stroke rule
-    /// of a stroke of fewer than fifteen chords. It was not fitted to these strokes.
+    /// its radius: a circle of 5 steps in radius has 16 chords and one of 177 steps has 557.
+    /// A polygon that a CAD draws has as many sides at any size, so its sides grow with it:
+    /// sixteen sides are over three steps each from a circumradius of 7.7 steps, and
+    /// thirty-two from 15.3. The number is the one the tolerances ask of a run the grid's
+    /// tolerance lets through, and the closed-stroke rule of a stroke of fewer than fifteen
+    /// chords. It was not fitted to these strokes.
     ///
     /// What it costs is a true circle that a writer cut into chords of more than that many
     /// steps: its vertices are those of the polygon, and it is read as one.

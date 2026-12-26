@@ -111,9 +111,10 @@ extension PDF {
         /// number of chords, and a run of the test's search that goes all the way round. A
         /// regular polygon has the vertices of a circle cut in equal steps, and one of the
         /// size of a symbol has sides of more steps than that, so a whole turn in longer
-        /// chords is a polygon and stays its chords (issue 108). A true circle that a writer
-        /// cut into longer chords stays its chords with it: `.infinity` reads such a turn as
-        /// a circle again, polygons included.
+        /// chords is a polygon and stays its chords (issue 108), and so does a whole circle
+        /// the tolerances made of such chords there. A true circle that a writer cut into
+        /// longer chords stays its chords with it: `.infinity` reads such a turn as a circle
+        /// again, polygons included.
         public var gridMaximumChord: Double
         /// Whether a run taken under ``gridLineTolerance`` takes in a shorter chord at either end
         /// that lies on its circle too.
@@ -177,7 +178,14 @@ extension PDF {
         /// The vertices of a regular polygon are those of such a cut, so the length of the
         /// chords is asked too (issue 108): where the chord of the turn over their number, on
         /// the stroke's circle, is over ``gridMaximumChord`` grid steps, the stroke is a
-        /// polygon. It stays its chords, and no piece of it is an arc or a spline. A driver
+        /// polygon. It stays its chords: the arcs the tolerances took of its sides are
+        /// released, and neither the test's search nor the splines of chords make anything
+        /// of them. Three things this does not reach. A stroke one arc of which is also
+        /// drawn in another subpath is left as it was read. Where a polygon's stroke does
+        /// not close and the tolerances took an arc of a few of its sides, the search does
+        /// not see the turn whole and the arc stays. And the rule is of these grids only: on
+        /// a finer one, or at full precision, the tolerances read a regular polygon of
+        /// sixteen sides or more as a circle (issue 130). A driver
         /// cuts a circle of any size into chords of about two grid steps, and a polygon of
         /// sixteen sides has sides of over three from a circumradius of 7.7 steps, one of
         /// thirty-two from 15.3. A polygon in shorter sides is within 0.16 of a grid step of

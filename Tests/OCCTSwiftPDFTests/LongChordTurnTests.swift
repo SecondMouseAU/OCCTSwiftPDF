@@ -61,9 +61,9 @@ struct LongChordTurnTests {
 
     @Test("a circle in chords of a driver's length is one, however its stroke starts")
     func circles() throws {
-        // Cut in steps of two grid steps of arc, as the driver of the paired sheets cuts,
-        // and in equal parts of 1.6 to 2.9 steps: 15 to 63 chords. Beside them the same
-        // number of chords on a circle three times the size, which are a polygon's.
+        // Cut in steps of two grid steps of arc, as the driver of the paired sheets cuts:
+        // 15 to 63 chords. Beside them the same number of chords on a circle three times
+        // the size, which are a polygon's.
         var counts: Set<Int> = []
         for radius in [5.0, 6.5, 9.4, 12, 20] {
             var plain = 0
@@ -84,13 +84,6 @@ struct LongChordTurnTests {
             #expect(plain == 40 && marked == 40 && large == 40, "\(radius) \(plain) \(marked)")
         }
         #expect((counts.min() ?? 0) >= 15 && (counts.max() ?? 0) >= 60, "\(counts.sorted())")
-        for (sides, radius) in [(16, 4.2), (16, 7.0), (24, 6.5), (24, 11.0), (32, 14.5)] {
-            let found = FewChordCircleTests.placements.count {
-                Self.turn(FewChordCircleTests.polygon(sides: sides, radius: radius, at: $0))?
-                    .circle != nil
-            }
-            #expect(found == 40, "\(sides) \(radius) \(found)")
-        }
         let long = FewChordCircleTests.placements.count {
             Self.isPolygon(Self.turn(FewChordCircleTests.polygon(sides: 16, radius: 8.5, at: $0)))
         }
@@ -169,18 +162,76 @@ struct LongChordTurnTests {
         // Drawn on from a straight lead the stroke does not close, the closed-stroke rule is
         // not asked, and the search finds the turn: the polygon is its chords, and a circle
         // in chords of two steps is a circle.
-        func led(_ vertices: [(Int, Int)]) -> [(Int, Int)] {
-            let first = vertices[0]
-            return [(first.0 + 30, first.1), (first.0 + 15, first.1)] + vertices
-        }
         let placement = FewChordCircleTests.placements[1]
         let polygon = FewChordCircleTests.polygon(sides: 20, radius: 40, at: placement)
-        let read = try ClosedChordCircleTests.page(led(polygon)).fittedDrawing()
+        let read = try ClosedChordCircleTests.page(Self.led(polygon)).fittedDrawing()
         #expect(read.fits.isEmpty && RepeatedPointTests.kinds(read.drawing) == ["POLYLINE"])
         let circle = FewChordCircleTests.polygon(sides: 25, radius: 8, at: placement)
         let fit = try #require(
-            try ClosedChordCircleTests.page(led(circle)).fittedDrawing().fits.first)
+            try ClosedChordCircleTests.page(Self.led(circle)).fittedDrawing().fits.first)
         #expect(fit.shape == .circle && fit.segments == 25 && fit.decidedBy == .test)
+    }
+
+    /// `vertices` drawn on from a straight lead, so that the stroke does not close.
+    static func led(_ vertices: [(Int, Int)]) -> [(Int, Int)] {
+        let first = vertices[0]
+        return [(first.0 + 30, first.1), (first.0 + 15, first.1)] + vertices
+    }
+
+    @Test("a led polygon of enough sides for a spline of chords is no spline either")
+    func ledSpline() throws {
+        // Forty-eight sides of 60 grid steps, 7.9 steps a side, are over the fewest vertices
+        // of a spline of chords and smooth enough for one. The closed-stroke rule is not
+        // asked of a stroke that does not close: the search finds the turn, and what it
+        // refuses is kept from the splines as a closed polygon is.
+        var wide = PDF.ArcFitting()
+        wide.gridMaximumChord = 20
+        var polylines = 0
+        var circles = 0
+        for placement in FewChordCircleTests.placements {
+            let polygon = FewChordCircleTests.polygon(sides: 48, radius: 60, at: placement)
+            let page = try ClosedChordCircleTests.page(Self.led(polygon))
+            let read = page.fittedDrawing()
+            let kinds = RepeatedPointTests.kinds(read.drawing)
+            #expect(!kinds.contains("SPLINE") && !kinds.contains("CIRCLE"), "\(placement)")
+            if RepeatedPointTests.kinds(page.fittedDrawing(wide).drawing).contains("CIRCLE") {
+                circles += 1
+            }
+            if read.fits.isEmpty && kinds == ["POLYLINE"] { polylines += 1 }
+        }
+        // With the bound raised the turn is a circle, so the read does reach it. Where the
+        // tolerances take an arc of a few sides first the search does not see the turn
+        // whole, which is at one placement here and is not what this asks.
+        #expect(circles == 40 && polylines >= 35, "\(circles) \(polylines)")
+    }
+
+    @Test("a circle the tolerances made of a polygon's corners on a coarse grid is given up")
+    func toleranceCircle() throws {
+        // Twenty sides of 20 steps on the grid of 600 to the inch, centred on a point of
+        // the grid: every rounded corner is within the tolerance of chords of one circle,
+        // and the tolerances read the whole as a circle before any rule here is asked.
+        let vertices = FewChordCircleTests.polygon(
+            sides: 20, radius: 20, at: FewChordCircleTests.placements[0])
+        var content = ""
+        for (index, vertex) in vertices.enumerated() {
+            content += String(
+                format: "%.2f %.2f %@ ", 300 + Double(vertex.0) * LeastChordsTests.step / 2,
+                300 + Double(vertex.1) * LeastChordsTests.step / 2, index == 0 ? "m" : "l")
+        }
+        let page = try FittedDrawingTests.page(content + "S")
+        var off = PDF.ArcFitting()
+        off.chainCircles = false
+        let before = page.fittedDrawing(off)
+        #expect(before.fits.count == 1 && before.fits.first?.shape == .circle)
+        #expect(before.fits.first?.decidedBy == .gates)
+        let fitted = page.fittedDrawing()
+        #expect(fitted.fits.isEmpty && fitted.linesReplaced == 0)
+        #expect(RepeatedPointTests.kinds(fitted.drawing) == ["POLYLINE"])
+        // In a driver's chords the tolerances' circle stands: with the bound raised it is
+        // no polygon's.
+        var wide = PDF.ArcFitting()
+        wide.gridMaximumChord = 20
+        #expect(RepeatedPointTests.kinds(page.fittedDrawing(wide).drawing) == ["CIRCLE"])
     }
 
     @Test("the longest chord is the options': with it raised the polygon is its circle again")

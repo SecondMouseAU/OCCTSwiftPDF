@@ -47,9 +47,14 @@ extension PDF.Page {
     struct CurvePlan {
         /// For each path and subpath: what starts at each segment index.
         var items: [[[Int: CurveItem]]] = []
-        /// For each path and subpath: whether it is a closed stroke of chords that is a
-        /// polygon (``ClosedChordTurn/polygon``), whose chords stay as they are.
-        var polygons: [[Bool]] = []
+        /// For each path and subpath: the stretches of its segments that are a polygon's
+        /// turn, whose chords stay as they are.
+        ///
+        /// A closed stroke of chords that is one is such a stretch whole
+        /// (``ClosedChordTurn/polygon``). So is a run of the test's search that goes all the
+        /// way round in a polygon's chords (``CurveClassifier/isLongTurn(_:grid:_:)``), and
+        /// a whole circle the tolerances made of such chords on a coarse grid.
+        var polygons: [[[Range<Int>]]] = []
     }
 
     /// The noise model of this page's coordinates: the caller's value, else the grid the
@@ -117,7 +122,7 @@ extension PDF.Page {
     ) -> CurvePlan {
         var plan = CurvePlan()
         plan.items = paths.map { path in path.subpaths.map { _ in [:] } }
-        plan.polygons = paths.map { path in path.subpaths.map { _ in false } }
+        plan.polygons = paths.map { path in path.subpaths.map { _ in [] } }
         let short = options.minimumLineSegments < ArcRecovery.firstRun
         guard
             options.splineChains || options.chainCircles || options.ellipses
@@ -136,12 +141,15 @@ extension PDF.Page {
                     elements: elements(of: subpath), grid: grid,
                     sigma: noise.sigma(grid: grid).value, jointGrid: noise.jointGrid(grid: grid))
                 if options.ellipses { planEllipses(work, long, &arcs, &plan) }
-                if options.chainCircles { planClosedChordCircle(work, options, &arcs, &plan) }
+                if options.chainCircles {
+                    planToleranceTurns(work, options, &arcs, &plan)
+                    planClosedChordCircle(work, options, &arcs, &plan)
+                }
                 if options.chainCircles && options.closedCurveCircles {
                     planClosedCurveCircle(work, long, &arcs, plan)
                 }
                 refused.append(
-                    options.chainCircles ? planChordCircles(work, long, &arcs, plan) : [])
+                    options.chainCircles ? planChordCircles(work, long, &arcs, &plan) : [])
                 works.append(work)
             }
         }
@@ -152,10 +160,8 @@ extension PDF.Page {
                     for item in items.values {
                         for index in item.range { taken[pathIndex][subpathIndex][index] = true }
                     }
-                    if plan.polygons[pathIndex][subpathIndex] {
-                        for index in taken[pathIndex][subpathIndex].indices {
-                            taken[pathIndex][subpathIndex][index] = true
-                        }
+                    for range in plan.polygons[pathIndex][subpathIndex] {
+                        for index in range { taken[pathIndex][subpathIndex][index] = true }
                     }
                 }
             }
@@ -175,14 +181,14 @@ extension PDF.Page {
     }
 
     /// What is still unclaimed in a subpath: an arc's id or the largest number for what an
-    /// ellipse took, and for every chord of a polygon that no arc has.
+    /// ellipse took, and for every chord of a polygon's turn that no arc has.
     private func owners(_ work: SubpathWork, _ arcs: ArcPlan, _ plan: CurvePlan) -> [Int32] {
         var owners = arcs.owner[work.pathIndex][work.subpathIndex]
         for item in plan.items[work.pathIndex][work.subpathIndex].values {
             for index in item.range { owners[index] = .max }
         }
-        if plan.polygons[work.pathIndex][work.subpathIndex] {
-            for index in owners.indices where owners[index] < 0 { owners[index] = .max }
+        for range in plan.polygons[work.pathIndex][work.subpathIndex] {
+            for index in range where owners[index] < 0 { owners[index] = .max }
         }
         return owners
     }
@@ -230,6 +236,40 @@ extension PDF.Page {
         }
     }
 
+    /// Gives up a whole circle that the tolerances made of chords longer than a driver cuts,
+    /// on a coarse grid, and marks its stretch as a polygon's turn (issue 108).
+    ///
+    /// Rounding to such a grid moves a vertex by up to half a step, so the corners of a
+    /// polygon are within the tolerance of chords of one circle only where the grid happens
+    /// to hold them, a polygon centred on a point of it for one: twenty sides of 20 steps
+    /// at 2 placements of 40. It is the polygon the closed-stroke rule refuses at the
+    /// other 38. A circle that is also drawn in another subpath is left as it was read.
+    private func planToleranceTurns(
+        _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: inout ArcPlan,
+        _ plan: inout CurvePlan
+    ) {
+        guard CurveClassifier.chordGrids.contains(work.grid) else { return }
+        let owner = arcs.owner[work.pathIndex][work.subpathIndex]
+        var inside: [Int32: (count: Int, range: Range<Int>)] = [:]
+        for index in owner.indices where owner[index] >= 0 {
+            let old = inside[owner[index]] ?? (0, index..<index)
+            inside[owner[index]] = (
+                old.count + (work.elements[index].isPoint ? 0 : 1),
+                old.range.lowerBound..<(index + 1)
+            )
+        }
+        for (id, held) in inside.sorted(by: { $0.key < $1.key }) {
+            let placed = arcs.arcs[Int(id)]
+            guard placed.arc.isCircle, !placed.byTest, placed.arc.curves == 0,
+                placed.segments == held.count,
+                CurveClassifier.isLongChord(
+                    placed.segments, on: placed.arc.circle, grid: work.grid, options)
+            else { continue }
+            arcs.release(arcs: [id], path: work.pathIndex, subpath: work.subpathIndex)
+            plan.polygons[work.pathIndex][work.subpathIndex].append(held.range)
+        }
+    }
+
     /// Takes a subpath of chords that closes on itself as one circle, where the test takes the
     /// whole of it for one (``CurveClassifier/closedChordCircle(_:sigma:grid:_:)``).
     ///
@@ -267,7 +307,7 @@ extension PDF.Page {
         // Circle or polygon, the arcs are pieces of the whole and none of them stands.
         arcs.release(arcs: Set(inside.keys), path: work.pathIndex, subpath: work.subpathIndex)
         guard let circle = turn.circle else {
-            plan.polygons[work.pathIndex][work.subpathIndex] = true
+            plan.polygons[work.pathIndex][work.subpathIndex].append(work.elements.indices)
             return
         }
         place(circle, work, &arcs, closed: true)
@@ -275,8 +315,14 @@ extension PDF.Page {
 
     /// Takes the circles and arcs the test finds in the chords still unclaimed, and gives the
     /// runs one circle fits that it did not take.
+    ///
+    /// A run that goes all the way round in a polygon's chords is refused and its stretch
+    /// marked in `plan`, as a closed stroke that is a polygon is: the chords of the turn
+    /// stay as they are, and no short run or spline is made of them. The rest of the
+    /// subpath, a line that leads to the turn for one, is read as before.
     private func planChordCircles(
-        _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: inout ArcPlan, _ plan: CurvePlan
+        _ work: SubpathWork, _ options: PDF.ArcFitting, _ arcs: inout ArcPlan,
+        _ plan: inout CurvePlan
     ) -> [Range<Int>] {
         guard CurveClassifier.chordGrids.contains(work.grid) else { return [] }
         var refused: [Range<Int>] = []
@@ -286,9 +332,11 @@ extension PDF.Page {
             for found in CurveClassifier.chordRuns(
                 work.elements, range: run.range, sigma: work.sigma, grid: work.grid, options)
             {
-                // A whole turn in a polygon's chords is refused with the rest (issue 108).
-                let long = CurveClassifier.isLongTurn(found.arc, grid: work.grid, options)
-                if let circle = found.circle, !long {
+                // A whole turn in a polygon's chords is no circle (issue 108).
+                if CurveClassifier.isLongTurn(found.arc, grid: work.grid, options) {
+                    plan.polygons[work.pathIndex][work.subpathIndex].append(found.arc.range)
+                    refused.append(found.arc.range)
+                } else if let circle = found.circle {
                     place(circle, work, &arcs)
                 } else {
                     refused.append(found.arc.range)

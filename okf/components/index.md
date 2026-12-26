@@ -249,10 +249,22 @@ timestamp: 2026-12-26
       strokes of 7 to 557 chords, one application through one driver). A polygon of 16
       sides has sides of over three steps from a circumradius of 7.7 grid steps, one of 20
       from 9.6, of 24 from 11.5 and of 32 from 15.3. It is asked last, so only a stroke that
-      would have been a circle is a polygon, and such a subpath is marked in the plan
-      (`CurvePlan.polygons`): its chords stay as they are, and what comes after (the test's
-      search, the short runs, the splines of chords) does not read a run of its sides as an
-      arc or a spline. Two limits. A polygon in sides of three grid steps or fewer is within
+      would have been a circle is a polygon, and its stretch is marked in the plan
+      (`CurvePlan.polygons`): the arcs the tolerances took of its sides are released, its
+      chords stay as they are, and what comes after (the test's search, the short runs, the
+      splines of chords) does not read a run of its sides as an arc or a spline. The same
+      mark is put on a run of the search that goes all the way round in such chords (below),
+      which is the turn alone and not a line that leads to it, and on a whole circle that
+      the tolerances made of such chords on a coarse grid (`planToleranceTurns`: rounding
+      leaves the corners of a polygon within the tolerance of one circle only where the grid
+      happens to hold them, twenty sides of 20 steps at 2 placements of 40), which is given
+      up. What this does not reach: a closed stroke one arc of which is also drawn in
+      another subpath is left as it was read; where a polygon's stroke does not close and
+      the tolerances took an arc of a few of its sides, the search does not see the turn
+      whole and the arc stays (hand-built with a lead, 20 of 1,040 strokes, as before the
+      rule); and on a finer grid, or at full precision, the tolerances read a regular
+      polygon of sixteen sides or more as a circle (issue 130). Two limits of the rule
+      itself. A polygon in sides of three grid steps or fewer is within
       0.16 of a step of the circle through its corners, which is under the rounding, and is
       read as that circle. And a true circle that a writer cut into chords of over three
       steps has a polygon's vertices and is read as one; `gridMaximumChord = .infinity`
@@ -264,8 +276,8 @@ timestamp: 2026-12-26
       square sees little of an oval, or of a square or a hexagon with rounded corners, and
       took them. Where the answer is yes the chi square is not asked of the run either. Such
       a run in chords of over `gridMaximumChord` grid steps passes as a regular polygon does, and
-      the plan gives it up (`CurveClassifier.isLongTurn`, issue 108), as a closed stroke in
-      such chords is none.
+      the plan gives it up and marks its stretch (`CurveClassifier.isLongTurn`, issue 108), as
+      a closed stroke in such chords is none.
       Shorter chords are not asked: two places of a cut less than the diagonal of a grid
       square apart can round to one vertex, and a driver that writes it once leaves a run
       that is not the places of the cut in turn. So the shapes that are no circle are still

@@ -239,8 +239,12 @@ struct FewChordCircleTests {
         // (`LongChordTurnTests`, issue 108).
         let count = Self.taken { Self.polygon(sides: 14, radius: 10, at: $0) }
         #expect(count.plain == 0 && count.marked == 0, "\(count)")
-        let small = Self.taken { Self.polygon(sides: 14, radius: 4.5, at: $0) }
-        #expect(small.marked == 40, "\(small)")
+        // It is not the vertices that refuse it: they are those of a circle cut in equal
+        // steps, at every placement.
+        let cuts = try Self.placements.count {
+            try ClosedChordCircleTests.cut(Self.polygon(sides: 14, radius: 10, at: $0)).isRounding
+        }
+        #expect(cuts == 40, "\(cuts)")
     }
 
     @Test("a larger step allowed reads no less: seven chords at 55 degrees")

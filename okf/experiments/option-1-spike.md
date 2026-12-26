@@ -5842,9 +5842,12 @@ circle fitted to it) is over `gridMaximumChord` grid steps is a polygon:
   does not have the marks of a turn the driver cut (those are in the band already);
 - of a run of the test's search that goes all the way round, which the plan then gives
   up;
-- and the subpath is marked, so that its chords stay as they are: no run of its sides is
-  an arc of the search, a short run or a spline of chords, and an arc the tolerances took
-  of them is released.
+- of a whole circle that the tolerances made of chords on a coarse grid, which is given
+  up too;
+- and the stretch of the turn is marked (the whole of a closed stroke; of a stroke that
+  reaches the turn by a lead, the turn and not the lead), so that its chords stay as they
+  are: no run of its sides is an arc of the search, a short run or a spline of chords,
+  and an arc the tolerances took of the sides of a closed stroke is released.
 
 No option is new. `gridMaximumChord` is the number, as for the two rules that asked it
 already; `.infinity` there reads such a turn as a circle again.
@@ -5855,14 +5858,42 @@ vertex once and twice alike, circumradius 4 to 60 steps of the grid:
 | Grid | Sides over 3 steps | Before | After | Sides of 3 steps or under, before and after |
 |---|---|---|---|---|
 | 0.0847 mm | 1,400 strokes | 1,400 `CIRCLE` | 1,400 `POLYLINE` | 1,153 `CIRCLE`, 6 arcs, 41 `POLYLINE` of 1,200 |
-| 0.0423 mm | 2,320 strokes | 2,320 `CIRCLE` (2 by the tolerances) | 2,318 `POLYLINE`, 2 `CIRCLE` by the tolerances | 280 `CIRCLE` of 280 |
+| 0.0423 mm | 2,320 strokes | 2,320 `CIRCLE` (2 by the tolerances) | 2,320 `POLYLINE` | 280 `CIRCLE` of 280 |
 
-The two that remain are twenty sides of 20 steps centred on a point of the grid, where
-every rounded corner is within the tolerance of chords (0.003 mm) of one circle: the
-tolerances read them, as they read a regular polygon of sixteen sides or more written
-with unrounded coordinates at any size (sixteen to thirty-two sides at 2 to 60 pt, 40 of
-40; fifteen and fewer are polylines). That is the tolerances' step of 24 degrees and not
-this rule, and it is not changed here.
+Two of the 2,320 are twenty sides of 20 steps centred on a point of the grid, where every
+rounded corner is within the tolerance of chords (0.003 mm) of one circle, and the
+tolerances read the whole as a circle before any rule of the test is asked. Rounding to a
+coarse grid moves a vertex by up to half a step, so that happens only where the grid
+holds the corners; such a circle in chords over the bound is the same polygon, and is
+given up as the others are.
+
+The same polygons drawn on from a straight lead of 30 steps, so that the stroke does not
+close and only the search can find the turn (20, 24, 32, 48 and 64 sides at 20, 40 and 60
+steps of circumradius, sides of over 3 steps, the stroke ending at the turn or going back
+along the lead; 1,040 strokes):
+
+| | Turn a `CIRCLE` | A spline of chords of its sides | An arc of some sides | Chords only |
+|---|---|---|---|---|
+| 0.17.1 | 1,018 | 0 | 20 | 2 |
+| The search's refusal alone | 0 | 42 | 20 | 978 |
+| With the turn's stretch marked (as committed) | 0 | 0 | 20 | 1,020 |
+
+The middle row is why the mark is put on the search's turn too: refused and left
+unclaimed, 24 sides of 60 steps were a spline at 5 placements of 40 and 48 sides at 16.
+The 20 arcs are the same strokes in all three rows (48 and 64 sides at 40 and 60 steps):
+the tolerances take an arc of a few sides first, the search then does not see the turn
+whole, and nothing here asks the arc again.
+
+**What the rule does not reach.**
+
+- A stroke that does not close and of which the tolerances took an arc of a few sides:
+  the 20 of 1,040 above, as before the rule.
+- A closed stroke one arc of which is also drawn in another subpath (the arc was joined
+  across strokes): it is left as it was read and not marked. Not built.
+- The finer grids. The rule is of the grids of 0.04 to 0.09 mm, and the tolerances read a
+  regular polygon of sixteen sides or more written with unrounded coordinates as a
+  `CIRCLE` at any size (sixteen to thirty-two sides at 2 to 60 pt, 40 of 40; fifteen and
+  fewer are polylines). That is the tolerances' step of 24 degrees, filed as issue 130.
 
 **The cost.** A true circle that a writer cut into equal chords of more than three grid
 steps has the vertices of its polygon and is now read as one: there is nothing in the
@@ -5875,8 +5906,10 @@ is on the paired sheets.
 default and with `--min-lines 8`: 261,653 fits, 56,207 of them circles, 249,579 matched,
 7,844 circles on a point of the reference, 4,230 unmatched, 117,623 of the reference
 with no fit. `digest` is the same, and so are the tables of `typed` on the synthetic
-pairs. No circle is lost, and none could be: the longest chord of a turn among the 510 is
-2.24 steps.
+pairs. No circle is lost. For the 510 strokes the closed-stroke rule reads that follows
+from their chords, the longest of which is 2.24 steps; for a whole turn the search finds
+and for a circle of the tolerances no such census was made, and what covers them is the
+tables being the same bytes.
 
 **Not verified.** No sheet with a polygon of fifteen sides or more through such a driver
 was found, so the refusal is shown on hand-built strokes only. A driver that cuts circles
@@ -5886,7 +5919,7 @@ equal were not built. On the finer grids (0.021 mm and under) the closed-stroke 
 not run and nothing changes; there a hand-built regular polygon with rounded corners is a
 polyline at most placements, with arcs and splines of chords at some (0.021 mm: 2,398
 polylines, 142 splines, 52 arcs, 8 circles of 2,600), which was measured on `main` and
-not followed up.
+is filed as issue 131.
 
 ### A circle cut in unequal steps, and the stepped cut (2026-12-26)
 
@@ -5950,7 +5983,7 @@ steps along an axis and five on a diagonal). A circle does pass through the roun
 0.14.0 did not lose them: 0.13.0 has no fit on any of the nine either. Their largest step
 is 32 to 37 degrees, over the 24 the search allows a chord, and with the stepped cut
 replaced by the weaker question (below) only the one of 7 steps becomes a circle. What
-else refuses the eight of 11 steps was not followed up.
+else refuses the eight of 11 steps was not followed up. The nine are filed as issue 129.
 
 So the loss of issue 105 is of hand-built strokes, with no sheet behind it: the one
 driver whose closed strokes these are steps evenly, and the one family of strokes that
