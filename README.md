@@ -126,8 +126,12 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // half a grid step of its place on a circle stepped round by one angle, which is what a driver's
 // rounding leaves) it is one CIRCLE (`decidedBy == .test`), and the arcs the
 // tolerances made of its pieces are released. That is how a circle under ten grid steps in radius
-// comes to be one circle and not two or three arcs. One the rule refuses is read as before: a
-// circle of fewer than 15 chords (issue 90), and one not cut in equal steps. A run that the test's
+// comes to be one circle and not two or three arcs. A stroke of 7 to 14 chords is asked too, where
+// it carries two marks of a turn a driver cut, since a small polygon is a circle stepped by one
+// angle as well: chords of 1.5 to 3 grid steps on its circle (`gridMinimumChord`,
+// `gridMaximumChord`), and a first vertex written twice. One the rule refuses is read as before:
+// a circle not cut in equal steps, and a stroke of under 15 chords without those marks (a polygon
+// of the size of a symbol, or one a CAD drew). A run that the test's
 // search finds going all the way round is asked the same where its chords average 1.41 grid steps
 // or more, and is a CIRCLE only where it is one.
 // A stroke of curves alone that closes on itself, where the tolerances made arcs of its pieces,
@@ -151,7 +155,7 @@ let arcsOnly = PDF.ArcFitting(
 // without the short runs, but for an arc that a short run carries on, which is one longer arc
 // with it. The splines of chords may differ where a short run took their chords. The read with 8
 // is not the one 0.11.0 made with 8: it has the closed strokes above as circles ("Upgrading from
-// 0.11.0" below).
+// 0.11.0" below), those of seven chords left out.
 let eightOrMore = PDF.ArcFitting(minimumLineSegments: 8)
 
 // For a writer that draws ellipses and splines as Bezier curves: a short piece of one that a
@@ -237,7 +241,7 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   speaks of is no longer what 0.11.0 gave with 8. `PDF.ArcFitting(chainCircles: false)` turns
   the rule off, with everything else the calibrated test finds.
 - **Upgrading from 0.12.1**, `fittedDrawing()` joins two arcs of chords on a coarse grid that
-  meet on one circle in two strokes where each took in the chord at its end
+  meet on one circle in two strokes where at least one of them took in a chord at an end
   (`gridAbsorbEndChords`), as it joins any other two: a circle a driver drew as two half circles
   of chords is one `CIRCLE` with both strokes in `sources`, where 0.12.1 gave two `ARC`s. On
   the paired corpus that is 23 circles in place of 46 arcs on 16 sheets of Acrobat PDFWriter's
@@ -276,17 +280,45 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   whole turn the search takes, so these figures are of hand-built strokes. The circles the
   tolerances find (ten grid steps of radius and more, `decidedBy == .gates`) are not asked, and
   are as they were.
-- **Upgrading from 0.14.0**, `fittedDrawing()` asks a closed stroke of curves whole (above),
+- **Upgrading from 0.14.0**, `fittedDrawing()` reads a closed stroke of 7 to 14 chords on a
+  coarse grid as one `CIRCLE` (issue 90) where it is a turn a driver cut: each vertex within
+  half a grid step of its place on a circle stepped round by one angle, as for the longer
+  strokes, and besides that chords of 1.5 to 3 grid steps on that circle (`gridMinimumChord`,
+  `gridMaximumChord`) and a first vertex written twice, which is how the one driver measured
+  begins every circle and ellipse it draws. Those strokes were `POLYLINE`s. On the 326 paired sheets that is 360 more
+  circles on three sheets of one writer (Acrobat PDFWriter; 0.17 to 0.39 mm in radius), each
+  of them a `CIRCLE` of the reference, and no other fit changes; with
+  `minimumLineSegments = 8` it is 330, the strokes of seven chords left as they were. A
+  caller that counts entities, or that reads small closed `POLYLINE`s for symbols, sees
+  circles there. **The limit:** the two marks are what tells a circle from a polygon, since
+  the vertices of a regular polygon are those of a circle stepped by one angle. The first
+  vertex's mark was found by looking for what set the 360 circles apart from the 15 strokes
+  of one symbol that pass every other question and are an arc in the reference, all from
+  one application through one driver: the paired sheets are what it was read from, and do
+  not test it. A polygon of 7 to 14 sides as a CAD draws it (first vertex written once)
+  stays a `POLYLINE` at any size, and so does one of the size of a symbol however it starts
+  (an octagon from 4.5 grid steps of circumradius, twelve sides from 6.5). With the first
+  vertex written twice, an octagon of 2 to 3.9 grid steps, twelve sides of 2.9 to 5.8, or a
+  rounded square of 2.5 to 4 steps of half-side is read as a circle; the largest such shape
+  is fourteen sides of 6.7 steps, 13.5 grid steps across (1.14 mm at 300 to the inch). The
+  mark does not tell an ellipse from a circle either: the driver's ellipses begin twice as
+  well (6 on the paired sheets, all of 15 chords or more, which the cut refuses), and a
+  hand-built oval of 3.0 by 2.6 grid steps that begins so is a `CIRCLE` at 33 placements of
+  40, one of 4.5 by 4.0 at 22. A polygon of 15 sides or more is outside this rule: it is
+  asked without the marks, as in 0.14.0, and a regular one of 16 or 20 sides is a `CIRCLE`
+  at every placement and size tried, 4 to 40 grid steps (issue 108). `chainCircles = false`
+  turns the rule off with the rest of the test.
+- **Upgrading from 0.16.0**, `fittedDrawing()` asks a closed stroke of curves whole (above),
   where the tolerances made arcs of its pieces (issue 98). What changes: such a stroke that the
   test takes for one circle from each of its joints is one `CIRCLE` with `decidedBy == .test`,
-  where 0.14.0 gave two `ARC`s of two circles, which lay over one another or met by where the
+  where 0.16.0 gave two `ARC`s of two circles, which lay over one another or met by where the
   writer started the stroke, and left one of its curves a spline of its own. The circle is
   fitted to the whole stroke and can be further from it than `tolerance`, up to 3.5 times the
   noise of the file's coordinates, as any fit with `decidedBy == .test` can. On the paired
   corpus that is 400 circles in place of 785 arcs on 12 sheets of Acrobat Distiller's, each on
   a circle of the reference; the other 314 sheets read the same, row for row. 384 of the 400
   are one symbol on one sheet (`es06.pdf`, a circle of 4 grid steps in radius in six curves),
-  and for 193 of those 0.14.0 gave the two halves the reference draws the circle as (165 and
+  and for 193 of those 0.16.0 gave the two halves the reference draws the circle as (165 and
   195 degrees), which are now the one circle. One more is that symbol on `el06.pdf`. The
   other 15, on ten sheets, were an `ARC` of 356 to 360 degrees from five of a circle's six
   curves, where the stroke starts on the curve of a step or two that the driver puts between
@@ -530,7 +562,7 @@ swift run pdfprobe pairs <folder>                     # every <name>.pdf beside 
 swift run pdfprobe debug-text <pdf> <text>            # where this reader and PDFKit put a text
 swift run pdfprobe arcs [--detail] <file-or-folder>... # circles and arcs recovered, by producer
 swift run pdfprobe arc-pairs [--detail] <folder>      # the same against each PDF's DXF, by coordinates
-swift run pdfprobe arc-misses [--bound <mm>] [--misses <f>] [--fits <f>] <folder>
+swift run pdfprobe arc-misses [--bound <mm>] [--on-circle <mm>] [--misses <f>] [--fits <f>] <folder>
                                                       # which reference arcs went unrecovered, and why
 swift run pdfprobe arc-misses --look <pdf> --refs <n,...> <folder>  # the geometry round those arcs
 Scripts/arc-misses-summary.py misses <tsv> [<tsv>]    # the tables of arc-misses --misses, summed, and without
@@ -563,8 +595,10 @@ as leaving it out), `--corner <deg>`, `--single-curve <noises>` (hold a single B
 to the error of a drawn arc and that many noises; off by default), `--continuation never|changing|always`
 (give a run of curves that one circle fits back to the longer curve that carries it on; `never` by
 default) with `--continuation-curvature <fraction>`, and `--no-spline-chains`, `--no-chain-circles`,
-`--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near a reference circle must be, on the paper, to
-match) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
+`--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near the centre and the radius of a reference circle must be, on the paper, to
+match; 0.5), `--on-circle <mm>` (how near that circle every point of the fit must also be; 0.2,
+`PDF.onCircleTolerance`, to be widened for a reference placed worse than that; `arc-misses` takes both
+too) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
 placements between runs.
 
 `typed` walks a folder of synthetic pairs (each a folder with a `manifest.json`, `drawing.pdf` and
@@ -573,7 +607,9 @@ comes back as the same kind, another, or not at all, how much recovered length i
 the conics are off. It moves the page by the manifest's transform and fits nothing. It also takes
 `--jobs N`, `--producer`, `--solid`, `--sheet` and `--no-sensitivity`, and the options of `arcs`
 (`--single-curve 3.5`, say) for `fittedDrawing()`; `--tsv <dir>` writes a row per truth entity,
-conic and fit. The results are in `okf/experiments/typed-pairs.md`.
+conic and fit. The report and the three tables are the same bytes each time it is run on the same
+pairs: the times of the run (the wall time, the sum over the pairs and the slowest pair of each
+producer) go to standard error. The results are in `okf/experiments/typed-pairs.md`.
 
 `dimensions` and `dimension-pairs` take `--detail`, `--numbers thousands|decimal|plain`, `--scale N`,
 `--scale-range LOW HIGH`, `--tolerance MM`, `--view-gap MM`, `--no-views` and `--no-arrowheads`; they
@@ -590,7 +626,8 @@ each kind for each pair, and `--bound <mm>` (0.2) is how near the reference must
 dashed lines, circles and arcs drawn as strokes; `line-type-pairs` then counts the lines and the
 circles and arcs recovered and, under `--detail`, prints each one that has an entity on solid
 reference geometry. With it `arc-pairs` also compares the circles and arcs recovered from dashes
-with the reference's, counted apart from the fits (how many match one by centre and radius, and
+with the reference's, counted apart from the fits (how many match one by the rule of the fits, which is centre and
+radius within `--bound` and every point within `--on-circle` of the reference's circle, and
 how many of those in shape and ends as well), and `--dashed-table <file>` writes a row for each.
 The ellipses recovered from dashes are counted with how many the reference confirms: the
 references of the corpus hold a dashed ellipse as short lines, so an ellipse is confirmed by

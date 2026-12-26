@@ -38,6 +38,8 @@ struct CircleTest: Sendable {
     /// The sweep of the curve about the circle's centre, in radians.
     var sweep: Double { length / circle.radius }
 
+    /// The fewest distinct points the test is run on, unless a caller gives fewer.
+    static let fewestPoints = 8
     /// The 1 per cent point of chi square with two degrees of freedom.
     static let chiSquareLimit = 9.21
     /// The change of curvature, as a fraction of the circle's, under which a chain is taken for
@@ -60,16 +62,21 @@ struct CircleTest: Sendable {
     /// the writer repeated is one measurement, and counted twice it would make the radius look
     /// better known than it is.
     ///
-    /// Returns `nil` when there are fewer than eight distinct points, or no circle fits them.
+    /// Returns `nil` when there are fewer than `fewest` distinct points, or no circle fits
+    /// them. Eight is what the chi square is calibrated on; a caller that does not ask it,
+    /// and wants the circle's residuals and uncertainty of a closed stroke of fewer vertices,
+    /// may give less, down to the five terms of the regression and one.
     static func run(
         points given: [SIMD2<Double>], positions givenPositions: [Double], length: Double,
-        sigma: Double
+        sigma: Double, fewest: Int = fewestPoints
     ) -> CircleTest? {
         guard given.count == givenPositions.count, length > 0, sigma > 0 else { return nil }
         let kept = DistinctPoints.indices(given)
         let points = kept.map { given[$0] }
         let positions = kept.map { givenPositions[$0] }
-        guard points.count >= 8, let circle = Circle.fitting(points) else { return nil }
+        guard points.count >= max(fewest, 6), let circle = Circle.fitting(points) else {
+            return nil
+        }
         let n = points.count
         let residuals = points.map { circle.deviation(of: $0) }
         var worst = 0.0

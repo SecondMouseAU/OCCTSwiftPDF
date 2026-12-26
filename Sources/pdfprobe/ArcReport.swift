@@ -349,10 +349,12 @@
     ///
     /// Placing a reference takes minutes over the whole folder and does not depend on the options
     /// under test, so with `PDFPROBE_PLACEMENTS` set to a file path the placements are kept there
-    /// and read back on the next run.
+    /// and read back on the next run. `bound` and `onCircle` are the two measures of
+    /// `PDF.compareArcs`, the flags `--bound` and `--on-circle`.
     func arcPairs(
         _ folder: URL, _ options: PDF.ArcFitting, excluded: Set<String>, detail: Bool,
-        bound: Double, table: String? = nil, dashedTable: String? = nil
+        bound: Double, onCircle: Double = PDF.onCircleTolerance, table: String? = nil,
+        dashedTable: String? = nil
     ) -> [ArcPairResult] {
         var rows: [String] = []
         var dashedRows: [String] = []
@@ -392,12 +394,13 @@
                 continue
             }
             let comparison = PDF.compareArcs(
-                fitted, with: reference, placedBy: placement, within: bound)
+                fitted, with: reference, placedBy: placement, within: bound, onCircle: onCircle)
             let result = ArcPairResult(
                 name: file, producer: producerName(document), scale: placement.scale,
                 fits: fitted.fits, comparison: comparison,
                 dashed: dashedArcPair(
-                    fitted, reference: reference, placement: placement, bound: bound),
+                    fitted, reference: reference, placement: placement, bound: bound,
+                    onCircle: onCircle),
                 dashedEllipses: dashedEllipsePair(
                     fitted, reference: reference, placement: placement),
                 dashedStrokes: fitted.dashedStrokes)

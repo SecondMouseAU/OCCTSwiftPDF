@@ -246,8 +246,8 @@ extension PDF {
     }
 
     /// How near, in millimetres on the paper, the end of one reference arc and the start of
-    /// another of its circle must be for ``compareArcs(_:with:placedBy:within:)`` to take the
-    /// two as laid end to end.
+    /// another of its circle must be for ``compareArcs(_:with:placedBy:within:onCircle:)`` to
+    /// take the two as laid end to end.
     ///
     /// What a reference that holds its numbers in single precision leaves of one point written
     /// twice: up to 0.0001 mm from the centre, as much from the radius

@@ -96,7 +96,8 @@
             result.strayTruth = result.fromTruth.measure(truth.geometry.map(\.curve), from: paths)
 
             // `arc-pairs` matches a fit with a reference circle or arc within 0.5 mm in centre and
-            // radius; the reference is placed on the paper by the same stated transform.
+            // radius whose circle the fit's points are on (`PDF.onCircleTolerance`); the
+            // reference is placed on the paper by the same stated transform.
             let points = 25.4 / 72
             let comparison = PDF.compareArcs(
                 fitted, with: reference,

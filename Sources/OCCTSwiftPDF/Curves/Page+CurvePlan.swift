@@ -102,7 +102,9 @@ extension PDF.Page {
     /// ``arcPlan(_:grids:searched:noise:ends:)``, which has none either). That is
     /// the whole read with that many as the least, as far as circles, arcs and ellipses go.
     /// A subpath of chords that closes on itself is asked whole before the test searches it
-    /// (``CurveClassifier/closedChordCircle(_:sigma:grid:_:)``), which is part of that read.
+    /// (``CurveClassifier/closedChordCircle(_:sigma:grid:_:)``), which is part of that read,
+    /// but for a stroke of seven chords that is a turn the driver cut: it has no run of eight
+    /// to come first, and is asked here where the options allow seven.
     /// Only then, where the options allow fewer, the runs of fewer chords in what is left: by
     /// the tolerances, and then by the test, off the chords of a longer run it refused. The
     /// splines come last, in what all of these left.
@@ -130,7 +132,7 @@ extension PDF.Page {
                     elements: elements(of: subpath), grid: grid,
                     sigma: noise.sigma(grid: grid).value, jointGrid: noise.jointGrid(grid: grid))
                 if options.ellipses { planEllipses(work, long, &arcs, &plan) }
-                if options.chainCircles { planClosedChordCircle(work, long, &arcs, plan) }
+                if options.chainCircles { planClosedChordCircle(work, options, &arcs, plan) }
                 if options.chainCircles { planClosedCurveCircle(work, long, &arcs, plan) }
                 refused.append(
                     options.chainCircles ? planChordCircles(work, long, &arcs, plan) : [])

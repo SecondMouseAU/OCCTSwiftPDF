@@ -4,8 +4,9 @@
 // Spike tooling: how the circles and arcs recovered from a PDF compare with the circles and arcs
 // of a reference drawing of the same sheet (a DXF, or a JWW read as one), by coordinates: the
 // reference is placed on the paper by the same similarity `compare` fitted, and each fit is matched
-// to the reference circle or arc nearest it in centre and radius, and of the arcs of that circle to
-// the one it lies along for the greatest length, then the one whose angles are most nearly its own.
+// to the reference circle or arc nearest it in centre and radius of those whose circle its points
+// are on (`ArcOnCircle`), and of the arcs of that circle to the one it lies along for the greatest
+// length, then the one whose angles are most nearly its own.
 // Arcs of the reference laid end to end that a fit covers are one arc to it (`ArcChains`).
 
 import Foundation
@@ -51,8 +52,9 @@ extension PDF {
 
     /// Recovered circles and arcs against the reference's.
     public struct ArcComparison: Sendable {
-        /// Matched pairs: the centres and the radii agree within the bound asked for, and for arcs
-        /// the angles overlap.
+        /// Matched pairs: the centres and the radii agree within the bound asked for, every point
+        /// of the fit is within ``onCircleTolerance`` of the reference's circle, and for arcs the
+        /// angles overlap.
         public var matches: [ArcMatch]
         /// Positions in ``FittedDrawing/fits`` of circles centred on a `POINT` of the reference.
         ///
@@ -73,18 +75,25 @@ extension PDF {
         public var unmatchedReference: [ReferenceRound]
         /// The bound used, in millimetres on the paper.
         public var bound: Double
+        /// How far a point of a fit could be from its reference's circle, in millimetres on the
+        /// paper.
+        public var onCircle: Double = PDF.onCircleTolerance
     }
 
     /// Match the circles and arcs of `fitted` (from a page of the PDF) with those of `reference`,
     /// which `location` (``Comparison/placement`` from `compare(_:with:)` on the same two drawings)
     /// placed on the paper.
     ///
-    /// A fit matches the reference circle or arc whose centre and radius are nearest, if both are
-    /// within `bound` millimetres on the paper and, where both are arcs, the angles overlap. Where
-    /// the reference holds several arcs of that circle, the fit is paired with the one it lies
-    /// along for the greatest length; of those within ``sharedLengthTolerance`` of the greatest,
-    /// with the one whose angles correspond best to its own (the angles in both over the angles
-    /// in either); and of those that correspond alike, with the first in the file. A reference
+    /// A fit may match a reference circle or arc whose centre and radius are within `bound`
+    /// millimetres on the paper of its own, whose circle every point of the fit is within
+    /// `tolerance` of (``farthest(of:fromCircleAt:radius:)``) and, where both are arcs, whose
+    /// angles overlap its own. Of those it matches the one whose centre and radius are nearest.
+    /// `tolerance` is ``onCircleTolerance`` unless given: a caller whose reference is placed
+    /// worse than the sheets that figure was measured on widens it. Where the reference holds
+    /// several arcs of that circle, the fit is paired with the one it lies along for the
+    /// greatest length; of those within ``sharedLengthTolerance`` of the greatest, with the
+    /// one whose angles correspond best to its own (the angles in both over the angles in
+    /// either); and of those that correspond alike, with the first in the file. A reference
     /// `ARC` whose two angles are equal is a whole turn.
     ///
     /// A reference may draw as two or more arcs laid end to end what the PDF draws as one. Arcs
@@ -101,7 +110,7 @@ extension PDF {
     /// of thousands.
     public static func compareArcs(
         _ fitted: FittedDrawing, with reference: DXF.Drawing, placedBy location: Placement,
-        within bound: Double = 0.5
+        within bound: Double = 0.5, onCircle tolerance: Double = PDF.onCircleTolerance
     ) -> ArcComparison {
         let placement = Similarity(
             scale: location.scale, rotation: location.rotationDeg * .pi / 180,
@@ -293,6 +302,12 @@ extension PDF {
                 {
                     continue
                 }
+                // The fit's own points say whether it is on this circle: a short arc fixes its
+                // centre and radius only loosely, and a neighbour of a long one can be as near
+                // as the bound asks in both. Of the circles it is on, the centre and the
+                // radius say which is nearest, as they always did.
+                let off = Self.farthest(of: fit, fromCircleAt: round.centre, radius: round.radius)
+                guard off <= tolerance else { continue }
                 candidates.append(round)
                 let score = centreError + radiusError
                 if score < (nearest?.score ?? .infinity) { nearest = (round, score) }
@@ -349,12 +364,12 @@ extension PDF {
                     index: $0.index, center: DXF.Point($0.centre.x, $0.centre.y), radius: $0.radius,
                     spanDeg: $0.span.map { [$0.start, $0.end] })
             },
-            bound: bound)
+            bound: bound, onCircle: tolerance)
     }
 
     /// How far apart, in millimetres on the paper, the centres and the radii of two reference
-    /// circles or arcs may be for ``compareArcs(_:with:placedBy:within:)`` to take them as arcs
-    /// of one circle.
+    /// circles or arcs may be for ``compareArcs(_:with:placedBy:within:onCircle:)`` to take them
+    /// as arcs of one circle.
     ///
     /// What single precision leaves of one circle written twice: some references hold their
     /// numbers to seven digits, so two arcs of one circle differ by a part in a few million of

@@ -106,18 +106,30 @@
         func printRun() {
             let failed = results.filter { $0.error != nil }
             Swift.print(
-                "pairs: \(results.count), scored \(scored.count), failed \(failed.count); "
-                    + String(format: "%.0f s wall", seconds)
-                    + String(
-                        format: ", %.0f s summed over pairs", results.reduce(0) { $0 + $1.seconds })
-            )
+                "pairs: \(results.count), scored \(scored.count), failed \(failed.count)")
             for result in failed { Swift.print("  \(result.pair): \(result.error ?? "")") }
             for (name, _, pairs) in byProducer {
+                Swift.print("  \(pad(name, 15)) pairs \(left(String(pairs.count), 3))")
+            }
+            printTimes()
+        }
+
+        /// The times of the run, to standard error: they differ from one run to the next, and
+        /// the report on standard output is to be the same bytes for the same input.
+        func printTimes() {
+            var lines = [
+                String(format: "%.0f s wall", seconds)
+                    + String(
+                        format: ", %.0f s summed over pairs", results.reduce(0) { $0 + $1.seconds })
+            ]
+            for (name, _, pairs) in byProducer {
                 let slow = pairs.max { $0.seconds < $1.seconds }
-                Swift.print(
-                    "  \(pad(name, 15)) pairs \(left(String(pairs.count), 3))  slowest "
+                lines.append(
+                    "\(pad(name, 15)) slowest "
                         + String(format: "%.1f s ", slow?.seconds ?? 0) + (slow?.pair ?? ""))
             }
+            let text = lines.map { "pdfprobe: \($0)\n" }.joined()
+            FileHandle.standardError.write(Data(text.utf8))
         }
 
         func printDeviations() {

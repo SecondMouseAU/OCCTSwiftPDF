@@ -35,6 +35,10 @@ extension PDF {
         /// there lowers as well.
         public var minimumCurveSweepDeg: Double
         /// The largest angle one chord may subtend at the circle's centre, in degrees.
+        ///
+        /// A closed stroke of chords that is asked whole (``chainCircles``) is held to it by
+        /// its mean step, and where that is over it, by the marks of a turn a driver cut
+        /// instead.
         public var maximumLineStepDeg: Double
         /// The fewest chords a run with no curves may have.
         ///
@@ -54,8 +58,10 @@ extension PDF {
         /// 0.04 to 0.09 mm, is asked whole whether it is one circle, and where it is the read
         /// has one circle in place of the arcs of its pieces (the experiment page, "A closed
         /// run of chords, asked whole"). The stroke must have as many chords as this option
-        /// asks and no fewer than eight, so 7 and 8 read the same strokes whole, and a larger
-        /// value leaves the strokes of fewer chords than it to be read as before.
+        /// asks, and no fewer than eight where its mean step is within
+        /// ``maximumLineStepDeg`` or seven where it is over it, so 7 and 8 read the same
+        /// strokes whole but for those of seven chords, and a larger value leaves the strokes
+        /// of fewer chords than it to be read as before.
         public var minimumLineSegments: Int
         /// The largest sweep of one chord of a run of chords over the smallest.
         public var maximumStepRatio: Double
@@ -91,13 +97,18 @@ extension PDF {
         /// ``gridLineTolerance``.
         ///
         /// Chords of about two steps are what a driver at device resolution draws; finer chords say
-        /// nothing about a circle.
+        /// nothing about a circle. It is also the shortest chord, on its circle, of a closed
+        /// stroke of fewer chords than ``maximumLineStepDeg`` allows that is asked whole
+        /// (``chainCircles``).
         public var gridMinimumChord: Double
         /// The longest mean chord, in steps of that grid, of a run that needs
         /// ``gridLineTolerance``.
         ///
         /// A driver at device resolution draws chords of one and a half to three steps. Longer
-        /// ones are a CAD's own polyline, which this was not measured on.
+        /// ones are a CAD's own polyline, which this was not measured on. It is also the longest
+        /// chord, on its circle, of a closed stroke of fewer chords than
+        /// ``maximumLineStepDeg`` allows that is asked whole (``chainCircles``): a polygon of
+        /// the size of a symbol has sides of more steps than that.
         public var gridMaximumChord: Double
         /// Whether a run taken under ``gridLineTolerance`` takes in a shorter chord at either end
         /// that lies on its circle too.
@@ -149,6 +160,27 @@ extension PDF {
         /// tolerances took of that stroke's chords are then released and the stroke is one
         /// circle, fitted to its vertices with the closing one counted once. A stroke that
         /// is refused is read as it is without the rule.
+        ///
+        /// A stroke whose mean step is over ``maximumLineStepDeg`` (7 to 14 chords at the
+        /// default: a circle of a quarter of a millimetre on a grid of 300 to the inch) is
+        /// asked the same where it has seven chords or more and two marks of a turn a driver
+        /// cut, since a regular polygon is a circle stepped by one angle too and the
+        /// vertices alone do not tell them apart. Its chords are of the length a driver
+        /// cuts: the chord of the turn over their number, on the stroke's circle, is
+        /// ``gridMinimumChord`` to ``gridMaximumChord`` grid steps. And its first vertex is
+        /// written twice, as the one driver this was measured on begins every circle and
+        /// ellipse it draws: a stroke that only ends where it started, as a CAD's own
+        /// polygon does, is not asked. Such a stroke is asked from seven chords whatever
+        /// ``maximumLineStepDeg`` is, so a larger step reads no less.
+        ///
+        /// The marks do not tell everything. A polygon in such chords that does start so
+        /// (an octagon of 2 to 3.9 grid steps of circumradius, twelve sides of 2.9 to 5.8;
+        /// at the largest fourteen sides of 6.7 steps, which is 13.5 grid steps across or
+        /// 1.14 mm at 300 to the inch) is read as the circle through its corners, which it
+        /// stands off by 0.35 of a grid step at most. So is a small oval that starts so,
+        /// since the driver's ellipses do: one of 3.0 by 2.6 grid steps at 33 placements of
+        /// 40. And a polygon of fifteen sides or more is asked without the marks, so a
+        /// regular one is a circle (issue 108).
         ///
         /// A run of chords that the test's own search finds going all the way round is asked
         /// the same of its vertices, and is no circle where they are not those of such a
