@@ -655,7 +655,19 @@ too; `--bound` is the reach of the search and not a measure: a fit no wider than
 through its middle, so a wider reach matches such fits with circles of several
 times their radius (issue 121), and 0.5 is kept for that. A fitted circle is on a reference `POINT` where its
 centre is within `--on-circle` of the point, whatever the reach) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
-placements between runs. A kept placement is the one a fresh run makes, to the bit, as long as the
+placements between runs. "Matched" says that a fit is on the circle of a reference within
+`--on-circle`, which a polygon drawn round a small circle is and which says little of a fit
+no wider than that, so the summary of `arc-pairs` also counts the matched fits that are
+doubtful (issues 115 and 121): those that share a stretch of their reference with another
+fit, those under half along their reference as seen from its centre, those of a radius over
+twice or under half the reference's, and the fits from chords that have a polygon of the
+reference's `LINE`s on them; and it gives the fit's radius over the reference's by the width
+of the fit. None of these changes which fits are matched. The table has them as columns added
+after `grid`, at the end, so the columns it had are where they were: `radiusRatio`, `sharing`,
+`sides`, `sideShare`, `width`, `reference` (the position of the reference entity), `centreX`,
+`centreY`, `along` and `doubt` (a letter for each flag: `s`, `r`, `a`, `p`). In the library
+they are `ArcMatch.radiusRatio`, `sharing` and `along`, `ArcComparison.sides` and
+`ArcFit.width`. A kept placement is the one a fresh run makes, to the bit, as long as the
 reader's `drawing()`, `PDF.compare` and the two files are what they were when it was kept: the file
 is keyed by the folder, the two files' names and sizes and the layers left out, so it sees no
 change to `drawing()`, none to `PDF.compare` and none to a file that keeps its size: after any of

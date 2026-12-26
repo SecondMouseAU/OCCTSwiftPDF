@@ -60,6 +60,10 @@ extension PDF {
         private(set) var chainOf: [Int?]
         /// For each arc of a chain, its position in ``Chain/arcs``; 0 for any other.
         private(set) var placeOf: [Int]
+        /// For an arc drawn twice or more, the first in the file of its group of copies (the same
+        /// circle and the same two ends), which stands for it in the chains; `nil` for that
+        /// first and for any other.
+        let twin: [Int?]
         /// How near an end and a start must be to meet, in millimetres on the paper.
         let join: Double
 
@@ -67,9 +71,14 @@ extension PDF {
         ///
         /// Two arcs are joined where the end of one and the start of the other are within `join`
         /// millimetres and their centres and radii within ``PDF/sameCircleTolerance``, and no
-        /// other arc of that circle ends or starts there: where three meet (an arc drawn twice)
-        /// which two belong together is not given by the geometry, and none is joined, so the
-        /// chains do not depend on the order of the file. Three kinds of arc are in no chain:
+        /// other arc of that circle ends or starts there: where three meet which two belong
+        /// together is not given by the geometry, and none is joined, so the chains do not
+        /// depend on the order of the file. An arc drawn twice is no third arc (issue 120): of
+        /// arcs of one circle with the same two ends, the first in the file stands for all of
+        /// them (``twin``), and the others are in no chain. The copies of an arc are those
+        /// joined to it by pairs that are the same within the tolerances, so three arcs each
+        /// within the tolerance of the next are one group whichever is first in the file. Three more kinds of arc are in no
+        /// chain:
         ///
         /// - an arc of a whole turn, which has no end to meet at;
         /// - an arc no longer than `join`, whose two ends are one point as far as meeting can
@@ -94,41 +103,96 @@ extension PDF {
                 else { return nil }
                 return PieceEndIndex.key(x + dx, y + dy)
             }
-            let chained = arcs.indices.filter {
+            let long = arcs.indices.filter {
                 let arc = arcs[$0]
                 guard arc.span.sweep < 360, arc.radius.isFinite, arc.radius > 0 else {
                     return false
                 }
                 return arc.span.sweep * Double.pi / 180 * arc.radius > join
             }
+            // An arc drawn twice: arcs of the same circle, start and end. Both run
+            // counterclockwise, so the same two ends are the same side of the circle unless one
+            // is next to nothing and the other next to a turn, which the sweeps say. "The same
+            // within a tolerance" does not carry from one pair to the next, so the copies are
+            // the arcs joined by such pairs, however many pairs lie between two of them, and
+            // the first in the file of each such group stands for it: which arcs are copies
+            // does not depend on the order of the file.
             var starts: [Int64: [Int]] = [:]
-            for position in chained {
+            for position in long {
                 if let cell = key(arcs[position].point(after: 0)) {
                     starts[cell, default: []].append(position)
                 }
             }
+            var group: [Int] = Array(arcs.indices)
+            /// The least position of the group of `position`.
+            func head(_ position: Int) -> Int {
+                var at = position
+                while group[at] != at { at = group[at] }
+                var walk = position
+                while group[walk] != at {
+                    let above = group[walk]
+                    group[walk] = at
+                    walk = above
+                }
+                return at
+            }
+            for position in long {
+                let arc = arcs[position]
+                let start = arc.point(after: 0)
+                let end = arc.point(after: arc.span.sweep)
+                for dx in -1...1 {
+                    for dy in -1...1 {
+                        guard let cell = key(start, dx, dy) else { continue }
+                        for other in starts[cell] ?? [] where other < position {
+                            let candidate = arcs[other]
+                            guard start.distance(to: candidate.point(after: 0)) <= join,
+                                end.distance(to: candidate.point(after: candidate.span.sweep))
+                                    <= join,
+                                arc.centre.distance(to: candidate.centre)
+                                    <= PDF.sameCircleTolerance,
+                                abs(arc.radius - candidate.radius) <= PDF.sameCircleTolerance,
+                                abs(arc.span.sweep - candidate.span.sweep) < 180
+                            else { continue }
+                            let (a, b) = (head(position), head(other))
+                            group[max(a, b)] = min(a, b)
+                        }
+                    }
+                }
+            }
+            var twin: [Int?] = Array(repeating: nil, count: arcs.count)
+            var first: [Int] = []
+            for position in long {
+                let stands = head(position)
+                if stands == position { first.append(position) } else { twin[position] = stands }
+            }
+            self.twin = twin
+            let chained = first
+            // What follows a group of copies is what starts where any of them ends, and it
+            // follows as a group: an end and a start meet whichever copy is first in the file.
             var followers: [Int: [Int]] = [:]
             var arrivals = Array(repeating: 0, count: arcs.count)
-            for position in chained {
+            for position in long {
                 let arc = arcs[position]
                 let end = arc.point(after: arc.span.sweep)
-                var found: [Int] = []
+                let stands = head(position)
                 for dx in -1...1 {
                     for dy in -1...1 {
                         guard let cell = key(end, dx, dy) else { continue }
-                        for other in starts[cell] ?? [] where other != position {
+                        for other in starts[cell] ?? [] {
                             let candidate = arcs[other]
-                            guard end.distance(to: candidate.point(after: 0)) <= join,
+                            let follows = head(other)
+                            guard follows != stands,
+                                followers[stands]?.contains(follows) != true,
+                                end.distance(to: candidate.point(after: 0)) <= join,
                                 arc.centre.distance(to: candidate.centre)
                                     <= PDF.sameCircleTolerance,
                                 abs(arc.radius - candidate.radius) <= PDF.sameCircleTolerance
                             else { continue }
-                            found.append(other)
+                            followers[stands, default: []].append(follows)
+                            arrivals[follows] += 1
                         }
                     }
                 }
-                followers[position] = found
-                for other in found { arrivals[other] += 1 }
             }
             for position in chained {
                 guard let found = followers[position], found.count == 1, arrivals[found[0]] == 1
