@@ -114,10 +114,11 @@ struct ArcComparisonTests {
         let apart = PDF.compareArcs(fitted, with: away, placedBy: Self.placement)
         #expect(apart.matches.map(\.fit) == [0])
         #expect(apart.unmatchedFits == [1] && apart.pointMarkers == [2])
-        // A reference arc that starts inside the fit's, and runs on past its end, still overlaps.
+        // A reference arc that starts inside the fit's, has 50 of its 90 degrees, and runs on
+        // past its end: the fit lies along it.
         let turnNow = Self.placement.rotationDeg
         let through = Self.referenceDrawing(
-            fitted.fits, arcSpan: (arc.endDeg - turnNow - 20, arc.endDeg - turnNow + 80))
+            fitted.fits, arcSpan: (arc.endDeg - turnNow - 50, arc.endDeg - turnNow + 50))
         let overlapping = PDF.compareArcs(fitted, with: through, placedBy: Self.placement)
         #expect(overlapping.matches.map(\.fit) == [0, 1])
         // The same circle placed 0.15 mm (on the paper) too far over: matched within 0.5 mm,

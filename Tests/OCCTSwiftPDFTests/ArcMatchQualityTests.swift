@@ -248,6 +248,18 @@ struct ArcMatchQualityTests {
             (DXF.Point2(0.001, 0), 5, nil), (at, 5, Span(from: 90, to: 0)),
         ])
         #expect(counts == [2, 2, 2, 1, 2, 1, 1, 1])
+        // Three circles in a row, each within the tolerance of the next and the outer two not
+        // of one another, are one circle drawn three times in whatever order the file has
+        // them, and a fourth beyond the tolerance of them all is on its own.
+        let step = PDF.sameCircleTolerance * 0.8
+        let row: [DXF.Point2] = [0, 1, 2].map { DXF.Point2(Double($0) * step, 0) }
+        let far = DXF.Point2(2 * step + PDF.sameCircleTolerance * 3, 0)
+        for order in [[0, 1, 2], [0, 2, 1], [2, 0, 1], [1, 2, 0]] {
+            let circles = order.map { (row[$0], 5.0, Span?.none) } + [(far, 5.0, Span?.none)]
+            #expect(PDF.copies(of: circles) == [3, 3, 3, 1], "\(order)")
+            let arcs = order.map { (row[$0], 5.0, Span?.some(Span(from: 10, to: 70))) }
+            #expect(PDF.copies(of: arcs) == [3, 3, 3], "\(order)")
+        }
     }
 
     @Test("how much of a fit is along its reference, seen from the reference's centre")
@@ -257,9 +269,9 @@ struct ArcMatchQualityTests {
             .arc(center: centre, radius: 20, startDeg: start, endDeg: end, layer: "0", color: 7)
         }
         let fitted = try Self.fitted([Self.fit(at: centre, radius: 20, from: 30, to: 120)])
-        // Its own arc, a longer one, one that has 18 of its 90 degrees, and a circle.
+        // Its own arc, a longer one, one that has 54 of its 90 degrees, and a circle.
         for (entity, share) in [
-            (reference(30, 120), 1.0), (reference(0, 200), 1.0), (reference(102, 200), 0.2),
+            (reference(30, 120), 1.0), (reference(0, 200), 1.0), (reference(66, 200), 0.6),
             (DXF.Entity.circle(center: centre, radius: 20, layer: "0", color: 7), 1.0),
         ] {
             let result = PDF.compareArcs(
@@ -268,29 +280,26 @@ struct ArcMatchQualityTests {
             #expect(abs(match.along - share) < 1e-9, "\(match.along)")
         }
         // A fit of 0.13 mm whose centre is not its reference's (issue 121): 80 degrees of a
-        // circle of 0.1 mm, 0.2 mm out from the centre of a reference arc of 0.3 mm from 0 to
-        // 90 degrees. Its own angles are 75 to 155, which the reference's meet, and every point
-        // of it is within 0.02 mm of the reference's circle, so the two are matched. From the
-        // reference's centre the fit is at 102 to 128 degrees: past the arc's end.
+        // circle of 0.1 mm, 0.2 mm out from the centre of a reference arc of 0.3 mm. Its own
+        // angles are 75 to 155, and every point of it is within 0.02 mm of the reference's
+        // circle. From the reference's centre the fit is at 102 to 128 degrees: an arc from 0
+        // to 118 has three fifths of it, and one from 0 to 180 all of it. (An arc from 0 to 90,
+        // which it lies past the end of, is no reference of it since issue 126:
+        // `ArcAlongTests`.)
         let turn: Double = 115 * Double.pi / 180
         let small = Self.fit(
             at: DXF.Point(centre.x + 0.2 * cos(turn), centre.y + 0.2 * sin(turn)), radius: 0.1,
             from: 75, to: 155)
-        let short: DXF.Entity = .arc(
-            center: centre, radius: 0.3, startDeg: 0, endDeg: 90, layer: "0", color: 7)
-        let result = PDF.compareArcs(
-            try Self.fitted([small]), with: DXF.Drawing(entities: [short]),
-            placedBy: Self.onPaper)
-        let match = try #require(result.matches.first)
-        #expect(match.along == 0)
-        #expect(abs(match.radiusRatio - 1 / 3.0) < 1e-9)
-        // The same fit where the reference's arc runs on under it.
-        let under: DXF.Entity = .arc(
-            center: centre, radius: 0.3, startDeg: 0, endDeg: 180, layer: "0", color: 7)
-        let whole = PDF.compareArcs(
-            try Self.fitted([small]), with: DXF.Drawing(entities: [under]),
-            placedBy: Self.onPaper)
-        #expect(try #require(whole.matches.first).along == 1)
+        for (end, least, most) in [(118.0, 0.55, 0.67), (180.0, 1.0, 1.0)] {
+            let under: DXF.Entity = .arc(
+                center: centre, radius: 0.3, startDeg: 0, endDeg: end, layer: "0", color: 7)
+            let result = PDF.compareArcs(
+                try Self.fitted([small]), with: DXF.Drawing(entities: [under]),
+                placedBy: Self.onPaper)
+            let match = try #require(result.matches.first)
+            #expect(match.along >= least && match.along <= most, "\(match.along)")
+            #expect(abs(match.radiusRatio - 1 / 3.0) < 1e-9)
+        }
     }
 
     @Test("every side of a polygon is counted, wherever its corners are")
