@@ -2816,7 +2816,8 @@ a circle. `ArcJoining` fits the two again as one
 run and refuses it for chords too unlike (10.91 where the limit for 58 chords is 9.91),
 though each half has the same 10.92 against a limit of 9.27 and 10.65. The halves were not
 traced further; taking in an end chord (`gridAbsorbEndChords`) does not ask the limit
-again, which would explain a half that stands over it.
+again, which would explain a half that stands over it. Traced and joined since ("Two half
+circles of chords", below).
 
 Not verified. No case was looked at as a picture. Only the first page of each pair was
 read, and the corpus outside the pairs not at all. `arc-pairs` with dash recovery on,
@@ -3032,6 +3033,102 @@ taken in the order of a dictionary (`PairScore`'s totals in `typed`) can differ 
 digit from run to run and was not seen to, and `ocr` orders its reasons by count alone and
 was not run. The 326 pairs were run twice for `arc-misses` only; the other subcommands on
 the 13.
+
+### Two half circles of chords (2026-12-26)
+
+Issue 88: a circle a driver drew as two strokes of chords, each a half, is read as two `ARC`s
+where the reference has one `CIRCLE`: 23 circles of the reference on 16 of Acrobat PDFWriter's
+sheets. One writer and one family of sheets (`mn60`, `ohf`, `ohn`, `ohy`, `ohyn`, `syn`), which
+share a symbol: 21 of the 23 are the same circle of 58 chords.
+
+**The cause**, on `mn60-1.pdf` `p1:op12677` and `p1:op12708` (29 chords each, 182.8 and 177.7
+degrees, 22.6 grid steps in radius). The chords are a driver's runs of pixels, not equal steps:
+they subtend 2.08 to 22.67 degrees, a step ratio of 10.92 in each half and 10.91 in the two
+together. What differs between the runs is the limit, not the ratio. On the grid the limit is
+what two points a step off the circle make of the average chord, `(c + 2g) / (c - 2g)` for a
+chord `c` and a grid step `g`, which falls steeply as the chord grows: none at 2 steps, 11.1 at
+2.40, 9.3 at 2.48.
+
+| Run | Chords | Sweep | Average chord, steps | Step ratio | Limit | |
+|---|---|---|---|---|---|---|
+| First half, whole | 29 | 182.8 | 2.48 | 10.92 | 9.27 | uneven |
+| ... without its last chord | 28 | 170.1 | 2.40 | 10.92 | 11.12 | taken |
+| Second half, whole | 29 | 177.7 | 2.41 | 10.92 | 10.65 | uneven |
+| ... without its last chord | 28 | 167.6 | 2.36 | 10.92 | 12.13 | taken |
+| The two joined | 58 | 360.0 | 2.45 | 10.91 | 9.91 | refused |
+| ... asked of the 56 | 56 | 337.4 | 2.38 | 10.91 | 11.61 | joined |
+
+The end chord of each stroke is a long one (5 and 4 steps, 12.6 and 10.0 degrees), so the half
+with it has a longer average chord and a lower limit, and the search takes the half without it.
+`gridAbsorbEndChords` then takes the chord in, as it is made to: it does not ask the ratio
+again. So each half stands at 29 chords over the limit of 29, and the join, which asked the
+ratio of all 58 against the limit of all 58, refused what the halves were let through with.
+The end chord is neither the longest nor the shortest step of its half: leaving it out moves
+the limit alone.
+
+**The rule.** A chord taken in at an end is marked (`RecoveredArc.endChords`), and a join asks
+the step ratio of the chords it was asked of in the members, against the limit of those chords
+(their number and their sweep): the marked chords are left out of both. Where no member took a
+chord in, the join asks what it asked before. No number is new. The largest step a chord may
+subtend is still asked of every chord.
+
+**Before and after** (326 pairs; `pdfprobe arc-pairs --detail --table`, 7 as the least number
+of chords and `--min-lines 8`).
+
+| | Before | After | Before, 8 | After, 8 |
+|---|---|---|---|---|
+| Fits | 261,723 | 261,699 | 257,747 | 257,723 |
+| ... circles | 55,401 | 55,424 | 55,401 | 55,424 |
+| ... arcs | 206,322 | 206,275 | 202,346 | 202,299 |
+| Matched | 250,145 | 250,121 | 246,243 | 246,219 |
+| Unmatched fits | 3,736 | 3,736 | 3,662 | 3,662 |
+| Reference with no fit | 119,123 | 119,124 | 122,984 | 122,985 |
+
+The rows of the table differ on 16 sheets and are the same on the other 310, in both reads: 48
+rows gone and 24 new, every one of them matched before and after.
+
+- 42 arcs of 29 chords are 21 circles of 58, and 4 arcs of 69 chords (`syn60.pdf`,
+  `syn61-1.pdf`) are 2 circles of 138 (2.186 mm; step ratio 19.03 against 12.41 for the 138 and
+  21.21 for the 134 asked). Each of the 23 is paired with a circle of the reference, as its two
+  halves were: 22 within 0.05 mm of its radius (0.98, 1.00 and 2.23 mm there) and one, on
+  `ohyn61-2.pdf`, with a circle of 0.70 mm about the same centre (0.027 mm off) where the fit
+  has 0.96, which the pairing's bound lets through before and after alike. The radius of a
+  half and of the circle differ by 0.0015 mm at most.
+- 2 arcs of 19 chords and 89.4 degrees on `syn60.pdf` (`p1:op20628`, `p1:op21042`, 1.278 mm)
+  are one arc of 38 chords and 180.0 degrees (1.271 mm; step ratio 13.51 against 9.33 for the
+  38 and 22.14 for the 34 asked: each took a chord in at both ends). The reference draws that
+  half circle as two arcs of 90 degrees laid end to end (180 to 270 and 270 to 0 at one centre,
+  radius 130 at full size), so the one arc is paired with one of them and the other is counted
+  as having no fit, and the arc is charged an end error of 1.80 mm where the two had 0.026 and
+  0.046. This is the measure of issue 91 (a reference arc split end to end), not geometry
+  lost: the 38 chords are replaced as before, by an arc of the circle both reference arcs are
+  on. It is the one row the reference's count goes down by.
+
+Those 24 are every join of chords in the pairs that has a marked chord in it; the 177 other
+joins of chords only that reach the step ratio have none and pass as they did, and with the
+rule no join of chords in the pairs is refused for its step ratio (counted with a build that
+printed each, not committed).
+
+**The other guards.** `pdfprobe digest` of the 326 pairs (`drawing()`, which fits nothing) is
+the same bytes. `pdfprobe typed` on the 364 synthetic pairs writes the same three tables, byte
+for byte. `pdfprobe arcs` over all 460 PDFs of that folder,
+the 134 without a reference included, differs on the same 16 sheets and no other: 57,018
+circles and 214,569 arcs before, 57,041 and 214,522 after.
+
+**Cost.** The join does a pass more over the steps of a joined run. `pdfprobe arcs` over the
+460 PDFs took 49.4 and 46.6 s of processor time before and 48.2 and 50.1 s after, two runs
+each, in turn, on a loaded machine: no difference that those runs show.
+
+**Not gained, not looked at.** The 193 circles of the reference that are read as two or more
+arcs of curves, or of curves and chords ("A closed run of chords, asked whole", above). The
+limit itself was left as it is: on these sheets a half passes at 28 chords by 2 per cent (10.92
+against 11.12), and a run of the same pixels with an average chord of 2.5 steps would not, so
+which of a driver's arcs the tolerances take near that length rests on little.
+
+Not verified. No case was looked at as a picture. Only the first page of each pair was read,
+and the corpus outside that folder not at all. `arc-pairs` with dash recovery on,
+`line-type-pairs`, `arc-misses` and the census subcommands were not run. The times are
+processor seconds of whole runs, not of the join.
 
 ### Known limits of the spike reader
 

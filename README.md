@@ -230,6 +230,15 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   micrometres apart, on circles of 0.48 to 0.64 mm). So "the read with 8" that the documentation of `minimumLineSegments`
   speaks of is no longer what 0.11.0 gave with 8. `PDF.ArcFitting(chainCircles: false)` turns
   the rule off, with everything else the calibrated test finds.
+- **Upgrading from 0.12.1**, `fittedDrawing()` joins two arcs of chords on a coarse grid that
+  meet on one circle in two strokes where each took in the chord at its end
+  (`gridAbsorbEndChords`), as it joins any other two: a circle a driver drew as two half circles
+  of chords is one `CIRCLE` with both strokes in `sources`, where 0.12.1 gave two `ARC`s. On
+  the paired corpus that is 23 circles in place of 46 arcs on 16 sheets of Acrobat PDFWriter's
+  (each paired with a circle of the reference), and on one of those sheets one arc of 180
+  degrees in place of two of 89, a half circle that the reference draws as two arcs laid end to
+  end; the other 310 sheets read the same, row for row. One writer and one family of sheets. Nothing else changes: no option is new, and
+  `gridAbsorbEndChords = false` gives what it gave.
 
 ## Line types
 

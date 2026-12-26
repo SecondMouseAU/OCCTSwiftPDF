@@ -153,8 +153,12 @@ enum ArcJoining {
         guard total > 0, !steps.contains(where: { $0 < -backwards }),
             total <= 2 * .pi + ArcRecovery.overdraw
         else { return nil }
-        // Chords only: the joined run must be cut in steps like any other run of chords.
+        // Chords only: the joined run must be cut in steps like any other run of chords. The
+        // ratio is asked of the chords it was asked of in the members: a chord taken in at an
+        // end of one (`RecoveredArc.endChords`) was not held to it there and is not here, and
+        // the limit is that of the chords asked.
         var stepRatio = arcs.map(\.stepRatio).max() ?? 1
+        let endChords = Self.endChords(of: arcs)
         if curves == 0 {
             let sizes = steps.map { abs($0) }.filter { $0 > 1e-12 }
             let moved =
@@ -165,9 +169,14 @@ enum ArcJoining {
                 largest <= options.maximumLineStepDeg * .pi / 180 + moved + 1e-9
             else { return nil }
             stepRatio = largest / smallest
+            let left = Set(endChords)
+            let asked = steps.indices.filter { !left.contains($0) }.map { steps[$0] }
+            let askedSizes = asked.map { abs($0) }.filter { $0 > 1e-12 }
+            guard let most = askedSizes.max(), let least = askedSizes.min() else { return nil }
             let limit = ArcRecovery.stepRatioLimit(
-                grid: grid, radius: circle.radius, lines: lines, sweep: total, options)
-            guard stepRatio <= limit else { return nil }
+                grid: grid, radius: circle.radius, lines: lines - left.count,
+                sweep: asked.reduce(0, +), options)
+            guard most / least <= limit else { return nil }
         }
         let closes = ArcRecovery.closed(
             first: points[0], last: points[points.count - 1], sweep: total, tolerance)
@@ -176,6 +185,21 @@ enum ArcJoining {
             startAngle: atan2(points[0].y - circle.centre.y, points[0].x - circle.centre.x),
             sweep: total, isCircle: closes, maxResidual: worst,
             rmsResidual: (squares / Double(points.count)).squareRoot(), curves: curves,
-            lines: lines, stepRatio: stepRatio, points: points, chordMiddles: middles, grid: grid)
+            lines: lines, stepRatio: stepRatio, points: points, chordMiddles: middles, grid: grid,
+            endChords: endChords)
+    }
+
+    /// The chords the members of a joined run took in at an end, by position among the steps of
+    /// the joined run: `arcs` in the order they go round counterclockwise, each from its start
+    /// or, where it was drawn clockwise, from its end.
+    private static func endChords(of arcs: [RecoveredArc]) -> [Int] {
+        var out: [Int] = []
+        var offset = 0
+        for arc in arcs {
+            let count = arc.points.count - 1
+            out += arc.endChords.map { offset + (arc.sweep >= 0 ? $0 : count - 1 - $0) }.sorted()
+            offset += count
+        }
+        return out
     }
 }

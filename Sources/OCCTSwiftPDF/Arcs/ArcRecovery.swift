@@ -120,6 +120,11 @@ struct RecoveredArc: Equatable, Sendable {
     var chordMiddles: [SIMD2<Double>] = []
     /// The step of the grid the run's coordinates lie on, in millimetres on the paper, or 0.
     var grid = 0.0
+    /// The chords taken in at an end with the step ratio not asked of them, by position among
+    /// the steps between `points` (``ArcRecovery/absorbingEndChords(_:_:_:_:grid:taken:)``).
+    ///
+    /// A run joined from several keeps those of its members, which are then inside it.
+    var endChords: [Int] = []
 
     /// The angles of the first and last points, in degrees from 0 to 360.
     var firstDeg: Double { Self.degrees(startAngle) }
