@@ -159,9 +159,14 @@ extension PDF {
     /// ``ArcMatch/radiusRatio``, ``ArcMatch/sharing`` (two fits on one stretch of one
     /// reference), ``ArcMatch/along`` (how much of the fit is within the reference's angles
     /// from the reference's centre) and ``ArcComparison/sides`` (the reference's `LINE`s on a
-    /// fit from chords: a polygon there). Every fit is tried against every reference circle and arc, so
-    /// the cost is the product of their numbers: this is spike tooling, not for a sheet of tens
-    /// of thousands.
+    /// fit from chords: a polygon there).
+    ///
+    /// Every fit is tried against every reference circle and arc, so the cost is the product
+    /// of their numbers: this is spike tooling, not for a sheet of tens of thousands. To that
+    /// ``ArcMatch/sharing`` adds the pairs of fits whose stretches of one reference meet (fits
+    /// laid end to end cost a neighbour or two each, and strokes drawn over one another the
+    /// square of their number), and ``ArcComparison/sides`` the reference's lines in the box
+    /// of each fit from chords.
     public static func compareArcs(
         _ fitted: FittedDrawing, with reference: DXF.Drawing, placedBy location: Placement,
         within bound: Double = 0.5, onCircle tolerance: Double = PDF.onCircleTolerance

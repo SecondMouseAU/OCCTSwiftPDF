@@ -860,7 +860,8 @@ timestamp: 2026-12-26
     paper of the start of the next, and no third arc of the circle ending or starting there;
     `PDF.ArcChains`, internal; an arc drawn twice, which is the same circle and the same two
     ends within those figures, is no third arc: the first in the file stands for both, and the
-    other stays an arc on its own, issue 120) and that the fit covers, which is to lie along more than half of
+    other stays an arc on its own, issue 120; copies are grouped through one another, so
+    which arcs are copies and what follows them does not depend on the order of the file) and that the fit covers, which is to lie along more than half of
     each, are one arc to pair with: `ArcMatch.references` lists them in order along the circle,
     `reference` is the one of them the fit lies along for the greatest length, and the endpoint
     error is from the start of the first and the end of the last. Arcs that together close a
@@ -882,11 +883,14 @@ timestamp: 2026-12-26
     small fit, and what can be asked of it"): `ArcMatch.radiusRatio` is the fit's radius over
     the reference's; `ArcMatch.sharing` is the number of other fits matched with the same
     reference that lie along the same stretch of it (more than half of the shorter of the two
-    stretches, each seen from the reference's centre, is in both; the pieces of one long arc
-    lie end to end and are not counted, and one fit fewer is counted for each further copy
-    of the circle or arc the reference draws; `ArcSharing`, internal); `ArcMatch.along` is the share of the
+    stretches, each the angles the fit's points are at from the reference's centre, is in
+    both; the pieces of one long arc lie end to end and are not counted, and of the fits that
+    are the same stroke drawn again one fewer is counted for each further copy of the circle
+    or arc the reference draws; `ArcSharing`, internal; that two fits are given one
+    reference at all is issue 127); `ArcMatch.along` is the share of the
     fit that lies within the reference's angles as seen from the reference's centre, 1
-    against a whole circle; and `ArcComparison.sides` has, for each fit that came from chords
+    against a whole circle (the pairing itself asks the overlap of each arc's own angles,
+    issue 126); and `ArcComparison.sides` has, for each fit that came from chords
     whether matched or not, the reference's `LINE`s and straight polyline sides with both
     ends on the fit's circle that are about one chord long (`PDF.ReferenceSides`: `count`,
     the `share` of the fit's chords that have one, and `isPolygon` over a half), which is

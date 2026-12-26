@@ -93,7 +93,9 @@ extension PDF {
         /// A side is a line with both ends within ``PDF/sideTolerance(radius:within:)`` of that
         /// circle, its middle at the fit's angles, that is from half to one and a half times as
         /// long, in angle, as a chord of the fit: a line across the circle is none. The share
-        /// counts each chord's place once, so a side drawn twice is one. The fit's own centre, or
+        /// counts each chord's place once, so a side drawn twice is one: sides whose middles are
+        /// less than half a chord apart in angle are at one place, wherever the polygon's
+        /// corners are. The fit's own centre, or
         /// that of the reference it is matched with, which leaves the placement out.
         func sides(of fit: ArcFit, about centre: DXF.Point2, within tolerance: Double)
             -> ReferenceSides
@@ -103,8 +105,7 @@ extension PDF {
             }
             let step: Double = fit.sweepDeg / Double(fit.segments)
             let near = PDF.sideTolerance(radius: fit.radius, within: tolerance)
-            var count = 0
-            var places = Set<Int>()
+            var middles: [Double] = []
             for position in self.near(centre, reach: fit.radius + near) {
                 let line = lines[position]
                 let first: Double = centre.distance(to: line.a)
@@ -123,11 +124,34 @@ extension PDF {
                 guard turn >= step / 2, turn <= step * 1.5 else { continue }
                 let along: Double = Page.normalised(start + turn / 2 - fit.startDeg)
                 guard fit.shape == .circle || along <= fit.sweepDeg else { continue }
-                count += 1
-                places.insert(min(fit.segments - 1, Int(along / step)))
+                middles.append(along)
+            }
+            // The chords that have a side: the sides whose middles are less than half a chord
+            // apart are at one chord, whatever angle the polygon's corners are at. Counted from
+            // the widest gap between two middles, so that a place across 0 degrees is one.
+            middles.sort()
+            var places = 0
+            if let first = middles.first, let last = middles.last {
+                var widest = first + 360 - last
+                var from = 0
+                for (place, pair) in zip(middles, middles.dropFirst()).enumerated()
+                where pair.1 - pair.0 > widest {
+                    widest = pair.1 - pair.0
+                    from = place + 1
+                }
+                var before = -Double.infinity
+                for place in 0..<middles.count {
+                    let turned = (from + place) % middles.count
+                    let middle = middles[turned] + (turned < from ? 360 : 0)
+                    if middle - before >= step / 2 {
+                        places += 1
+                        before = middle
+                    }
+                }
             }
             return ReferenceSides(
-                count: count, share: Double(places.count) / Double(fit.segments))
+                count: middles.count,
+                share: Double(min(places, fit.segments)) / Double(fit.segments))
         }
     }
 
@@ -138,7 +162,8 @@ extension PDF {
     /// polygon was found on, and no more than `tolerance`, which is what the placement leaves.
     /// The corners of a hexagon drawn round a circle are 15 per cent of the radius outside it, so
     /// an eighth keeps the sides of that hexagon off the circle inside it where the circle is
-    /// more than 0.16 mm in radius.
+    /// more than 0.16 mm in radius. The corners of a polygon of seven sides or more are within
+    /// an eighth (11 per cent at seven), so a circle of chords inside one would have its sides.
     static func sideTolerance(radius: Double, within tolerance: Double) -> Double {
         min(tolerance, max(radius / 8, 0.02))
     }

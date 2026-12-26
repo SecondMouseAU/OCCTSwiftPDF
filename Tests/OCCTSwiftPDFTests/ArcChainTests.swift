@@ -269,6 +269,30 @@ struct ArcChainTests {
         #expect(same.twin == [nil, 0, 0])
     }
 
+    @Test("copies each within the tolerance of the next are one group, in every order")
+    func copiesInARow() throws {
+        // Three arcs from one start whose ends are 0.0008 mm apart in turn (0.0046 degrees at
+        // 10 mm), so the first and the third are 0.0016 mm apart, over the 0.001 mm of a
+        // copy, and each is a copy of the second. Then an arc that starts where the first
+        // ends, 0.0016 mm short of where the third does.
+        let ends = [90.0, 90.0046, 90.0092]
+        for order in Self.orders([0, 1, 2, 3]) {
+            let chains = PDF.ArcChains(
+                order.map { $0 == 3 ? Self.link(90, 200) : Self.link(0, ends[$0]) })
+            let copies = order.indices.filter { order[$0] != 3 }
+            let after = try #require(order.firstIndex(of: 3))
+            var twin: [Int?] = [nil, nil, nil, nil]
+            for position in copies.dropFirst() { twin[position] = copies[0] }
+            #expect(chains.twin == twin, "\(order)")
+            // The first of the three in the file stands for them, and what follows any of
+            // them follows it.
+            #expect(chains.next[copies[0]] == after && chains.previous[after] == copies[0])
+            #expect(
+                chains.chains == [PDF.ArcChains.Chain(arcs: [copies[0], after], closed: false)],
+                "\(order)")
+        }
+    }
+
     @Test("arcs end to end that the fit covers are taken before a circle under them")
     func overACircle() throws {
         let fitted = try ArcComparisonTests.fitted()

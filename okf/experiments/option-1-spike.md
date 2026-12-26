@@ -5038,7 +5038,12 @@ of them in the chains (`ArcChains.twin`). Both run counterclockwise, so the same
 are the same side of the circle; the two halves of a circle have the same two points for
 ends the other way about and are not taken for one arc. The others are in no chain and stay
 arcs on their own. So a half drawn twice no longer stops the chain, and where three arcs
-that are not copies of one another meet, none is joined, as before.
+that are not copies of one another meet, none is joined, as before. "The same within a
+tolerance" does not carry from one pair to the next (of three arcs whose ends are 0.0008
+mm apart in turn, the first and the third are not within 0.001 mm), so the copies of an
+arc are those joined to it through such pairs, the first in the file of the group stands
+for it, and what starts where any of the group ends follows the group: which arcs are
+copies, and the chains, do not depend on the order of the file.
 
 The copy has no fit where the fit takes the chain, and is counted among the reference arcs
 with no fit, as an arc drawn twice that meets no other already was: each fit has one
@@ -5076,7 +5081,9 @@ the file twice, in every order of the file, and each of them two and three times
 fitted circle scored as a circle on a circle) and `notTwins` (the two halves of a circle,
 an arc of a circle 0.0005 mm away and an arc 0.0017 mm longer are not copies).
 `threeAtAPoint` now has three arcs that are not copies. With the copies not set aside,
-`drawnTwice`, `halfDrawnTwice` and `notTwins` fail.
+`drawnTwice`, `halfDrawnTwice` and `notTwins` fail. `copiesInARow` has the three arcs
+0.0008 mm apart and an arc after them in every order of the file, and fails where an arc
+is only compared with the first of each group.
 
 Not verified. The reference arcs that left the list of those with no fit were counted and
 not read one by one. No sheet outside the 326 pairs was looked at.
@@ -5096,16 +5103,24 @@ before and after.
 - `ArcMatch.radiusRatio`: the fit's radius over the reference's. The radius error is a
   length, and 0.02 mm is 15 per cent of a circle of 0.14 mm.
 - `ArcMatch.sharing`: how many other fits matched with the same reference lie along the
-  same stretch of it. Each fit's stretch is its two ends and its middle seen from the
-  reference's centre, and two fits share where more than half of the shorter stretch is in
-  both. The pieces of one long arc are matched with one reference too; they lie end to
-  end, have their ends in common and no more, and are not counted. A reference that draws
-  a circle or an arc twice (the same circle and the same two ends, as in the part above)
-  has a copy for a second fit, so one fit fewer is counted for each further copy.
+  same stretch of it. Each fit's stretch is the angles its points are at as seen from the
+  reference's centre, followed along the fit in steps of 5 degrees: a fit whose own circle
+  does not hold that centre is seen under less than a half turn, whatever its own sweep,
+  and a small circle beside a long arc is seen as the little it covers. Two fits share
+  where more than half of the shorter stretch is in both. The pieces of one long arc are
+  matched with one reference too; they lie end to end, have their ends in common and no
+  more, and are not counted. A reference that draws a circle or an arc twice (the same
+  circle and the same two ends, as in the part above) has a copy for a second fit that is
+  the same stroke again (centre, radius and ends within 0.001 mm), so of the fits that are
+  copies of this one, one fewer is counted for each further copy. A fit that is no copy is
+  counted whatever the reference draws, so a hexagon beside the real circle shows where
+  the reference has the circle twice.
 - `ArcComparison.sides`, for each fit that came from chords (`input` is `lines`): the
   reference's `LINE`s and straight polyline sides with both ends on the fit's circle, each
   from half to one and a half chords of the fit long in angle, and the share of the fit's
-  chords that have one (`ReferenceSides.count`, `share`, and `isPolygon` over a half). An
+  chords that have one (`ReferenceSides.count`, `share`, and `isPolygon` over a half; sides
+  whose middles are less than half a chord apart in angle are at one chord, wherever the
+  polygon's corners are). An
   end is on the circle within an eighth of the radius, no less than 0.02 mm and no more
   than the on-circle tolerance. The circle is taken about the fit's own centre and about
   the centre of the reference it is matched with, which leaves the placement out, and the
@@ -5131,7 +5146,7 @@ chords, the two marks of a driver's turn not asked, the grids widened to Distill
 grid read from seven points, `--min-lines 6`), and gives the 1,093 and 1,086 of that part.
 Every matched hexagon has both flags: six sides at 1,080 and twelve at 6 (two symbols that
 touch), on all six chords. The seven not matched are on `el15.pdf`, where the reference
-has the hexagon and no circle, and have the polygon's flag too. Their radii are 7.7 to
+has the hexagon and no circle, and have the polygon's flag too, six sides each. Their radii are 7.7 to
 22.9 per cent over the reference's, as the issue has it, and a bound on the ratio alone
 would not have told them all from the 360 circles, 8 of which are 7.7 per cent or more
 over theirs. None of the 360 has a flag: no line of the reference is a side of one, and
@@ -5142,24 +5157,28 @@ fits):
 
 | Flag | Matched fits |
 |---|---|
-| Sharing a stretch of their reference with another fit | 1,147 |
+| Sharing a stretch of their reference with another fit | 1,145 |
 | Under half along their reference (the part below) | 349 |
 | A radius over twice or under half the reference's (the part below) | 1,014 |
 | From chords on a polygon of the reference | 0 |
-| Any of them | 2,400 |
+| Any of them | 2,404 |
 
-By writer: Acrobat Distiller 1,796, Acrobat PDFWriter 586, MicroArts 18. No fit from chords
+By writer: Acrobat Distiller 1,802, Acrobat PDFWriter 586, MicroArts 16. (As first
+measured, with the stretch taken from a fit's two ends and middle alone and the copies
+taken off whatever the other fit was, these were 1,147 sharing, 2,400 in all and 568
+groups; a review found both wrong, and the figures here are after the two were put right.) No fit from chords
 is on a polygon of the reference, matched or not: 64 of the 13,753 fits from chords have a
 line of the reference that passes for a side, one or two each, on at most 18 per cent of
 their chords.
 
 Before the copies were taken off, 4,303 fits in 2,116 groups shared a reference, and
-1,548 of the groups went with the copies: nearly all are one stroke drawn twice or more in
-the PDF where the reference draws it as often. Of the 568 groups left, 29 are one stroke
-drawn twice where the reference has it once, and the others are different fits: two arcs
-apart from each other (398), an arc and a circle (66), two arcs about one centre of
-different radii (42) or of one radius (12), groups of three (15), and 6 others. Twelve
-groups were read by coordinates. In seven one of the two is on a neighbour's reference: on
+some 1,550 of the groups went with the copies: nearly all are one stroke drawn twice or
+more in the PDF where the reference draws it as often. Of the 570 groups left, 29 are one
+stroke drawn twice where the reference has it once, and the others are different fits:
+two arcs apart from each other (397), an arc and a circle (66), two arcs about one centre
+of different radii (41) or of one radius (14), groups of three (13), and 10 others. That
+two fits are given one reference while another reference arc beside it has none is issue
+127. Twelve groups were read by coordinates (of the 568 of the first measure). In seven one of the two is on a neighbour's reference: on
 `au13.pdf` (266 of the fits; three groups read) the reference has quarter arcs of 0.16 mm
 every 0.16 mm up a column and the PDF draws them 0.148 mm apart, and two of them are
 paired with one arc where the next arc is nearer one of them; on `dmh17.pdf` and
@@ -5188,17 +5207,26 @@ it, a line that ends on it, a short one and a polygon beside it: no side; nine s
 `LINE`s, as a closed polyline and drawn twice: a polygon; four of nine: none),
 `sharing` and `sharingACircle` (pieces end to end, pieces that run a degree into each
 other and pieces with a gap do not share; a stroke drawn twice and a piece under the whole
-do; two halves of a circle do not; two circles on one do), and `copies`.
+do; two halves of a circle do not; two circles on one do; 34.5 of 70 degrees in both is
+none and 35.5 is), `copies`, `copyOfAnother` (the hexagon and the circle where the
+reference draws the circle twice: both share), `cornersAtAnyAngle` (a hexagon, a square
+and a polygon of twelve sides with corners at whole and half chords from 0 degrees, the
+fit's centre as placed and 0.002 mm off: every side counted, and two fewer with two gone),
+`dotOnAnArc` (a circle of 0.1 mm on a reference arc drawn in two pieces shares the piece
+it is on and not the other) and `costOfSharing` (4,000 and 64,000 fits end to end on one
+reference, by `CostGrowth`; it fails with each fit asked of every other).
 
 Not verified. The polygon flag was shown on one symbol, the hexagon, and on arcs the
-scratch build also read on Distiller's grid (290 arcs of 7 to 43 chords, 281 of them not
+scratch build also read on Distiller's grid (305 arcs of 7 to 43 chords, 295 of them not
 matched, which were not read). A polygon with a reference circle that is not concentric with it,
 on a sheet placed more than an eighth of its radius off, is not seen. A circle of chords
-inside a polygon whose corners are within an eighth of its radius of it (eight sides and
-more) would have the flag wrongly; none is on the pairs. Where the PDF draws a half of a
-circle twice and the reference does too, the fit of the whole circle still counts the
-second half as sharing (the two rows of `en01.pdf` of the part above). The 568 groups were
-classed from their radii and centres, and twelve were read.
+inside a polygon whose corners are within an eighth of its radius of it (seven sides and
+more: the corners of a polygon of seven sides are 11 per cent out) would have the flag
+wrongly; none is on the pairs. Where the PDF draws a half of a circle twice and the
+reference does too, the fit of the whole circle and the second half count each other as
+sharing, since neither is a copy of the other (the two rows of `en01.pdf` of the part
+above). The groups were classed from their radii and centres by a script, and twelve were
+read.
 
 ### A small fit, and what can be asked of it (2026-12-26)
 
@@ -5232,8 +5260,9 @@ cent at five steps and 50 at two. So no factor separates wrong from right at the
 and the bound that the rounding does explain is the absolute one the comparison has.
 
 **The 1,014 beyond a factor of two** (1,012 of them no wider than 0.4 mm, the count of the
-issue, and 999 no wider than 0.2) were all read by coordinates, from a dump of each with
-every reference circle and arc within reach:
+issue, and 999 no wider than 0.2) were all classed by coordinates by a script, from a dump
+of each with every reference circle and arc within reach, and four of each class were
+read:
 
 | What the coordinates show | Fits |
 |---|---|
@@ -5253,22 +5282,24 @@ in ten, and is no ground to take a match away.
 angles of the fit and of the reference arc meet, each about its own centre. A small fit's
 centre is loose, so its own angles are not the reference's. `ArcMatch.along` is the share
 of the fit that lies within the reference's angles as seen from the reference's centre
-(its two ends and its middle; 1 against a whole circle). It is a share, so it asks the
+(the stretch of the part above; 1 against a whole circle). It is a share, so it asks the
 same of a fit of 0.07 mm as of one of 70.
 
 | Width (mm) | Matched | Along under 0.9 | Under 0.5 | Under 0.25 | None |
 |---|---|---|---|---|---|
-| to 0.1 | 5,103 | 1,153 | 152 | 83 | 65 |
-| to 0.2 | 65,850 | 6,759 | 110 | 66 | 42 |
-| to 0.4 | 56,772 | 5,100 | 59 | 26 | 24 |
+| to 0.1 | 5,103 | 1,152 | 151 | 85 | 67 |
+| to 0.2 | 65,850 | 6,759 | 110 | 73 | 52 |
+| to 0.4 | 56,772 | 5,100 | 60 | 46 | 45 |
 | to 1 | 65,897 | 1,327 | 13 | 8 | 5 |
 | over 1 | 56,363 | 106 | 15 | 1 | 1 |
 
-349 matched fits have under half of themselves along their reference. Their end error is
-0.21 mm at the median, which is 1.5 times the fit's own width (over half the width at 341
-of the 344 that have one); of the 182,015 other arcs on arcs the end error is 0.05 of the
-width at the median and over half of it at 3,154. 69 of the 349 are among the 1,014, and
-24 among those that share. Four were read: on `el36.pdf` an arc of 51 degrees at 0.077 mm
+349 matched fits have under half of themselves along their reference (issue 126: the
+pairing asks the overlap of each arc's own angles). Their end error is 0.21 mm at the
+median and over 0.1 mm at 283 of the 345 that have one, which is 1.45 times the fit's own
+width at the median (over half the width at 342); of the 182,014 other arcs on arcs the
+end error is 0.05 of the width at the median and over half of it at 3,153. 68 of the 349
+are among the 1,014, and 19 among those that share. (With the stretch taken from two ends
+and a middle the count was 349 too: 347 are the same fits, two left and two came in.) Four were read: on `el36.pdf` an arc of 51 degrees at 0.077 mm
 is at 145 degrees from the centre of a reference arc that runs from 0 to 90, with an end
 error of 0.67 mm, ten times its width; `es14.pdf` and `ec29.pdf` have the same, with
 none of the fit along the reference and end errors of 0.38 and 0.86 mm, and on
@@ -5284,7 +5315,11 @@ last two columns of the table of ratios.
 
 `ArcMatchQualityTests`: `along` (a fit on its own arc, on a longer one, on one that has a
 fifth of it, on a circle; and a fit of 0.13 mm at 0.1 mm radius that is matched with an
-arc of 0.3 mm it lies past the end of, which has none of it along), `ratio` and `width`.
+arc of 0.3 mm it lies past the end of, which has none of it along), `seenFromOutside` (a
+fit of 0.1 mm whose centre is 0.2 mm from that of a reference arc of 0.25 mm, its ends on
+the reference's circle: from the reference's centre it is 15 degrees wide and all of it
+is along the arc, where two ends and a middle made it a whole turn; and its mirror),
+`ratio` and `width`.
 
 Not verified. Of the 349 four were read. The classes of the 1,014 were computed from the
 coordinates of every one and four of each class were looked at; "right" there means along
