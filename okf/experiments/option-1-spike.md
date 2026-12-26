@@ -4317,22 +4317,60 @@ that the same driver rounded a little worse would be refused and stay the arcs i
 **The pairs** (326, `arc-pairs --detail --table`, the default options; the base is
 `origin/main` at `acffdcb`).
 
-| | Before | After | With `--min-lines 8`, before | After |
-|---|---|---|---|---|
-| Fits | 261,699 | 261,314 | 257,723 | 257,338 |
-| Circles | 55,425 | 55,825 | 55,425 | 55,825 |
-| Arcs | 206,274 | 205,489 | 202,298 | 201,513 |
-| Matched | 250,121 | 249,736 | 246,219 | 245,834 |
-| Circles on a reference point | 7,842 | 7,842 | 7,842 | 7,842 |
-| Unmatched fits | 3,736 | 3,736 | 3,662 | 3,662 |
-| Reference circles and arcs | 364,776 | 364,776 | 364,776 | 364,776 |
-| ... with no fit | 118,619 | 118,619 | 122,480 | 122,480 |
+| | Before | After |
+|---|---|---|
+| Fits | 262,059 | 261,674 |
+| Circles | 55,785 | 56,185 |
+| Arcs | 206,274 | 205,489 |
+| Matched | 249,985 | 249,600 |
+| Circles on a reference point | 7,849 | 7,849 |
+| Unmatched fits | 4,225 | 4,225 |
+| Reference circles and arcs | 364,776 | 364,776 |
+| ... with no fit | 117,962 | 117,962 |
+
+Before is the reader of 0.16.0 and after is this change merged onto it, each as five runs
+over a fifth of the pairs, scored with the match of 0.16.0 (every point of a fit within
+0.2 mm of the reference's circle). On the reader of 0.14.0 with its looser match, and with
+`--min-lines 8` there, the rows that differ were the same 785 and 400.
 
 785 arcs are gone and 400 circles are new, on 12 sheets, all Distiller's; the other 314
 sheets read the same, row for row of the table (shape, input, segments, sweep, radius, what
 decided, and whether it is paired). Every arc gone was paired with the reference and every
-circle is, so "matched" falls by the 385 fits fewer and nothing else moves. The rows that
-differ are the same with `--min-lines 8`.
+circle is, so "matched" falls by the 385 fits fewer and nothing else moves.
+
+**Each new circle against its reference.** "Matched" alone says little (issue 115), so for
+each of the 400:
+
+| Sheet | Circles | Radius, fit and reference (mm) | Error as a share of the radius | Reference lines that end on the circle | Another fit on it |
+|---|---|---|---|---|---|
+| `es06.pdf` | 384 | 0.0848, 0.0939 | 9.6% under | none | none |
+| `el06.pdf` | 1 | 0.0848, 0.0750 | 13.1% over | none | none |
+| `el23.pdf` | 1 | 0.3184, 0.3125 | 1.9% | 2 ends, no line across | none |
+| `en01.pdf` | 1 | 0.3383, 0.3468 | 2.5% | 2 ends, no line across | an arc of 2 curves |
+| `en12.pdf` | 2 | 0.6143, 0.6237 | 1.5% | none | none |
+| `en09.pdf`, `en10.pdf`, `en14.pdf` | 6 | 0.7834, 0.7796 | 0.5% | none | none |
+| `el18.pdf` | 1 | 1.0998, 1.0939 | 0.5% | none | none |
+| `ec11.pdf` | 2 | 1.3753, 1.3775 | 0.2% | none | an arc of 3 curves |
+| `el34.pdf` | 1 | 1.6716, 1.6787 | 0.4% | 2 ends, no line across | none |
+| `el31.pdf` | 1 | 2.2854, 2.2796 | 0.3% | 12 ends, 2 lines across | none |
+
+- **The radius of the small symbol is a tenth out, and was.** The stroke on `es06.pdf` and
+  `el06.pdf` is the same six curves, 4 grid steps in radius, for a circle of 0.0939 mm on
+  one sheet and 0.0750 on the other: the writer's rounding left one shape for both, and the
+  fit is to the shape. The arcs it replaces had 0.0864, 0.0560, 0.0778 and 0.0848 mm, and
+  the 227 circles of four curves that the tolerances find at the same symbol on `es06.pdf`
+  have 0.0748 against 0.0939, a fifth under. The rule does not make this and does not mend
+  it.
+- **No reference line is a side of a polygon there.** A line "ends on the circle" where an
+  end is within 0.03 mm of it on the paper, and is "across" where both are. On 397 of the
+  400 no line ends on the circle; `el23.pdf`, `en01.pdf` and `el34.pdf` have two ends of
+  lines that run to the circle from outside; `el31.pdf` has 12 ends and 2 lines across a
+  circle of 2.29 mm that the reference draws as a `CIRCLE`. Polylines of the reference
+  were counted as their sides.
+- **Another fit on the circle** (centre within 0.05 mm, radius within 0.03) is on 3 of the
+  400, the 3 whose reference draws one half twice: the PDF draws that half twice too, and
+  the arc was there beside the arc of 356 or 359 degrees before. No circle doubles one the
+  read had.
 
 | Sheet | Gone | New | The reference there |
 |---|---|---|---|
@@ -4375,12 +4413,12 @@ strokes of six curves alone that end where they start, on 59 sheets, and 46,123 
 are not asked) or were refused, and which of the two was not counted.
 
 **Cost.** The processor time of `pdfprobe arcs` on one sheet, the middle of 11 runs on a
-loaded machine: `es06.pdf` 0.23 s before and 0.27 after (384 circles taken), `en01.pdf`
-0.38 and 0.40 (one taken), `tr-pc1.pdf` 0.26 and 0.25 (none; 1,118 closed strokes of six
-curves, circles already). `arc-pairs` over the 326 pairs took 533 s of processor time
-before and 511 after, the second as five runs side by side, so the two are not one
-measurement; no cost shows at that scale. The rule asks the test once for each joint of a
-stroke, and only of a closed stroke of curves that has arcs and is no circle.
+loaded machine, on the reader of 0.14.0: `es06.pdf` 0.23 s before and 0.27 after (384 circles
+taken), `en01.pdf` 0.38 and 0.40 (one taken), `tr-pc1.pdf` 0.26 and 0.25 (none; 1,118 closed
+strokes of six curves, circles already). `arc-pairs` over the 326 pairs, on 0.16.0, took 440 s
+of processor time before and 437 after, five runs side by side each. The rule asks the test
+once for each joint of a stroke, and only of a closed stroke of curves that has arcs and is
+no circle.
 
 **Not verified.** One writer: all 12 sheets are Distiller's, 384 of the 400 circles are one
 symbol on one sheet, and nothing is known of how the rule does on another writer's
@@ -4388,8 +4426,9 @@ rounding. No closed stroke that is no circle and that the rule takes was found a
 built by hand; the search for one was five shapes, not a study. The 15 strokes on the ten
 other sheets were not looked at one by one beyond `ec11.pdf`. The guard against an arc that
 is joined to an arc of another subpath has no test. `--dashes marked` and `merged` were not
-run. The after figures are the sums of five runs over a fifth of the pairs each, with the
-table's rows put together; the before figures are of one run.
+run. `--min-lines 8` and the times of single sheets were measured on the reader of 0.14.0
+and not again after the merge. The lines of the reference were looked for by their ends
+alone: a line that passes through a circle and ends elsewhere is not counted.
 
 ### Known limits of the spike reader
 

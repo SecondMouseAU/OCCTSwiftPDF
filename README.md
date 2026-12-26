@@ -316,7 +316,9 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   fitted to the whole stroke and can be further from it than `tolerance`, up to 3.5 times the
   noise of the file's coordinates, as any fit with `decidedBy == .test` can. On the paired
   corpus that is 400 circles in place of 785 arcs on 12 sheets of Acrobat Distiller's, each on
-  a circle of the reference; the other 314 sheets read the same, row for row. 384 of the 400
+  a circle of the reference; the other 314 sheets read the same, row for row. The radius of
+  the 385 small ones is 0.0848 mm against 0.0939 and 0.0750 in the reference, a tenth out,
+  as the arcs they replace were: the writer's rounding left one shape of 4 grid steps for both. 384 of the 400
   are one symbol on one sheet (`es06.pdf`, a circle of 4 grid steps in radius in six curves),
   and for 193 of those 0.16.0 gave the two halves the reference draws the circle as (165 and
   195 degrees), which are now the one circle. One more is that symbol on `el06.pdf`. The
