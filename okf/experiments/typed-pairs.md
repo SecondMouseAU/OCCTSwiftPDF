@@ -21,7 +21,12 @@ also needs the fit's points on the reference's circle now ("A fit on the circle 
 in [the spike](option-1-spike.md), issue 99), which takes 496 matches away, of the 250,121
 of the reader of 0.14.0 and of the 250,481 of the reader of 0.15.0; the rows are left as
 measured. The figures of the synthetic pairs do not
-depend on it: `typed` writes the same report and tables with the rule and without.
+depend on it: `typed` writes the same report and tables with the rule and without. Of
+those rows only the table of "A piece of a longer curve as an arc" was run with
+`--exclude-layer ADD_LINE`, as it says; the rows before it were run without, by their
+counts (246,228 matched and 3,660 unmatched where that table has 246,229 and 3,661 of the
+same 257,730 fits), and the two kinds differ by a fit ("Two sets of counts one fit apart"
+in [the spike](option-1-spike.md)).
 
 The question: how well does `fittedDrawing()` turn a PDF back into the typed geometry of the DXF it
 was made from?

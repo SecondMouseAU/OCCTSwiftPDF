@@ -579,8 +579,20 @@ default) with `--continuation-curvature <fraction>`, and `--no-spline-chains`, `
 `--no-ellipses` and `--no-smooth-chords` (each is on by default); `arc-pairs` also `--bound <mm>` (how near the centre and the radius of a reference circle must be, on the paper, to
 match; 0.5), `--on-circle <mm>` (how near that circle every point of the fit must also be; 0.2,
 `PDF.onCircleTolerance`, to be widened for a reference placed worse than that; `arc-misses` takes both
-too) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
-placements between runs.
+too; `--bound` is the reach of the search and not a measure: a fit no wider than 0.2 mm is within
+`--on-circle` of every circle through any of its points, and one up to 0.4 mm wide of every circle
+through its middle, so a wider reach matches such fits with circles of several
+times their radius (issue 121), and 0.5 is kept for that. A fitted circle is on a reference `POINT` where its
+centre is within `--on-circle` of the point, whatever the reach) and `--table <file>` (one row per fit), and `PDFPROBE_PLACEMENTS=<file>` keeps the reference
+placements between runs. A kept placement is the one a fresh run makes, to the bit, as long as the
+reader's `drawing()`, `PDF.compare` and the two files are what they were when it was kept: the file
+is keyed by the folder, the two files' names and sizes and the layers left out, so it sees no
+change to `drawing()`, none to `PDF.compare` and none to a file that keeps its size: after any of
+those it is stale and is to be deleted. `--exclude-layer` changes what
+`arc-pairs` counts as well as what it compares with: the reference is placed by the geometry that
+is left, so two runs that differ in it are two measurements (on the 326 pairs and the readers of
+0.13.0 and 0.15.0, one matched fit and one unmatched fit more with `ADD_LINE` left out;
+`okf/experiments/option-1-spike.md`, "Two sets of counts one fit apart").
 
 `typed` walks a folder of synthetic pairs (each a folder with a `manifest.json`, `drawing.pdf` and
 `drawing.dxf`) and reports, by truth kind and producer, how much of each length
