@@ -71,6 +71,18 @@ extension PDF {
         /// is never the nearest unit's by this alone.
         static let atBoundary = 0.05
 
+        /// How far, in units, a point of a whole turn of curves may be from the reference
+        /// circle the layout gives for it, where that is more than the on-circle tolerance
+        /// of the comparison.
+        ///
+        /// A turn is drawn up to a unit and a half inside its circle
+        /// (``Rule/truncated``), and its box is laid on whole units, which puts its
+        /// centre up to a unit from the reference's with the placement: two and a half
+        /// together. That is 0.212 mm at 300 to the inch, where the tolerance of 0.2 mm
+        /// left a turn on the next circle in (issue 151), and under the tolerance on any
+        /// finer grid, where it changes nothing.
+        static let farthestUnits = 2.5
+
         /// The whole number of units `k` for which `radius`, in millimetres on the paper,
         /// is `k - 1/2` units within ``onHalf``, or `nil` for a radius that is not drawn so.
         public func units(ofRadius radius: Double) -> Int? {

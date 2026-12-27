@@ -531,11 +531,24 @@ extension PDF {
         var offered: [[Option]] = []
         // How many circles and arcs of the reference each fit was measured against.
         var inReach: [Int] = []
-        for fit in fitted.fits {
+        /// Whether the layout in device units is asked of `fit`: a whole turn of curves. A
+        /// circle from chords is not drawn in the driver's box.
+        func isTurn(_ fit: ArcFit) -> Bool { fit.shape == .circle && fit.input == .curves }
+        /// The circles and arcs of the reference that `fit` may be paired with, in the
+        /// order of the file, how far it is off the circle of each, and how many are
+        /// within the reach of the search.
+        ///
+        /// With a layout, a whole turn of curves may also be on a `CIRCLE` that the layout
+        /// gives for its radius and that it is no more than
+        /// ``DeviceLayout/farthestUnits`` units off (issue 151).
+        func reachable(
+            _ fit: ArcFit, layout: DeviceLayout?
+        ) -> (rounds: [Round], offs: [Double], reached: Int) {
             let centre = DXF.Point2(fit.center.x, fit.center.y)
             var candidates: [Round] = []
             var offs: [Double] = []
             var reached = 0
+            let wide: Double = layout.map { DeviceLayout.farthestUnits * $0.step } ?? 0
             for round in rounds {
                 let centreError = centre.distance(to: round.centre)
                 let radiusError = abs(fit.radius - round.radius)
@@ -545,7 +558,13 @@ extension PDF {
                 // centre and radius only loosely, and a neighbour of a long one can be as near
                 // as the bound asks in both.
                 let off = Self.farthest(of: fit, fromCircleAt: round.centre, radius: round.radius)
-                guard off <= tolerance else { continue }
+                if off > tolerance {
+                    // A driver's turn is drawn up to a unit and a half inside its circle
+                    // and in a box of whole units, so it is asked in units of its own.
+                    guard let layout, off <= wide, round.span == nil,
+                        layout.follows(drawn: fit.radius, reference: round.radius)
+                    else { continue }
+                }
                 // And where on the circle it is, for an arc of the reference, is asked from
                 // that arc's centre and not by the fit's own angles, for the same reason.
                 if let span = round.span,
@@ -558,18 +577,27 @@ extension PDF {
                 candidates.append(round)
                 offs.append(off)
             }
-            offered.append(options(fit, among: candidates, off: offs))
-            inReach.append(reached)
+            return (candidates, offs, reached)
         }
-        /// Whether the layout in device units is asked of `fit`: a whole turn of curves. A
-        /// circle from chords is not drawn in the driver's box.
-        func isTurn(_ fit: ArcFit) -> Bool { fit.shape == .circle && fit.input == .curves }
+        for fit in fitted.fits {
+            let found = reachable(fit, layout: nil)
+            offered.append(options(fit, among: found.rounds, off: found.offs))
+            inReach.append(found.reached)
+        }
         // The layout that the sheet's whole turns of curves show, if any.
         let layout = DeviceLayout.shown(
             step: deviceStep,
             turns: zip(fitted.fits, offered).filter { isTurn($0.0) }.map { fit, found in
                 (fit.radius, found.filter(\.isWhole).map(\.round.radius))
             })
+        // Where the layout's own measure of a turn is wider than the tolerance, the turns
+        // are asked again with it. The layout is the one the tolerance showed.
+        if let layout, DeviceLayout.farthestUnits * layout.step > tolerance {
+            for (position, fit) in fitted.fits.enumerated() where isTurn(fit) {
+                let found = reachable(fit, layout: layout)
+                offered[position] = options(fit, among: found.rounds, off: found.offs)
+            }
+        }
         for (position, fit) in fitted.fits.enumerated() {
             let centre = DXF.Point2(fit.center.x, fit.center.y)
             // The fit may be on several circles of the reference within the noise, and each
