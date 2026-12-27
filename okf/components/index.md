@@ -371,7 +371,17 @@ timestamp: 2026-12-26
       unless it is off by a fraction of the step: half a step off leaves a grid of half the
       step, of which the driver's gap is a whole step, so the rule finds nothing on that
       page. A stray position can only turn the rule off, and no page of the corpus has
-      one. **The rule**: an arc that is all its
+      one. One case is not a stray position (issue 147): a grid whose offset along one axis
+      falls on half a thousandth of a point is written, at three decimals, with two
+      remainders a thousandth apart, and the divisor of the two axes together is then a
+      thousandth. So where that divisor shows no grid, the step is the divisor of one axis
+      alone, where it is a grid by the same bounds and every coordinate along the other axis
+      has one of two remainders of it that are a thousandth apart. Both axes split so, a
+      third remainder, or two that are further apart, is no grid; neither is a page whose
+      split axis lies on a finer step than the other (x on 0.12 point and y on 0.06 with the
+      rounding), which no page of the corpus is. Distiller's sheets are found by this (121
+      of its 173 paired sheets; on them no stroke is within reach of either rule below, so
+      no read changes by it). **The rule**: an arc that is all its
       subpath draws, every segment of it a curve, is a circle where the subpath's start and
       end are within 0.51 of a step of each other as a distance (the driver's start is half a
       step along one axis in every case, and the hundredth is for the thousandth of a point
@@ -1262,7 +1272,8 @@ timestamp: 2026-12-26
   width), `DashClasses` (the dash patterns of a page, numbered, a rounding apart being one), `CoordinateGrid` (the step of the
   grid a subpath's coordinates lie on, the greatest common divisor of their differences in
   thousandths of a point), `PageGrid` (the step of the grid the pen positions of a whole page
-  lie on, which a driver that lays out in device units leaves) and `Page+GridGapCircle` (an
+  lie on, which a driver that lays out in device units leaves, also where three decimals
+  split its offset along one axis in two) and `Page+GridGapCircle` (an
   arc that ends half such a step from its start is a circle), `Page+GridStartCircle` (four
   curves whose start was rounded to that grid are a circle in a box of whole steps, read
   from where they end), `ArcEndChords` (the chord a driver leaves at the end of a flattened

@@ -434,7 +434,9 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   page's strokes (each `m` and the end of each `l`) is a whole number of, and a page has
   one where it has at least 32 such positions and that step is 0.01 point to 0.09 mm. All
   of them must lie on it: one stray position leaves no grid, or a finer one (half the step
-  where it is half a step off), and the page is then read as before. On a page with a grid
+  where it is half a step off), and the page is then read as before (a grid whose offset
+  the file's three decimals split in two is found after 0.20.0; "Upgrading from 0.20.0"
+  below). On a page with a grid
   an arc that is the whole of its subpath, every segment a curve, is a circle where its
   ends are within 0.51 of a step of each other (as a distance) and the sweep it lacks is
   no more than 1.1 times what that gap subtends on its circle, nor than 20 degrees (the
@@ -516,6 +518,26 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   shows no grid. One driver and one family of sheets. **No option is
   new**: `PDF.ArcFitting(gridGapCircles: false)` turns this off with the rule of 0.19.0 and
   gives the read of 0.18.1. `drawing()` is unchanged.
+- **Upgrading from 0.20.0**, the grid of a page is found on Acrobat Distiller's sheets
+  too (issue 147), and nothing in a drawing changes by it. The two rules above read the
+  page's grid as the greatest step that every pen position is a whole number of, in
+  thousandths of a point. Distiller lays its pages out on steps of 0.06 point (1200 to the
+  inch) with the grid half a thousandth of a point off along y, so a file that keeps three
+  decimals has two remainders there, a thousandth apart (185.211 and 184.970), and the
+  common step of the two axes fell to a thousandth: no grid was found on 121 of its 173
+  paired sheets. Now, where the two axes together show no grid, the step is that of one
+  axis alone where every coordinate along the other has one of two remainders of it that
+  are a thousandth apart. Nothing else is allowed for: the rounding along both axes, a
+  third remainder, or two that are further apart leave the page without a grid as before.
+  On the 326 paired sheets the grid is found on all 173 of Distiller's (52 before) and on
+  the same 116 of PDFWriter's at the same steps; no sheet of the other writers gains one,
+  no synthetic pair does (364 pages written at full precision), and of 1,594 pages of
+  unpaired files one does, a Distiller sheet of the same family. **No entity, fit or
+  identity changes**: on the sheets that gain a grid no stroke of curves alone ends
+  nearer than 0.98 of a step to its start, and the two rules reach 0.51. A lens of two
+  arcs on `el39.pdf` that ends one step from its start, and an open arc of 318.5 degrees
+  on `el23.pdf` that ends two steps from it, stay `ARC`s. What it changes is what a later
+  rule can ask of those pages. `drawing()` is unchanged.
 
 ## Line types
 

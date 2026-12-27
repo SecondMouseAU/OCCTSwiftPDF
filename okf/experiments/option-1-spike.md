@@ -6860,6 +6860,11 @@ most positions share, which would need a vote and a share to state, was not buil
 
 The step of the other 158 sheets is the thousandth the positions are read to, which is no
 grid. The sheet with the fewest positions among the 168 has 3,223.
+(Corrected 2026-12-27: the table is of the search as it was in 0.19.0 and 0.20.0. With
+the rounding of an offset allowed for along one axis, issue 147, the grid of 0.06 point is
+found on all 173 of Distiller's sheets; the part "The grid of a page whose offset falls on
+half a thousandth" below. The 173 are not all of Distiller 5.0 either: 151 are, 20 are of
+Distiller 17.0 and 2 of 10.1.)
 
 **The census on 0.18.1.** Every fitted `ARC` of curves alone (no chord in it) that sweeps 330
 degrees or more, over the 468 pages of the paired folder: 18,519.
@@ -7051,8 +7056,8 @@ point, with the option off and on.
   word: the page is read as 0.18.1 read it. No page of the corpus has one.
 - On a page where no grid is found nothing is read by this rule, and whole turns there end
   as near as 0.021 mm to their start (issue 144 is one, and is two arcs). 121 of
-  Distiller's sheets have a grid that the search does not find (issue 147; corrected
-  2026-12-27).
+  Distiller's sheets had a grid that the search did not find (issue 147; corrected
+  2026-12-27, and found since: the part on that issue below).
 - The stroke must be the subpath. A circle with something else in its subpath, one of whose
   curves another fit took, or one joined from two strokes is left as it was. None of the
   18,394 is such.
@@ -7457,7 +7462,9 @@ today: on the 121 sheets no subpath of curves alone ends more than nothing and n
 0.51 of a step from its start, so neither grid rule would find a stroke. And a grid on these
 pages would let the gap rule close a real ring with an opening of half a step should one
 occur, on a writer whose rings are real: the gain is nothing and the risk is not nothing.
-The defect of the grid search is issue 147.
+The defect of the grid search is issue 147. (Built since, more narrowly than a thousandth
+of slack for each position; the next part has what was measured, and what the gap rule
+then meets on those pages.)
 
 **Census.** First pages of the 461 PDFs of the paired folder, the pages with no grid (159
 files with a stroked subpath of curves alone; 171,345 such subpaths, 139,173 of them
@@ -7517,6 +7524,151 @@ name it.
 against the reference at one stroke on each of ten sheets, and the kinds were then counted
 by the reader's plan for the stroke, not each by coordinates. The grid search with a
 thousandth of slack was run as a diagnostic outside the package and is not in it.
+
+### The grid of a page whose offset falls on half a thousandth (2026-12-27)
+
+Issue 147, which the part above left open: `PageGrid` found no grid on 121 of Distiller's
+173 paired sheets, though every pen position on them is on steps of 0.06 point. This part
+has the rule as built, what it finds and does not find on every page measured, and what the
+two grid rules then meet on the sheets that gain a grid. The baseline is 0.20.0. **Outcome:
+the grid is found on all 173, no other page gains or loses one or changes its step, and no
+fit, entity or pairing changes.**
+
+**The cause, confirmed on every sheet.** For each first page of the 326 pairs, the divisor
+of the differences of the pen positions along x alone, along y alone and of the two
+together, in thousandths of a point:
+
+| Writer | Sheets | x alone | y alone | together (the step of 0.20.0) |
+|---|---|---|---|---|
+| Acrobat PDFWriter 3.0J | 116 | 120 or 240 | the same | 120 on 103, 240 on 13 |
+| Acrobat Distiller, one remainder along y | 52 | 60 | 60 | 60 |
+| Acrobat Distiller, two remainders along y | 121 | 60 | 1 | 1: no grid |
+| MicroArts PDF Exchange | 35 | 1 | 1 | 1 |
+| PDF-XChange, Ghostscript | 2 | 1 | 1 | 1 |
+
+On each of the 121 the positions along y have, of a step of 60, the remainders 50 and 51
+and no other (980 positions on the sheet with the fewest, 11,057 at the median, 50,018 on
+the one with the most), and along x the remainder 0 alone. The 52 have one remainder along
+y: 28 on 48 of them, 41, 59 or 0 on the others. The 173 are of three versions of the
+writer: Distiller 5.0 (151 sheets, 102 of them among the 121), 17.0 (20, 18) and 10.1 (2,
+1); the parts above call them all Distiller 5.0.
+
+**Three rules were measured, and the least permissive is built.**
+
+- *One axis exact* (built). Where the divisor of the two axes together shows no grid, the
+  step is the divisor of one axis alone, where that is a grid by the bounds in force (0.01
+  point to 0.09 mm, 32 positions) and every coordinate along the other axis has one of two
+  remainders of it that are one thousandth apart. Two remainders a thousandth apart are
+  what three decimals leave of an offset on half a thousandth; one remainder is a grid the
+  divisor finds already; three, or two further apart, are positions off the step.
+- *Both axes, by a search*: the greatest step for which the coordinates along each axis
+  have one remainder or two a thousandth apart.
+- *Both axes, one thousandth either way*: the same with three remainders in a row.
+
+Pages that gain a grid, of all those measured (2,426: the 468 pages of the 461 PDFs in the
+paired folder, the 364 synthetic pairs, and 1,594 pages of the unpaired folders, with 52
+different producer strings among them):
+
+| Rule | Paired sheets | Other pages of the paired folder | Synthetic pairs | Unpaired pages |
+|---|---|---|---|---|
+| One axis exact | 121, all Distiller's | 3 (the later pages of `dt71.pdf`) | 0 | 1, a Distiller 5.0 sheet of the same family |
+| Both axes, by a search | the same 121 | the same 3 | 0 | 5: that sheet, and 4 pages of one file from Online2PDF.com |
+| Both axes, one thousandth either way | the same 121 | the same 3 | 0 | 7: those 5, and 2 pages from PowerPoint 2013 |
+
+No page loses a grid or changes its step under any of the three (347 pages had one: 119
+of PDFWriter's and 57 of Distiller's in the paired folder, and 171 unpaired). The four
+pages from Online2PDF.com are a false grid: 34 pen positions on 10 values of x and 6 of y
+each, where a step of 0.05 point leaves two remainders along each axis by chance. The two
+from PowerPoint have y on hundredths of a point with 2 or 4 positions of 89 and 169 eight
+thousandths off. The rule built finds neither, since along x those pages have no divisor
+that is a step, and finds every page the two wider rules find that is a real grid. The
+synthetic pairs, written at full precision by cairo, LibreOffice and Quartz, stay without
+a grid under all three.
+
+The rule as built was run over the same 2,426 pages through `PageGrid.step` itself, and
+gives the step of the first row on every one.
+
+**Hand-built pages** (400 pages of each kind, of 32 to 1,000 pen positions, the offset of
+the grid stepped by a ten-thousandth of a point across the half thousandth):
+
+| Page | 0.20.0 | With the rule |
+|---|---|---|
+| Six decimals, at random | no grid, 400 | no grid, 400 |
+| Three decimals, at random | no grid, 400 | no grid, 400 |
+| x on 0.06 point, y at random to three or to six decimals | no grid | no grid, 800 |
+| x on 0.06, y on 0.06 at an offset | 0.06 on the 364 with one remainder | 0.06 on all 400 |
+| x on 0.24, y on 0.24 at an offset | 0.24 on 364 | 0.24 on all 400 |
+| Both axes on 0.06 at the offset | 0.06 on 364 | 0.06 on 364: the 36 split along both are no grid |
+| x on 0.06, y on 0.06 at an offset, one position in fifty 0.002 off along y | 0.06 on 111 | 0.06 on 117 |
+| x on 0.12, y on 0.06 at an offset | 0.06 on 364 | 0.06 on 364 |
+| x on 0.06, y on 0.03 at an offset | 0.03 on 364 | 0.03 on 364 |
+| x on 0.06, y on 0.12 at an offset | 0.06 on 364 | 0.06 on all 400 |
+| x one of two values a step apart, y on 0.06 at an offset | 0.06 on 364 | 0.06 on all 400 |
+| x on 0.06, y to two decimals at random | 0.01, 400 | 0.01, 400 |
+
+Each build was run on pages drawn afresh, so the row with the stray positions differs by
+the draw: a page of that row has a grid where it happens to have no stray position, and
+the rule adds none (a remainder 0.002 off is a third one, or is not a thousandth from the
+other). Rows eight and nine are the limit of the rule: where the axis that is split lies
+on a finer step than the other, the divisor of the exact axis is not a step of the split
+one, and the page is left without a grid as before. The last row is the search as it has
+been since 0.19.0 and is not this part's: a page whose coordinates are whole hundredths of
+a point has a "grid" of 0.01 point, the finest step allowed (25 unpaired pages from
+PowerPoint and Word have 0.01 or 0.02 so).
+
+**What the two grid rules meet on the 121 sheets.** Both ask that a stroke of curves alone
+ends more than nothing and no more than 0.51 of a step from its start. On the first pages
+of the 121, the stroked subpaths of curves alone whose ends are up to three steps apart
+are 1,366. By the distance between their ends, in steps of 0.06 point:
+
+| Ends apart | Subpaths |
+|---|---|
+| up to 0.97 | 0 |
+| 0.98 to 1.02 (one step; a thousandth short or long where it is along y) | 125 |
+| 1.40 to 1.43 (one step along each axis) | 256 |
+| 1.98 to 2.02 | 109 |
+| over that, to 3.05 | 876 |
+
+So neither rule has a stroke to ask on those pages. `pdfprobe arc-pairs --detail --table`
+over the 326 pairs is the same with the two builds, byte for byte: the table of 265,950
+fits (80,805 circles, 185,145 arcs; 254,145 matched, 3,961 unmatched, 112,527 reference
+circles and arcs with no fit), every line of the report, and the placements kept. No fit
+changes kind, so there is none to read against the reference. The two strokes the part
+above names stay as they were read: the lens of `el39.pdf` ends 0.93 of a step from its
+start by the fit and one step in the file, and the open arc of `el23.pdf` two steps. The 70
+lenses and teardrops and the 7 loops of that part's census end one step or more from their
+start where they are on these pages; the loops are MicroArts PDF Exchange's, on pages with
+no grid under any rule.
+
+**What the grid on these pages opens, and the guard.** A later rule that reaches one step
+would meet the 125 (`en45` 21, `en27` 14, `en01` 14, `ec02` 11, `en43` 10 and sixteen more
+sheets): 35 of one curve, 25 of two, 14 of four and 51 of six. Those of four and six
+curves are the lenses and teardrops of two arcs that the part above read against the
+reference at one stroke on each of ten sheets; they were not read again here, and none
+may close. The
+gap rule's reach of 0.51 of a step is that guard and is left as it is. One thing the
+rounding costs it: a gap of half a step along y may be written 0.031 point long, which is
+0.517 of a step and over the reach, so on a page whose grid is found by this rule a
+driver's half-step start along y could be refused. No such stroke is on these pages, and
+the reach is not widened for it.
+
+**Limits.**
+
+- One family of sheets and, in effect, one writer: every page that gains a grid is
+  Acrobat Distiller's (5.0, 17.0 or 10.1), from one family of drawings.
+- The rounding is allowed for along one axis. A grid split along both, which an offset of
+  half a thousandth along x and y would give, is not found; no page measured has one.
+- The split axis must lie on the step of the other. A page with x on 0.12 point and y on
+  0.06 with the rounding has no grid by this rule; none was found.
+- A page whose positions take two values a thousandth apart along one axis and lie on a
+  grid along the other has that grid, as a page with one value along an axis did before.
+- The grid found changes no read today. It is used by the two grid rules and by the rule
+  of the next part.
+
+**Not verified.** Why Distiller's grid sits half a thousandth off along y on these sheets
+and not on the 52 (the offsets are 0.028, 0.041, 0.059 and 0 there) was not looked into.
+The unpaired pages were measured for the step only; their typed read was not run with the
+two builds. `digest` and `typed` are with the checks of the next part.
 
 ### Known limits of the spike reader
 
