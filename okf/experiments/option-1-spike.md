@@ -8054,7 +8054,9 @@ the reference holds another revision is an inference from the shares for the nin
 84.7 to 88.9 % ("Small whole circles that the reference has none of"), and **it is wrong
 for two of the thirteen**: `dd20-1.pdf` and `dt71.pdf` are placed wrongly, and with the
 right placement the reference has 99.9 % of each PDF (the next part, issue 142). `ec33.pdf`
-and `ec34.pdf` were not looked into here.
+and `ec34.pdf` were not looked into here. (The figures of this part are with the placements
+of 0.21.0. Since the next part `dd20-1.pdf` is placed rightly: twelve sheets are under
+90 %, with 2,587 unmatched fits, and 804 unmatched fits are of the class.)
 
 **(b) A class of its own for a circle the reference lacks.** `PDF.UnmatchedFitClass` has
 two cases, and `ArcComparison.unmatchedClasses(of:on:)` gives one for each unmatched fit.
@@ -8128,6 +8130,132 @@ from the shares and from what was read at the circles; no revision mark was read
 shares are of length, so a sheet whose reference lacks many small circles and little else
 is not under 90 % by them. `ec33.pdf` and `ec34.pdf` (1,317 unmatched fits, none in the
 class) were not read. The 2,984 undecided were not classified further.
+
+### The placement of a reference, asked of the geometry (2026-12-27)
+
+Issue 142: the placement of `dd20-1.pdf` came out turned by 0.63 degrees. Scoring only: the
+reader's output is the same, and `PDF.compare` gives every other sheet of the pairs the
+placement it gave, to the last digit of every column of the table.
+
+**What was wrong.** Neither drawing is turned: the long lines of the PDF and of its
+reference (a JWW) are along the axes in both. The placement was also 4.7 % small (a scale
+of 0.011917 where the sheet is at 1:80, 0.0125), which the rotation had hidden. The two
+drawings share 18 texts that occur once in each. Twelve of them land within 2 mm under a
+placement at 1:83.9 turned 0.63 degrees, and eleven under the right one. All twelve are in
+the right 60 mm of the sheet (the list of particulars and the dimensions beside it), where a
+placement that is wrong by that much is still within 2 mm of each; the dimension texts over
+the rest of the sheet are 3 to 9 mm off under it. The start took the agreement with the
+most anchors, and the refining on the geometry matches within 1 mm and then 0.5 mm, which
+cannot bring back 4.7 % of scale over 280 mm. So the sheet was not "another revision", as
+its covered shares of 35.5 and 37.7 % had suggested: it was placed wrongly.
+
+**The rule.** The count of anchors is not asked alone where it decides little. `PDF.compare`
+now places the reference through `PDF.ReferencePlacer`:
+
+- The placement that the most anchors agree with is refined on the geometry, as before
+  (the same six passes).
+- Where it leaves a tenth or more of the two drawings uncovered (the two covered shares
+  added come to 1.9 or less), up to five other agreements are refined too
+  (`Similarity.agreements`): those of at least three anchors and at least half as many as
+  the first has, each putting some corner of the PDF's box more than 0.5 mm from where
+  every placement tried before puts it.
+- One of them is taken in place of the first only where it covers more of each drawing and
+  a tenth more of the two together; of several, the one that covers most.
+
+`Comparison.placementsTried` and `placementTaken` say what was done. The shares are the ones
+the comparison reports, at its tolerance, so no new distance is in the rule; the tenth is
+`ReferencePlacer.gain`.
+
+**Measured on all the pairs.** Every agreement of the texts was first tried on every sheet,
+without the bound of a tenth: 105 other placements on 75 sheets. One gains: `dd20-1.pdf`,
+1.265 of the two shares. The next largest gain is 0.0006 (`el14.pdf`), two starts that the
+refining brings to one place. With the rule as it is, the first placement leaves a tenth on
+112 sheets, 23 others are tried on 12 of them, and one is taken.
+
+| `dd20-1.pdf` | 0.21.0 | now |
+| --- | --- | --- |
+| Anchors agreeing, of 18 | 12 | 11 |
+| Scale | 0.011917 | 0.012504 |
+| Rotation, degrees | 0.630 | -0.014 |
+| PDF covered by the reference | 35.5 % | 99.9 % |
+| Reference covered by the PDF | 37.7 % | 99.8 % |
+| Fits matched, of 360 | 7 | 357 |
+| Unmatched fits | 353 | 3 |
+| of which "the reference lacks it" | 173 | 0 |
+| Reference circles and arcs with no fit, of 1,213 | 1,206 | 857 |
+| Matched fits flagged for the radius | 5 | 0 |
+
+No other sheet has a row of the table that differs in any of its thirty-eight columns
+(the rows of the other sheets are byte for byte the same). Of
+the seven fits that were matched, all whole circles, each is now on another reference
+circle and nearer it (centre error 0.050 to 0.496 mm before, 0.044 to 0.112 after); none
+had an end error. The 162 arcs matched now have end errors of 0.079 mm at the median and
+0.184 at the most; 194 of the 195 matched whole turns follow the sheet's layout in device
+units. Twelve places were read by coordinates, every thirtieth matched fit (15 fits): each
+reference has the fit's centre within 0.02 to 0.11 mm and the angles the fit has (a quarter
+from 90 to 180 on one from 90 to 180, an arc from 213.8 to 270.6 on one from 214.1 to 270,
+three rings of 8.5, 4.5 and 1.5 units on circles of 9.60, 5.54 and 2.22 about one centre).
+The five circles of half a unit that kept the radius flag on this sheet (issue 151) were
+mispairings of the placement and are gone.
+
+| 326 pairs | 0.21.0 | now |
+| --- | --- | --- |
+| Fits | 265,950 | 265,950 |
+| Matched | 254,145 | 254,495 |
+| Circles on a reference point | 7,844 | 7,844 |
+| Unmatched fits | 3,961 | 3,611 |
+| of which "the reference lacks it" | 977 | 804 |
+| Reference circles and arcs with no fit | 112,502 | 112,153 |
+| Doubtful among the matched | 1,198 | 1,193 |
+| sharing a stretch of their reference | 172 | 174 |
+| under half along their reference | 483 | 481 |
+| radius over twice or under half | 585 | 580 |
+| Sheets whose reference has under 90 % of the PDF | 13 | 12 |
+| unmatched fits there, and on the others | 2,940 and 1,021 | 2,587 and 1,024 |
+| reference with no fit there, and on the others | 9,528 and 102,974 | 8,322 and 103,831 |
+
+Every difference is `dd20-1.pdf`. The two fits more that share are a ring of 4.5 units and
+one of 2.5 on one circle of that sheet (the next part).
+
+**A second fault, measured and not fixed: the refining stops before it has settled.** The
+six passes are a fixed number. Continued until a pass moves no corner of the PDF's box by
+more than 0.001 mm, the refining takes 1 to 30 passes more and moves the placement of every
+sheet: 0.015 mm at the median, over 0.05 mm on 34 sheets, over 0.2 mm on two.
+
+| Sheet | Moved | PDF covered | Reference covered |
+| --- | --- | --- | --- |
+| `dt71` | 2.05 mm | 50.5 to 99.9 % | 11.2 to 22.5 % |
+| `ec33` | 0.32 | 54.2 to 57.9 | 58.0 to 61.9 |
+| `dmh17` | 0.20 | 99.82 to 99.89 | 98.82 to 98.98 |
+| `tm16000` | 0.03 | 88.56 to 88.54 | 75.00 to 74.74 |
+| `tm5000` | 0.10 | 88.90 to 88.89 | 74.18 to 74.00 |
+| `ec34` | 0.10 | 63.46 to 63.44 | 56.06 to 55.92 |
+
+`dt71.pdf` is the clear case: five anchors within 10 by 33 mm start it at a scale of
+0.033651 turned 0.29 degrees, and the settled placement is 0.033326 and 0.002 degrees with
+the reference on 99.9 % of the PDF (its DXF holds four variants of the sheet, so the PDF
+has 22.5 % of it). Its 578 unmatched fits and its 141 of the class above are an effect of
+that placement, as was said of it in the part before. But settling is not adopted: a share
+goes down on 155 of the 326 sheets, by 0.26 % of the reference at the most (`tm16000`), and
+the rule here was to take a change to the placement only where no sheet is worse. What the
+settled placements do to the matched fits of each sheet is in the part on the merged tree below.
+
+**Tests** (written by hand): `ReferencePlacerTests`. A sheet at 1:80 with two sets of
+texts, one standing 6 mm to the right on the paper: with six of those and five of the
+others the placement of the five is taken and both drawings are covered; with five and six,
+and a view in the reference that the paper lacks, the other is tried and not taken; where
+the first covers both drawings nothing else is tried; where all agree there is one. The
+choice among placements by their shares (a fifth more taken, a fiftieth more not, less not,
+the most of several). The agreements: most anchors first, the first the one `robustFit`
+gives, no two of the same anchors, the same sets with the anchors in the other order.
+
+**Not verified.** One sheet shows the fault and one sheet is fixed, so the rule is shown
+to do no harm on the other 325 and to be right on one. A sheet whose right placement has
+under half the anchors of a wrong one, or fewer than three, is not found by it. The shares
+are of length: a wrong placement that covers long lines by chance could outdo a right one
+on a sheet of parallel lines, which no pair here shows. A file of kept placements
+(`PDFPROBE_PLACEMENTS`) made before this change holds the old placement of `dd20-1.pdf` and
+is to be deleted.
 
 ### Known limits of the spike reader
 

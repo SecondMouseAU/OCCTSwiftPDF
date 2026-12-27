@@ -1005,7 +1005,16 @@ timestamp: 2026-12-26
     (the pair of anchors most others agree with) and refined on the geometry, and reports how much
     of each drawing lies within the tolerance of the other, with the reference's uncovered
     geometry by layer and entity type. The result's `placement` (`PDF.Placement`: scale, rotation,
-    translation) is where the reference lies on the paper.
+    translation) is where the reference lies on the paper. Where that placement leaves a
+    tenth or more of the two drawings uncovered, up to five other agreements of the texts
+    (at least three anchors and half as many as the first, somewhere else by 0.5 mm) are
+    refined too, and one is taken where it covers more of each drawing and a tenth more of
+    the two together (`PDF.ReferencePlacer`, `Similarity.agreements`; issue 142: a cluster
+    of twelve texts had outvoted eleven over the sheet on `dd20-1.pdf`). `placementsTried`
+    and `placementTaken` say what was done. The refining is six passes and is not run until
+    it settles, which leaves `dt71.pdf` placed wrongly
+    ([the experiment](../experiments/option-1-spike.md), "The placement of a reference,
+    asked of the geometry").
   - `PDF.compareArcs(_:with:placedBy:within:onCircle:)` (spike tooling) matches a
     `FittedDrawing`'s circles and arcs with the reference's, placed by that transform: each fit to one of the reference
     circles and arcs within the bound in centre and radius

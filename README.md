@@ -858,7 +858,12 @@ after `layout`. On the 326 pairs with the placements of 0.21.0: 13 sheets under 
 of the 3,961 unmatched fits and 9,528 of the 112,502 reference circles and arcs with no fit, and
 977 unmatched fits are of the class. The class is as good as the placement: 314 of the 977 are on
 two sheets that are placed wrongly (`okf/experiments/option-1-spike.md`, "Sheets whose reference
-has less than the PDF"). A kept placement is the one a fresh run makes, to the bit, as long as the
+has less than the PDF"). One of the two is placed rightly since (issue 142): where the placement
+that the most texts agree with leaves a tenth of the two drawings uncovered, `PDF.compare` also
+refines up to five other agreements of the texts and takes one that covers more of each drawing
+and a tenth more of the two together (`Comparison.placementsTried`, `placementTaken`). On the 326
+pairs that changes `dd20-1.pdf` alone (7 of its 360 fits matched before, 357 now), which leaves
+12 sheets under 90 % with 2,587 of 3,611 unmatched fits, and 804 of the class. A kept placement is the one a fresh run makes, to the bit, as long as the
 reader's `drawing()`, `PDF.compare` and the two files are what they were when it was kept: the file
 is keyed by the folder, the two files' names and sizes and the layers left out, so it sees no
 change to `drawing()`, none to `PDF.compare` and none to a file that keeps its size: after any of
