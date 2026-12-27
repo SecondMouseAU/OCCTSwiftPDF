@@ -150,8 +150,7 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // circle of up to 2,526 grid steps in radius), its second to sixth harmonics must also be under
 // a limit; on a finer file, or with a wider `tolerance`, the tolerance alone decides.
 // The stroke must also be cut as a circle is cut (`closedCurvePieces`, on by default): two
-// pieces of a step at most (a side that rounded to no length is one), and its other curves of
-// one sweep, which a square or a hexagon with rounded corners is not ("Upgrading from 0.22.0"
+// pieces of a step at most, and its other curves of one sweep, which a square or a hexagon with rounded corners is not ("Upgrading from 0.22.0"
 // and "from 0.24.0" below).
 // A stroke of curves alone that goes once round and ends half a step of the page's own grid from
 // where it starts is a CIRCLE too (`gridGapCircles`, on by default): a printer driver that
@@ -673,30 +672,20 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   that is not a parameter of its initialiser: `var options = PDF.ArcFitting();
   options.closedCurvePieces = false` gives the read of 0.22.0. `pdfprobe` has no flag for
   it. `drawing()` is unchanged.
-- **Upgrading from 0.24.0** (or from 0.23.0, whose `fittedDrawing()` is the same), two more
-  reads of a small polygon with rounded corners as a `CIRCLE` are gone. Both were measured
-  on hand-built pages; **neither was found on a real sheet**, and on every PDF read here (the
-  326 pairs among them) nothing changes. First, the loop that `bridgedCircles` closes is now
-  asked how it is cut, as a closed stroke of curves is (issue 164): the one curve of a step
-  must be a hook, under a third of the loop's longest chord, with two hooks at most and the
-  other curves of one sweep. Of 7,040 hand-built polygons on a grid of 0.021 mm, 18 were a
+- **Upgrading from 0.24.0** (or from 0.23.0, whose `fittedDrawing()` is the same), one more
+  read of a small polygon with rounded corners as a `CIRCLE` is mostly gone. It was measured
+  on hand-built pages and **was not found on a real sheet**; on every PDF read here (the 326
+  pairs among them) nothing changes. The loop that `bridgedCircles` closes is now asked how
+  it is cut, as a closed stroke of curves is (issue 164): the one curve of a step must be a
+  hook, under a third of the loop's longest chord, with two hooks at most and the other
+  curves of one sweep. Of 7,040 hand-built polygons on a grid of 0.021 mm, 18 were a
   `CIRCLE` by that rule and 2 are now; of 720 hexagons on the same grid, 10 and none.
-  Second, a side written with `l` that the rounding left nothing of, a repeated point, is a
-  hook too (issue 160); it was left out of the cut. On a grid of 0.085 mm the closed curve
-  rule read 29 squares, 31 hexagons, 19 pentagons, 7 octagons, 7 triangles and 3 obrounds
-  so drawn as circles, and now reads none of the polygons. **What changes for a caller**: a
-  refused stroke is read as with its rule's option off (`bridgedCircles: false` or
-  `closedCurveCircles: false`): arcs and splines. **What it costs.** By the first: 9 of
-  47,970 hand-built circles read, all in 14 to 32 curves and 3 to 6 steps in radius (0.063
-  to 0.127 mm), none in 12 curves or fewer; the two half strokes of the driver are kept in
-  all 1,680 hand-built loops that were circles, and on the sheets all 19. By the second: a
-  writer that repeats its point at every joint of a circle writes, number for number, what
-  such a polygon is, and its circle stays arcs: of 600 circles of four curves so written on
-  a grid of 0.085 mm, 23 are a `CIRCLE` where 597 were; of eight curves, 2 where 464 were;
-  on a grid of 0.021 mm, 513 of 553 and 328 of 455. With the point between the two halves
-  only, as Distiller writes it, circles in 4 to 12 curves lose none. No writer is known to
-  do the former; the table is in the experiment page. No new option:
-  `closedCurvePieces = false` turns off both questions with the rest of its rule.
+  **What changes for a caller**: a refused loop is read as with `bridgedCircles: false`.
+  **What it costs:** 9 of 47,970 hand-built circles read, all in 14 to 32 curves and 3 to 6
+  steps in radius (0.063 to 0.127 mm), none in 12 curves or fewer; the two half strokes of
+  the driver are kept in all 1,680 hand-built loops that were circles, and on the sheets all
+  19. No new option: `closedCurvePieces = false` turns the question off with the rest of
+  its rule.
 
 ## Line types
 

@@ -359,9 +359,7 @@ timestamp: 2026-12-26
       the rule on the pairs are four curves of 70 to 92 degrees and two such pieces. So the
       stroke may have two *hooks* at most (a curve whose chord is no more than 1.5 steps of
       the file's rounding, or three tolerances where that is more, and under a third of the
-      stroke's longest chord; one curve of no length is not counted; and a joint where the
-      stroke repeats its point, a side the rounding left nothing of, is a hook of no chord,
-      however many points are written there, issue 160), and its other curves
+      stroke's longest chord; one curve of no length is not counted), and its other curves
       must each sweep the same angle about the centre, to within twice the bound on a point
       over the radius. A polygon with rounded corners has a side between every two corners:
       a third hook where rounding left the side a step or nothing, a curve of another sweep
@@ -391,12 +389,9 @@ timestamp: 2026-12-26
       and 34 of 1,164 of 0.05 to 2.5 mm, all in 8 or 12 curves at 1.2 steps of radius or less;
       none on the 0.021 mm grid. A true circle cut into curves of unequal sweep is refused
       too where the difference is over what two moved ends add, and stays the arcs the
-      tolerances had made of it; none was found. A writer that repeats its point at every
-      joint of a circle writes what a polygon whose sides rounded to nothing is, and its
-      circle stays arcs too: of 600 hand-built circles of four curves so written on the
-      0.085 mm grid 23 are a `CIRCLE` where 597 were; none was found on the pairs, and
-      circles of 4 to 12 curves with the point between their halves only, as Distiller
-      writes it, lose none. **The loop of `bridgedCircles` is asked the same** (below).
+      tolerances had made of it; none was found. A polygon whose sides are written with `l` and
+      rounded to nothing is not refused for those sides (issue 160: a rule for it was measured
+      and not adopted). **The loop of `bridgedCircles` is asked the same** (below).
       `closedCurvePieces = false` gives the read of 0.22.0. The property is not a parameter
       of the initialiser: set it on a value.
     - `gridGapCircles` (on by default; it needs none of the others): **a stroke of curves

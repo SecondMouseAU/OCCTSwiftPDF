@@ -467,10 +467,8 @@ extension PDF {
         /// a piece of one device step where each of its two halves ends. So the stroke may
         /// have two hooks at most (a curve whose chord is no more than 1.5 steps of the
         /// file's rounding, or three times ``tolerance`` where that is more, and under a
-        /// third of the stroke's longest chord; one curve of no length is not counted; and a
-        /// joint where the stroke repeats its point is a hook too, being a side that the
-        /// rounding left nothing of), and
-        /// its other curves each sweep the same angle about the centre, to within what two
+        /// third of the stroke's longest chord; one curve of no length is not counted), and its
+        /// other curves each sweep the same angle about the centre, to within what two
         /// ends moved by the bound on a point add to one. A square or a hexagon with rounded
         /// corners has a side between every two corners and fails one or the other. Where
         /// the tolerance decides and not the noise (numbers finer than the tolerance), the
@@ -492,12 +490,9 @@ extension PDF {
         /// had already cut the stroke into arcs, and it then stays those arcs; none was
         /// found, and none was hand-built.
         ///
-        /// A writer that repeats its point at every joint of a circle writes what a polygon
-        /// whose sides rounded to nothing is, and such a circle stays arcs too: hand-built,
-        /// of 600 circles of four curves so written on a grid of 0.085 mm, 23 are a
-        /// `CIRCLE` where 597 were in 0.23.0, and on a grid of 0.021 mm 513 where 553 were.
-        /// None was found on the paired sheets. And of the loops of ``bridgedCircles``, 9
-        /// hand-built true circles of 14 to 32 curves, 3 to 6 steps in radius, are refused.
+        /// Of the loops of ``bridgedCircles``, 9 hand-built true circles of 14 to 32 curves,
+        /// 3 to 6 steps in radius, are refused. A polygon whose sides are written with `l` and
+        /// rounded to nothing is not refused for those sides (issue 160).
         public var closedCurvePieces = true
 
         public init(

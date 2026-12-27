@@ -9404,10 +9404,9 @@ was not yet asked of, and the one question that part left unbuilt. The baseline 
 whose `fittedDrawing()` is that of 0.24.0. **Every misread here is hand-built. None was found
 on a real sheet.** The sets are those of the parts above unless said: hand-built outlines at 40
 placements, rounded to grids of 0.085, 0.042 and 0.021 mm and in numbers of five decimals.
-Both changes can only refuse a circle. In the loop's stage the new question is a `continue`
-before the plan is touched; in the piece rule the change adds hooks, and more hooks can only
-make the rule fail. In every hand-built stroke whose read changed, the read is that with the
-rule's own option off (`bridgedCircles`, or `closedCurveCircles`).
+The one change made can only refuse a circle: in the loop's stage the new question is a
+`continue` before the plan is touched. In every hand-built loop whose read changed, the read
+is that with `bridgedCircles` off.
 
 **The loop `bridgedCircles` closes (issue 164).** The rule of 0.22.0 asked nothing of how its
 loop is cut, and arc recovery's tolerances can take all of a small polygon with rounded
@@ -9442,10 +9441,10 @@ and one cell of "The limit by shape and size" changes, the pentagon with corners
 1 of 40 at 0.075 mm to 8 of 40 at 0.05 and none from 0.075. The fine row of the issue's table
 for hexagons is 198 of 960 (208 in 0.23.0).
 
-**Sides written as lines that round to no length (issue 160).** A polygon whose sides are
+**Sides written as lines that round to no length (issue 160): measured, not adopted.** A polygon whose sides are
 written with `l`, each rounded to nothing, is curves and repeated points, and the points were
-left out before the cut was asked. Now a joint where the stroke repeats its point is a hook of
-no chord. Points written one after another are one joint, and so are one before the first
+left out before the cut is asked. The rule tried made a joint where the stroke repeats its
+point a hook of no chord. Points written one after another are one joint, and so are one before the first
 curve and one after the last. The set with its sides as lines, `CIRCLE` by any stage:
 
 | Grid | Square | Hexagon | Pentagon | Triangle | Octagon | Obround |
@@ -9480,6 +9479,13 @@ from 326 to 325, 16 from 263 to 256 and 32 from 165 to 159; on 0.042, 12 curves 
 repeated point has three hooks and would be refused; none of the 422 on the pairs has a
 repeated point.
 
+**Not built.** What the rule refuses differs from a circle by less than the file's rounding:
+a polygon whose sides are all under a step is a circle to the precision of its own file. The
+price is paid by true circles, and by almost all the small ones of a writer that repeats its
+point after every curve. No sheet shows either shape or writer. The choice is the one made for
+`closedCurveCircles` (issue 98), to keep the circles; issue 160 stays open, and commit
+`84c6dc2` holds the rule with its tests.
+
 **The order of the sweeps (issue 125): measured, not adopted.** A polygon's sweeps go long,
 short, long, short all the way round, and the rounding of a circle's does not as a rule. For
 a stroke of an even number m of pieces (6 or more) in which every longer one is longer than
@@ -9507,15 +9513,14 @@ of a circle of 8 curves in them is 5.51, and the rounding allows 6.9.
 
 **Checks.** Every page of the paired folder, of the synthetic pairs and of the unpaired
 folders (954 files, 2,426 pages) gives the same fits, to the last digit printed, and the same
-number of entities of each kind as 0.23.0: no stroke of any of them is one these rules
-refuse. So the 19 circles of the loop rule and the 422 of the closed curve rule on the pairs
+number of entities of each kind as 0.23.0: no loop of any of them is one the new question
+refuses. So the 19 circles of the loop rule and the 422 of the closed curve rule on the pairs
 are circles still, and the table of `arc-pairs` over the 326 pairs is that of 0.24.0: 265,950
 fits, 80,824 circles, 185,126 arcs, 254,506 matched, 3,600 unmatched, 112,140 reference
 circles and arcs with no fit.
 
-**Not verified.** No sheet has either misread, so nothing here is shown on a file a writer
-made. Whether any writer repeats its point after every curve is not known: no stroke of the
-folders above changes, and no other search was made. The half strokes of the third row of the
+**Not verified.** No sheet has the misread, so nothing here is shown on a file a writer
+made. Whether any writer repeats its point after every curve is not known. The half strokes of the third row of the
 first table are built from the driver's operators and are not its file. The order of the
 sweeps was tried with this one statistic, and a stroke of an odd number of pieces cannot
 alternate so and is not asked.
