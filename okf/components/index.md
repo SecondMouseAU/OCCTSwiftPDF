@@ -1060,11 +1060,12 @@ timestamp: 2026-12-26
     (the pair of anchors most others agree with) and refined on the geometry, and reports how much
     of each drawing lies within the tolerance of the other, with the reference's uncovered
     geometry by layer and entity type. The result's `placement` (`PDF.Placement`: scale, rotation,
-    translation) is where the reference lies on the paper. Where that placement leaves a
-    tenth or more of the two drawings uncovered, up to five other agreements of the texts
+    translation) is where the reference lies on the paper. Where the share of the PDF and
+    the share of the reference that this placement leaves uncovered add to a tenth or more
+    (5 per cent of each is enough), up to five other agreements of the texts
     (at least three anchors and half as many as the first, somewhere else by 0.5 mm) are
     refined too, and one is taken where it covers more of each drawing and a tenth more of
-    the two together (`PDF.ReferencePlacer`, `Similarity.agreements`; issue 142: a cluster
+    the two shares added (`PDF.ReferencePlacer`, `Similarity.agreements`; issue 142: a cluster
     of twelve texts had outvoted eleven over the sheet on `dd20-1.pdf`). `placementsTried`
     and `placementTaken` say what was done. The refining is six passes and is not run until
     it settles, which leaves `dt71.pdf` placed wrongly
@@ -1220,9 +1221,11 @@ timestamp: 2026-12-26
     circles about one centre (within the on-circle tolerance) those the layout does not
     give for the turn's radius are left out where it gives exactly one (and never one of
     the turn's own radius within 0.06 unit, an accurately drawn circle's). A turn is also on
-    the reference `CIRCLE` the layout gives for its radius where no point of it is more than
-    2.5 units from that circle (`DeviceLayout.farthestUnits`), which is past the on-circle
-    tolerance only at 300 to the inch (0.212 mm; issue 151: a ring 1.2 units inside its circle
+    the reference `CIRCLE` the layout gives for its radius where the distance between the two
+    centres and the difference of the two radii add to no more than 2.5 units
+    (`DeviceLayout.farthestUnits`; for a turn round the centre that is its farthest point
+    from the circle) and to no more than the bound, which is past the default on-circle
+    tolerance of 0.2 mm only on a grid coarser than 0.08 mm, at 300 to the inch (0.212 mm; issue 151: a ring 1.2 units inside its circle
     and 1.3 off its centre was on the next circle in). `followsLayout` says
     that the turn is drawn as the layout draws its reference, which is no error of the
     reader's; `ArcMatch.radiusIsDoubtful` (a radius over twice or under half the
@@ -1260,10 +1263,16 @@ timestamp: 2026-12-26
     the reference are within the reach of the search (centre and radius both within the bound
     of the fit's), and `ArcComparison.unmatchedClasses(of:on:)` the class of each unmatched
     fit (`PDF.UnmatchedFitClass`, `Arcs/ArcUnmatchedClass.swift`): `referenceLacks` where the
-    file strokes the fit as one subpath of curves (`PDF.Page.strokesAsOneSubpath`: a circle
-    from curves alone, one operator, whose stroked path is one subpath of as many curves as
-    the fit replaced and nothing else, so no distance is asked) and nothing of the reference
-    is within reach, and `undecided` for every other. The class is as the reference is
+    file strokes the fit as one closed subpath of curves (`PDF.Page.strokesAsOneClosedSubpath`:
+    a circle from curves alone, one operator, whose stroked path is one subpath of as many
+    curves as the fit replaced and nothing else, ended with `h` or at the point it starts at,
+    so no distance is asked) and nothing round of the reference is within reach (`inReach` and
+    `otherRoundsInReach`, the second counting an `ELLIPSE` whose axes are equal within a
+    thousandth and the bulged segments of polylines, `Arcs/ReferenceRoundEntities.swift`),
+    `referenceLacksUnclosed` where the same holds of a subpath that does not close in the file
+    (`PDF.Page.strokesAsOneSubpath` asks all but the closing: the driver's turn that starts
+    half a unit along, which the reader closes by the grid, so the circle is its reading),
+    and `undecided` for every other. The class is as the reference is
     placed: a reference placed more than the reach off lacks everything. Neither changes
     which fits are matched.
   - `PDF.compareLineTypes(_:with:placedBy:within:coverage:)` (spike tooling) matches each stroked

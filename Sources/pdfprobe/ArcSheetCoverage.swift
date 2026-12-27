@@ -54,7 +54,11 @@
 
         /// What `--detail` adds to the line of an unmatched fit.
         static func detail(_ found: PDF.UnmatchedFitClass?) -> String {
-            found == .referenceLacks ? "  the reference lacks it" : ""
+            switch found {
+            case .referenceLacks: "  the reference lacks it"
+            case .referenceLacksUnclosed: "  the reference lacks it (a stroke the reader closed)"
+            default: ""
+            }
         }
 
         /// The lines of the summary for the pairs `list`: the unmatched fits by class, the
@@ -63,22 +67,28 @@
         static func summary(_ list: [ArcPairResult]) -> [String] {
             /// The unmatched fits, those of them the reference lacks, and the reference's
             /// circles and arcs with no fit, over `sheets`.
-            func counts(_ sheets: [ArcPairResult]) -> (unmatched: Int, lacks: Int, missed: Int) {
-                var out = (unmatched: 0, lacks: 0, missed: 0)
+            func counts(
+                _ sheets: [ArcPairResult]
+            ) -> (unmatched: Int, lacks: Int, unclosed: Int, missed: Int) {
+                var out = (unmatched: 0, lacks: 0, unclosed: 0, missed: 0)
                 for sheet in sheets {
                     out.unmatched += sheet.comparison.unmatchedFits.count
                     out.lacks +=
                         sheet.unmatchedClasses.values.filter { $0 == .referenceLacks }.count
+                    out.unclosed +=
+                        sheet.unmatchedClasses.values.filter { $0 == .referenceLacksUnclosed }
+                        .count
                     out.missed += sheet.comparison.unmatchedReference.count
                 }
                 return out
             }
             let all = counts(list)
             var lines = [
-                "  unmatched fits by class: whole circles the file strokes as one subpath of "
-                    + "curves with no reference circle or arc within reach (the reference lacks "
-                    + "them) \(all.lacks); the others, which the comparison does not decide "
-                    + "\(all.unmatched - all.lacks)"
+                "  unmatched fits by class: whole circles the file strokes as one closed subpath "
+                    + "of curves with no reference circle or arc within reach (the reference "
+                    + "lacks them) \(all.lacks); the same of one subpath the reader closed "
+                    + "\(all.unclosed); the others, which the comparison does not decide "
+                    + "\(all.unmatched - all.lacks - all.unclosed)"
             ]
             let shares = list.map(\.covered.pdf)
             var banded = Array(repeating: 0, count: bands.count + 1)
@@ -104,9 +114,11 @@
                     format: "  sheets whose reference has under %.0f %% of the PDF's length: ",
                     leastShare * 100)
                     + "\(under.count), with unmatched fits \(low.unmatched) (the reference lacks "
-                    + "\(low.lacks)) and reference circles+arcs with no fit \(low.missed); the other "
+                    + "\(low.lacks), and \(low.unclosed) the reader closed) and reference "
+                    + "circles+arcs with no fit \(low.missed); the other "
                     + "\(list.count - under.count) sheets: unmatched fits \(rest.unmatched) (the "
-                    + "reference lacks \(rest.lacks)), reference circles+arcs with no fit \(rest.missed)"
+                    + "reference lacks \(rest.lacks), and \(rest.unclosed) the reader closed), "
+                    + "reference circles+arcs with no fit \(rest.missed)"
             )
             return lines
         }

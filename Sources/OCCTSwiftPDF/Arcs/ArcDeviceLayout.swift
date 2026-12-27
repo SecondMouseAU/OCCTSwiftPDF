@@ -71,16 +71,25 @@ extension PDF {
         /// is never the nearest unit's by this alone.
         static let atBoundary = 0.05
 
-        /// How far, in units, a point of a whole turn of curves may be from the reference
-        /// circle the layout gives for it, where that is more than the on-circle tolerance
-        /// of the comparison.
+        /// How far, in units, a whole turn of curves may be from the reference circle the
+        /// layout gives for it, where that is more than the on-circle tolerance of the
+        /// comparison: the distance between the two centres and the difference of the two
+        /// radii, added.
         ///
-        /// A turn is drawn up to a unit and a half inside its circle
-        /// (``Rule/truncated``), and its box is laid on whole units, which puts its
-        /// centre up to a unit from the reference's with the placement: two and a half
-        /// together. That is 0.212 mm at 300 to the inch, where the tolerance of 0.2 mm
-        /// left a turn on the next circle in (issue 151), and under the tolerance on any
-        /// finer grid, where it changes nothing.
+        /// A turn is drawn up to a unit and a half inside its circle (``Rule/truncated``),
+        /// and its box is laid on whole units, which with the placement puts its centre a
+        /// unit or so from the reference's: two and a half together, so the centre may be
+        /// up to two units off where the radius is half a unit short and one where it is a
+        /// unit and a half short. (On the paired sheets the turns the rule takes are 0.98 to
+        /// 1.58 units off centre and 0.79 to 1.44 short.) For a turn that goes round the
+        /// centre of its circle the sum is the distance of its farthest point from the
+        /// circle; the sum is asked so that a small ring wholly outside a circle, every
+        /// point of which is near it, is not taken. With the default tolerance of 0.2 mm
+        /// this is more than the tolerance only on a grid coarser than 0.08 mm: 0.212 mm
+        /// at 300 to the inch, where the tolerance left a turn on the next circle in
+        /// (issue 151), and 0.106 and 0.053 mm at 600 and 1200, where it changes nothing.
+        /// On a grid coarser than any of the pairs the length grows with the unit, and the
+        /// comparison caps it at its bound (0.5 mm, reached at 127 to the inch).
         static let farthestUnits = 2.5
 
         /// The whole number of units `k` for which `radius`, in millimetres on the paper,

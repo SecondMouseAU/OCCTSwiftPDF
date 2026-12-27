@@ -65,24 +65,129 @@ struct ArcUnmatchedClassTests {
         #expect(!page.strokesAsOneSubpath(halves))
     }
 
-    @Test("a subpath that goes on past the circle, or is filled, is not the circle alone")
+    @Test("a subpath that goes on past the circle is not the circle alone")
     func notTheWholeSubpath() throws {
         // Four curves round a circle and a fifth that leaves it, in one subpath.
         var tailed = ArcShapes.bezierArc(centre: P(100, 100), radius: 20)
         tailed.append(.curve(P(120, 100), P(140, 100), P(160, 120), P(180, 160)))
-        let page = try FittedDrawingTests.page(
-            FittedDrawingTests.operators(tailed) + " S "
-                + FittedDrawingTests.operators(ArcShapes.bezierArc(centre: P(300, 100), radius: 20))
-                + " f")
+        let page = try FittedDrawingTests.page(FittedDrawingTests.operators(tailed) + " S ")
         let fitted = page.fittedDrawing()
-        let circles = fitted.fits.filter { $0.shape == .circle }
-        try #require(!circles.isEmpty)
-        for fit in circles { #expect(!page.strokesAsOneSubpath(fit), "\(fit.center)") }
+        // The reader makes a circle of the four, and it is not the whole of its subpath.
+        let tailedFit = try Self.fit(at: P(100, 100), in: fitted).1
+        #expect(tailedFit.shape == .circle && tailedFit.input == .curves)
+        #expect(tailedFit.segments == 4 && page.paths.first?.subpaths.first?.segments.count == 5)
+        #expect(!page.strokesAsOneSubpath(tailedFit))
+        #expect(!page.strokesAsOneClosedSubpath(tailedFit))
         // The same four curves alone, stroked, are.
         let alone = try FittedDrawingTests.page(
             Self.stroke(ArcShapes.bezierArc(centre: P(100, 100), radius: 20)))
         let one = try #require(alone.fittedDrawing().fits.first)
-        #expect(alone.strokesAsOneSubpath(one))
+        #expect(alone.strokesAsOneSubpath(one) && alone.strokesAsOneClosedSubpath(one))
+    }
+
+    @Test("a driver's stroke that does not close is a class of its own, not the file's circle")
+    func unclosedStroke() throws {
+        // The stroke of four curves that starts half a unit above where it ends: the
+        // reader makes one CIRCLE of it by the grid of the page.
+        let page = try GridGapCircleTests.page(GridStartCircleTests.coarse, unit: 0.24)
+        let fitted = page.fittedDrawing()
+        let circles = fitted.fits.enumerated().filter { $0.element.shape == .circle }
+        try #require(circles.count == 1)
+        let (position, fit) = (circles[0].offset, circles[0].element)
+        #expect(fit.input == .curves && fit.segments == 4 && fit.sources.count == 1)
+        let path = try #require(page.stroke(of: fit))
+        let subpath = try #require(path.subpaths.first)
+        #expect(!subpath.isClosed && subpath.segments.last?.end != subpath.start)
+        #expect(page.strokesAsOneSubpath(fit))
+        #expect(!page.strokesAsOneClosedSubpath(fit))
+        let result = PDF.compareArcs(
+            fitted, with: DXF.Drawing(entities: []), placedBy: Self.placement)
+        let place = try #require(result.unmatchedFits.firstIndex(of: position))
+        #expect(result.unmatchedClasses(of: fitted, on: page)[place] == .referenceLacksUnclosed)
+        // The same four curves ended with `h`, or drawn back to their start, close.
+        var closed = Self.path(of: subpath)
+        closed.subpaths[0].isClosed = true
+        #expect(PDF.Page.closes(closed))
+        var ended = Self.path(of: subpath)
+        ended.subpaths[0].segments.append(.line(to: subpath.start))
+        #expect(PDF.Page.closes(ended) && !PDF.Page.closes(Self.path(of: subpath)))
+    }
+
+    /// A stroked path of `subpath` alone.
+    static func path(of subpath: PDF.Subpath) -> PDF.Path {
+        PDF.Path(
+            subpaths: [subpath], paint: .stroke, evenOdd: false, lineWidth: 1, dash: [],
+            strokeColour: .black, fillColour: .black, layer: nil,
+            source: PDF.Source(page: 1, operatorIndex: 0))
+    }
+
+    @Test("a circle the reference draws as an ELLIPSE or in a polyline is not one it lacks")
+    func otherRounds() throws {
+        let page = try Self.page()
+        let fitted = page.fittedDrawing()
+        let whole = try Self.fit(at: P(100, 100), in: fitted)
+        // In the reference's own coordinates: the placement is a hundredth, turned a quarter.
+        let scale = Self.placement.scale
+        let centre = ArcComparisonTests.reference(of: whole.1.center)
+        let radius = (whole.1.radius + 0.4) / scale
+        func at(_ dx: Double) -> DXF.Point {
+            ArcComparisonTests.reference(
+                of: DXF.Point(whole.1.center.x + dx * scale, whole.1.center.y))
+        }
+        func found(_ entity: DXF.Entity) throws -> (PDF.UnmatchedFitClass, Int, Int) {
+            let result = PDF.compareArcs(
+                fitted, with: DXF.Drawing(entities: [entity]), placedBy: Self.placement)
+            let place = try #require(result.unmatchedFits.firstIndex(of: whole.0))
+            return (
+                result.unmatchedClasses(of: fitted, on: page)[place], result.inReach[whole.0],
+                result.otherRoundsInReach[whole.0]
+            )
+        }
+        func ellipse(ratio: Double) -> DXF.Entity {
+            .ellipse(
+                center: centre, majorAxis: DXF.Point(radius, 0), ratio: ratio, startParam: 0,
+                endParam: 2 * Double.pi, layer: "0", color: 7)
+        }
+        // An ELLIPSE of equal axes 0.4 mm larger is a circle within reach, of another kind.
+        #expect(try found(ellipse(ratio: 1)) == (.undecided, 0, 1))
+        #expect(try found(ellipse(ratio: 0.9995)) == (.undecided, 0, 1))
+        // One half as high is no circle.
+        #expect(try found(ellipse(ratio: 0.5)) == (.referenceLacks, 0, 0))
+        // A closed polyline of two half circles about the same centre: two bulged segments.
+        let halves = DXF.Entity.polyline(
+            vertices: [
+                DXF.PolyVertex(at(radius), bulge: 1),
+                DXF.PolyVertex(at(-radius), bulge: 1),
+            ], closed: true, layer: "0", color: 7)
+        #expect(try found(halves) == (.undecided, 0, 2))
+        // The same corners joined by straight segments are no circle.
+        let flat = DXF.Entity.polyline(
+            vertices: [
+                DXF.PolyVertex(at(radius), bulge: 0),
+                DXF.PolyVertex(at(-radius), bulge: 0),
+            ], closed: true, layer: "0", color: 7)
+        #expect(try found(flat) == (.referenceLacks, 0, 0))
+    }
+
+    @Test("the circle of a bulged segment: a half turn, and a quarter on either side")
+    func bulge() throws {
+        typealias Round = PDF.ReferenceRoundEntity
+        let half = try #require(
+            Round.bulged(from: DXF.Point2(0, 0), to: DXF.Point2(2, 0), bulge: 1))
+        #expect(abs(half.centre.x - 1) < 1e-12 && abs(half.centre.y) < 1e-12)
+        #expect(abs(half.radius - 1) < 1e-12)
+        // A quarter from (1, 0) to (0, 1) to the left is about the origin, and to the
+        // right about (1, 1).
+        let quarter = tan(Double.pi / 8)
+        let left = try #require(
+            Round.bulged(from: DXF.Point2(1, 0), to: DXF.Point2(0, 1), bulge: quarter))
+        #expect(abs(left.centre.x) < 1e-12 && abs(left.centre.y) < 1e-12)
+        #expect(abs(left.radius - 1) < 1e-12)
+        let right = try #require(
+            Round.bulged(from: DXF.Point2(1, 0), to: DXF.Point2(0, 1), bulge: -quarter))
+        #expect(abs(right.centre.x - 1) < 1e-12 && abs(right.centre.y - 1) < 1e-12)
+        #expect(Round.bulged(from: DXF.Point2(1, 0), to: DXF.Point2(0, 1), bulge: 0) == nil)
+        #expect(Round.bulged(from: DXF.Point2(1, 0), to: DXF.Point2(1, 0), bulge: 1) == nil)
     }
 
     @Test("one stroked subpath of curves is told by the path alone: its paint and its pieces")

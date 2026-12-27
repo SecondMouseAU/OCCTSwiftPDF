@@ -61,11 +61,14 @@ struct ArcLayoutReachTests {
                     #expect(match.followsLayout && match.sharing == 0, "\(order) fit \(fit)")
                 }
                 #expect(result.unmatchedFits.isEmpty && result.unmatchedReference.isEmpty)
-                // With no step the outer ring is on the inner circle with the inner ring.
+                // With no step the outer ring does not have its own circle: the step gives it.
                 let plain = PDF.compareArcs(fitted, with: drawing, placedBy: Quality.onPaper)
-                let outer = try #require(plain.matches.first { order[$0.fit] == 6 })
-                #expect(outer.reference == own[7] && outer.sharing == 1)
-                #expect(plain.unmatchedReference.map(\.index).contains(own[6]))
+                #expect(
+                    !plain.matches.contains { order[$0.fit] == 6 && $0.reference == own[6] })
+                let none = PDF.compareArcs(
+                    fitted, with: drawing, placedBy: Quality.onPaper, within: 0.5,
+                    onCircle: PDF.onCircleTolerance, deviceStep: 0)
+                #expect(Sheet.pairing(of: none) == Sheet.pairing(of: plain))
             }
         }
     }
@@ -97,15 +100,18 @@ struct ArcLayoutReachTests {
         try #require(result.layout != nil)
         #expect(result.unmatchedFits == [6])
         #expect(result.unmatchedReference.map(\.index) == [6])
-        // The outer ring as a circle of chords is not drawn in the driver's box: it is
-        // on the inner circle, as with no step.
+        // The outer ring as a circle of chords is not drawn in the driver's box: it is not
+        // asked in units, and what it has is what it has on a sheet with no step.
         var (chorded, circles) = Self.sheet(offset: 1.3)
         chorded[6] = Quality.fit(at: chorded[6].center, radius: chorded[6].radius, chords: 24)
         let asked = try Sheet.compare(chorded, circles)
+        let plain = try Sheet.compare(chorded, circles, step: 0)
         try #require(asked.layout != nil)
-        let chords = try #require(asked.matches.first { $0.fit == 6 })
-        #expect(chords.reference == 7 && !chords.followsLayout)
-        #expect(asked.unmatchedReference.map(\.index) == [6])
+        #expect(!asked.matches.contains { $0.fit == 6 && $0.reference == 6 })
+        #expect(
+            asked.matches.first { $0.fit == 6 }?.references
+                == plain.matches.first { $0.fit == 6 }?.references)
+        #expect(asked.matches.first { $0.fit == 6 }?.followsLayout != true)
         // And an arc of the reference of the layout's radius is not a circle of the driver's.
         circles[6] = .arc(
             center: DXF.Point(Along.centre.x, Along.centre.y + 30), radius: 20.68 * Self.step,
@@ -113,6 +119,29 @@ struct ArcLayoutReachTests {
         let (rings, _) = Self.sheet(offset: 1.3)
         let onArc = try Sheet.compare(rings, circles)
         #expect(!onArc.matches.contains { $0.fit == 6 && $0.reference == 6 })
+    }
+
+    @Test("a small ring wholly outside a circle is not on it, though each point is near it")
+    func outside() throws {
+        #expect(try Self.outerOnItsOwn(offset: 1.3))
+        // A ring of half a unit 3 units from the centre of a circle of 1.03 units, which
+        // the layout gives for it: its farthest point is 2.47 units from the circle, and
+        // its centre and radius are 3.53 units off together.
+        var (fits, entities) = Self.sheet(offset: 1.3)
+        let centre = DXF.Point(Along.centre.x + 60, Along.centre.y + 30)
+        fits.append(Sheet.ring(0.5, at: DXF.Point(centre.x + 3 * Self.step, centre.y)))
+        entities.append(Sheet.circle(1.03, at: centre))
+        #expect((3 + 0.5 - 1.03) * Self.step > PDF.onCircleTolerance)
+        #expect(3 + 0.5 - 1.03 < PDF.DeviceLayout.farthestUnits)
+        let result = try Sheet.compare(fits, entities)
+        let layout = try #require(result.layout)
+        #expect(layout.follows(drawn: 0.5 * Self.step, reference: 1.03 * Self.step))
+        #expect(result.unmatchedFits == [8])
+        #expect(result.unmatchedReference.map(\.index) == [8])
+        // Two units nearer it goes round the centre and is on the circle.
+        fits[8] = Sheet.ring(0.5, at: DXF.Point(centre.x + 1 * Self.step, centre.y))
+        let near = try Sheet.compare(fits, entities)
+        #expect(near.matches.contains { $0.fit == 8 && $0.reference == 8 && $0.followsLayout })
     }
 
     @Test("on a finer grid two and a half units are under the tolerance and nothing is asked")
@@ -129,8 +158,9 @@ struct ArcLayoutReachTests {
             fits.append(Sheet.ring(pair.0, at: centre, step: fine))
             entities.append(Sheet.circle(pair.1, at: centre, step: fine))
         }
-        // A ring of 19.5 units 9 units (0.19 mm) off the centre of its circle of 20.68 is
-        // within the tolerance, and stays matched though it is over 2.5 units away.
+        // A ring of 19.5 units 8 units (0.17 mm) off the centre of its circle of 20.68 is
+        // within the tolerance (9.18 units, 0.194 mm, at the farthest), and stays matched
+        // though it is over 2.5 units away.
         let symbol = DXF.Point(Along.centre.x, Along.centre.y + 30)
         fits.append(Sheet.ring(19.5, at: DXF.Point(symbol.x + 8 * fine, symbol.y), step: fine))
         entities.append(Sheet.circle(20.68, at: symbol, step: fine))

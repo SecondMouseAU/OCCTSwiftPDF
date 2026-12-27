@@ -44,7 +44,8 @@ extension PDF {
         /// placement of fewer anchors must cover to be taken in place of the one with the
         /// most; it must also cover more of each.
         ///
-        /// On the paired sheets the first placement leaves a tenth on 112, and 23 others are
+        /// On the paired sheets the first placement's two uncovered shares add to a tenth or
+        /// more on 112, and 23 others are
         /// tried on 12 of those: one covers 1.265 more (`dd20-1.pdf`, 0.355 and 0.377 against
         /// 0.999 and 0.998) and none of the other 22 covers more at all. Tried on every
         /// sheet, the most another gains is 0.0006, which is two placements that the
@@ -136,8 +137,10 @@ extension PDF {
         /// Every placement tried, the first being that of the agreement with the most
         /// anchors, or none where that agreement has under two anchors after its refit.
         ///
-        /// Where the first leaves ``gain`` or more of the two drawings uncovered, after it
-        /// come up to ``alternatives`` others, in the order of
+        /// Where the share of the PDF that the first leaves uncovered and the share of the
+        /// reference that it leaves uncovered add to ``gain`` or more (5 per cent of each
+        /// is enough, or 10 of one), after it come up to ``alternatives`` others, in the
+        /// order of
         /// ``Similarity/agreements(_:within:)``: those of at least three anchors and half as
         /// many as the first has, that put a corner of the PDF drawing's box more than
         /// ``distinct`` from where each placement tried before puts it.
@@ -145,7 +148,8 @@ extension PDF {
             let agreements = Similarity.agreements(pairs, within: Self.anchorReach)
             guard let most = agreements.first, let first = anchored(most) else { return [] }
             var out = [refined(first.fit, used: first.used, residual: first.residual)]
-            // Nothing can cover ``gain`` more than a placement that leaves less than that.
+            // Nothing can cover ``gain`` more of the two shares added than a placement
+            // whose two uncovered shares add to less than that.
             guard out[0].covered + Self.gain <= 2 else { return out }
             let least = max(3, (most.inliers.count + 1) / 2)
             for consensus in agreements.dropFirst() where consensus.inliers.count >= least {

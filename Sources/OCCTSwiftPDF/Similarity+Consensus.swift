@@ -20,8 +20,8 @@ extension PDF.Similarity {
         var inliers: [Int]
     }
 
-    /// The pairs of anchors ``robustFit(_:within:)`` tries, in its order: every pair when there
-    /// are up to 80 anchors, otherwise 3,000 drawn by a fixed-seed generator.
+    /// The pairs of anchors that are tried, in order: every pair when there are up to 80
+    /// anchors, otherwise 3,000 drawn by a fixed-seed generator.
     static func candidatePairs(_ count: Int) -> [(Int, Int)] {
         var candidates: [(Int, Int)] = []
         if count <= 80 {
@@ -44,8 +44,8 @@ extension PDF.Similarity {
     /// similarity tried, with the sets of the most anchors first and sets of as many in the
     /// order they were met.
     ///
-    /// The first is the fit of ``robustFit(_:within:)``. The pairs tried are the same, so the
-    /// result is the same each time.
+    /// ``robustFit(_:within:)`` is the fit of the first. The pairs tried do not depend on
+    /// anything but their number, so the result is the same each time.
     static func agreements(
         _ pairs: [(from: DXF.Point2, to: DXF.Point2)], within: Double
     ) -> [Consensus] {

@@ -932,25 +932,34 @@ reference has within 0.2 mm and the share of the reference's that the PDF has
 `PDF.compare` for a reference already placed), and the summary gives the unmatched fits and the
 reference circles and arcs with no fit on the sheets whose reference has under 90 % of the PDF
 and on the others, beside the totals, which stay. An unmatched fit is of the class
-`referenceLacks` where the file strokes it as one subpath of curves (a circle from curves alone,
-drawn by one operator whose stroked path is one subpath of just those curves:
-`PDF.Page.strokesAsOneSubpath`) and the reference has no `CIRCLE` or `ARC` within reach (centre
-and radius both within `--bound` of the fit's: `ArcComparison.inReach`), and `undecided`
-otherwise (`ArcComparison.unmatchedClasses(of:on:)`); the summary counts both, and `--detail`
-marks the first. The table has `pdfCovered`, `referenceCovered`, `inReach` and `unmatchedClass`
+`referenceLacks` where the file strokes it as one closed subpath of curves (a circle from curves
+alone, drawn by one operator whose stroked path is one subpath of just those curves and ends with
+`h` or at the point it starts at: `PDF.Page.strokesAsOneClosedSubpath`) and the reference has
+nothing round within reach (no `CIRCLE` or `ARC` with centre and radius both within `--bound` of
+the fit's, `ArcComparison.inReach`, and no `ELLIPSE` of equal axes or bulged polyline segment,
+`otherRoundsInReach`); `referenceLacksUnclosed` where the same holds of a subpath that does not
+close in the file, which is a circle the reader closed (a driver's turn that starts half a device
+unit along; `PDF.Page.strokesAsOneSubpath` does not ask the closing); and `undecided`
+otherwise (`ArcComparison.unmatchedClasses(of:on:)`). The summary counts the three, and `--detail`
+marks the first two. The table has `pdfCovered`, `referenceCovered`, `inReach` and `unmatchedClass`
 after `layout`. On the 326 pairs with the placements of 0.21.0: 13 sheets under 90 % hold 2,940
 of the 3,961 unmatched fits and 9,528 of the 112,502 reference circles and arcs with no fit, and
 977 unmatched fits are of the class. The class is as good as the placement: 314 of the 977 are on
 two sheets that are placed wrongly (`okf/experiments/option-1-spike.md`, "Sheets whose reference
 has less than the PDF"). One of the two is placed rightly since (issue 142): where the placement
-that the most texts agree with leaves a tenth of the two drawings uncovered, `PDF.compare` also
+that the most texts agree with leaves uncovered shares of the two drawings that add to a tenth or
+more (5 per cent of each is enough), `PDF.compare` also
 refines up to five other agreements of the texts and takes one that covers more of each drawing
-and a tenth more of the two together (`Comparison.placementsTried`, `placementTaken`). On the 326
+and a tenth more of the two shares added (`Comparison.placementsTried`, `placementTaken`). On the 326
 pairs that changes `dd20-1.pdf` alone (7 of its 360 fits matched before, 357 now), which leaves
-12 sheets under 90 % with 2,587 of 3,611 unmatched fits, and 804 of the class. On a sheet with a
+12 sheets under 90 % with 2,587 of 3,611 unmatched fits, and 804 of the two classes: 141 of
+closed strokes, all on `dt71.pdf`, which is placed wrongly (issue 161), and 663 of strokes the
+reader closed, on nine sheets; none of the 804 has an `ELLIPSE` or a bulged polyline in reach. On a sheet with a
 layout a whole turn of curves is also on the reference circle the layout gives for it where no
-point of it is more than 2.5 device units from that circle, which is more than `--on-circle`
-only at 300 to the inch (issue 151; 13 fits on 6 sheets, which leaves 254,506 matched and 3,600
+point of it is more than 2.5 device units from that circle (its centre and its radius no more
+than 2.5 units off together, and no more than `--bound`), which with the default `--on-circle` of
+0.2 mm is more than it only on a grid coarser than 0.08 mm, of the pairs' three only that of 300
+to the inch (issue 151; 13 fits on 6 sheets, which leaves 254,506 matched and 3,600
 unmatched fits and 112,140 reference circles and arcs with no fit on the reader of 0.22.0). A kept placement is the one a fresh run makes, to the bit, as long as the
 reader's `drawing()`, `PDF.compare` and the two files are what they were when it was kept: the file
 is keyed by the folder, the two files' names and sizes and the layers left out, so it sees no

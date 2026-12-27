@@ -27,29 +27,9 @@ extension PDF {
         static func robustFit(_ pairs: [(from: DXF.Point2, to: DXF.Point2)], within: Double)
             -> Similarity?
         {
-            var candidates: [(Int, Int)] = []
-            if pairs.count <= 80 {
-                for i in pairs.indices {
-                    for j in pairs.indices where j > i { candidates.append((i, j)) }
-                }
-            } else {
-                var generator = SplitMix64(seed: 0x9E37_79B9_7F4A_7C15)
-                for _ in 0..<3_000 {
-                    let i = Int.random(in: 0..<pairs.count, using: &generator)
-                    let j = Int.random(in: 0..<pairs.count, using: &generator)
-                    if i != j { candidates.append((i, j)) }
-                }
-            }
-            var best: (fit: Similarity, inliers: Int)?
-            for (i, j) in candidates {
-                guard pairs[i].from.distance(to: pairs[j].from) > 1e-9,
-                    let fit = Similarity.fit([pairs[i], pairs[j]]), fit.scale > 0
-                else { continue }
-                let inliers = pairs.filter { fit.apply($0.from).distance(to: $0.to) <= within }
-                    .count
-                if inliers > (best?.inliers ?? 1) { best = (fit, inliers) }
-            }
-            return best?.fit
+            // The agreement with the most anchors, and of those with as many the one met
+            // first: the first pair tried that takes that many.
+            agreements(pairs, within: within).first?.fit
         }
 
         /// The least-squares similarity taking each `from` to its `to` (Umeyama, in 2D).
