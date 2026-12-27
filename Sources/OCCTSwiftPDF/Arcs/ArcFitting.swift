@@ -427,6 +427,29 @@ extension PDF {
         /// 0.042 or 0.021 mm); a value of that option over its default is asked. With `false`
         /// the stroke is the arc and the spline, or the spline.
         public var gridGapCircles: Bool
+        /// Whether an arc of curves whose strokes close on themselves in the file, with only
+        /// a straight piece of curve one step of the page's grid long between its two ends,
+        /// is a `CIRCLE` (the default).
+        ///
+        /// Acrobat Distiller draws some circles as two half strokes that meet exactly, one of
+        /// them with a `c` operator one device step long at each end. The arc joined from the
+        /// two lacks one of those pieces (2.2 degrees at 0.55 mm) and was an `ARC` of 357.8
+        /// to 359.1 degrees with a gap of one step. It is a circle where its subpaths make
+        /// one closed loop, all that they have beside the arc is one curve no longer than a
+        /// step with its control points along its chord, that curve runs from one end of
+        /// the arc to the other, and the arc is short of the turn by no more than 20
+        /// degrees. The circle is the fit the arc had, and the piece is part of it and no
+        /// entity of its own. A straight segment between the ends is not taken by this rule
+        /// (arc recovery may have taken it already). A page that shows no grid is read as
+        /// before. It is not an argument of the initialiser: set it on a value.
+        ///
+        /// With `false` this rule is off, which is the read of 0.21.0 on every page that was
+        /// measured (2,426). It is not that read by construction: the page's grid is found
+        /// on more pages than in 0.21.0 (``PageGrid``, issue 147) with no option, and
+        /// ``gridGapCircles`` asks that grid. No fit changed by it on the pages measured; on
+        /// another page, a caller who wants the older read of the strokes those two rules
+        /// ask sets `gridGapCircles` to `false` as well.
+        public var bridgedCircles = true
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,

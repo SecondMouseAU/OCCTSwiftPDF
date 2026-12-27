@@ -134,6 +134,9 @@ extension PDF.Page {
                     fitting, arcs: &arcs, curves: &curvePlan, grids: grids, searched: searched,
                     noise: noise)
             }
+            // And an arc joined from strokes that close on themselves, short of the turn
+            // by a piece of curve one step of that grid long.
+            if fitting.bridgedCircles { planBridgedCircles(&arcs, curves: &curvePlan) }
             plan = arcs
         }
         var fits: [PDF.ArcFit] = []
