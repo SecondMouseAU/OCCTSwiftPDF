@@ -171,13 +171,16 @@ struct ArcPairingTests {
     func oneCircle() throws {
         let fitted = try ArcComparisonTests.fitted()
         let fit = fitted.fits[1]
-        // The fit's own arc with a radius a little off, after a longer arc of the fit's exact
-        // radius that the fit lies under whole: both have all its length, and the longer is
-        // the nearer. At 0.00005 mm the two are one circle and the fit has its own arc, whose
-        // angles are its own; at 0.0005 they are two circles, and the nearer is taken.
+        // An arc a degree longer than the fit at each end with a radius a little off, after
+        // a longer arc of the fit's exact radius that the fit lies under whole: both have all
+        // its length, and the longer is the nearer. At 0.00005 mm the two are one circle and
+        // the fit has the shorter, whose angles are nearer its own; at 0.0005 they are two
+        // circles, and the nearer is taken. A degree is 0.24 mm here, so neither arc has its
+        // ends at the fit's, which would decide before the circle does (issue 122).
         let longer = Self.arc(on: fit, from: fit.startDeg - 50, to: fit.endDeg + 50)
         for (offset, expected) in [(5e-5, 1), (5e-4, 0)] {
-            let own = Self.arc(on: fit, from: fit.startDeg, to: fit.endDeg, offset: offset)
+            let own = Self.arc(
+                on: fit, from: fit.startDeg - 1, to: fit.endDeg + 1, offset: offset)
             for (entities, index) in [([longer, own], expected), ([own, longer], 1 - expected)] {
                 let result = Self.compare(fitted, entities)
                 let match = try #require(result.matches.first { $0.fit == 1 })

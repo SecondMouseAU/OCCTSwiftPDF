@@ -1000,7 +1000,12 @@ timestamp: 2026-12-26
     is found apart by on the paired sheets: the worst placement of a reference with the error
     of a radius ([the experiment](../experiments/option-1-spike.md), "A fit on the circle of
     its reference"). A fit may be on several circles of the reference, and each may hold
-    several arcs. The fit is paired with the one it lies along for the greatest length, in
+    several arcs. Where one or more reference arcs have both ends within 0.05 mm
+    (`PDF.endNoise`) of the fit's two ends, the choice is among those arcs alone (issue 122:
+    the rest of the order goes by the fit's own centre and angles, which are loose for a
+    short fit, and gave 78 fits of the 326 pairs an arc of a nearer circle in place of
+    their own; [the experiment](../experiments/option-1-spike.md), "A fit on the arc its two
+    ends are at"); where none has, among all. Among those, the fit is paired with the one it lies along for the greatest length, in
     millimetres measured on the fit so that it says the same of two radii; of those within
     0.1 mm of the greatest (the noise of two ends, so an end a little past its arc does not
     give the fit to a circle under it), with one of the circle nearest its own in centre and
@@ -1049,7 +1054,8 @@ timestamp: 2026-12-26
     has, on them or on a copy of them where the reference draws a circle or arc twice, and
     on which the fit is no more than 0.05 mm worse, by the end error where it has one on
     both and by its distance off the circle where it has none on one. The offers of the
-    whole sheet are then taken in order, the least worse first and of two alike the one
+    whole sheet are then taken in order, the least worse first, of two alike the one with
+    the smaller end error on its new reference (issue 122), and of two alike in that the one
     whose fit, and then whose reference, comes first by its centre, radius and angles as
     numbers, so the result does not depend on the order of the fits, and on the order of
     the reference's file only between two references with the same numbers. An offer is

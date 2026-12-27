@@ -5,7 +5,8 @@
 // of a reference drawing of the same sheet (a DXF, or a JWW read as one), by coordinates: the
 // reference is placed on the paper by the same similarity `compare` fitted, and each fit is matched
 // to one of the reference circles and arcs whose circle its points are on (`ArcOnCircle`) and, for
-// an arc, that it lies along as seen from the arc's centre (`ArcAlong`): the one
+// an arc, that it lies along as seen from the arc's centre (`ArcAlong`): among the arcs whose
+// ends its own ends are at, where there are any, the one
 // it lies along for the greatest length, of those as long the one whose circle is nearest its own
 // in centre and radius, then the one whose angles are most nearly its own.
 // Arcs of the reference laid end to end that a fit covers are one arc to it (`ArcChains`).
@@ -141,7 +142,13 @@ extension PDF {
     /// first two of an arc and not the third, having every angle about its own centre.
     /// `tolerance` is ``onCircleTolerance`` unless given: a caller
     /// whose reference is placed worse than the sheets that figure was measured on widens it.
-    /// Of those, which may be on several circles, the fit is paired with the one it lies
+    /// Of those, which may be on several circles, the choice is first among the arcs whose
+    /// two ends the fit's two ends are at, each within ``endNoise``, where there is one or
+    /// more: such an arc is the fit's own as far as ends can say, and a short fit's own
+    /// angles and centre, which the rest of the order goes by, say less (issue 122). A
+    /// whole circle of the reference is not among them, and a fitted circle has no ends to
+    /// ask. Where no arc is so, the choice is among all. Among those, the fit is paired
+    /// with the one it lies
     /// along for the greatest length, measured on the fit; of those within
     /// ``sharedLengthTolerance`` of the greatest, with one of the circle nearest its own in
     /// centre and radius; of the arcs of that circle, with the one whose angles correspond
@@ -177,8 +184,9 @@ extension PDF {
     /// has, on it or on a copy of it where the reference draws it twice. A fit may be given
     /// it where its end error there, or where it has none on one of the two how far it is
     /// off the circle, is no more than 0.05 mm worse. Of all the fits of the sheet that may
-    /// be given a place, the one that gets least worse is given its place first, and of two
-    /// alike the one whose centre, radius and angles come first as numbers, so the order
+    /// be given a place, the one that gets least worse is given its place first, of two
+    /// alike the one with the smaller end error on its new place (issue 122), and of two
+    /// alike in that the one whose centre, radius and angles come first as numbers, so the order
     /// of the fits says nothing; a fit whose partner has moved, or whose place has been
     /// given, stays. No fit loses its reference by this and a fit moves once. Fits that
     /// are one stroke drawn twice are not parted from one another: they move together, to
@@ -329,6 +337,8 @@ extension PDF {
             var off: Double
             /// Where it is among the options of its fit.
             var number: Int = 0
+            /// The end error of the fit on it, where both are arcs.
+            var ends: Double?
         }
         /// The end error of a fit on an option: against its arcs laid end to end, or its arc.
         func endError(_ fit: ArcFit, _ option: Option) -> Double? {
@@ -385,7 +395,7 @@ extension PDF {
                         round: links[most], run: run, common: common(fit, run.span),
                         apart: apart(fit, links[most]), off: off))
             }
-            for number in found.indices { found[number].number = number }
+            for number in found.indices { found[number].ends = endError(fit, found[number]) }
             return found
         }
 
@@ -404,7 +414,9 @@ extension PDF {
         var picks: [Pick] = []
         var unmatched: [Int] = []
         var markers: [Int] = []
-        for (position, fit) in fitted.fits.enumerated() {
+        // What each fit may be paired with, before any is chosen.
+        var offered: [[Option]] = []
+        for fit in fitted.fits {
             let centre = DXF.Point2(fit.center.x, fit.center.y)
             var candidates: [Round] = []
             var offs: [Double] = []
@@ -429,8 +441,21 @@ extension PDF {
                 candidates.append(round)
                 offs.append(off)
             }
+            offered.append(options(fit, among: candidates, off: offs))
+        }
+        for (position, fit) in fitted.fits.enumerated() {
+            let centre = DXF.Point2(fit.center.x, fit.center.y)
             // The fit may be on several circles of the reference within the noise, and each
-            // may hold several arcs, in the order of the file here. The fit stands for the one
+            // may hold several arcs, in the order of the file here.
+            var found = offered[position]
+            for number in found.indices { found[number].number = number }
+            // An arc of the reference whose two ends the fit's two ends are within the noise
+            // of an end of is the fit's own as far as ends can say, and the choice is among
+            // such arcs where there is one: a short fit's own angles and its centre say less
+            // (issue 122).
+            let own = found.filter { ($0.ends ?? Double.infinity) <= Self.endNoise }
+            let pool = own.isEmpty ? found : own
+            // Among those the fit stands for the one
             // it lies along for the greatest length, whichever circle that is on: the nearest
             // circle may have its arc somewhere else. Of those as long, give or take the noise
             // of an end (which is every one, for a fit shorter than that noise), it stands for
@@ -439,9 +464,8 @@ extension PDF {
             // of those that correspond alike, for the first in the file. Arcs laid end to end
             // that the fit covers count as one arc, since the reference may draw in pieces what
             // the PDF draws whole.
-            let found = options(fit, among: candidates, off: offs)
-            let longest = found.map(\.common.length).max() ?? 0
-            let along = found.filter { $0.common.length >= longest - Self.sharedLengthTolerance }
+            let longest = pool.map(\.common.length).max() ?? 0
+            let along = pool.filter { $0.common.length >= longest - Self.sharedLengthTolerance }
             guard let nearest = along.min(by: { $0.apart < $1.apart }) else {
                 if fit.shape == .circle,
                     points.contains(where: { $0.distance(to: centre) <= tolerance })
@@ -484,11 +508,10 @@ extension PDF {
             stretches, taken: Set(stretches.flatMap(\.places))
         ) { place in
             let pick = picks[place]
-            let fit = fitted.fits[pick.position]
             let has = pick.found[pick.chosen]
             return pick.found.filter { $0.number != pick.chosen }.map { option in
                 let worse: Double
-                if let before = endError(fit, has), let after = endError(fit, option) {
+                if let before = has.ends, let after = option.ends {
                     worse = after - before
                 } else {
                     worse = option.off - has.off
@@ -498,6 +521,7 @@ extension PDF {
                     ?? option.round.span.map { ArcSpan(from: $0.start, to: $0.end) } ?? .whole
                 return ArcParting.Place(
                     number: option.number, groups: groups(of: option), worse: worse,
+                    ends: option.ends ?? Double.infinity,
                     key: [
                         option.round.centre.x, option.round.centre.y, option.round.radius,
                         span.start, span.sweep,
@@ -526,7 +550,7 @@ extension PDF {
                     radiusError: fit.radius - round.radius,
                     centreError: centre.distance(to: round.centre),
                     referenceIsCircle: round.span == nil || chosen.run?.closed == true,
-                    endpointError: endError(fit, chosen),
+                    endpointError: chosen.ends,
                     radiusRatio: round.radius > 0 ? fit.radius / round.radius : .infinity))
             // The reference's angles: those of the arcs laid end to end, or its own.
             let drawn =

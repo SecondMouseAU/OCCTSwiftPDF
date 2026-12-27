@@ -23,6 +23,9 @@ extension PDF {
             /// on the paper: by the end error where it has one on both, and else by how far
             /// it is off the circle of each.
             var worse: Double
+            /// The end error of the fit on it, in millimetres on the paper; infinite where
+            /// it has none there.
+            var ends: Double
             /// Its centre, radius and angles, by which two places as good are told apart.
             var key: [Double]
         }
@@ -40,6 +43,7 @@ extension PDF {
             var numbers: [Int]
             var groups: [Int]
             var worse: Double
+            var ends: Double
             var fit: [Double]
             var place: [Double]
         }
@@ -56,7 +60,10 @@ extension PDF {
         /// each of them may have, by the worst of them. A stroke that shares its stretch
         /// with a fit that is no copy of it is offered every free place that is no more
         /// than ``PDF/partingTolerance`` worse. The offers of all strokes are then taken in
-        /// order, the least worse first; of those as good, by the numbers of the fit
+        /// order, the least worse first; of those as good, the one with the smaller end
+        /// error on its place first, since two places a fit is as far off the circle of may
+        /// differ in that (issue 122), and one with no end error there last; of those alike
+        /// in that too, by the numbers of the fit
         /// (centre, radius, angles) and then of the place, so that the order of the fits
         /// does not say which, and the order of the file only between two places with the
         /// same numbers. An offer is taken where its stroke has not moved, still shares its
@@ -96,11 +103,13 @@ extension PDF {
                 for place in offered[0] where place.groups.allSatisfy({ !taken.contains($0) }) {
                     var numbers = [place.number]
                     var worse = place.worse
+                    var ends = place.ends
                     for others in offered.dropFirst() {
                         guard let same = others.first(where: { $0.groups == place.groups })
                         else { break }
                         numbers.append(same.number)
                         worse = max(worse, same.worse)
+                        ends = max(ends, same.ends)
                     }
                     guard numbers.count == fits.count, worse <= PDF.partingTolerance else {
                         continue
@@ -108,11 +117,12 @@ extension PDF {
                     offers.append(
                         Offer(
                             stroke: root, numbers: numbers, groups: place.groups, worse: worse,
-                            fit: key, place: place.key))
+                            ends: ends, fit: key, place: place.key))
                 }
             }
             offers.sort { first, second in
                 if first.worse != second.worse { return first.worse < second.worse }
+                if first.ends != second.ends { return first.ends < second.ends }
                 if first.fit != second.fit { return Self.precedes(first.fit, second.fit) }
                 if first.place != second.place { return Self.precedes(first.place, second.place) }
                 return first.numbers[0] < second.numbers[0]
