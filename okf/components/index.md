@@ -397,8 +397,43 @@ timestamp: 2026-12-26
       paired or the unpaired sheets; a gap of one step or more stays an `ARC` at every size
       and placement tried. The circle of one device unit (issue 139) is not read by this:
       the tolerances take two of its four curves as an arc and the rest is a spline, so no
-      arc is the whole of its subpath. One driver and one family of sheets; the experiment
-      page has the census ("Whole circles a driver started half a unit along").
+      arc is the whole of its subpath; the next rule reads it. One driver and one family of
+      sheets; the experiment page has the census ("Whole circles a driver started half a
+      unit along").
+    - Under the same option, and after it: **a stroke of four curves whose start the driver
+      rounded is read from where it ends** (`Arcs/Page+GridStartCircle.swift`, issue 139).
+      On the driver's circle in a box of one device unit the rounded `m` is a whole radius
+      off the circle: the four curves as written are 0.013 mm from their best circle at 300
+      to the inch, arc recovery takes two of them as an arc of 107.8 degrees at 0.056 mm
+      and the rest is a spline, and at 600 to the inch nothing is over `minimumRadius` and
+      the four are one spline. The closed curve circle rule refuses at its first question
+      (the stroke does not end on its start) and the gap rule has no arc that is the whole
+      subpath. **The rule**: on a page with a grid (`PageGrid`, as above), a stroked,
+      searched subpath that is four curves and nothing else, whose start is off the end of
+      its last curve by no more than 0.51 of a step, is asked with the first curve's start
+      replaced by that end (`ArcRecovery.evaluate` over the four, with no smallest radius).
+      It is a `CIRCLE` where that read is feasible and a whole turn that closes, every point
+      is within 0.002 of the radius of the circle (`gridStartRoundness`: a quarter drawn as
+      one curve is 0.00027 off, the driver's strokes at most 0.0009; a bound in millimetres
+      would pass an oval or a square with rounded sides at 0.02 mm), and the circle's box is
+      a whole number of steps across to 0.02 of a step (`gridStartBoxSlack`) and one step at
+      least. **The least radius here is half a step of the page's grid, not
+      `minimumRadius`**: 0.042 mm at 300 to the inch and 0.021 at 600, which is the one
+      place a fit may be under that option. The arcs the plan took inside the subpath are
+      released (`ArcPlan.release`), the curve plan's splines of it are dropped, and the
+      circle is added in their place (`ArcPlan.add`) with `segments` 4, `decidedBy`
+      `.gates` and the identity `p1:op<n>:0:FITTED`; its centre and radius are fitted over
+      the stroke read from its end, so the rounded start is no point of it. A subpath that
+      is a circle already, one an ellipse took a part of, one with an arc that goes on into
+      another subpath, and one whose curve plan holds anything but splines are left as
+      read. On the 326 paired sheets it reads 6,204 strokes on 41 sheets (1,907 at 300 to
+      the inch, 4,297 at 600), 6,128 of them on a reference `CIRCLE`. **The limits**: one
+      driver and one family of sheets; the radius is the file's, half a unit to a unit and
+      a half under the drawing's; a real stroke of four quarters round a circle of whole
+      steps with its `m` up to half a step off its end is read as the circle. The doc
+      comments of `gridGapCircles` and `minimumRadius` in `ArcFitting.swift` do not name
+      this rule yet. The experiment page has the trace and the negatives ("The driver's
+      circle of one device unit, read from where its stroke ends").
     - `splineChains`: each chain of two or more Bezier curves that no circle, arc or ellipse took,
       cut where a joint turns by more than `cornerDeg` (10) plus what the rounding explains, is ONE
       spline, exactly the curves (`BezierChain`: a double knot where two meet with one tangent;
@@ -1222,7 +1257,9 @@ timestamp: 2026-12-26
   grid a subpath's coordinates lie on, the greatest common divisor of their differences in
   thousandths of a point), `PageGrid` (the step of the grid the pen positions of a whole page
   lie on, which a driver that lays out in device units leaves) and `Page+GridGapCircle` (an
-  arc that ends half such a step from its start is a circle), `ArcEndChords` (the chord a driver leaves at the end of a flattened
+  arc that ends half such a step from its start is a circle), `Page+GridStartCircle` (four
+  curves whose start was rounded to that grid are a circle in a box of whole steps, read
+  from where they end), `ArcEndChords` (the chord a driver leaves at the end of a flattened
   arc, taken into it), `Page+ArcPlan` (what the page's
   paths hold, across subpaths and strokes, before anything is put in the drawing) and
   `ArcComparison`, `ArcOnCircle`, `ArcAlong`, `ArcSpan`, `ArcChains`, `ArcSharing`, `ArcParting`, `ReferenceSides`, `ArcFit+Width`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
