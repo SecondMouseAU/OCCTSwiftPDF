@@ -98,6 +98,15 @@ struct BridgedCircleTests {
         try PageGridOffsetTests.page(PageGridOffsetTests.strokes, strokes)
     }
 
+    /// The reads a test of one of the rule's own conditions makes: the default, and the one
+    /// that does not ask how the loop is cut (issue 164), which would refuse many of these
+    /// strokes by itself and hide a condition that no longer did.
+    static var reads: [PDF.ArcFitting] {
+        var uncut = PDF.ArcFitting()
+        uncut.closedCurvePieces = false
+        return [PDF.ArcFitting(), uncut]
+    }
+
     @Test("Two half strokes that close with a piece of one step are one circle")
     func halfStrokes() throws {
         let page = try Self.page(Self.rightHalves + "\n" + Self.leftHalves)
@@ -169,11 +178,13 @@ struct BridgedCircleTests {
         #expect(open != Self.small)
         let page = try Self.page(open)
         #expect(abs(PageGridOffsetTests.step(page) - 0.06) < 1e-9)
-        let fitted = page.fittedDrawing()
-        #expect(fitted.fits.count == 1)
-        #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.segments == 5 })
-        let kinds = GridGapCircleTests.kinds(fitted)
-        #expect(kinds.arcs == 1 && kinds.others == 1)
+        for options in Self.reads {
+            let fitted = page.fittedDrawing(options)
+            #expect(fitted.fits.count == 1)
+            #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.segments == 5 })
+            let kinds = GridGapCircleTests.kinds(fitted)
+            #expect(kinds.arcs == 1 && kinds.others == 1)
+        }
     }
 
     @Test("A notch or a spur of three pieces of one step between the ends is left as read")
@@ -197,12 +208,15 @@ struct BridgedCircleTests {
             let strokes = Self.small.replacingOccurrences(
                 of: "158.28 174.111 158.28 174.111 158.34 174.111 c", with: pieces(route))
             #expect(strokes != Self.small)
-            let fitted = try Self.page(strokes).fittedDrawing()
-            // The arc of five curves, and the three pieces beside it.
-            #expect(fitted.fits.count == 1)
-            #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.segments == 5 })
-            let kinds = GridGapCircleTests.kinds(fitted)
-            #expect(kinds.circles == 0 && kinds.arcs == 1 && kinds.others == 3)
+            let page = try Self.page(strokes)
+            for options in Self.reads {
+                let fitted = page.fittedDrawing(options)
+                // The arc of five curves, and the three pieces beside it.
+                #expect(fitted.fits.count == 1)
+                #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.segments == 5 })
+                let kinds = GridGapCircleTests.kinds(fitted)
+                #expect(kinds.circles == 0 && kinds.arcs == 1 && kinds.others == 3)
+            }
         }
     }
 
@@ -256,7 +270,7 @@ struct BridgedCircleTests {
         var curves = page.curvePlan(
             fitting, arcs: &arcs, grids: grids, searched: searched, noise: noise, ends: ends)
         let before = arcs.arcs.filter(\.arc.isCircle).count
-        asked.planBridgedCircles(&arcs, curves: &curves)
+        asked.planBridgedCircles(fitting, &arcs, curves: &curves)
         return arcs.arcs.filter(\.arc.isCircle).count == before + 1
     }
 
@@ -309,9 +323,12 @@ struct BridgedCircleTests {
             with: "158.28 174.051 158.28 174.111 158.34 174.111 c")
         #expect(bent != Self.small)
         for strokes in [longer, bent] {
-            let fitted = try Self.page(strokes).fittedDrawing()
-            #expect(!fitted.fits.isEmpty)
-            #expect(fitted.fits.allSatisfy { $0.shape == .arc })
+            let page = try Self.page(strokes)
+            for options in Self.reads {
+                let fitted = page.fittedDrawing(options)
+                #expect(!fitted.fits.isEmpty)
+                #expect(fitted.fits.allSatisfy { $0.shape == .arc })
+            }
         }
     }
 
@@ -342,6 +359,109 @@ struct BridgedCircleTests {
         #expect(hole.fits.count == 1)
         #expect(hole.fits.allSatisfy { $0.shape == .arc })
         #expect(GridGapCircleTests.kinds(hole).others == 1)
+    }
+
+    // MARK: A loop that is not cut as a circle is (issue 164)
+
+    // Three hand-built polygons with rounded corners, sides written as curves, in steps of 0.06
+    // point. Each was a CIRCLE by the rule: arc recovery took all of it but one side of a step.
+
+    /// A hexagon with corners of 0.8 of its half-width of 0.064 mm, with no hook.
+    ///
+    /// Its six corners sweep 40 to 46 degrees and its six sides 16 to 20, within what two
+    /// moved ends add at that radius. But no side is under a third of the longest chord, the
+    /// bridge among them, so the bridge is no hook.
+    static let hexagon: ClosedCurveCircleTests.Stroke = [
+        [(0, 0), (-1, 1), (-1, 2)], [(-2, 2), (-2, 2), (-2, 2)], [(-3, 2), (-4, 2), (-4, 2)],
+        [(-5, 2), (-5, 2), (-5, 2)], [(-6, 1), (-6, 0), (-6, 0)], [(-6, -1), (-6, -1), (-6, -1)],
+        [(-6, -2), (-6, -3), (-5, -3)], [(-5, -3), (-5, -3), (-4, -3)],
+        [(-4, -4), (-3, -4), (-2, -3)], [(-2, -3), (-2, -3), (-1, -3)],
+        [(-1, -3), (0, -2), (0, -1)], [(0, -1), (0, -1), (0, 0)],
+    ]
+
+    /// A square with corners of 0.8 of its half-width of 0.1 mm, with two sides as hooks.
+    ///
+    /// The rest are curves of two sweeps, 31 degrees from their mean where 25 are allowed.
+    static let square: ClosedCurveCircleTests.Stroke = [
+        [(0, 3), (-1, 4), (-3, 4)], [(-4, 4), (-5, 4), (-5, 4)], [(-7, 4), (-9, 3), (-9, 0)],
+        [(-9, 0), (-9, -1), (-9, -1)], [(-9, -4), (-7, -5), (-5, -5)],
+        [(-5, -5), (-4, -5), (-3, -5)], [(-1, -5), (0, -4), (0, -1)], [(0, -1), (0, 0), (0, 0)],
+    ]
+
+    /// An octagon with corners of 0.8 of its half-width of 0.15 mm, with its eight sides as hooks.
+    static let octagon: ClosedCurveCircleTests.Stroke = [
+        [(0, 1), (-1, 3), (-2, 4)], [(-2, 4), (-2, 4), (-3, 5)], [(-4, 6), (-5, 6), (-7, 6)],
+        [(-7, 6), (-7, 6), (-8, 6)], [(-9, 6), (-11, 6), (-12, 5)],
+        [(-12, 4), (-12, 4), (-13, 4)], [(-14, 3), (-14, 1), (-14, 0)],
+        [(-14, -1), (-14, -1), (-14, -1)], [(-14, -3), (-14, -4), (-13, -5)],
+        [(-12, -6), (-12, -6), (-12, -6)], [(-11, -7), (-9, -8), (-8, -8)],
+        [(-7, -8), (-7, -8), (-7, -8)], [(-5, -8), (-4, -7), (-3, -6)],
+        [(-2, -6), (-2, -6), (-2, -5)], [(-1, -4), (0, -3), (0, -1)], [(0, -1), (0, -1), (0, 0)],
+    ]
+
+    /// A page of `strokes` among lines that show its grid of 0.06 point.
+    static func gridPage(_ strokes: String) throws -> PDF.Page {
+        try FittedDrawingTests.page("0.18 w\n" + lines(offset: 0) + "\n" + strokes)
+    }
+
+    @Test(
+        "A polygon whose arc is all of it but one side of a step is read as with the rule off",
+        arguments: [
+            (hexagon, 22.92), (square, 8.82), (octagon, 23.16),
+        ])
+    func polygon(stroke: ClosedCurveCircleTests.Stroke, x: Double) throws {
+        let page = try Self.gridPage(
+            ClosedCurveCircleTests.operators(stroke, from: (x, 2.88)) + " S")
+        #expect(abs(PageGridOffsetTests.step(page) - 0.06) < 1e-9)
+        var options = PDF.ArcFitting()
+        options.bridgedCircles = false
+        let off = page.fittedDrawing(options)
+        // What the rule was asked of: one arc, and the side it lacks as a spline.
+        #expect(off.fits.map(\.shape) == [.arc])
+        #expect(GridGapCircleTests.kinds(off).others == 1)
+        let fitted = page.fittedDrawing()
+        #expect(
+            FittedDrawingTests.described(fitted.drawing)
+                == FittedDrawingTests.described(off.drawing))
+        #expect(fitted.fits == off.fits)
+    }
+
+    // MARK: A loop of more than two strokes, and one drawn the other way
+
+    /// A circle of 26 steps of 0.06 point as the driver's half strokes are made, its right half
+    /// with a piece of one step at each end, and its left half as two strokes of one quarter.
+    static let rightOfThree = """
+        158.34 172.44 m
+        158.34 172.44 158.34 172.44 158.40 172.44 c
+        159.24 172.44 159.96 173.16 159.96 174.00 c
+        159.96 174.84 159.24 175.56 158.40 175.56 c
+        158.34 175.56 158.34 175.56 158.34 175.56 c
+        S
+        """
+
+    /// The upper left quarter, drawn on from where the right half ends.
+    static let upper = "158.34 175.56 m 157.56 175.56 156.84 174.84 156.84 174.00 c S"
+    /// The same quarter drawn the other way.
+    static let upperTurned = "156.84 174.00 m 156.84 174.84 157.56 175.56 158.34 175.56 c S"
+    /// The lower left quarter, drawn on to where the right half starts.
+    static let lower = "156.84 174.00 m 156.84 173.16 157.56 172.44 158.34 172.44 c S"
+    /// The same quarter drawn the other way.
+    static let lowerTurned = "158.34 172.44 m 157.56 172.44 156.84 173.16 156.84 174.00 c S"
+
+    @Test(
+        "A loop of three strokes is a circle whichever way each stroke is drawn",
+        arguments: [
+            [upper, lower], [lower, upper], [upperTurned, lower], [upper, lowerTurned],
+            [upperTurned, lowerTurned],
+        ])
+    func threeStrokes(others: [String]) throws {
+        let page = try Self.gridPage(([Self.rightOfThree] + others).joined(separator: "\n"))
+        #expect(abs(PageGridOffsetTests.step(page) - 0.06) < 1e-9)
+        let fitted = page.fittedDrawing()
+        let kinds = GridGapCircleTests.kinds(fitted)
+        #expect(kinds.circles == 1 && kinds.arcs == 0 && kinds.others == 0)
+        #expect(fitted.fits.map(\.segments) == [6])
+        #expect(fitted.fits.map(\.sources.count) == [3])
     }
 
     @Test(

@@ -3,7 +3,8 @@
 //
 // An arc whose strokes make a closed loop in the file, with nothing between its two ends but one
 // straight piece of curve one step of the page's grid long, is a whole circle: the piece is what
-// the grid left of a short piece of the circle, not a flat (issue 148).
+// the grid left of a short piece of the circle, not a flat (issue 148), where the loop is cut as
+// a circle is cut (issue 164).
 
 import Foundation
 
@@ -37,7 +38,9 @@ extension PDF.Page {
     ///   fit took, no longer than a step of the grid, with its control points on the line of
     ///   its chord and no further than a step past its ends;
     /// - that piece runs from one end of the arc to the other;
-    /// - the arc is short of a whole turn, by no more than ``gridGapMaximumLacking``.
+    /// - the arc is short of a whole turn, by no more than ``gridGapMaximumLacking``;
+    /// - with ``PDF/ArcFitting/closedCurvePieces`` in `options`, the loop is cut as a
+    ///   circle is cut (``isCutAsCircle(_:bridge:about:step:_:)``, issue 164).
     ///
     /// So the piece's two ends are points the circle was fitted over, within the fit's own
     /// residual of it, and the sweep the arc lacks is what the piece subtends: neither is
@@ -45,7 +48,9 @@ extension PDF.Page {
     /// no entity of its own. A straight segment (`l`) between the ends is a flat and is left
     /// to arc recovery, which may or may not have taken it; a notch or a spur of several
     /// pieces is more than one segment and is left as read.
-    func planBridgedCircles(_ arcs: inout ArcPlan, curves plan: inout CurvePlan) {
+    func planBridgedCircles(
+        _ options: PDF.ArcFitting, _ arcs: inout ArcPlan, curves plan: inout CurvePlan
+    ) {
         let transform = toPaper
         let scale = hypot(Double(transform.a), Double(transform.b))
         let step = PageGrid.step(of: paths, scale: scale)
@@ -77,6 +82,14 @@ extension PDF.Page {
                 || (Self.isSame(from, last) && Self.isSame(to, first))
             let lacking = 2 * Double.pi - abs(arc.sweep)
             guard joins, lacking >= 0, lacking <= Self.gridGapMaximumLacking else { continue }
+            // Nothing of the plan is changed before this: an arc that is refused is the arc
+            // and the piece it was, the read with `bridgedCircles` off.
+            if options.closedCurvePieces {
+                guard
+                    isCutAsCircle(
+                        loop, bridge: bridge, about: arc.circle, step: step * scale, options)
+                else { continue }
+            }
             arcs.owner[bridge.path][bridge.subpath][bridge.index] = id
             if !plan.items.isEmpty {
                 plan.items[bridge.path][bridge.subpath][bridge.index] = nil
@@ -84,6 +97,67 @@ extension PDF.Page {
             arcs.arcs[Int(id)].arc.isCircle = true
             arcs.arcs[Int(id)].arc.curves += 1
             arcs.arcs[Int(id)].segments += 1
+        }
+    }
+
+    /// Whether the loop `loop` is cut as a circle is cut, where `bridge` is its piece between
+    /// the two ends of the arc on `circle` (issue 164).
+    ///
+    /// The arc is what the tolerances of arc recovery took, and at a few steps of radius
+    /// they take all of a polygon with rounded corners but one of its sides. So the loop is
+    /// asked how it is cut, as a closed stroke of curves is (``ClosedCurvePieces``), about
+    /// the arc's circle and with the page's grid of `step` millimetres as the file's
+    /// rounding. The piece must be a hook of that cut, so under a third of the loop's
+    /// longest chord: a piece that is not is a side that happens to be one step. And the
+    /// loop must have no more than two hooks, its other curves each of one sweep.
+    private func isCutAsCircle(
+        _ loop: [(path: Int, subpath: Int)], bridge: Bridge, about circle: Circle, step: Double,
+        _ options: PDF.ArcFitting
+    ) -> Bool {
+        guard let ring = ring(loop) else { return false }
+        let pieces = ClosedCurvePieces(
+            ring.filter { !$0.isPoint }, about: circle, step: step, tolerance: options.tolerance)
+        let transform = toPaper
+        let from = bridge.from.applying(transform)
+        let to = bridge.to.applying(transform)
+        let chord = hypot(Double(to.x) - Double(from.x), Double(to.y) - Double(from.y))
+        let allowed = max(options.tolerance, options.relativeTolerance * circle.radius)
+        let bound = max(allowed, 3.5 * step / 12.0.squareRoot())
+        return chord <= pieces.hookLimit && pieces.isCut(bound: bound, radius: circle.radius)
+    }
+
+    /// The segments of the subpaths `loop`, in millimetres on the paper, in the order of the
+    /// one ring they make and all the same way round, or `nil` where they make none.
+    ///
+    /// A subpath that the file draws against the one before it is turned round, so that
+    /// every curve sweeps the same way about the centre.
+    private func ring(_ loop: [(path: Int, subpath: Int)]) -> [ArcElement]? {
+        var left = loop.map { paths[$0.path].subpaths[$0.subpath] }
+        guard let first = left.first, var end = first.segments.last?.end else { return nil }
+        left.removeFirst()
+        var ring = elements(of: first)
+        while !left.isEmpty {
+            if let next = left.firstIndex(where: { $0.start == end }) {
+                let subpath = left.remove(at: next)
+                guard let last = subpath.segments.last else { return nil }
+                ring += elements(of: subpath)
+                end = last.end
+            } else if let next = left.firstIndex(where: { $0.segments.last?.end == end }) {
+                let subpath = left.remove(at: next)
+                ring += elements(of: subpath).reversed().map(Self.turnedRound)
+                end = subpath.start
+            } else {
+                return nil
+            }
+        }
+        return ring
+    }
+
+    /// The element `element` drawn from its end to its start.
+    private static func turnedRound(_ element: ArcElement) -> ArcElement {
+        switch element {
+        case .line(let from, let to): .line(to, from)
+        case .curve(let from, let one, let two, let to): .curve(to, two, one, from)
         }
     }
 

@@ -8,7 +8,8 @@
 
 import Foundation
 
-/// The curves of a closed stroke, parted into the hooks of a step and the curves of the cut.
+/// The pieces of a closed stroke of curves, parted into the hooks of a step and the curves of the
+/// cut.
 ///
 /// ``CurveClassifier/closedCurveCircle(_:sigma:grid:_:)`` asks it of a stroke before it reads
 /// the stroke as one circle (issue 125).
@@ -39,6 +40,8 @@ struct ClosedCurvePieces: Sendable {
     /// One curve of no length is none: a writer that closes its stroke with a curve to where
     /// the pen is leaves one, and it says nothing of the cut. A second is a hook.
     var hooks: [Double] = []
+    /// The longest chord a hook of this stroke may have: the smaller of the two bounds above.
+    var hookLimit = 0.0
 
     /// The pieces of the closed stroke `curves` about `circle`, in a file rounded to `step`
     /// and read with `tolerance`.
@@ -47,6 +50,7 @@ struct ClosedCurvePieces: Sendable {
         let longest = chords.max() ?? 0
         let limit = min(
             max(Self.hookSteps * step, Self.hookTolerances * tolerance), Self.hookShare * longest)
+        hookLimit = limit
         var turn = 0.0
         var closing = false
         for (curve, chord) in zip(curves, chords) {
