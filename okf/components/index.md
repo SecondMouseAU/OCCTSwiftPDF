@@ -1219,7 +1219,11 @@ timestamp: 2026-12-26
     its reference and may be nearer the next circle in, so of the reference's whole
     circles about one centre (within the on-circle tolerance) those the layout does not
     give for the turn's radius are left out where it gives exactly one (and never one of
-    the turn's own radius within 0.06 unit, an accurately drawn circle's), and `followsLayout` says
+    the turn's own radius within 0.06 unit, an accurately drawn circle's). A turn is also on
+    the reference `CIRCLE` the layout gives for its radius where no point of it is more than
+    2.5 units from that circle (`DeviceLayout.farthestUnits`), which is past the on-circle
+    tolerance only at 300 to the inch (0.212 mm; issue 151: a ring 1.2 units inside its circle
+    and 1.3 off its centre was on the next circle in). `followsLayout` says
     that the turn is drawn as the layout draws its reference, which is no error of the
     reader's; `ArcMatch.radiusIsDoubtful` (a radius over twice or under half the
     reference's, the flag `r` of `pdfprobe`) is false for such a turn, as for the

@@ -947,7 +947,11 @@ that the most texts agree with leaves a tenth of the two drawings uncovered, `PD
 refines up to five other agreements of the texts and takes one that covers more of each drawing
 and a tenth more of the two together (`Comparison.placementsTried`, `placementTaken`). On the 326
 pairs that changes `dd20-1.pdf` alone (7 of its 360 fits matched before, 357 now), which leaves
-12 sheets under 90 % with 2,587 of 3,611 unmatched fits, and 804 of the class. A kept placement is the one a fresh run makes, to the bit, as long as the
+12 sheets under 90 % with 2,587 of 3,611 unmatched fits, and 804 of the class. On a sheet with a
+layout a whole turn of curves is also on the reference circle the layout gives for it where no
+point of it is more than 2.5 device units from that circle, which is more than `--on-circle`
+only at 300 to the inch (issue 151; 13 fits on 6 sheets, which leaves 254,506 matched and 3,600
+unmatched fits and 112,140 reference circles and arcs with no fit on the reader of 0.22.0). A kept placement is the one a fresh run makes, to the bit, as long as the
 reader's `drawing()`, `PDF.compare` and the two files are what they were when it was kept: the file
 is keyed by the folder, the two files' names and sizes and the layers left out, so it sees no
 change to `drawing()`, none to `PDF.compare` and none to a file that keeps its size: after any of
