@@ -1160,7 +1160,10 @@ timestamp: 2026-12-26
     reader's; `ArcMatch.radiusIsDoubtful` (a radius over twice or under half the
     reference's, the flag `r` of `pdfprobe`) is false for such a turn, as for the
     driver's circle of one unit, half a unit for a reference of 1 to 2. This is the one place where the step changes who is paired with what: six
-    rings on the 326 pairs; and `ArcComparison.sides` has, for each fit that came from chords
+    rings on the 326 pairs. With the reader of 0.20.0, which reads the driver's circle
+    of one unit, 6,127 such circles follow the layout and the radius flag is on 585
+    matched fits for 6,695 ([the experiment](../experiments/option-1-spike.md), "The
+    three scoring rules on the reader of 0.20.0"); and `ArcComparison.sides` has, for each fit that came from chords
     whether matched or not, the reference's `LINE`s and straight polyline sides with both
     ends on the fit's circle that are about one chord long (`PDF.ReferenceSides`: `count`,
     the `share` of the fit's chords that have one, and `isPolygon` over a half), which is

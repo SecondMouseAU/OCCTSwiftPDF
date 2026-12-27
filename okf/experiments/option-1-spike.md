@@ -7350,7 +7350,8 @@ each at 0.12 point.
   the arc of two curves was (873 of the 1,831 nearer, 956 farther). The report counts a
   matched fit whose radius is under half its reference's as doubtful, and half a unit
   against 1.03 units or more is under half: that count goes from 1,045 to 6,695 (5,650
-  more), and the doubtful among the matched from 1,715 to 7,365. The arc of two
+  more), and the doubtful among the matched from 1,715 to 7,365 (585 and 1,198 since
+"The three scoring rules on the reader of 0.20.0", below, which asks the layout). The arc of two
   curves, at r 0.0557, was over half and was not counted, though it was no part of any
   circle in the file. A ratio of radii says nothing of a circle of one unit from this
   driver; the scoring would have to ask the driver's layout instead (a reference circle
@@ -7917,7 +7918,76 @@ with no fit and none from dashes go from 114,734 to 114,709.
 parts above. The fits read by coordinates are those named in the three parts (more than
 50, 37 and 11); the classes and the counts are by script. The rule of the nearest unit
 rests on two Distiller sheets. The one-unit circle is tested on arcs written by hand
-and not on a sheet, the reader of 0.19.0 having none as a whole turn.
+and not on a sheet, the reader of 0.19.0 having none as a whole turn; the next part
+has it on the sheets, with the reader of 0.20.0.
+
+### The three scoring rules on the reader of 0.20.0 (2026-12-27)
+
+The three parts above were measured on the reader of 0.19.0. The reader of 0.20.0 reads
+the driver's circle of one device unit ("The driver's circle of one device unit, read
+from where its stroke ends"), which is the case the radius flag of the part above was
+built for and had no sheet for. This part has the same rules, with the bounds found in
+review, on that reader: **the figures of the scoring from here on are these.**
+
+| 326 pairs, no layer excluded | 0.20.0 | With the three rules |
+| --- | --- | --- |
+| Fits, matched, on a reference point, unmatched | 265,950, 254,145, 7,844, 3,961 | the same |
+| Reference circles and arcs with no fit, of 364,776 | 112,527 | 112,502 |
+| Matched arcs with an end error | 182,072 | 182,079 |
+| End error over 0.05, 0.1, 0.5, 1, 5 mm | 18,593, 6,675, 1,586, 792, 136 | 18,520, 6,607, 1,583, 789, 135 |
+| Sharing a stretch of their reference | 216 | 172 |
+| Under half along their reference | 502 | 483 |
+| A radius over twice or under half the reference's | 6,695 | 585 |
+| Any flag | 7,365 | 1,198 |
+
+**Which reference.** The same 90 fits as on 0.19.0 have another reference or end error,
+row for row: 77 end errors smaller, none larger, 7 fits leave a whole circle for an arc,
+and the six rings of the `dd13` sheets have their own circle. No one-unit circle changes
+its reference.
+
+**The one-unit circles.** The reader of 0.20.0 has 6,204 fitted circles of half a unit
+that 0.19.0 did not have, on 41 sheets, and 6,132 are matched. 6,127 of them follow
+their sheet's layout: drawn at 0.5 unit for a reference of 1.03 to 1.92 units, which is
+`k` = 1, on 40 sheets (4,297 at 0.0423 mm to the unit and 1,830 at 0.0847; 6,114 on
+sheets that show the fraction dropped and 13 on sheets where either rule is taken).
+Each is under half its reference's radius and was flagged; none is now. That is the
+whole of the change in the flag: 6,695 less 6,127 is 568, and the 17 of "A fit on the
+arc its two ends are at" make 585. On PDFWriter's sheets the flag goes from 6,136 to 9.
+
+Five matched circles of half a unit do not follow, all on `dd20-1.pdf` (0.0847 mm to
+the unit, either rule), and keep the flag. One is on a reference circle of 3.94 units
+(radius error -3.44 units, at (175.556, 50.165)); four are on reference arcs, not
+whole circles, of 2 to 4.2 units (ratios 0.118 to 0.253, at (261.408, 60.156),
+(242.697, 61.680), (251.926, 60.156) and (107.569, 49.572)). None is the driver's
+drawing of its reference: a circle of one unit is drawn for a reference of 1 to 2
+units, and these are small circles within reach of something larger, which is what
+the flag is for. 72 circles of half a unit have no reference at all.
+
+**The layout.** The sheets are those of the part above: a step on 168, a layout on 85
+(PDFWriter 82: 70 the fraction dropped, 12 either; Distiller 3: 2 the nearest unit, 1
+either). 26,416 whole turns of curves are matched with a whole circle there and 26,324
+follow the layout (PDFWriter 23,696 of 23,701; Distiller 2,628 of 2,715), with a radius
+error of -1.46 to 0.00 units and a median of -1.15. Of the 92 that do not, 87 are on
+the three Distiller sheets, and five on PDFWriter's: two each on `dd16.pdf` and
+`tm5000.pdf`, read in the part above, and the one of `dd20-1.pdf`. The radius error in
+units is given for 32,737 fits. 24,227 of the turns that follow have a radius outside
+0.8 to 1.25 of their reference's.
+
+**Checks**, on the tree with the three rules against 0.20.0, all with one binary.
+`digest` over the 326 PDFs and over the synthetic pairs is byte-identical, and the
+thirty columns of the table before the four new ones differ only in the rows counted
+above (90 with another reference or end error, 6,127 in the flag alone, 28 in the
+sharing or the share along). With the fits of every pair reversed the sorted tables
+are identical. `arc-misses` writes the same bytes twice (112,502 misses, 265,950
+fits). `typed` on the 364 synthetic pairs writes the report and the three tables of
+0.20.0 byte for byte. With `--dashes merged` the fits and their pairing are those
+above, the table of what comes from dashes is byte-identical, and the references with
+no fit and none from dashes go from 110,440 to 110,415.
+
+**Not verified.** One family of sheets and one CAD program's references. The five
+circles of `dd20-1.pdf` were read from the table (centre, radius, reference radius)
+and not in the PDF. The layout is reported on 85 of the 326 sheets: `PageGrid` finds
+no step on 121 of Distiller's 173 (issue 147), and those are scored as before.
 
 ### Known limits of the spike reader
 
