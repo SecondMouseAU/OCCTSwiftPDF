@@ -152,7 +152,9 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // A stroke of curves alone that goes once round and ends half a step of the page's own grid from
 // where it starts is a CIRCLE too (`gridGapCircles`, on by default): a printer driver that
 // writes each `m` as a whole number of device units starts its circles so ("Upgrading from
-// 0.18.1" below).
+// 0.18.1" below). Under the same option the driver's smallest circle, four curves in a box of
+// one step of the grid, is a CIRCLE of half a step in radius, under `minimumRadius`
+// ("Upgrading from 0.19.0" below).
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
 // Every entity says how it was stroked, as a DXF's does ("Line types" below; a dashed line that
 // the writer drew dash by dash is recovered only with `PDF.ArcFitting(dashedLines: .merged)`).
@@ -465,8 +467,54 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   asks that the stroke is the subpath, so a circle drawn with something else in its
   subpath, or one of whose curves the reader gave to another fit, is left as it was. It
   does not read the circle of one device unit (issue 139), which is an arc of two curves
-  and a spline. This is one driver and one family of sheets. **One option is new:**
-  `PDF.ArcFitting(gridGapCircles: false)` turns the rule off and nothing else, which
+  and a spline; the next note does. This is one driver and one family of sheets. **One
+  option is new:** `PDF.ArcFitting(gridGapCircles: false)` turns the rule off and nothing
+  else, which gives the read of 0.18.1. `drawing()` is unchanged.
+- **Upgrading from 0.19.0**, the same driver's smallest circle, in a box of one device
+  unit, is a `CIRCLE` too (issue 139). On a circle of half a unit in radius the rounded `m`
+  is a whole radius off the circle, so the stroke as written is no arc within the
+  tolerances: at 300 to the inch 0.19.0 read an `ARC` of two of its four curves (107.8
+  degrees at 0.056 mm) and a `SPLINE` of the rest, and at 600 to the inch one `SPLINE` and
+  no fit. Now, on a page that shows a grid, a stroked subpath of four curves and nothing
+  else whose start is off the end of its last curve by no more than 0.51 of a step is read
+  with the start put where that curve ends. It is one circle where the four curves then go
+  once round and close, every point within the tolerance and within a fifth of a per cent
+  of the radius, and the circle's box is a whole number of steps across (to 0.02 of a
+  step), one at least. **What changes for a caller**: on such a PDF there is one `CIRCLE`
+  where there was an `ARC` and a `SPLINE`, or a `SPLINE` alone, so the splines fall by as
+  many and, at 600 to the inch, `fittedDrawing().fits` gains a fit. The circle has the
+  identity `p1:op<n>:0:FITTED`, `decidedBy == .gates`, `segments == 4`, and the centre of
+  the box to 0.0001 mm. **Its radius is half a step of the grid, 0.042 mm at 300 to the
+  inch and 0.021 at 600, which is under `minimumRadius` (0.05 mm by default)**: for this
+  one rule the least radius is half a step of the grid the page shows, and
+  `minimumRadius` is not asked while it is at its default or under it, so a caller that
+  relied on no fit being smaller than the default must now allow for these on a page with
+  a grid. A caller who has raised `minimumRadius` over its default keeps what was asked:
+  the option is then asked of this circle as of every other fit, and a stroke whose circle
+  is under it is left as it was read. **Piece numbers**: at 300 to the inch two pieces of
+  the stroke, the arc `p1:op<n>:0:FITTED` and the spline `p1:op<n>:1:FITTED`, become one,
+  so where the same painted path has more subpaths after it their pieces are numbered one
+  lower than before (`p1:op<n>:2` becomes `p1:op<n>:1`). A path of one subpath, which is
+  the driver's usual stroke, has nothing after it and no other identity moves. That is the file's circle; the
+  drawing's is half a unit to a unit and a half larger, by the driver's truncation. In
+  OCCTSwiftIO each becomes a closed edge. On the 326 paired sheets 6,204 strokes on 41
+  sheets become circles, all from Acrobat PDFWriter 3.0J: 1,907 at 300 to the inch (1,831
+  of them on a reference `CIRCLE` as the arc was, 76 on the one sheet whose reference
+  covers a third of it) and 4,297 at 600 to the inch, every one on a reference `CIRCLE` that
+  had no fit. The fits go from 261,653 to 265,950, the circles from 74,601 to 80,805, the
+  arcs from 187,052 to 185,145, and the reference circles and arcs with no fit from
+  116,821 to 112,527; no fit is gone and no other fit changes, and the synthetic pairs
+  read the same. `minimumRadius` itself is unchanged: lowering it reads none of these as
+  a circle (they become two arcs) and re-cuts small arcs on every other sheet. **The
+  limits.** A real stroke of four quarter curves round a circle of whole grid steps whose
+  `m` stands up to half a step off its end is read as that circle; small ovals, squares
+  with rounded sides or corners, hexagons, obrounds and C shapes hand-built at 40
+  placements read the same as before. A circle of one unit with anything else in its
+  subpath, or in more or fewer than four curves, is left as it was; so are four curves in
+  a box of no whole number of steps (the grid does not say their start was rounded), a
+  stroke of which an arc is joined with a neighbour's, and every stroke on a page that
+  shows no grid. One driver and one family of sheets. **No option is
+  new**: `PDF.ArcFitting(gridGapCircles: false)` turns this off with the rule of 0.19.0 and
   gives the read of 0.18.1. `drawing()` is unchanged.
 
 ## Line types

@@ -65,7 +65,15 @@ extension PDF {
         public var minimumLineSegments: Int
         /// The largest sweep of one chord of a run of chords over the smallest.
         public var maximumStepRatio: Double
-        /// The smallest radius accepted, in millimetres on the paper.
+        /// The smallest radius of a circle or an arc, in millimetres on the paper.
+        ///
+        /// It is asked of every fit but one kind. With ``gridGapCircles`` on, on a page that
+        /// shows a grid, a stroke of four curves that a driver started half a step off its end
+        /// is a `CIRCLE` in a box of a whole number of steps, and the least such circle is half
+        /// a step in radius: 0.042 mm at 300 to the inch and 0.021 at 600, under the default of
+        /// 0.05. For that circle this option is not asked while it is at its default or under
+        /// it. A value over the default is asked of it as of every other fit, and a stroke
+        /// whose circle is smaller is then left as it was read.
         public var minimumRadius: Double
         /// The largest radius accepted, in millimetres on the paper.
         public var maximumRadius: Double
@@ -390,21 +398,34 @@ extension PDF {
         /// cases ("Dashed lines drawn as strokes" and "Dashed circles and arcs drawn as
         /// strokes").
         public var dashedLines: DashRecovery
-        /// Whether a stroke of curves alone that goes once round and ends within a rounding
-        /// of the page's grid of where it starts is a `CIRCLE` and not an `ARC` (the default).
+        /// Whether a stroke of curves alone whose start a driver rounded to the page's grid
+        /// is a `CIRCLE` (the default): two rules, both off with `false`.
         ///
         /// A driver that lays a page out in whole device units writes the start of a circle
         /// as a whole number of them, half a unit from where its last curve ends (Acrobat
         /// PDFWriter does: 0.021 mm at 600 to the inch, 0.042 at 300). The grid is read from
         /// the page: the greatest step that the start of every stroked subpath and the end of
-        /// every straight segment is a whole number of. Where the page shows one, an arc that
-        /// is the whole of its subpath, with no chord in it, is a circle where its ends are
-        /// within 0.51 of a step of each other and the sweep it lacks is no more than 1.1
-        /// times what that gap subtends on its circle, nor than 20 degrees.
-        /// The circle is the fit the arc
-        /// had, and ``ArcFit/decidedBy`` is what it was. A page that shows no grid is read as
-        /// before, and `false` gives the read of 0.18.1 everywhere: such a circle is an `ARC`
-        /// of 341 to 359.7 degrees.
+        /// every straight segment is a whole number of. A page that shows no grid is read as
+        /// before.
+        ///
+        /// **The gap.** An arc that is the whole of its subpath, with no chord in it, is a
+        /// circle where its ends are within 0.51 of a step of each other and the sweep it
+        /// lacks is no more than 1.1 times what that gap subtends on its circle, nor than 20
+        /// degrees. Nothing is fitted again: the circle is the fit the arc had, in the arc's
+        /// place among the entities, and ``ArcFit/decidedBy`` is what it was. With `false`
+        /// such a circle is an `ARC` of 341 to 359.7 degrees.
+        ///
+        /// **The start.** A subpath of four curves and nothing else, whose start is off the
+        /// end of its last curve by no more than 0.51 of a step, is read with the start put
+        /// where that curve ends. It is a circle where the four curves then go once round and
+        /// close within a fifth of a per cent of the radius, in a box of a whole number of
+        /// steps. This is the driver's circle of one unit, of which the tolerances take no
+        /// whole arc. The circle is fitted anew, over the stroke read from its end. It
+        /// replaces what the stroke was: an `ARC` of two of its curves and a `SPLINE` of the
+        /// rest, so one entity where there were two, or a `SPLINE` alone, which had no fit.
+        /// Its radius may be under ``minimumRadius`` at that option's default (half a step:
+        /// 0.042 or 0.021 mm); a value of that option over its default is asked. With `false`
+        /// the stroke is the arc and the spline, or the spline.
         public var gridGapCircles: Bool
 
         public init(

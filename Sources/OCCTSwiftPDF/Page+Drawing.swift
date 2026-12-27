@@ -126,7 +126,14 @@ extension PDF.Page {
                 fitting, arcs: &arcs, grids: grids, searched: searched, noise: noise, ends: ends)
             // Last, over what all of that left: an arc that is a circle whose start the
             // driver rounded to the page's grid.
-            if fitting.gridGapCircles { planGridGapCircles(&arcs) }
+            // The second reads the driver's smallest circle, which the tolerances took no
+            // whole arc of, from where its stroke ends.
+            if fitting.gridGapCircles {
+                planGridGapCircles(&arcs)
+                planGridStartCircles(
+                    fitting, arcs: &arcs, curves: &curvePlan, grids: grids, searched: searched,
+                    noise: noise)
+            }
             plan = arcs
         }
         var fits: [PDF.ArcFit] = []
