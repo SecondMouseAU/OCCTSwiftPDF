@@ -247,7 +247,10 @@
             + String(format: "\tworst residual %.4f mm", worst) + "\tjoinable \(r.joinable)"
     }
 
-    func printArcFit(_ fit: PDF.ArcFit) {
+    func printArcFit(_ fit: PDF.ArcFit) { printArcFit(fit, note: "") }
+
+    /// Prints the line of a fit with `note` at its end.
+    func printArcFit(_ fit: PDF.ArcFit, note: String) {
         print(
             String(
                 format:
@@ -259,6 +262,7 @@
                 + (fit.dash.isEmpty
                     ? ""
                     : "  dash " + fit.dash.map { String(format: "%.3f", $0) }.joined(separator: " "))
+                + note
         )
     }
 
@@ -341,6 +345,11 @@
         var dashedEllipses: DashedEllipsePair?
         /// The runs of dashes that were given a line type and no shape.
         var dashedStrokes: [PDF.DashedStrokes] = []
+        /// How much of the PDF's length the reference has, and of the reference's the PDF.
+        var covered = PDF.CoveredShare(
+            pdf: 0, reference: 0, pdfSamples: 0, referenceSamples: 0, tolerance: 0)
+        /// The class of each fit with no reference, by its position among the fits.
+        var unmatchedClasses: [Int: PDF.UnmatchedFitClass] = [:]
         var matches: [PDF.ArcMatch] { comparison.matches }
     }
 
@@ -373,6 +382,7 @@
                     "file\tproducer\tmatched\tshape\tinput\tsegments\tsweep\tradius"
                     + "\tmax\trms\tstepRatio\tradiusError\tcentreError\tendpointError\tscale\tsupport\tmarker"
                     + "\tradiusSigma\tdecided\tgrid" + ArcMatchQuality.head
+                    + ArcSheetCoverage.head
                 try? ([head] + rows).joined(separator: "\n").write(
                     toFile: table, atomically: true, encoding: .utf8)
             }
@@ -401,6 +411,15 @@
             let comparison = PDF.compareArcs(
                 fitted, with: reference, placedBy: placement, within: bound, onCircle: onCircle,
                 deviceStep: page.deviceStep)
+            // The shares are of the default drawing, as `pairs` has them, and of the reference
+            // with the layers left out that the comparison leaves out.
+            let covered = PDF.coveredShare(of: page.drawing(), with: reference, placedBy: placement)
+            var classes: [Int: PDF.UnmatchedFitClass] = [:]
+            for (position, found) in zip(
+                comparison.unmatchedFits, comparison.unmatchedClasses(of: fitted, on: page))
+            {
+                classes[position] = found
+            }
             let result = ArcPairResult(
                 name: file, producer: producerName(document), scale: placement.scale,
                 fits: fitted.fits, comparison: comparison,
@@ -409,7 +428,8 @@
                     onCircle: onCircle),
                 dashedEllipses: dashedEllipsePair(
                     fitted, reference: reference, placement: placement),
-                dashedStrokes: fitted.dashedStrokes)
+                dashedStrokes: fitted.dashedStrokes, covered: covered,
+                unmatchedClasses: classes)
             results.append(result)
             if let dashed = result.dashed {
                 dashedRows += dashed.rows(
@@ -428,7 +448,7 @@
                     + "\tunmatched reference \(comparison.unmatchedReference.count)"
                     + "\tfull-size radius error \(worst)" + (result.dashed?.line ?? "")
                     + (result.dashedEllipses?.line ?? "")
-                    + dashedStrokesLine(result.dashedStrokes))
+                    + dashedStrokesLine(result.dashedStrokes) + ArcSheetCoverage.line(covered))
             if table != nil {
                 var byFit: [Int: PDF.ArcMatch] = [:]
                 for match in comparison.matches { byFit[match.fit] = match }
@@ -450,6 +470,9 @@
                         fit, match: match,
                         sides: comparison.sides.indices.contains(position)
                             ? comparison.sides[position] : nil, in: comparison)
+                    fields += ArcSheetCoverage.fields(
+                        position: position, share: covered, comparison: comparison,
+                        classes: classes)
                     rows.append(fields.joined(separator: "\t"))
                 }
             }
@@ -458,7 +481,8 @@
                 for line in dashedStrokesDetails(result.dashedStrokes) { print(line) }
                 for position in comparison.unmatchedFits {
                     print("    unmatched ", terminator: "")
-                    printArcFit(fitted.fits[position])
+                    printArcFit(
+                        fitted.fits[position], note: ArcSheetCoverage.detail(classes[position]))
                 }
                 for round in comparison.unmatchedReference {
                     let span = round.spanDeg.map {
@@ -529,6 +553,7 @@
                 percentile(relative, 0.9), relative.max() ?? 0)
             print("  radius error as a fraction of the radius: \(share)")
             for line in ArcMatchQuality.summary(list) { print(line) }
+            for line in ArcSheetCoverage.summary(list) { print(line) }
         }
         block("all", results)
         for (producer, list) in Dictionary(grouping: results, by: \.producer).sorted(by: {
