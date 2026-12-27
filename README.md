@@ -521,8 +521,8 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   new**: `PDF.ArcFitting(gridGapCircles: false)` turns this off with the rule of 0.19.0 and
   gives the read of 0.18.1. `drawing()` is unchanged.
 - **Upgrading from 0.21.0** (or from 0.20.0, whose read is the same), the grid of a page
-  is found on Acrobat Distiller's sheets too (issue 147), and nothing in a drawing changes by it. The two rules above read the
-  page's grid as the greatest step that every pen position is a whole number of, in
+  is found on Acrobat Distiller's sheets too (issue 147), and nothing changed by it in any
+  drawing measured. The two rules above read the page's grid as the greatest step that every pen position is a whole number of, in
   thousandths of a point. Distiller lays its pages out on steps of 0.06 point (1200 to the
   inch) with the grid half a thousandth of a point off along y, so a file that keeps three
   decimals has two remainders there, a thousandth apart (185.211 and 184.970), and the
@@ -533,16 +533,23 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   third remainder, or two that are further apart leave the page without a grid as before.
   On the 326 paired sheets the grid is found on all 173 of Distiller's (52 before) and on
   the same 116 of PDFWriter's at the same steps; no sheet of the other writers gains one,
-  no synthetic pair does (364 pages written at full precision), and of 1,594 pages of
-  unpaired files one does, a Distiller sheet of the same family. **No entity, fit or
-  identity changes**: on the sheets that gain a grid no stroke of curves alone ends
+  no synthetic pair does (364 pages written at full precision), the three later pages of
+  `dt71.pdf`, a Distiller file whose first page is one of the 121, do, and of 1,594 pages
+  of unpaired files one does, a Distiller sheet of the same family: 125 pages in all. **No
+  entity, fit or identity changes on the 2,426 pages measured**: on the sheets that gain a grid no stroke of curves alone ends
   nearer than 0.98 of a step to its start, and the two rules reach 0.51. A lens of two
   arcs on `el39.pdf` that ends one step from its start, and an open arc of 318.5 degrees
   on `el23.pdf` that ends two steps from it, stay `ARC`s. What it changes is what a later
   rule can ask of those pages, and what the spike's scoring reports: `PDF.Page.deviceStep`
   is no longer 0 on those sheets, so `arc-pairs` has a step on 289 of the 326 paired sheets
   where it had one on 168 and reads a layout on 114 where it read one on 85, with no fit
-  paired otherwise and no flag of doubt moved. `drawing()` is unchanged.
+  paired otherwise and no flag of doubt moved. **This is not behind an option.** The grid
+  is what the two older rules ask, so on a page that was not measured, one that gains a
+  grid and has a stroke of curves that ends within 0.51 of a step of its start, or four
+  curves with a rounded start, those rules now read a `CIRCLE` where 0.21.0 read an `ARC`
+  or a spline. A caller who wants the older read of such strokes has
+  `PDF.ArcFitting(gridGapCircles: false)`, which turns both off on every page.
+  `drawing()` is unchanged.
 - **Upgrading from 0.21.0**, also: a circle that Acrobat Distiller drew as two half strokes
   is a `CIRCLE` and no longer an `ARC` one device step short of the turn (issue 148). The
   two strokes meet exactly, so the file has a closed loop, and one of them starts and ends
@@ -552,11 +559,12 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   swept 357.8 to 359.1 degrees with its ends 0.021 mm apart, and the closing test (359
   degrees, and ends within 0.02 mm) read an `ARC`, with the piece left over as a `SPLINE`
   0.021 mm long. Now, on a page that shows a grid, an arc of curves is a circle where the
-  subpaths it is in end on each other exactly (one closed loop in the file), every segment
-  of them that is not the arc's is a curve no other fit took, no longer than a step of the
-  grid, with its control points on the line of its chord and no further than a step past
-  its ends, the arc's two ends are no further apart than a step, and the sweep it lacks is
-  no more than 1.1 times what those pieces subtend on its circle, nor than 20 degrees.
+  subpaths it is in end on each other exactly (one closed loop in the file), one segment
+  of them and only one is not the arc's, that segment is a curve no other fit took, no
+  longer than a step of the grid, with its control points on the line of its chord and no
+  further than a step past its ends, it runs from one end of the arc to the other, and the
+  arc is short of the turn by no more than 20 degrees. A notch or a spur of several such
+  pieces between the ends is more than one segment and is left as read.
   **What changes for a caller**: on such a PDF there is one `CIRCLE` where there were an
   `ARC` and a `SPLINE`, so `fittedDrawing().fits` has `shape == .circle` and one more in
   `segments` there, `curvesReplaced` is one more and the splines one fewer for each. **Piece
@@ -576,16 +584,22 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   is not touched by this rule (hand-built at flats of 1, 2 and 5 steps and radii of 0.3 to
   5 mm, as a second stroke, in a keyed hole, and inside the arc's stroke: the same read
   with the rule on and off in every cell). What the rule lets through is a real flat of
-  one step drawn with a `c` operator that the grid has made straight, which is 0.0002 mm
-  off its circle at a radius of 0.3 mm and no device shows; a piece of two steps or more
-  stays an arc and a spline. It does not say what the reader made of a flat before: a flat
-  drawn by `l` inside the arc's own stroke, short enough to lie within the tolerance of
-  the circle (5 steps at a radius of 0.3 mm, 10 at 0.55 to 2 mm), was a `CIRCLE` in 0.20.0
-  already and still is (30 steps at 5 mm likewise). A page that shows no grid is read as before, and so is a loop that
-  does not close in the file to the last decimal. One writer and one family of sheets.
-  **One option is new**, and it is not an argument of the initialiser: `var options =
-  PDF.ArcFitting(); options.bridgedCircles = false` gives the read of 0.20.0. `drawing()`
-  is unchanged.
+  one step of the page's grid, 0.021, 0.042 or 0.085 mm on the three grids the sheets
+  have (0.06, 0.12 and 0.24 point), drawn as a `c` curve between the arc's two ends: it is
+  read as part of the circle. The 20 degrees keep the rule to circles of 2.9 steps in
+  radius or more (0.061, 0.122 and 0.244 mm), and there such a flat is 0.044 of a step
+  from the circle at its middle: 0.0009, 0.0019 and 0.0037 mm, and less at every larger
+  radius. A piece of two steps or more stays an arc and a spline. The rule does not say
+  what the reader made of a flat before: a flat drawn by `l` inside the arc's own stroke,
+  short enough to lie within the tolerance of the circle (5 steps at a radius of 0.3 mm,
+  10 at 0.55 to 2 mm, 30 at 5 mm), was a `CIRCLE` in 0.20.0 already and still is (issue
+  153). A page that shows no grid is read as before, and so is a loop that does not close
+  in the file to the last decimal. One writer and one family of sheets. **One option is
+  new**, and it is not an argument of the initialiser: `var options = PDF.ArcFitting();
+  options.bridgedCircles = false` turns this rule off. That is the read of 0.21.0 on
+  every page measured; the grid above is not behind it, so for the older read of the
+  strokes the two grid rules ask, `gridGapCircles: false` is needed too. `drawing()` is
+  unchanged.
 
 ## Line types
 

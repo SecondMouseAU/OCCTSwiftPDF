@@ -435,14 +435,20 @@ extension PDF {
         /// them with a `c` operator one device step long at each end. The arc joined from the
         /// two lacks one of those pieces (2.2 degrees at 0.55 mm) and was an `ARC` of 357.8
         /// to 359.1 degrees with a gap of one step. It is a circle where its subpaths make
-        /// one closed loop, all that they have beside the arc is curves no longer than a
-        /// step with their control points along their chord, its ends are no further apart
-        /// than a step, and the sweep it lacks is no more than those pieces subtend by 1.1
-        /// times, nor than 20 degrees. The circle is the fit the arc had, and the piece is
-        /// part of it and no entity of its own. A straight segment between the ends is a
-        /// flat and stays one. A page that shows no grid is read as before. It is not an
-        /// argument of the initialiser: set it on a value. With `false` the read is that of
-        /// 0.20.0.
+        /// one closed loop, all that they have beside the arc is one curve no longer than a
+        /// step with its control points along its chord, that curve runs from one end of
+        /// the arc to the other, and the arc is short of the turn by no more than 20
+        /// degrees. The circle is the fit the arc had, and the piece is part of it and no
+        /// entity of its own. A straight segment between the ends is not taken by this rule
+        /// (arc recovery may have taken it already). A page that shows no grid is read as
+        /// before. It is not an argument of the initialiser: set it on a value.
+        ///
+        /// With `false` this rule is off, which is the read of 0.21.0 on every page that was
+        /// measured (2,426). It is not that read by construction: the page's grid is found
+        /// on more pages than in 0.21.0 (``PageGrid``, issue 147) with no option, and
+        /// ``gridGapCircles`` asks that grid. No fit changed by it on the pages measured; on
+        /// another page, a caller who wants the older read of the strokes those two rules
+        /// ask sets `gridGapCircles` to `false` as well.
         public var bridgedCircles = true
 
         public init(

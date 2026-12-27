@@ -156,17 +156,134 @@ struct BridgedCircleTests {
         #expect(fitted.fits.allSatisfy { $0.shape == .arc })
     }
 
-    @Test("A loop that does not close in the file stays an arc")
+    @Test("A loop that is a thousandth of a point open in the file stays an arc")
     func openLoop() throws {
         #expect(GridGapCircleTests.kinds(try Self.page(Self.small).fittedDrawing()).circles == 1)
-        // The left half starts where the right half's last quarter ends, one step from
-        // where that stroke ends: the same curves, and no closed loop.
+        // The left half starts a thousandth of a point under where the right half ends, at
+        // the other of the two values the page's y has there, so the page keeps its grid.
+        // The two strokes are still joined into the one arc of five curves, the piece is
+        // still the one segment beside it and still runs between its ends: only the loop
+        // is not closed.
         let open = Self.small.replacingOccurrences(
-            of: "S\n158.28 177.231 m", with: "S\n158.34 177.231 m")
+            of: "S\n158.28 177.231 m", with: "S\n158.28 177.230 m")
         #expect(open != Self.small)
-        let fitted = try Self.page(open).fittedDrawing()
-        #expect(!fitted.fits.isEmpty)
-        #expect(fitted.fits.allSatisfy { $0.shape == .arc })
+        let page = try Self.page(open)
+        #expect(abs(PageGridOffsetTests.step(page) - 0.06) < 1e-9)
+        let fitted = page.fittedDrawing()
+        #expect(fitted.fits.count == 1)
+        #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.segments == 5 })
+        let kinds = GridGapCircleTests.kinds(fitted)
+        #expect(kinds.arcs == 1 && kinds.others == 1)
+    }
+
+    @Test("A notch or a spur of three pieces of one step between the ends is left as read")
+    func notch() throws {
+        #expect(GridGapCircleTests.kinds(try Self.page(Self.small).fittedDrawing()).circles == 1)
+        let start = "158.28 174.111"
+        let end = "158.34 174.111"
+        // Each piece a `c` of one step with its control points on its end, as the file's.
+        func pieces(_ points: [String]) -> String {
+            zip(points, points.dropFirst()).map { "\($0) \($1) \($1) c" }.joined(separator: "\n")
+        }
+        let routes = [
+            // Out of the circle, across and back: a notch one step deep.
+            [start, "158.28 174.051", "158.34 174.051", end],
+            // Into the circle.
+            [start, "158.28 174.171", "158.34 174.171", end],
+            // Out and back along one line, then across: a spur.
+            [start, "158.28 174.051", start, end],
+        ]
+        for route in routes {
+            let strokes = Self.small.replacingOccurrences(
+                of: "158.28 174.111 158.28 174.111 158.34 174.111 c", with: pieces(route))
+            #expect(strokes != Self.small)
+            let fitted = try Self.page(strokes).fittedDrawing()
+            // The arc of five curves, and the three pieces beside it.
+            #expect(fitted.fits.count == 1)
+            #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.segments == 5 })
+            let kinds = GridGapCircleTests.kinds(fitted)
+            #expect(kinds.circles == 0 && kinds.arcs == 1 && kinds.others == 3)
+        }
+    }
+
+    /// The strokes of a loop through the eight points of the grid that lie on one circle of
+    /// 2.55 steps in radius, in steps of 0.12 point: two of the points are one step apart,
+    /// and the piece between them subtends 22.6 degrees.
+    static let tiny: String = {
+        func point(_ x: Int, _ y: Int) -> String {
+            String(format: "%.2f %.2f", Double(417 + x) * 0.12, Double(834 + y) * 0.12)
+        }
+        return """
+            \(point(0, -2)) m
+            \(point(0, -2)) \(point(0, -2)) \(point(1, -2)) c
+            \(point(2, -2)) \(point(3, 0)) \(point(3, 1)) c
+            \(point(3, 2)) \(point(1, 3)) \(point(0, 3)) c
+            S
+            \(point(0, 3)) m
+            \(point(-1, 3)) \(point(-2, 1)) \(point(-2, 0)) c
+            \(point(-2, -1)) \(point(-1, -2)) \(point(0, -2)) c
+            S
+            """
+    }()
+
+    @Test("A loop so small that one step is over 20 degrees of it stays an arc")
+    func smallLoop() throws {
+        let lines = (0..<20).map { index -> String in
+            let x = Double(170 + index * 7) * 0.12
+            let y = Double(250 + index * 3) * 0.12
+            return String(format: "%.2f %.2f m %.2f %.2f l S", x, y, x + 3, y + 1.32)
+        }.joined(separator: "\n")
+        let page = try FittedDrawingTests.page("0.18 w\n" + lines + "\n" + Self.tiny)
+        #expect(abs(PageGridOffsetTests.step(page) - 0.12) < 1e-9)
+        let fitted = page.fittedDrawing()
+        // One arc of the four curves, over `minimumRadius`, and the piece beside it.
+        #expect(fitted.fits.count == 1)
+        #expect(fitted.fits.allSatisfy { $0.shape == .arc && $0.segments == 4 })
+        #expect(fitted.fits.allSatisfy { $0.radius > 0.1 && $0.radius < 0.11 })
+        let kinds = GridGapCircleTests.kinds(fitted)
+        #expect(kinds.circles == 0 && kinds.arcs == 1 && kinds.others == 1)
+    }
+
+    /// The plan of `page` as `fittedDrawing()` has it before the rule, and whether the rule
+    /// then makes a circle, asked of the paths of `asked`.
+    static func bridged(planOf page: PDF.Page, asked: PDF.Page) -> Bool {
+        let fitting = PDF.ArcFitting()
+        let grids = page.subpathGrids()
+        let searched = page.searchedSubpaths()
+        let noise = page.coordinateNoise(fitting, grids: grids, searched: searched)
+        let ends = page.subpathEnds(searched: searched)
+        var arcs = page.arcPlan(fitting, grids: grids, searched: searched, noise: noise, ends: ends)
+        var curves = page.curvePlan(
+            fitting, arcs: &arcs, grids: grids, searched: searched, noise: noise, ends: ends)
+        let before = arcs.arcs.filter(\.arc.isCircle).count
+        asked.planBridgedCircles(&arcs, curves: &curves)
+        return arcs.arcs.filter(\.arc.isCircle).count == before + 1
+    }
+
+    @Test("The piece as a straight segment, which arc recovery did not take, is no bridge")
+    func straightPiece() throws {
+        // A one-step `l` in the file is taken by arc recovery itself where it lies within
+        // the tolerance (issue 153), so the rule never sees one there. This asks the rule
+        // alone: the plan of the real strokes, in which the piece is free, and the same
+        // paths with that piece a straight segment between the same two points, as `l`
+        // or a closing `h` leaves it.
+        let page = try Self.page(Self.small)
+        #expect(Self.bridged(planOf: page, asked: page))
+        var straight = page
+        var changed = 0
+        for path in straight.paths.indices {
+            for subpath in straight.paths[path].subpaths.indices {
+                let start = straight.paths[path].subpaths[subpath].start
+                guard abs(start.x - 158.28) < 1e-6, abs(start.y - 174.111) < 1e-6,
+                    case .curve(_, _, let end) = straight.paths[path].subpaths[subpath].segments[0]
+                else { continue }
+                #expect(abs(end.x - 158.34) < 1e-6 && abs(end.y - 174.111) < 1e-6)
+                straight.paths[path].subpaths[subpath].segments[0] = .line(to: end)
+                changed += 1
+            }
+        }
+        #expect(changed == 1)
+        #expect(!Self.bridged(planOf: page, asked: straight))
     }
 
     @Test("A piece of two steps, and one with a control point off its chord, are no bridge")

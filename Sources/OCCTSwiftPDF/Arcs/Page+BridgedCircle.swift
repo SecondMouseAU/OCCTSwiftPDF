@@ -1,7 +1,7 @@
 // Page+BridgedCircle.swift
 // OCCTSwiftPDF
 //
-// An arc whose strokes make a closed loop in the file, with nothing between its two ends but a
+// An arc whose strokes make a closed loop in the file, with nothing between its two ends but one
 // straight piece of curve one step of the page's grid long, is a whole circle: the piece is what
 // the grid left of a short piece of the circle, not a flat (issue 148).
 
@@ -15,8 +15,12 @@ extension PDF.Page {
     /// thousandth long or short.
     static let bridgeSlack = 0.001
 
+    /// How far, in millimetres on the paper, an end of the piece may be from the end of the arc
+    /// it joins: the two are one point of the file, placed by the same transform.
+    static let bridgeEndSlack = 1e-9
+
     /// Makes a whole circle of each arc of curves whose strokes close on themselves in the
-    /// file with nothing but a straight piece of curve, one step of the page's grid long,
+    /// file with nothing but one straight piece of curve, one step of the page's grid long,
     /// between the arc's two ends (issue 148).
     ///
     /// Acrobat Distiller draws some circles as two half strokes that meet exactly, one of
@@ -29,16 +33,18 @@ extension PDF.Page {
     ///
     /// - the page has a grid (``PageGrid``), and the arc has no chord in it;
     /// - the subpaths it is in end on each other exactly, so that they make one closed loop;
-    /// - every segment of those subpaths that is not the arc's is a curve that no other fit
-    ///   took, no longer than a step of the grid, with its control points on the line of
+    /// - one segment of those subpaths, and only one, is not the arc's: a curve that no other
+    ///   fit took, no longer than a step of the grid, with its control points on the line of
     ///   its chord and no further than a step past its ends;
-    /// - the arc's two ends are no further apart than a step, and the sweep it lacks is no
-    ///   more than those pieces subtend on its circle, by ``gridGapSlack``, nor more than
-    ///   ``gridGapMaximumLacking``.
+    /// - that piece runs from one end of the arc to the other;
+    /// - the arc is short of a whole turn, by no more than ``gridGapMaximumLacking``.
     ///
-    /// The circle is the arc's own fit, and the pieces become part of it: they are no entity
-    /// of their own. A straight segment (`l`) between the ends is a flat and is left one, with
-    /// the arc beside it, whatever its length.
+    /// So the piece's two ends are points the circle was fitted over, within the fit's own
+    /// residual of it, and the sweep the arc lacks is what the piece subtends: neither is
+    /// asked again. The circle is the arc's own fit, and the piece becomes part of it: it is
+    /// no entity of its own. A straight segment (`l`) between the ends is a flat and is left
+    /// to arc recovery, which may or may not have taken it; a notch or a spur of several
+    /// pieces is more than one segment and is left as read.
     func planBridgedCircles(_ arcs: inout ArcPlan, curves plan: inout CurvePlan) {
         let transform = toPaper
         let scale = hypot(Double(transform.a), Double(transform.b))
@@ -61,58 +67,81 @@ extension PDF.Page {
             let arc = arcs.arcs[Int(id)].arc
             guard let first = arc.points.first, let last = arc.points.last,
                 closes(loop),
-                let bridges = bridges(of: id, in: loop, arcs: arcs, curves: plan, reach: reach),
-                !bridges.isEmpty
+                let bridge = bridge(of: id, in: loop, arcs: arcs, curves: plan, reach: reach)
             else { continue }
-            let gap = hypot(first.x - last.x, first.y - last.y)
-            let subtended = bridges.reduce(0.0) {
-                $0 + 2 * asin(min(1, $1.length * scale / (2 * arc.circle.radius)))
-            }
+            // The piece runs between the arc's two ends, either way round.
+            let from = bridge.from.applying(transform)
+            let to = bridge.to.applying(transform)
+            let joins =
+                (Self.isSame(from, first) && Self.isSame(to, last))
+                || (Self.isSame(from, last) && Self.isSame(to, first))
             let lacking = 2 * Double.pi - abs(arc.sweep)
-            guard gap <= reach * scale, lacking <= subtended * (1 + Self.gridGapSlack),
-                lacking <= Self.gridGapMaximumLacking
-            else { continue }
-            for bridge in bridges {
-                arcs.owner[bridge.path][bridge.subpath][bridge.index] = id
-                if !plan.items.isEmpty {
-                    plan.items[bridge.path][bridge.subpath][bridge.index] = nil
-                }
+            guard joins, lacking >= 0, lacking <= Self.gridGapMaximumLacking else { continue }
+            arcs.owner[bridge.path][bridge.subpath][bridge.index] = id
+            if !plan.items.isEmpty {
+                plan.items[bridge.path][bridge.subpath][bridge.index] = nil
             }
             arcs.arcs[Int(id)].arc.isCircle = true
-            arcs.arcs[Int(id)].arc.curves += bridges.count
-            arcs.arcs[Int(id)].segments += bridges.count
+            arcs.arcs[Int(id)].arc.curves += 1
+            arcs.arcs[Int(id)].segments += 1
         }
+    }
+
+    /// Whether `point`, placed on the paper, is the point `other` of an arc.
+    private static func isSame(_ point: CGPoint, _ other: SIMD2<Double>) -> Bool {
+        hypot(Double(point.x) - other.x, Double(point.y) - other.y) <= bridgeEndSlack
     }
 
     /// Whether the subpaths `loop` make one closed loop as the file has them: every end of
-    /// one is, to the last decimal, an end of one other, or its own other end.
+    /// one is, to the last decimal, an end of one other, or its own other end, and they are
+    /// one ring and not several.
     private func closes(_ loop: [(path: Int, subpath: Int)]) -> Bool {
         var ends: [SIMD2<Double>: Int] = [:]
+        var links: [(SIMD2<Double>, SIMD2<Double>)] = []
         for place in loop {
             let subpath = paths[place.path].subpaths[place.subpath]
             guard let last = subpath.segments.last else { return false }
-            ends[SIMD2(Double(subpath.start.x), Double(subpath.start.y)), default: 0] += 1
-            ends[SIMD2(Double(last.end.x), Double(last.end.y)), default: 0] += 1
+            let start = SIMD2(Double(subpath.start.x), Double(subpath.start.y))
+            let end = SIMD2(Double(last.end.x), Double(last.end.y))
+            ends[start, default: 0] += 1
+            ends[end, default: 0] += 1
+            links.append((start, end))
         }
-        return ends.values.allSatisfy { $0 == 2 }
+        guard let seed = links.first, ends.values.allSatisfy({ $0 == 2 }) else { return false }
+        // One ring: from one subpath every other is reached through the ends they share.
+        var reached: Set<SIMD2<Double>> = [seed.0, seed.1]
+        var grew = true
+        while grew {
+            grew = false
+            for link in links where reached.contains(link.0) != reached.contains(link.1) {
+                reached.insert(link.0)
+                reached.insert(link.1)
+                grew = true
+            }
+        }
+        return reached.count == ends.count
     }
 
-    /// A segment between the two ends of an arc, and its length in page units.
+    /// The segment between the two ends of an arc: where it is, and its two ends in page
+    /// units.
     private struct Bridge {
         var path: Int
         var subpath: Int
         var index: Int
-        var length: Double
+        var from: CGPoint
+        var to: CGPoint
     }
 
-    /// The segments of the subpaths `loop` that are not those of the arc `id`, or `nil` where
-    /// one of them is not a straight piece of curve, of some length and no longer than
-    /// `reach`, that no arc and no ellipse took.
-    private func bridges(
+    /// The one segment of the subpaths `loop` that the arc `id` did not take.
+    ///
+    /// It is `nil` where there is none, where there are more, or where it is not a straight
+    /// piece of curve, of some length and no longer than `reach`, that no arc and no ellipse
+    /// took.
+    private func bridge(
         of id: Int32, in loop: [(path: Int, subpath: Int)], arcs: ArcPlan, curves plan: CurvePlan,
         reach: Double
-    ) -> [Bridge]? {
-        var found: [Bridge] = []
+    ) -> Bridge? {
+        var found: Bridge?
         for place in loop {
             let subpath = paths[place.path].subpaths[place.subpath]
             var from = subpath.start
@@ -120,9 +149,8 @@ extension PDF.Page {
                 defer { from = segment.end }
                 let owner = arcs.owner[place.path][place.subpath][index]
                 if owner == id { continue }
-                guard owner < 0, case .curve(let one, let two, let end) = segment else {
-                    return nil
-                }
+                guard found == nil, owner < 0, case .curve(let one, let two, let end) = segment
+                else { return nil }
                 // What the curve plan made of it must be the piece alone, as a spline.
                 if !plan.items.isEmpty {
                     let items = plan.items[place.path][place.subpath]
@@ -137,8 +165,8 @@ extension PDF.Page {
                     Self.isAlongChord(one, from: from, to: end, reach: reach),
                     Self.isAlongChord(two, from: from, to: end, reach: reach)
                 else { return nil }
-                found.append(
-                    Bridge(path: place.path, subpath: place.subpath, index: index, length: length))
+                found = Bridge(
+                    path: place.path, subpath: place.subpath, index: index, from: from, to: end)
             }
         }
         return found

@@ -8011,8 +8011,11 @@ Issue 147, which the part above left open: `PageGrid` found no grid on 121 of Di
 173 paired sheets, though every pen position on them is on steps of 0.06 point. This part
 has the rule as built, what it finds and does not find on every page measured, and what the
 two grid rules then meet on the sheets that gain a grid. The baseline is 0.20.0. **Outcome:
-the grid is found on all 173, no other page gains or loses one or changes its step, and no
-fit, entity or pairing changes.**
+the grid is found on all 173; four more pages gain one, all Distiller's of the same family
+(the three later pages of `dt71.pdf` and one unpaired sheet), so 125 of the 2,426 pages
+measured; no page loses one or changes its step; and no fit, entity or pairing changes on
+any of them.** The grid is not behind an option: on a page not measured it can let the two
+grid rules read a stroke they did not, and `gridGapCircles: false` is what turns them off.
 
 **The cause, confirmed on every sheet.** For each first page of the 326 pairs, the divisor
 of the differences of the pen positions along x alone, along y alone and of the two
@@ -8094,7 +8097,7 @@ on a finer step than the other, the divisor of the exact axis is not a step of t
 one, and the page is left without a grid as before. The last row is the search as it has
 been since 0.19.0 and is not this part's: a page whose coordinates are whole hundredths of
 a point has a "grid" of 0.01 point, the finest step allowed (25 unpaired pages from
-PowerPoint and Word have 0.01 or 0.02 so).
+PowerPoint and Word have 0.01 or 0.02 so; issue 155).
 
 **What the two grid rules meet on the 121 sheets.** Both ask that a stroke of curves alone
 ends more than nothing and no more than 0.51 of a step from its start. On the first pages
@@ -8151,7 +8154,7 @@ is what the 3 of Distiller's that had a step before show (2 nearest, 1 either). 
 23,861 whole turns follow the layout (their radius error is -1.05 to 0.02 units, 13,933
 of them about one unit under and 6,394 about none) and 989 do not, with radii a tenth of a
 unit off the half (6.6, 8.6, 13.4 and 10.6 units are 627 of them) and errors of a unit
-under to half a unit over. The 989 were counted from the table and not read in the file or
+under to half a unit over (issue 156). The 989 were counted from the table and not read in the file or
 against the reference, and whether a layout by the nearest unit is what Distiller does,
 as it is not a driver that draws in a box, was not asked here: the scoring's rules are
 left as they are, and its flag `r` moves on no fit of these sheets.
@@ -8164,7 +8167,7 @@ reference at one stroke on each of ten sheets; they were not read again here, an
 may close. The
 gap rule's reach of 0.51 of a step is that guard and is left as it is. One thing the
 rounding costs it: a gap of half a step along y may be written 0.031 point long, which is
-0.517 of a step and over the reach, so on a page whose grid is found by this rule a
+0.517 of a step and over the reach (issue 155), so on a page whose grid is found by this rule a
 driver's half-step start along y could be refused. No such stroke is on these pages, and
 the reach is not widened for it.
 
@@ -8263,26 +8266,50 @@ under change in an open pull request and was not altered.
 shows a grid, an arc with no chord in it is a `CIRCLE` where
 
 - the subpaths it has segments in make one closed loop as the file has them: every end of
-  one is, to the last decimal, an end of one other (or its own other end);
-- every segment of those subpaths that is not the arc's is a curve (`c`) that no arc and
-  no ellipse took, of some length and no longer than one step of the grid and a thousandth
-  of a point, with both control points within a thousandth of the line of its chord and no
-  further than that reach past its ends;
-- the arc's two ends are no further apart than the same reach;
-- the sweep it lacks is no more than 1.1 times what those pieces subtend on its circle,
-  nor than 20 degrees (the bounds of the gap rule; the 19 lack 0.998 to 1.006 of it).
+  one is, to the last decimal, an end of one other (or its own other end), and they are one ring, not several;
+- one segment of those subpaths, and only one, is not the arc's: a curve (`c`) that no arc
+  and no ellipse took, of some length and no longer than one step of the grid and a
+  thousandth of a point, with both control points within a thousandth of the line of its
+  chord and no further than that reach past its ends;
+- that piece runs from one end of the arc to the other: its two ends are the arc's two
+  ends, the same points of the file;
+- the arc is short of a whole turn, and by no more than 20 degrees (the bound of the gap
+  rule).
 
-The circle is the fit the arc had. The pieces become its segments, so no entity is left
+The circle is the fit the arc had. The piece becomes its segment, so no entity is left
 over: one `CIRCLE` where there were an `ARC` and a `SPLINE`.
+
+**One piece, and why (the review before the pull request).** As first built the rule took
+every free segment of the loop that was a straight `c` of one step, however many, and
+bounded the sweep lacking by what they subtended together, which grows with each piece.
+Hand-built on the strokes of `ec41`: with the piece replaced by three (one step out of the
+circle, one across, one back: a notch one step deep; the same into the circle; and a spur
+out and back along one line), the curve plan leaves three splines, the 90 degree joints
+being corners, and that rule made one `CIRCLE` of all eight segments in each of the three,
+so the notch was lost. The rule now takes one piece. All 19 fits of the pairs have exactly
+one (the count of fits and of circles is the same with the two builds on every one of the
+2,426 pages), and the three figures are the arc and three splines with the rule on, as
+with it off. A V of two pieces of one step between two points one step apart, and two
+pieces in one line, have a point off the grid and were not built: such a page shows a
+finer grid, or none. With one piece that joins the arc's ends two things asked before are
+no longer questions: its ends are points the circle was fitted over, within the fit's own
+residual (0.005 mm at most on the 19), and the sweep the arc lacks is the angle between
+its own two ends, which is what the piece subtends (0.998 to 1.006 of it on the 19), so
+the bound of 1.1 times is gone. What is asked instead is that the arc is short of the
+turn: a joined run that went more than once round would lack less than nothing.
 
 **The bound, and what it lets through.** One step of the grid the page shows, 0.0212 mm on
 these sheets, and the thousandth of a point is for a step along an axis whose grid three
 decimals split (the part above), written 0.059 or 0.061. A piece that long cannot be told
 from a piece of the circle by any coordinate: on a grid no control point fits between two
-points one step apart, and a chord of one step is 0.0002 mm off a circle of r 0.3 mm and
-0.0011 off one of r 0.05. What says it is no flat is the operator: the file draws it with
+points one step apart. What says it is no flat is the operator: the file draws it with
 `c`, in the stroke of the arc, where a flat is a straight segment. So the rule lets through
-a real flat of one step that a writer drew with `c`, and nothing longer.
+a real flat of one step that a writer drew as a `c` curve between the arc's two ends, and
+nothing longer and nothing of more than one segment. On the three grids the sheets have
+(0.06, 0.12 and 0.24 point) that flat is 0.021, 0.042 or 0.085 mm long. The 20 degrees
+keep the rule to circles of 2.88 steps in radius or more (0.061, 0.122, 0.244 mm), where
+the middle of the flat is 0.044 of a step inside the circle: 0.0009, 0.0019 and 0.0037
+mm, and less as the radius grows (0.0002 mm at r 0.3 mm on the finest grid).
 
 **Before and after, the 326 pairs.**
 
@@ -8342,7 +8369,24 @@ grid unless said.
 | the two half strokes with the pieces as `l` | a `CIRCLE` at one and two steps; at five, two arcs at r 0.3 and 0.55 and a circle above | the same |
 
 Every cell with a straight segment reads the same with the rule off and on (75 cells of
-40). The rule changes the first and the third row at one step, and no other cell.
+40). The rule changes the first and the third row at one step, and no other cell. The
+table was measured again with the rule of one piece, and is the same.
+
+Three more figures, on the strokes of `ec41` and one built on the grid:
+
+| figure | rule off | rule on |
+|---|---|---|
+| the piece replaced by a notch of three pieces of one step, out of the circle or into it, or by a spur | an `ARC` of five curves and three `SPLINE`s | the same (a `CIRCLE` of eight segments as first built) |
+| the piece drawn as `l`, or the loop as one stroke closed by `h` over the step | a `CIRCLE`: arc recovery takes the straight segment (issue 153) | the same |
+| the second stroke begun a thousandth of a point off along y, at the page's other remainder | an `ARC` of five curves and a `SPLINE` | the same |
+| a loop through the eight grid points of a circle of 2.55 steps, r 0.105 mm on steps of 0.12 point, one piece of one step (22.6 degrees) | an `ARC` of four curves and a `SPLINE` | the same |
+
+The second row is why no page can show the rule refusing a straight segment: where the
+file has an `l` or an `h` of one step between the ends, arc recovery has taken it before
+the rule runs, and the read is a circle with the rule off (issue 153, not this rule's).
+The rule's own refusal is tested on the plan: the plan of the real strokes, asked of the
+same paths with the free piece made a straight segment between the same points, makes no
+circle.
 
 **Checks.** Every page of the paired folder, of the synthetic pairs and of the unpaired
 folders (2,426 pages) was read with the rule off and on: the fits, the circles and the
@@ -8361,7 +8405,7 @@ flat: a circle at flats of 1, 2 and 5 steps at every radius from 0.3 to 5 mm, at
 steps at r 0.3 and at 30 steps at r 1.08 and 2. So a D-shaped section whose flat is
 shorter than about the square root of 0.08 times the radius, in millimetres on the paper,
 is read as a whole circle, and was before. Whether that is wanted is a question about the
-tolerance and not about this rule; it is not filed and not changed.
+tolerance and not about this rule; it is issue 153 and is not changed here.
 
 **Limits.**
 
@@ -8371,6 +8415,9 @@ tolerance and not about this rule; it is not filed and not changed.
 - The loop must close in the file to the last decimal, and the page must show a grid. The
   same figure on a page with no grid, or with its two strokes a thousandth apart, is the
   arc and the spline it was.
+- The option turns this rule off and not the grid of the part above, which the two older
+  grid rules ask as well. With `bridgedCircles` set to `false` the read is that of 0.21.0
+  on every page measured, and not by construction.
 - The circle's radius and centre are those of the arc's fit, over the five curves: the
   points of the piece are not fitted. They are within 0.005 mm of it on the 19.
 - Where the piece comes before the arc in its painted path, the circle takes its piece
@@ -8382,13 +8429,15 @@ tolerance and not about this rule; it is not filed and not changed.
   `minimumRadius`, and the 20 degrees it may lack keep it to circles of three steps in
   radius or more.
 
-**Not verified.** Each guard of the rule has a hand-built stroke that it refuses, but
-three: the bound of 20 degrees, the bound on the sweep by what the pieces subtend, and a
-piece that an ellipse or a longer spline took; no stroke was built that only one of those
-refuses. Why arc recovery leaves the first piece out (above). The 13 `ARC`s of 356.5
+**Not verified.** Each guard of the rule has a test that only it fails, but four. That the
+subpaths are one ring and not several, and that the piece runs between the arc's ends,
+follow from the others where the arc is one run round the loop with one segment left
+over, and no stroke was built where they do not. A joined run of more than a whole turn
+was not built either, nor a piece that an ellipse or a longer spline took. Why arc
+recovery leaves the first piece out (above). The 13 `ARC`s of 356.5
 degrees from 106 chords in two strokes, about (243.459, 58.166) mm on thirteen sheets of
 Acrobat PDFWriter 4.0 (`mn71`, `mn72`, `oh70-1` and others), whose ends are 0.085 mm
-apart, two steps of that page's grid: not read against a reference, and not touched by
+apart, two steps of that page's grid (issue 154): not read against a reference, and not touched by
 this rule, which asks an arc with no chord. The OCCTSwiftIO side (a closed edge from each
 circle) was not run.
 

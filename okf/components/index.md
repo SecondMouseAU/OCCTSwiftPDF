@@ -467,25 +467,32 @@ timestamp: 2026-12-26
       beside them, so the rule is a stage of its own over the plan. **The rule**: on a page
       with a grid (`PageGrid`), an arc with no chord in it is a circle where the subpaths it
       has segments in end on each other exactly (every end of one is, to the last decimal,
-      an end of one other, or its own other end: one closed loop); every segment of those
-      subpaths that is not the arc's is a curve that no arc and no ellipse took, of some
-      length and no longer than one step plus the thousandth of a point a coordinate is
-      written to, with both control points within a thousandth of the line of its chord and
-      no further than that reach past its ends; the arc's two ends are no further apart
-      than the same reach; and the sweep it lacks is no more than 1.1 times what those
-      pieces subtend on its circle, nor than 20 degrees (the bounds of the gap rule). The
-      arc becomes a circle with the fit it had, the pieces become its segments (`owner`,
-      `segments` and `arc.curves` count them) and the curve plan's spline of each is
+      an end of one other, or its own other end, and they are one ring: one closed loop);
+      one segment of those subpaths and only one is not the arc's, a curve that no arc and
+      no ellipse took, of some length and no longer than one step plus the thousandth of a
+      point a coordinate is written to, with both control points within a thousandth of the
+      line of its chord and no further than that reach past its ends; that piece runs from
+      one end of the arc to the other (the same points of the file); and the arc is short
+      of the turn, by no more than 20 degrees (`gridGapMaximumLacking`). The piece's ends
+      are then points the circle was fitted over and the sweep lacking is what the piece
+      subtends, so neither is asked again; a notch or a spur of several pieces between the
+      ends is more than one segment and is left as read. The
+      arc becomes a circle with the fit it had, the piece becomes its segment (`owner`,
+      `segments` and `arc.curves` count it) and the curve plan's spline of it is
       dropped, so no entity is left over: the spline's piece number is gone, the pieces after
       it in its path are numbered one lower, and the circle is one of them where the piece
       came before the arc. A straight segment between the ends is a flat and
       fails the rule whatever its length, as does a piece of two steps, a loop that does
       not close in the file, and any page without a grid. On the 326 paired sheets it reads
       19 fits on 7 sheets, each on two reference `ARC`s of 180 degrees about one centre.
-      **The limits**: one writer and one family of sheets; a real flat of one step drawn
-      with a `c` operator is read as part of the circle; and the rule says nothing of a
+      **The limits**: one writer and one family of sheets; a real flat of one step (0.021,
+      0.042 or 0.085 mm on the three grids) drawn as a `c` curve between the arc's ends is
+      read as part of the circle, at most 0.044 of a step off it at the smallest radius the
+      20 degrees allow (2.9 steps); the rule says nothing of a
       flat drawn by `l` inside the arc's own stroke, which arc recovery takes into a mixed
-      run and closes where it lies within the tolerance (a `CIRCLE` in 0.20.0 already). The
+      run and closes where it lies within the tolerance (a `CIRCLE` in 0.20.0 already,
+      issue 153); and the option turns off this rule and not the grid it reads, which the
+      two rules above also ask (`gridGapCircles`). The
       experiment page has the strokes, the reference at each and the negatives ("A circle
       in two half strokes, one step short of the turn").
     - `splineChains`: each chain of two or more Bezier curves that no circle, arc or ellipse took,
