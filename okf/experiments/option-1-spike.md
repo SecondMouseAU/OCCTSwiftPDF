@@ -8603,7 +8603,7 @@ they differ:
 
 **The guard as built** (`Curves/ClosedCurvePieces.swift`, asked in
 `CurveClassifier.closedCurveCircle` before the harmonics; `PDF.ArcFitting.closedCurvePieces`,
-on by default, `false` gives the read of 0.21.0).
+on by default, `false` gives the read before this change).
 
 - A *hook* is a curve whose chord is no more than 1.5 steps of the file's rounding (the
   noise times the square root of 12), or three tolerances where that is more (0.03 mm, for
@@ -8656,8 +8656,28 @@ ends of lines that run to it from outside at four, and 12 ends and two lines acr
 one of `el31.pdf`, which the reference draws as a `CIRCLE`; the radius 9.6 per cent under
 on the symbol of `es06.pdf` and 13.1 over on `el06.pdf`, which is the driver's rounding
 of a circle of 4.4 and 3.5 steps to 4, and 0.2 to 3.9 per cent on the 16 others; another
-fit on the circle at 3, where the file draws a half twice). `pdfprobe digest` over the folder is the same to the byte, and `typed` over
-the synthetic pairs prints the same tables and the same three files of rows.
+fit on the circle at 3, where the file draws a half twice). `pdfprobe digest` over the
+folder is the same to the byte, and `typed` over the synthetic pairs prints the same
+tables and the same three files of rows.
+
+**On the reader of 0.22.0**, with which this change was merged (the grid of 121 more
+Distiller sheets, and the circle in two half strokes), everything was measured again. The
+rule asks the noise of the stroke's own coordinates and not the page's grid, so the 422
+are asked with the same grid and the same noise as before, each is a circle still, and the
+table of `arc-pairs` is that of 0.22.0 to the byte: 265,950 fits, 80,824 circles, 185,126
+arcs, 254,145 matched, 3,961 unmatched, 112,502 with no fit; `digest` and `typed` the
+same. The option's `false` is the read of 0.22.0. The hand-built tables above are of
+0.21.0 and move by a few strokes on the 0.0212 mm grid, none by this change: the rule of
+0.22.0 for a circle in two half strokes takes 18 of the 7,040 polygons of that grid
+whose arc is all the stroke but one straight side of a step (5 squares, 5 octagons, 4
+pentagons, 3 hexagons and a triangle of 0.05 to 0.15 mm of half-width, up to 0.013 mm and
+22 per cent of the radius from the outline; each is an `ARC` and a `SPLINE` with
+`bridgedCircles` off), and 10 of the 720 hexagons of the issue's table, whose fine rows
+become 166, 249 and 208. In the first table the other stages' squares on that grid go
+from 111 to 116, the hexagons from 88 to 91, the pentagons from 76 to 81, the octagons
+from 108 to 114, and the rule's own counts fall by at most two a cell. One more true
+circle of 32 curves is read. The table of flats in the next part is the same on 0.22.0,
+cell for cell.
 
 **What a refused stroke becomes.** What it is with `closedCurveCircles` off, kind for kind
 on all 3,009 strokes refused here: the arcs the tolerances took of it, each an `ARC`, and
@@ -8781,14 +8801,39 @@ a reference `CIRCLE`. The lines are one and two steps of a device of 1,200 to th
   as the driver's closing line is, and the file cannot tell them apart: there the read
   should stay as it is.
 
-**The change it needs** is in `Arcs/ArcRecovery.swift`, which another branch holds: in
-`evaluate` (or in `verdict`, for a run that is a whole circle), a line between curves
-whose length is over the larger of 4.5 tolerances and 1.5 steps of the subpath's rounding
-ends the run, as a corner does, so the curves become an arc that ends at the flat and the
-flat stays a `LINE`. Before it is adopted the 2,449 must be read again (all should stay),
-and every other fit of `input == .mixed` on the pairs that changes must be listed: there
-are arcs of one curve and one line of 0.021 to 0.030 mm among them (199 at a radius of
-0.055 mm alone), which the bound keeps, and longer ones were not counted.
+**The change it needs** is in `Arcs/ArcRecovery.swift`, which another branch holds, in
+`evaluate`, where the middles of the chords of a run with curves are gathered: a line of
+such a run that is longer than the larger of 4.5 tolerances and 1.5 steps of the subpath's
+grid makes the run infeasible, as a point over the tolerance does. The question it asks of
+a straight segment inside a run of curves is its length, where the reader now asks only
+how far its middle is from the circle. A run of chords alone is not asked. The search then
+ends the arc at the flat and the flat stays a `LINE`.
+
+**That change measured in a scratch build** (the reader of 0.22.0 with this branch and
+the six lines above, not committed anywhere). Hand-built, in exact numbers: every flat of
+0.085 mm or more is an `ARC` and a `LINE` (2,360 strokes, each those two entities), and
+the flats of 0.021 and 0.042 mm are circles still, as the closing lines of the pairs
+are. On the grid of 0.0212 mm the 620 circles with a flat over 0.045 mm are gone and 652
+of the 746 with a shorter one stay (the rounding lengthens some of those past the
+bound); on 0.0423 mm 100 are gone and 110 stay; on 0.0847 mm, where the bound is 1.5
+steps, 8 of 10 stay. On the 326 pairs: **no circle changes, and all 2,449 that close
+with a line are circles still.** 15 arcs on 12 of Distiller's sheets become 13: 11 arcs
+of one or two curves and a line (`danmen1.pdf`, `ec03.pdf`, `ec27.pdf`, `ec40.pdf`,
+`el36.pdf`, `en41.pdf`, `en48.pdf`, `en61.pdf`, `rinjikus.pdf`, two on `en59.pdf`) lose
+the line and are arcs of their curves, each on the same reference arc as before, 1.5 to
+31 degrees shorter, and from 0.002 to 0.010 mm off their circle to 0.0002 to 0.0025; the
+radius error against the reference falls on nine (4.4 to 0.9 per cent on the two of
+`en59.pdf`, 3.9 to 1.3 on `ec27.pdf`, 9.7 to 5.8 on `ec40.pdf`) and rises on two (0.1 to
+2.8 per cent on `ec03.pdf`, 0.01 to 1.2 on `el36.pdf`). Two
+pairs of arcs of curves, on `el17.pdf` and `en08.pdf`, become one arc each, of 69 and 170
+degrees, since the search starts elsewhere once the run with the line is gone. The
+headline goes from 265,950 fits to 265,948, the arcs from 185,126 to 185,124, matched
+from 254,145 to 254,143, the unmatched stay 3,961, and the reference circles and arcs
+with no fit go from 112,502 to 112,503; which reference lost its fit was not found (the
+two arcs gone were listed on the same references as the arcs that replace them). With
+the bound asked only of a run with a single line the table is the same, row for row.
+The 11 lines were not read against the reference one by one: whether each is a short
+straight the drawing has or the end of a neighbouring line is not known.
 
 ### Known limits of the spike reader
 
