@@ -8243,6 +8243,101 @@ a refused stroke were measured from the ends of the entities (an arc's from its 
 and not through OCCTSwiftIO. `--dashes marked` and `merged` and `--min-lines 8` were not
 run.
 
+### A circle with a flat, drawn as one stroke: where the flat is lost (2026-12-27)
+
+Issue 153: four curves of a circle and a flat between the ends of the first and the last,
+drawn with `l` or closed by `h`, are read as a whole `CIRCLE`. This part finds the stage and
+measures it; **nothing in the reader is changed by it**. The shapes are hand-built; no D
+of this kind was found on a real sheet.
+
+**The stage is arc recovery**, not the closed curve rule: `planClosedCurveCircle` leaves a
+stroke with a chord in it alone. In `ArcRecovery.evaluate` a line inside a run with curves
+is one more piece of the run: its middle is held to the tolerance of the circle and its
+step to `maximumLineStepDeg`, and nothing asks whether a circle has a line there. So a
+flat of length L on a circle of radius r passes wherever its sagitta, L squared over 8 r,
+is within the tolerance (0.01 mm, more with the noise of a grid). Of 2,386 circles read
+here 2,368 have `decidedBy == .gates` and are the same with `chainCircles` off and with
+`gridGapCircles` off; 18, all with a flat of one step, are by the test of chains. `l` and
+`h` read the same in every cell.
+
+Read as a `CIRCLE`, of 40 placements, by the length of the flat in steps (on a grid, the
+grid's own step; in exact numbers, five decimals of a point, a step of the length named),
+with the longest flat that is lost in any placement:
+
+| Numbers | r (mm) | 1 | 2 | 5 | 10 | 30 | 60 | Longest flat lost: length, share of r, sagitta |
+|---|---|---|---|---|---|---|---|---|
+| exact, steps of 0.0212 mm | 0.3 | 40 | 40 | 40 | 0 | | | 0.106 mm, 0.35, 0.0047 mm |
+| exact, steps of 0.0212 mm | 0.55 | 40 | 40 | 40 | 0 | 0 | | 0.106 mm, 0.19, 0.0025 mm |
+| exact, steps of 0.0212 mm | 1 | 40 | 40 | 40 | 40 | 0 | 0 | 0.212 mm, 0.21, 0.0056 mm |
+| exact, steps of 0.0212 mm | 2 | 40 | 40 | 40 | 40 | 0 | 0 | 0.212 mm, 0.11, 0.0028 mm |
+| exact, steps of 0.0212 mm | 5 | 40 | 40 | 40 | 40 | 0 | 0 | 0.212 mm, 0.042, 0.0011 mm |
+| exact, steps of 0.0423 mm | 0.3 | 40 | 40 | 0 | 0 | | | 0.085 mm, 0.28, 0.0030 mm |
+| exact, steps of 0.0423 mm | 0.55 | 40 | 40 | 0 | 0 | | | 0.085 mm, 0.15, 0.0016 mm |
+| exact, steps of 0.0423 mm | 1, 2 | 40 | 40 | 40 | 0 | 0 | 0 | 0.212 mm, 0.21 and 0.11, 0.0056 and 0.0028 mm |
+| exact, steps of 0.0423 mm | 5 | 40 | 40 | 40 | 40 | 0 | 0 | 0.423 mm, 0.085, 0.0045 mm |
+| exact, steps of 0.0847 mm | 0.3 | 40 | 0 | 0 | | | | 0.085 mm, 0.28, 0.0030 mm |
+| exact, steps of 0.0847 mm | 0.55, 1, 2 | 40 | 40 | 0 | 0 | 0 | | 0.169 mm, 0.31 to 0.085, 0.0066 to 0.0018 mm |
+| exact, steps of 0.0847 mm | 5 | 40 | 40 | 40 | 0 | 0 | 0 | 0.423 mm, 0.085, 0.0045 mm |
+| 0.0212 mm | 0.3 | 38 | 37 | 29 | 0 | | | 0.106 mm, 0.35, 0.0047 mm |
+| 0.0212 mm | 0.55 | 39 | 38 | 37 | 15 | 0 | | 0.212 mm, 0.38, 0.0103 mm |
+| 0.0212 mm | 1 | 34 | 34 | 36 | 32 | 0 | 0 | 0.212 mm, 0.21, 0.0056 mm |
+| 0.0212 mm | 2 | 39 | 39 | 36 | 34 | 0 | 0 | 0.212 mm, 0.11, 0.0028 mm |
+| 0.0212 mm | 5 | 37 | 38 | 38 | 35 | 18 | 0 | 0.635 mm, 0.13, 0.0101 mm |
+| 0.0423 mm | 0.3 | 12 | 7 | 0 | 0 | | | 0.085 mm, 0.28, 0.0030 mm |
+| 0.0423 mm | 0.55 | 17 | 9 | 1 | 0 | | | 0.212 mm, 0.38, 0.0103 mm |
+| 0.0423 mm | 1 | 9 | 7 | 2 | 0 | 0 | | 0.212 mm, 0.21, 0.0056 mm |
+| 0.0423 mm | 2 | 8 | 1 | 4 | 0 | 0 | 0 | 0.212 mm, 0.11, 0.0028 mm |
+| 0.0423 mm | 5 | 9 | 5 | 1 | 13 | 0 | 0 | 0.423 mm, 0.085, 0.0045 mm |
+| 0.0847 mm | 0.3, 0.55 | 0 | 0 | 0 | 0 | | | none |
+| 0.0847 mm | 1 | 2 | 0 | 0 | 0 | | | 0.085 mm, 0.085, 0.0009 mm |
+| 0.0847 mm | 2 | 1 | 0 | 0 | 0 | 0 | | 0.085 mm, 0.042, 0.0004 mm |
+| 0.0847 mm | 5 | 1 | 1 | 0 | 0 | 0 | 0 | 0.169 mm, 0.034, 0.0007 mm |
+
+In exact numbers every flat with a sagitta of 0.0066 mm or less is lost at all 40
+placements and every one of 0.0101 mm or more is kept at all 40; none was tried between.
+The issue's counts (1, 2 and 5 steps at every radius from 0.3 mm, 10 from 0.55, 30 at 5)
+are the rows of a step of 0.0212 mm but for its two last cells, which have sagittas of
+0.0103 and 0.0101 mm and are kept here; the pages of the issue were not rebuilt, and how
+its circle differs was not found.
+
+**The circles of the pairs that close with a line.** At 0.21.0 the 326 pairs have 2,449
+circles of four curves and one line in one subpath, all by the tolerances, all from
+Acrobat PDFWriter in numbers of three decimals: 2,375 on 31 sheets with a line of
+0.0212 mm on a radius of 0.276 mm (0.077 of the radius, a sagitta of 0.0002 mm), and 74 on
+three sheets (`2120.pdf`, `h15a.pdf`, `h15b.pdf`) with a line of 0.0423 mm on a radius of
+0.213 mm (0.199 of the radius, a sagitta of 0.0011 mm). Every one of the 2,449 is at a
+`POINT` of the reference (a marker the drawing has as a point and the driver draws as a
+small circle), so the reference says where each is and not what shape it has; none is on
+a reference `CIRCLE`. The lines are one and two steps of a device of 1,200 to the inch.
+
+**What tells a closing line from a flat, and what does not.**
+
+- *The sagitta against the tolerance* is the question the reader asks now, and it is the
+  defect: every flat of the table that is lost has a sagitta of 0.0103 mm or less.
+- *The length as a share of the radius* does not: the 74 circles of the pairs have 0.199,
+  and the flats lost in exact numbers have 0.004 to 0.35.
+- *The length itself* does, as far as these two sets go. The lines of the pairs are 0.0212
+  and 0.0423 mm, and a real circle whose stroke is closed by `h` over a gap of a
+  thousandth of a millimetre is far under either. So a line in a run with curves that is
+  longer than a bound is a flat, and the bound that keeps all 2,449 is over 0.0423 mm:
+  4.5 tolerances (0.045 mm) keeps them and refuses every flat of the exact rows from
+  0.085 mm. A flat of 0.021 or 0.042 mm in exact numbers (the first columns of the first
+  two sets) is as long as the line of the pairs and stays a circle. The hook of the
+  closed curve rule (1.5 steps of the file's rounding or three tolerances, 0.03 mm in
+  these files) would refuse the 74, which nothing in the reference shows to be anything
+  but markers. On a grid of 0.0423 mm or coarser a flat of one step is a line of one step
+  as the driver's closing line is, and the file cannot tell them apart: there the read
+  should stay as it is.
+
+**The change it needs** is in `Arcs/ArcRecovery.swift`, which another branch holds: in
+`evaluate` (or in `verdict`, for a run that is a whole circle), a line between curves
+whose length is over the larger of 4.5 tolerances and 1.5 steps of the subpath's rounding
+ends the run, as a corner does, so the curves become an arc that ends at the flat and the
+flat stays a `LINE`. Before it is adopted the 2,449 must be read again (all should stay),
+and every other fit of `input == .mixed` on the pairs that changes must be listed: there
+are arcs of one curve and one line of 0.021 to 0.030 mm among them (199 at a radius of
+0.055 mm alone), which the bound keeps, and longer ones were not counted.
+
 ### Known limits of the spike reader
 
 - A dashed line is a line type only where the writer used the dash operator, unless
