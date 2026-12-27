@@ -353,15 +353,51 @@ struct GridGapCircleTests {
         let before = page.fittedDrawing(PDF.ArcFitting(gridGapCircles: false))
         let after = page.fittedDrawing()
         #expect(before.fits.count { $0.shape == .circle } == 0)
-        #expect(after.fits.count { $0.shape == .circle } == 109)
+        // The sheet also has 127 circles of one unit, which the option reads from where
+        // their strokes end (issue 139): each was an arc of two curves and a spline.
+        let unit: Double = 0.24 * 25.4 / 72
+        #expect(after.fits.count { $0.shape == .circle && $0.radius > unit } == 109)
+        #expect(after.fits.count { $0.shape == .circle && $0.radius <= unit } == 127)
         #expect(after.fits.count == before.fits.count)
-        #expect(after.drawing.entities.count == before.drawing.entities.count)
-        // Each is the arc it was, but for its kind.
-        for (was, now) in zip(before.fits, after.fits) {
+        #expect(after.drawing.entities.count == before.drawing.entities.count - 127)
+        #expect(after.drawing.counts.spline == before.drawing.counts.spline - 127)
+        func named(_ fitted: PDF.FittedDrawing) -> [String: PDF.ArcFit] {
+            var out: [String: PDF.ArcFit] = [:]
+            for fit in fitted.fits {
+                out[fitted.drawing.identity(ofEntityAt: fit.entityIndex).locator] = fit
+            }
+            return out
+        }
+        let earlier = named(before)
+        let later = named(after)
+        #expect(earlier.count == before.fits.count && later.count == after.fits.count)
+        var whole = 0
+        var small = 0
+        for (name, now) in later {
+            guard let was = earlier[name] else {
+                Issue.record("\(name) is a fit only with the option on")
+                continue
+            }
+            if now.shape == .circle, now.radius <= unit {
+                // The circle of one unit: half a unit in radius, where the arc of two of
+                // its curves was wider.
+                #expect(was.shape == .arc && was.segments == 2 && now.segments == 4)
+                #expect(abs(now.radius - unit / 2) < 0.0001)
+                #expect(was.radius > now.radius)
+                small += 1
+                continue
+            }
+            // Each of the rest is the arc it was, but for its kind and its place among
+            // the entities.
             var same = now
             (same.shape, same.startDeg, same.endDeg) = (was.shape, was.startDeg, was.endDeg)
+            same.entityIndex = was.entityIndex
             #expect(same == was)
-            if now.shape == .circle { #expect(was.shape == .arc && was.segments == 4) }
+            if now.shape == .circle {
+                #expect(was.shape == .arc && was.segments == 4)
+                whole += 1
+            }
         }
+        #expect(whole == 109 && small == 127)
     }
 }
