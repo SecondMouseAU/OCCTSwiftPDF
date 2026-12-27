@@ -359,11 +359,13 @@ timestamp: 2026-12-26
       the rule on the pairs are four curves of 70 to 92 degrees and two such pieces. So the
       stroke may have two *hooks* at most (a curve whose chord is no more than 1.5 steps of
       the file's rounding, or three tolerances where that is more, and under a third of the
-      stroke's longest chord; one curve of no length is not counted), and its other curves
+      stroke's longest chord; one curve of no length is not counted; and a joint where the
+      stroke repeats its point, a side the rounding left nothing of, is a hook of no chord,
+      however many points are written there, issue 160), and its other curves
       must each sweep the same angle about the centre, to within twice the bound on a point
       over the radius. A polygon with rounded corners has a side between every two corners:
-      a third hook where rounding left the side a step, a curve of another sweep where it is
-      longer. And where the tolerance decides and not the noise, the stroke must be within
+      a third hook where rounding left the side a step or nothing, a curve of another sweep
+      where it is longer. And where the tolerance decides and not the noise, the stroke must be within
       a fifth of a per cent of the radius of its circle, with 3.5 noises and half its
       longest hook more, which is what refuses a rounded shape in exact numbers. A stroke
       that is refused is read as with `closedCurveCircles` off: an `ARC` for each run the
@@ -389,9 +391,14 @@ timestamp: 2026-12-26
       and 34 of 1,164 of 0.05 to 2.5 mm, all in 8 or 12 curves at 1.2 steps of radius or less;
       none on the 0.021 mm grid. A true circle cut into curves of unequal sweep is refused
       too where the difference is over what two moved ends add, and stays the arcs the
-      tolerances had made of it; none was found. `closedCurvePieces = false` gives the
-      read of 0.22.0. The property is not a parameter of the initialiser: set it on a
-      value.
+      tolerances had made of it; none was found. A writer that repeats its point at every
+      joint of a circle writes what a polygon whose sides rounded to nothing is, and its
+      circle stays arcs too: of 600 hand-built circles of four curves so written on the
+      0.085 mm grid 23 are a `CIRCLE` where 597 were; none was found on the pairs, and
+      circles of 4 to 12 curves with the point between their halves only, as Distiller
+      writes it, lose none. **The loop of `bridgedCircles` is asked the same** (below).
+      `closedCurvePieces = false` gives the read of 0.22.0. The property is not a parameter
+      of the initialiser: set it on a value.
     - `gridGapCircles` (on by default; it needs none of the others): **a stroke of curves
       alone that goes once round and ends half a step of the page's grid from where it
       starts** is a `CIRCLE` and not an `ARC` (`Arcs/Page+GridGapCircle.swift`, issue 138).
@@ -521,7 +528,16 @@ timestamp: 2026-12-26
       `segments` and `arc.curves` count it) and the curve plan's spline of it is
       dropped, so no entity is left over: the spline's piece number is gone, the pieces after
       it in its path are numbered one lower, and the circle is one of them where the piece
-      came before the arc. A straight segment between the ends is a flat and
+      came before the arc. With `closedCurvePieces` on, **the loop must also be cut as a
+      circle is cut** (issue 164): its strokes are put in the order of the ring, one drawn
+      the other way being turned round, and `ClosedCurvePieces` is asked about the arc's
+      circle with the grid's step as the rounding, so the one piece must be a hook (under
+      a third of the loop's longest chord), there are two hooks at most and the other
+      curves are of one sweep. A refused arc stays an arc and its piece a spline. Of
+      7,040 hand-built polygons on the 0.021 mm grid 18 were a `CIRCLE` by this rule and 2
+      are; the price is 9 of 47,970 hand-built circles, all of 14 to 32 curves at 3 to 6
+      steps of radius, and every one of the 19 on the pairs is kept. A straight segment
+      between the ends is a flat and
       fails the rule whatever its length, as does a piece of two steps, a loop that does
       not close in the file, and any page without a grid. On the 326 paired sheets it reads
       19 fits on 7 sheets, each on two reference `ARC`s of 180 degrees about one centre.
