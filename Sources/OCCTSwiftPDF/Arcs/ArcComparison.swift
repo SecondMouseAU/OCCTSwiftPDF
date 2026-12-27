@@ -180,8 +180,13 @@ extension PDF {
     /// Of those, which may be on several circles, the choice is first among the arcs whose
     /// two ends the fit's two ends are at, each within ``endNoise``, where there is one or
     /// more: such an arc is the fit's own as far as ends can say, and a short fit's own
-    /// angles and centre, which the rest of the order goes by, say less (issue 122). A
-    /// whole circle of the reference is not among them, and a fitted circle has no ends to
+    /// angles and centre, which the rest of the order goes by, say less (issue 122). Ends
+    /// that near do not show it of a fit or an arc little longer than the noise, so such an
+    /// arc must also be on the circle the fit's points are nearest, within
+    /// ``ownCircleTolerance`` of the least any candidate is off, and have more than half of
+    /// itself under the fit and more than half of the fit within it as seen from its
+    /// centre. A whole circle of the reference is not among them, nor an `ARC` of a whole
+    /// turn, whose two ends are one point, and a fitted circle has no ends to
     /// ask. Where no arc is so, the choice is among all. Among those, the fit is paired
     /// with the one it lies
     /// along for the greatest length, measured on the fit; of those within
@@ -267,7 +272,8 @@ extension PDF {
     /// (issue 140). On such a sheet a whole turn may be nearer the next reference circle in
     /// than its own, so of the reference's whole circles about one centre, within
     /// `tolerance`, those the layout does not give for the turn's radius are left out where
-    /// it gives one; and a match says whether the turn is drawn as the layout draws its
+    /// it gives exactly one, but never one of the turn's own radius within
+    /// ``DeviceLayout/onHalf`` of a unit, which is an accurately drawn circle's; and a match says whether the turn is drawn as the layout draws its
     /// reference (``ArcMatch/followsLayout``), which is then no error of the reader's.
     /// Nothing else differs, and which fits are matched does not.
     public static func compareArcs(
@@ -473,6 +479,30 @@ extension PDF {
             return found
         }
 
+        /// Whether `option` is the fit's own arc as far as its ends and its points can say.
+        ///
+        /// Three things are asked. Its two ends are within ``endNoise`` of the fit's two
+        /// ends. No other option's circle has the fit's points nearer by more than
+        /// ``ownCircleTolerance``, `nearest` being the least any option is off: the points
+        /// of a short fit say which circle it is on where its centre does not, and a tiny
+        /// arc of another circle beside a piece of a long arc has ends as near. And more
+        /// than half of the arc is under the fit and more than half of the fit within the
+        /// arc, as seen from the arc's centre: an arc much shorter or much longer than a fit
+        /// of the length of the noise has ends as near too. An `ARC` of a whole turn is not
+        /// asked: its two ends are one point.
+        func isOwn(_ option: Option, of fit: ArcFit, nearest: Double) -> Bool {
+            guard let ends = option.ends, ends <= Self.endNoise,
+                option.off <= nearest + Self.ownCircleTolerance
+            else { return false }
+            let drawn =
+                option.run?.span
+                ?? option.round.span.map { ArcSpan(from: $0.start, to: $0.end) } ?? .whole
+            guard drawn.sweep < 360 else { return false }
+            let seen = ArcStretch.span(of: fit, about: option.round.centre)
+            let both: Double = seen.shared(with: drawn)
+            return both > drawn.sweep / 2 && both > seen.sweep / 2
+        }
+
         // How many times the reference has each circle and arc.
         let copies = Self.copyGroups(
             of: rounds.map { round in
@@ -535,24 +565,33 @@ extension PDF {
             // circle, and may be nearer the next one in: of the reference's whole circles
             // about one centre, those the layout does not give are no option beside one it
             // gives (``DeviceLayout``).
+            // That is done only where the layout says which: one circle about the centre
+            // follows it, and the one left out neither follows it nor has the turn's own
+            // radius, as an accurately drawn circle's reference has.
             if let layout, isTurn(fit) {
                 let given = found.filter {
                     $0.isWhole && layout.follows(drawn: fit.radius, reference: $0.round.radius)
                 }
+                let accurate: Double = DeviceLayout.onHalf * layout.step
                 found.removeAll { option in
-                    option.isWhole
-                        && !layout.follows(drawn: fit.radius, reference: option.round.radius)
-                        && given.contains {
-                            $0.round.centre.distance(to: option.round.centre) <= tolerance
-                        }
+                    guard option.isWhole,
+                        !layout.follows(drawn: fit.radius, reference: option.round.radius),
+                        abs(option.round.radius - fit.radius) > accurate
+                    else { return false }
+                    let about = given.filter {
+                        $0.round.centre.distance(to: option.round.centre) <= tolerance
+                    }
+                    return about.count == 1
                 }
             }
             for number in found.indices { found[number].number = number }
             // An arc of the reference whose two ends the fit's two ends are within the noise
             // of an end of is the fit's own as far as ends can say, and the choice is among
             // such arcs where there is one: a short fit's own angles and its centre say less
-            // (issue 122).
-            let own = found.filter { ($0.ends ?? Double.infinity) <= Self.endNoise }
+            // (issue 122). Ends that near say little of a fit or an arc not much longer than
+            // the noise, so the arc is also asked what the fit's points say (`isOwn`).
+            let nearest: Double = found.map(\.off).min() ?? 0
+            let own = found.filter { isOwn($0, of: fit, nearest: nearest) }
             let pool = own.isEmpty ? found : own
             // Among those the fit stands for the one
             // it lies along for the greatest length, whichever circle that is on: the nearest
@@ -703,6 +742,16 @@ extension PDF {
     /// numbers to seven digits, so two arcs of one circle differ by a part in a few million of
     /// coordinates in the thousands, which a scale of 1:20 to 1:100 brings to this on the paper.
     static let sameCircleTolerance = 1e-4
+
+    /// How much farther, in millimetres on the paper, the points of a fit may be from the
+    /// circle of a reference arc than from the nearest circle it may have, for that arc to
+    /// be the fit's own by its ends (issue 122).
+    ///
+    /// Of the 13,802 fits of the 326 pairs that have a choice and an arc with both ends
+    /// within ``endNoise`` of their own, 13,754 are nearest that arc's circle, 39 are within
+    /// this of the nearest and 9 are farther; every fit the ends gave another arc is nearest
+    /// it. A fifth of the end noise.
+    static let ownCircleTolerance = 0.01
 
     /// How much worse, in millimetres on the paper, a fit may be on another reference for
     /// ``compareArcs(_:with:placedBy:within:onCircle:)`` to give it that one where it shares

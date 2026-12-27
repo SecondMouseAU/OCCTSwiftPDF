@@ -7134,6 +7134,30 @@ then circle, then angles, then the file). Where none has, nothing changes. The p
 step takes, of two moves as much worse, the one with the smaller end error on the new
 reference first.
 
+**What ends within 0.05 mm do not show** (found in review, before any release). For a
+fit or an arc not much longer than the noise, ends that near say little: a piece of
+0.04 mm of a long arc has both its ends within 0.05 mm of both ends of any arc of 0.005
+to 0.09 mm beside it, on a circle 0.03 mm away as well as on its own, and with the rule
+as first written that tiny arc was the only one asked and the long arc the piece lies
+on was dropped, which is what issue 110 was about. Built by hand (pieces of 0.02, 0.04,
+0.08 and 0.15 mm, three tiny arcs, both orders of the file), all 18 cases went to the
+tiny arc. Of the 78 fits the rule moved, the fits are 0.069 to 10.5 mm long with a
+median of 0.174, and the arcs taken 0.063 to 10.5 mm with a median of 0.189: 4 fits and
+4 arcs are under 0.1 mm, 11 and 11 under 0.15, so a bound on the length alone would
+give up 5 to 11 of them. What tells the 78 apart is the fit's points: in all of them
+the arc taken is on the circle the fit's points are nearest of all its candidates
+(13,754 of the 13,802 fits that have a choice and an arc with ends that near; 39 are
+within 0.01 mm of the nearest and 9 farther), though the nearer circle by centre and
+radius is another. So an arc is the fit's own by its ends only where three things hold:
+its two ends are within 0.05 mm of the fit's; the fit's points are no farther from its
+circle than from the nearest candidate's by more than 0.01 mm
+(`PDF.ownCircleTolerance`); and more than half of the arc is under the fit and more
+than half of the fit within the arc, as seen from the arc's centre, which a tiny arc on
+the fit's own circle fails. A reference `ARC` of a whole turn, whose two ends are one
+point, is not asked. **On the 326 pairs this changes no fit**: the table with the bound
+is that without it, row for row, so the hand-built cases do not occur there and the 71
+smaller end errors are all kept.
+
 **Orderings tried**, each against 0.19.0 on the 326 pairs (fits whose reference or end
 error changes; the number matched is 249,849 in every row):
 
@@ -7172,10 +7196,12 @@ to 192, and those under half along their reference 502 to 483.
 
 **What the order was built for** (issue 110). The tests of "A fit on two circles of the
 reference" pass unchanged: a fit beside a small circle and a large one, the pieces of a
-long arc, a whole circle over two halves, a tie in length. A piece of a long arc has
-its end error on that arc as large as the arc is long, so a short arc beside it is
-taken only where both the piece's ends are within 0.05 mm of the short arc's, which is
-a fit that is the short arc. One test of the pairing was rewritten: it gave a fit an
+long arc, a whole circle over two halves, a tie in length. A piece of a long arc that
+is itself well over the noise in length has its end error on that arc as large as the
+arc is long, and a short arc beside it is taken only where both the piece's ends are
+within 0.05 mm of the short arc's. That alone does not make the piece the short arc
+where either is little longer than the noise; the part above on what ends do not show
+has the bound that was added for it. One test of the pairing was rewritten: it gave a fit an
 arc with its own ends and a radius 0.0005 mm off beside a longer arc of its exact
 radius, and asked for the longer as the nearer circle; the arc with the fit's ends is
 now taken, and the test asks the same of an arc a degree longer at each end.
@@ -7186,7 +7212,11 @@ of the fits; an arc with the fit's ends before a nearer whole circle; a piece of
 arc beside a shorter arc with nearer ends, which keeps the long arc, and the same piece
 beside an arc with its own ends, which it takes; and two moves of the parting as much
 worse, of which the one with the smaller end error is made. Each fails on the order as
-it was.
+it was. For the bound: pieces of 0.02 to 0.15 mm of a long arc beside a tiny arc of a
+circle 0.03 mm away, which keep the long arc; an arc under half the fit's length on
+the fit's circle, which is not taken for the fit's own; and an `ARC` of a whole turn
+0.005 mm off beside a `CIRCLE` under the fit, which has it. Each fails without the
+bound.
 
 **Checks.** `digest` is byte-identical with 0.19.0 over the 326 PDFs, and no column of
 the fit differs in the table. With the fits of every pair reversed the sorted tables
@@ -7287,14 +7317,26 @@ box, and `2120.pdf`, `h15a.pdf` and `h15b.pdf`, whose circles are chords, do not
 it) show a layout where there are five or more and four in five are within 0.06 unit of
 a whole number of units and a half (`PDF.DeviceLayout`). The writer's name is not asked.
 Which rule the sheet follows is read from the turns that have one reference circle to be
-paired with: a reference over half a unit above `k` can only be the fraction dropped, one
-under `k` only the nearest unit, and the more of the two says which; where neither is
-more, a reference that either rule allows is taken.
+paired with (a circle the reference draws twice is one): a reference over half a unit
+above `k` can only be the fraction dropped, one under `k` only the nearest unit. Radii
+are counted and not turns, since five equal holes are one sample: the turns at a half
+unit must be of three different radii for the sheet to show a layout, and a rule is
+taken where turns of three different radii say it and more say it than say the other;
+otherwise a reference that either rule allows is taken. A reference radius may be 0.05
+unit past either end of the range a rule allows (`DeviceLayout.atBoundary`): one of
+exactly `k` units computes as a hair under, and a placement's scale leaves as much (a
+turn of 2.5 units on a reference of 2.955 on two sheets).
 
 | | Sheets with a step | showing a layout | fraction dropped | nearest | either |
 | --- | --- | --- | --- | --- | --- |
-| Acrobat PDFWriter | 116 | 82 | 81 | 0 | 1 |
-| Acrobat Distiller | 52 | 4 | 0 | 3 | 1 |
+| Acrobat PDFWriter | 116 | 82 | 70 | 0 | 12 |
+| Acrobat Distiller | 52 | 3 | 0 | 2 | 1 |
+
+(As first written, one turn decided the rule and turns were counted: 81 and 1 for
+PDFWriter, and four Distiller sheets, 3 nearest and 1 either. Eleven of PDFWriter's
+went from the fraction dropped to either, `en07.pdf` from nearest to either, and one
+Distiller sheet with turns of under three radii shows no layout now. No pairing
+changed by it.)
 
 The 34 of PDFWriter's with a step and no layout have under five whole turns of curves,
 or circles from chords. Of the 52 of Distiller's, 48 have 0.11 to 0.77 of their whole
@@ -7308,14 +7350,14 @@ PDFWriter's. That is a limit of this change.
 **(a) The radius error in units.** `ArcMatch.radiusErrorSteps` has it for every fitted
 circle on a whole circle of the reference where the page has a step (26,609 fits), and
 `ArcMatch.followsLayout` says whether a whole turn of curves is drawn as the sheet's
-layout draws its reference. On the 86 sheets 20,288 whole turns of curves are matched
-with a whole circle, and 20,195 follow the layout: 17,567 of PDFWriter's 17,573, and
-2,628 of 2,715 on the four Distiller sheets. Their radius error is -1.46 to 0.00 units
-with a median of -1.03. Of the 93 that do not, 87 are on three Distiller sheets
+layout draws its reference. On the 85 sheets 20,288 whole turns of curves are matched
+with a whole circle, and 20,197 follow the layout: 17,569 of PDFWriter's 17,573, and
+2,628 of 2,715 on the three Distiller sheets. Their radius error is -1.46 to 0.00 units
+with a median of -1.03. Of the 91 that do not, 87 are on those three Distiller sheets
 (`en07.pdf` 53, `es07.pdf` 25, `es20.pdf` 9) and are circles not drawn at a half
-unit. Of the six of PDFWriter's, four are read below; the other two (`to20000r.pdf` and
-`to20000s.pdf`, one each) are a turn of 2.5 units on a reference of 2.96, 0.04 unit
-under what the fraction dropped allows.
+unit. The four of PDFWriter's are read below. (`to20000r.pdf` and `to20000s.pdf` have
+one turn each of 2.5 units on a reference of 2.955, 0.045 unit under what the fraction
+dropped allows: they follow, by the 0.05 unit allowed at the end of a range.)
 
 **(b) The reference circle the layout gives.** Of the reference's whole circles about
 one centre, within the on-circle tolerance, those the layout does not give for a turn's
@@ -7328,10 +7370,20 @@ the one of 0.7504 mm (8.86 units: -0.115 mm, -1.36 units), which had no fit. All
 twelve follow the layout and none shares its reference. References with no fit 116,802
 to 116,796; fits sharing a stretch 184 to 172; any flag 1,687 to 1,675.
 
-The issue counts ten such turns. The census before the change has eleven whole turns
-that neither rule allows on sheets that show a layout: those six, two on `dd16.pdf`,
-two on `tm5000.pdf` and one on `en59.pdf`. The other five were read and are not a
-choice between two circles the fit may have:
+The preference acts only where the layout says which circle: exactly one of the
+circles about the centre follows it, and the one left out neither follows it, within
+the 0.05 unit, nor has the turn's own radius within 0.06 unit, as the reference of an
+accurately drawn circle has. As first written it left out every circle that did not
+follow where any did, so a ring's own circle a hair under `k` units, or an accurate
+circle's, lost to a circle half a unit out that happened to follow; built by hand that
+gave the wrong circle, and on the pairs it changed no pairing.
+
+The issue counts ten such turns. The census before the change, over every sheet with a
+step, has eleven whole turns at a half unit that neither rule allows: those six, two
+on `dd16.pdf`, two on `tm5000.pdf` and one on `en59.pdf`, a Distiller sheet that shows
+no layout (43 of its 100 whole turns are at a half unit) and so is not among the
+sheets or the counts above. The other five were read and are not a choice between two
+circles the fit may have:
 
 - `dd16.pdf`, a turn of 19.5 units (1.652 mm) about (250.549, 87.649) on a reference
   circle of 1.5634 mm, and one of 4.5 units (0.382 mm) about (41.867, 95.574) on one of
@@ -7375,10 +7427,16 @@ six rows above and the six beside them.
 whose references are over the whole number, under it, both and too few; what each rule
 makes of a reference radius; a sheet of four rings and a symbol of two rings about one
 centre, drawn at 7.5 and 6.5 units for references of 8.86 and 7.39, in which each ring
-has its own circle in five orders of the fits and both orders of the file, and with no
-step the outer ring has the inner circle as before; the same sheet 1.07 times the size,
-which shows no layout and is paired by the nearer circle; a ring with only the wrong
-circle in reach, which keeps it and does not follow; and circles of half a unit for
+has its own circle in five orders of the fits and both orders of the file, and a step
+of 0 gives the comparison made without one; the same sheet 1.07 times the size,
+which shows no layout and is paired as with no step; a ring with only the wrong
+circle in reach, which keeps it and does not follow; a ring whose reference is exactly
+`k` units or 0.04 either side, with a circle half a unit out about the same centre,
+which keeps its own; an accurately drawn circle beside a circle the rule gives, which
+keeps its own; sheets of the nearest unit and of either rule through the comparison; a
+circle from chords, which is not asked the layout and does not show one; radii counted
+and not turns; `PDF.Page.deviceStep` on pages written by hand with a grid and without
+(`PageDeviceStepTests`); and circles of half a unit for
 references of 1.03, 1.5 and 1.99 units, which follow, are under half their reference's
 radius and are not doubted, where with no step, or for a reference of 2.2 units, they
 are.
@@ -7400,7 +7458,7 @@ with no fit and none from dashes go from 114,734 to 114,709.
 **Not verified.** One family of sheets and one CAD program's references, as in the
 parts above. The fits read by coordinates are those named in the three parts (more than
 50, 37 and 11); the classes and the counts are by script. The rule of the nearest unit
-rests on four Distiller sheets. The one-unit circle is tested on arcs written by hand
+rests on two Distiller sheets. The one-unit circle is tested on arcs written by hand
 and not on a sheet, the reader of 0.19.0 having none as a whole turn.
 
 ### Known limits of the spike reader

@@ -49,10 +49,27 @@ extension PDF {
         static let leastShare = 0.8
 
         /// The fewest whole turns of curves that show a layout.
+        static let fewestTurns = 5
+
+        /// The fewest different radii, in units, among the turns drawn at a whole number
+        /// and a half for a sheet to show a layout, and the fewest among the turns that
+        /// say which rule it follows for them to say so.
         ///
         /// A radius is within ``onHalf`` of a half by chance about one time in eight, so
-        /// four of five are there by chance under one time in a thousand.
-        static let fewestTurns = 5
+        /// three different radii are all there by chance about one time in five hundred.
+        /// Equal circles are one sample of that, however many there are (five equal holes
+        /// say what one says), so radii are counted and not turns.
+        static let fewestRadii = 3
+
+        /// How far, in units, a reference radius may be past the end of the range a rule
+        /// allows and still follow it.
+        ///
+        /// The reference's radius is placed on the paper by a scale that was fitted, and is
+        /// held in the file to seven digits: one of exactly `k` units computes as a hair
+        /// under, and on two sheets of the pairs a turn of 2.5 units has a reference of
+        /// 2.955 units. Less than ``onHalf``, so that a reference of the turn's own radius
+        /// is never the nearest unit's by this alone.
+        static let atBoundary = 0.05
 
         /// The whole number of units `k` for which `radius`, in millimetres on the paper,
         /// is `k - 1/2` units within ``onHalf``, or `nil` for a radius that is not drawn so.
@@ -68,12 +85,12 @@ extension PDF {
         ///
         /// `drawn` is `k - 1/2` units, and `reference` is from `k` up to `k + 1` units
         /// (``Rule/truncated``), within half a unit of `k` (``Rule/nearest``) or either
-        /// (``Rule/either``).
+        /// (``Rule/either``), each range taken ``atBoundary`` wider at both ends.
         public func follows(drawn: Double, reference: Double) -> Bool {
             guard let whole = units(ofRadius: drawn) else { return false }
             let over: Double = reference / step - Double(whole)
-            let dropped = over >= 0 && over < 1
-            let rounded = abs(over) <= 0.5
+            let dropped = over >= -Self.atBoundary && over < 1 + Self.atBoundary
+            let rounded = abs(over) <= 0.5 + Self.atBoundary
             switch rule {
             case .truncated: return dropped
             case .nearest: return rounded
@@ -86,33 +103,48 @@ extension PDF {
         ///
         /// `turns` has, for each whole turn of curves the page has, its radius and the radii
         /// of the reference's whole circles it may be paired with, all in millimetres on the
-        /// paper. The sheet is laid out in units where there are ``fewestTurns`` of them and
-        /// ``leastShare`` are drawn at a whole number of units and a half. Which rule it
-        /// follows is read from the turns that have one reference circle to be paired with,
-        /// so that the answer does not hang on a choice between two: those whose reference
-        /// is over half a unit above `k` are the fraction dropped and cannot be the nearest,
-        /// those whose reference is under `k` are the nearest and cannot be the fraction
-        /// dropped, and the more of the two says which. Where neither is more it is
-        /// ``Rule/either``.
+        /// paper. The sheet is laid out in units where there are ``fewestTurns`` of them,
+        /// ``leastShare`` are drawn at a whole number of units and a half, and those are of
+        /// ``fewestRadii`` different radii. Which rule it follows is read from the turns
+        /// that have one reference circle to be paired with, so that the answer does not
+        /// hang on a choice between two; a circle the reference draws twice, the radii
+        /// within ``PDF/sameCircleTolerance``, is one. Those whose reference is over half a
+        /// unit above `k` are the fraction dropped and cannot be the nearest, and those
+        /// whose reference is under `k` are the nearest and cannot be the fraction dropped,
+        /// each by more than ``atBoundary``. The rule is the one that turns of
+        /// ``fewestRadii`` different radii say and that more radii say than say the other;
+        /// with fewer, or as many for each, it is ``Rule/either``.
         static func shown(
             step: Double, turns: [(radius: Double, references: [Double])]
         ) -> DeviceLayout? {
             guard step > 0, step.isFinite, turns.count >= fewestTurns else { return nil }
             var layout = DeviceLayout(step: step, rule: .either)
             var onHalf = 0
-            var dropped = 0
-            var rounded = 0
+            var radii = Set<Int>()
+            var dropped = Set<Int>()
+            var rounded = Set<Int>()
             for turn in turns {
                 guard let whole = layout.units(ofRadius: turn.radius) else { continue }
                 onHalf += 1
-                guard turn.references.count == 1 else { continue }
-                let over: Double = turn.references[0] / step - Double(whole)
-                if over > 0.5, over < 1 { dropped += 1 }
-                if over < 0, over >= -0.5 { rounded += 1 }
+                radii.insert(whole)
+                guard let reference = turn.references.first,
+                    turn.references.allSatisfy({
+                        abs($0 - reference) <= PDF.sameCircleTolerance
+                    })
+                else { continue }
+                let over: Double = reference / step - Double(whole)
+                if over > 0.5 + atBoundary, over < 1 + atBoundary { dropped.insert(whole) }
+                if over < -atBoundary, over >= -0.5 - atBoundary { rounded.insert(whole) }
             }
-            guard Double(onHalf) >= leastShare * Double(turns.count) else { return nil }
-            if dropped > rounded { layout.rule = .truncated }
-            if rounded > dropped { layout.rule = .nearest }
+            guard Double(onHalf) >= leastShare * Double(turns.count),
+                radii.count >= fewestRadii
+            else { return nil }
+            if dropped.count >= fewestRadii, dropped.count > rounded.count {
+                layout.rule = .truncated
+            }
+            if rounded.count >= fewestRadii, rounded.count > dropped.count {
+                layout.rule = .nearest
+            }
             return layout
         }
     }

@@ -125,12 +125,13 @@ struct ArcOwnEndsTests {
         // 100 degrees at 1 mm about the reference's centre: a piece of an arc of 200
         // degrees, whose ends are 0.8 mm and more from its own. An arc 0.1 mm out from 3 to
         // 97 degrees has its ends 0.12 mm from the fit's, which is nearer and not at them,
-        // and 0.105 mm less of the fit: the long arc has it. Its ends 0.03 mm from the
-        // fit's, the same arc is the fit's own.
+        // and 0.105 mm less of the fit: the long arc has it. An arc 0.005 mm out from 1 to
+        // 99 degrees has its ends 0.018 mm from the fit's and the fit's points as near as
+        // the long arc has them, within 0.01 mm: that one is the fit's own.
         let fit = Quality.fit(at: Along.centre, radius: 1, from: 0, to: 100)
         let long = Along.arc(1, from: 300, to: 140)
         let beside = Along.arc(1.1, from: 3, to: 97)
-        let own = Along.arc(1.02, from: 1, to: 99)
+        let own = Along.arc(1.005, from: 1, to: 99)
         for (entities, expected) in [([long, beside], 0), ([beside, long], 1)] {
             let result = try Self.compare([fit], entities)
             #expect(result.matches.map(\.reference) == [expected])
@@ -142,6 +143,95 @@ struct ArcOwnEndsTests {
             #expect(result.matches.map(\.reference) == [expected])
             let ends = try #require(result.matches.first?.endpointError)
             #expect(ends < 0.04, "\(ends)")
+        }
+    }
+
+    @Test("a short piece of a long arc keeps it beside a tiny arc of another circle")
+    func shortPieceBesideATinyArc() throws {
+        // Pieces of 0.02 to 0.15 mm of an arc of 200 degrees at 1 mm, each exactly on it.
+        // Beside each, on a circle 0.03 mm out, a tiny arc whose two ends are within 0.05 mm
+        // of the piece's two ends: one of the piece's own angles, one of 0.005 mm at its
+        // middle, and one that runs 0.02 mm past it at each end. Ends that near say
+        // nothing of a piece no longer than the noise, and the piece's points are on the
+        // long arc: it keeps it.
+        let long = Along.arc(1, from: 300, to: 140)
+        let perMillimetre: Double = 180 / Double.pi
+        for length in [0.02, 0.04, 0.08, 0.15] {
+            let sweep: Double = length * perMillimetre
+            let fit = Quality.fit(at: Along.centre, radius: 1, from: 40, to: 40 + sweep)
+            let middle: Double = 40 + sweep / 2
+            var beside = [Along.arc(1.03, from: 40, to: 40 + sweep)]
+            if length <= 0.08 {
+                let tiny: Double = 0.0025 * perMillimetre
+                beside.append(Along.arc(1.03, from: middle - tiny, to: middle + tiny))
+            }
+            if length <= 0.04 {
+                let past: Double = 0.02 * perMillimetre
+                beside.append(Along.arc(1.03, from: 40 - past, to: 40 + sweep + past))
+            }
+            for tiny in beside {
+                // What the test rests on: alone, the tiny arc has the fit, with its ends
+                // within the noise of the fit's.
+                let alone = try #require(try Self.compare([fit], [tiny]).matches.first)
+                let near = try #require(alone.endpointError)
+                #expect(near <= PDF.endNoise, "\(length) \(near)")
+                for (entities, expected) in [([long, tiny], 0), ([tiny, long], 1)] {
+                    let result = try Self.compare([fit], entities)
+                    #expect(result.matches.map(\.reference) == [expected], "\(length)")
+                    #expect(result.matches.first?.radiusError == 0, "\(length)")
+                }
+            }
+        }
+    }
+
+    @Test("an arc half the fit's length on its circle is not its own by its ends")
+    func tinyArcOnTheSameCircle() throws {
+        // A fit of 0.17 mm about a centre that is loose, as a short fit's is: its own arc is
+        // on a circle of twice the radius that touches it, with ends 0.01 mm from its own.
+        // An arc of that circle under half as long at the fit's middle has its ends
+        // 0.046 mm from the fit's, within the noise, and is not the fit: with the fit's own
+        // arc there, that one has it; without, the tiny arc is not taken for it by its
+        // ends, and the choice is among all by the order as it was.
+        let (fit, own, nearer) = Self.scene(at: Along.centre)
+        let middle = 269.15
+        let centre = Self.out(0.202, at: middle - 180, from: Along.centre)
+        func arc(_ half: Double) -> DXF.Entity {
+            .arc(
+                center: centre, radius: 0.375, startDeg: middle - half, endDeg: middle + half,
+                layer: "0", color: 7)
+        }
+        let tiny = arc(6)
+        let alone = try #require(try Self.compare([fit], [tiny]).matches.first)
+        let near = try #require(alone.endpointError)
+        #expect(near <= PDF.endNoise && near > 0.04, "\(near)")
+        for entities in [[tiny, own, nearer], [nearer, own, tiny]] {
+            let result = try Self.compare([fit], entities)
+            #expect(result.matches.map(\.reference) == [1])
+        }
+        for (entities, at) in [([tiny, arc(65), nearer], 0), ([nearer, arc(65), tiny], 2)] {
+            let result = try Self.compare([fit], entities)
+            try #require(result.matches.count == 1)
+            #expect(result.matches[0].reference != at)
+        }
+    }
+
+    @Test("an ARC of a whole turn is no arc with ends: the nearer circle has the fit")
+    func wholeTurnArc() throws {
+        // A fit of 358 degrees at 1 mm, whose two ends are 0.035 mm apart. A reference
+        // `ARC` from 0 to 0 degrees, 0.005 mm off, is a whole turn whose two ends are one
+        // point, within the noise of both of the fit's; the `CIRCLE` exactly under the
+        // fit is the nearer circle and has it, as before the ends were asked.
+        let fit = Quality.fit(at: Along.centre, radius: 1, from: 1, to: 359)
+        let turn: DXF.Entity = .arc(
+            center: DXF.Point(Along.centre.x + 0.005, Along.centre.y), radius: 1, startDeg: 0,
+            endDeg: 0, layer: "0", color: 7)
+        let circle: DXF.Entity = .circle(center: Along.centre, radius: 1, layer: "0", color: 7)
+        let alone = try #require(try Self.compare([fit], [turn]).matches.first)
+        if let ends = alone.endpointError { #expect(ends <= PDF.endNoise, "\(ends)") }
+        for (entities, expected) in [([turn, circle], 1), ([circle, turn], 0)] {
+            let result = try Self.compare([fit], entities)
+            #expect(result.matches.map(\.reference) == [expected])
+            #expect(result.matches.first?.referenceIsCircle == true)
         }
     }
 

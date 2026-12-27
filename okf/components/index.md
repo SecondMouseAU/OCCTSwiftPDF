@@ -1001,10 +1001,18 @@ timestamp: 2026-12-26
     of a radius ([the experiment](../experiments/option-1-spike.md), "A fit on the circle of
     its reference"). A fit may be on several circles of the reference, and each may hold
     several arcs. Where one or more reference arcs have both ends within 0.05 mm
-    (`PDF.endNoise`) of the fit's two ends, the choice is among those arcs alone (issue 122:
+    (`PDF.endNoise`) of the fit's two ends, the choice is among those arcs alone. Such an
+    arc must also be on the circle the fit's points are nearest of all its candidates,
+    within 0.01 mm (`PDF.ownCircleTolerance`), and have more than half of itself under
+    the fit and more than half of the fit within it as seen from its centre, since ends
+    that near say little of a fit or an arc not much longer than the noise; a reference
+    `ARC` of a whole turn is not asked (issue 122:
     the rest of the order goes by the fit's own centre and angles, which are loose for a
-    short fit, and gave 78 fits of the 326 pairs an arc of a nearer circle in place of
-    their own; [the experiment](../experiments/option-1-spike.md), "A fit on the arc its two
+    short fit. On the 326 pairs 78 fits have another reference by it: 71 leave an arc of
+    a nearer circle for an arc with their own ends and a smaller end error, 5 leave a
+    whole circle for such an arc, and 2 that were on their own arc and its neighbour as
+    one go to a whole circle, wrong before and after until the cover of arcs laid end
+    to end was asked from their centres, below; [the experiment](../experiments/option-1-spike.md), "A fit on the arc its two
     ends are at"); where none has, among all. Among those, the fit is paired with the one it lies along for the greatest length, in
     millimetres measured on the fit so that it says the same of two radii; of those within
     0.1 mm of the greatest (the noise of two ends, so an end a little past its arc does not
@@ -1097,13 +1105,16 @@ timestamp: 2026-12-26
     gives the radius error of a fitted circle on a whole reference circle in steps, and
     asks the sheet's whole turns of curves whether they show a layout
     (`PDF.DeviceLayout`, in `ArcComparison.layout`: five or more turns, four in five
-    within 0.06 unit of a whole number of units and a half; the rule, the reference's
+    within 0.06 unit of a whole number of units and a half, and those of three different
+    radii; a reference may be 0.05 unit past the end of the range a rule allows; the rule, the reference's
     radius with its fraction dropped, rounded to the nearest unit, or either, is read
-    from the turns with one reference circle in reach and not from the writer's name).
+    from the turns with one reference circle in reach, where turns of three different radii
+    say it, and not from the writer's name).
     On such a sheet a turn of `k - 1/2` units is drawn up to a unit and a half inside
     its reference and may be nearer the next circle in, so of the reference's whole
     circles about one centre (within the on-circle tolerance) those the layout does not
-    give for the turn's radius are left out where it gives one, and `followsLayout` says
+    give for the turn's radius are left out where it gives exactly one (and never one of
+    the turn's own radius within 0.06 unit, an accurately drawn circle's), and `followsLayout` says
     that the turn is drawn as the layout draws its reference, which is no error of the
     reader's; `ArcMatch.radiusIsDoubtful` (a radius over twice or under half the
     reference's, the flag `r` of `pdfprobe`) is false for such a turn, as for the
