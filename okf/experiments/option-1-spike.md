@@ -6891,13 +6891,19 @@ The 125 of the last row are what the rule must not close, and the reference agre
 they are arcs: 115 are paired, every one with a reference `ARC` (of 180 to 353.9 degrees,
 94 of them of 330 or more), and 3 are not paired. Three of the reference arcs are of 350
 degrees or more (two on `el23.pdf` of 353.9 degrees with ends 0.32 mm apart, one on
-`en31.pdf` of 352.5 degrees with ends 0.085 mm apart); all three are on pages with no grid.
+`en31.pdf` of 352.5 degrees with ends 0.085 mm apart); all three are on pages where
+`PageGrid` finds no grid.
 The nearest any of the 125 comes to the rule is `es28.pdf` (Distiller, grid of 0.06 pt),
 three rings of 336 to 339 degrees whose ends are 0.12 to 0.14 mm apart, which is 5.8 units.
-On pages with no grid the ends come as near as 0.021 mm (`el39.pdf`, a ring of 347 degrees
-of radius 0.09 mm that is paired with a reference arc of 180 degrees; whether it is a whole
-circle read as an arc is issue 144), the gap of the driver's circles at 600 to the
-inch: a length cannot be the test, and the grid is.
+On pages where no grid is found the ends come as near as 0.021 mm (`el39.pdf`, a ring of
+347 degrees of radius 0.09 mm that is paired with a reference arc of 180 degrees; whether it
+is a whole circle read as an arc is issue 144), the gap of the driver's circles at 600 to
+the inch: a length cannot be the test, and the grid is.
+(Corrected 2026-12-27: "no grid is found" is not "has no grid". 121 of Distiller's 173
+paired sheets, these three among them, lie on steps of 0.06 point that `PageGrid` misses,
+because the grid's offset along y falls on half a thousandth of a point and the file's
+three decimals split it in two; issue 147, and the part on issue 144 below. The ring of
+`el39.pdf` is two arcs, not a circle.)
 Reference arcs of 359.8 degrees (issue 129) are drawn from chords on these sheets, not from
 curves, and are not in this census.
 
@@ -7043,8 +7049,10 @@ point, with the option off and on.
   (0.085 mm across), where the closed stroke is no circle.
 - One stray pen position off the page's grid turns the rule off for that page, without a
   word: the page is read as 0.18.1 read it. No page of the corpus has one.
-- On a page with no grid nothing is read by this rule, and whole turns there end as near as
-  0.021 mm to their start (issue 144 is one).
+- On a page where no grid is found nothing is read by this rule, and whole turns there end
+  as near as 0.021 mm to their start (issue 144 is one, and is two arcs). 121 of
+  Distiller's sheets have a grid that the search does not find (issue 147; corrected
+  2026-12-27).
 - The stroke must be the subpath. A circle with something else in its subpath, one of whose
   curves another fit took, or one joined from two strokes is left as it was. None of the
   18,394 is such.
@@ -7060,7 +7068,7 @@ point, with the option off and on.
 at another resolution, writes the same stroke. The OCCTSwiftIO side (a closed edge from
 each such circle) was not run.
 
-### Small whole circles the reference has not: rivets of another revision (2026-12-27)
+### Small whole circles that the reference has none of (2026-12-27)
 
 Issue 143, a study and no change to the reader. Since 0.19.0 closed the driver's circles,
 679 whole circles on nine paired sheets are fits with no reference circle or arc: `tr1` 123,
@@ -7075,7 +7083,8 @@ point (radii of 0.0635 mm, 455 of them; 0.106, 29; 0.149, 195). The stroke of `t
 starts `354.6 391.44 m` has its box from 354.24 to 354.6. They are stroked and not filled:
 the content stream of `tr1.pdf` has 10,328 `l`, 3,592 `m`, 3,592 `S` and 2,144 `c`, and text;
 no `f`, no `B`, no `h`. They stand in rows and columns along the gusset plates and frame
-members of wagon underframes, where a rivet or a bolt is drawn. So they are no shape text
+members of wagon underframes, where a rivet or a bolt would be drawn: that they are rivets
+is read from where they stand, and no legend says so. They are no shape text
 (strokes, not glyphs), no dots of a hatch or of a dotted line type (each is four curves
 round a centre, and the rows follow the plates), and no filled dots.
 
@@ -7100,7 +7109,8 @@ of any kind is within 0.05 mm for 166 of them, within 0.1 mm for 213 and within 
 edge or the centre line the rivets sit on, not the sides of a polygon. The reference does
 draw small circles, 2,814 of r 0.2 mm or less on the nine sheets, at other places.
 
-**The reference is another revision of the drawing.** The PDFs were printed on 23 January
+**The reference looks to be another revision of the drawing.** That is inferred from the
+shares below, not from a revision mark on either side. The PDFs were printed on 23 January
 2000 from `.jwc` files (`tr1y.jwc`, `tm16000y.jwc` and so on); the DXFs are a later
 conversion, and the two differ in content well beyond the dots. `pdfprobe pairs` has the
 share of each side's lines the other covers within 0.2 mm:
@@ -7120,11 +7130,11 @@ to 13 % of the PDF's lines are not in the reference.
 **So the reader is right.** The file has 679 whole stroked circles and the typed read has
 679 `CIRCLE`s, each with the radius of its box (the driver's truncation leaves the file's
 circle half a unit to a unit and a half under the drawing's, as the part on the driver's
-circles above has it). The reference holds another revision that lacks these rivets. No
-change to the reader follows.
+circles above has it). The reference has no circle at any of them, and the likeliest
+reason is that it holds another revision. No change to the reader follows.
 
-**What the scoring should do** (described here, not built: the scoring is under change in
-another branch). "Unmatched fit" counts these as if the reader had invented them. Two
+**What the scoring should do** (issue 149; described here, not built: the scoring is under
+change in another branch). "Unmatched fit" counts these as if the reader had invented them. Two
 things would say what they are:
 
 - A class of its own for a fit that is a whole circle the file strokes as one subpath of
@@ -7253,7 +7263,8 @@ under the same option). On a page that shows a grid, a stroked subpath is one `C
   least.
 
 The smallest radius asked is half a step of the grid the page shows, and not
-`minimumRadius`: the grid is what says that so small a stroke is a circle, and the bound is
+`minimumRadius` while that option is at its default or under it (the limits below have the
+rest): the grid is what says that so small a stroke is a circle, and the bound is
 relative, since at 0.02 mm a length of a few thousandths says nothing. The circle is fitted
 over the points of the stroke read from its end, so the rounded start is no point of it,
 and its centre is the centre of the box to 0.0001 mm. The arc of two curves and the splines
@@ -7323,8 +7334,8 @@ each at 0.12 point.
   curves, at r 0.0557, was over half and was not counted, though it was no part of any
   circle in the file. A ratio of radii says nothing of a circle of one unit from this
   driver; the scoring would have to ask the driver's layout instead (a reference circle
-  of 1 to 2 units is drawn in a box of one), which is described in the report and not
-  built.
+  of 1 to 2 units is drawn in a box of one), which belongs with what issue 140 asks of the
+  scoring and is not built here.
 - *No other fit there.* No other fit has its centre within 0.1 mm at 6,192. The other 12
   are six pairs of the same circle drawn twice by the file (`dd13r` 2, `dd13t` 2, `wa10000`
   1, `wa12000` 1); the four pairs at 0.24 point were two arcs on one reference circle
@@ -7351,8 +7362,12 @@ four decimals with only the start rounded, which is what the file shows.
   0.002 mm from a circle at that size. With the bound as a share of the radius none is.
 
 **Checks.** `pdfprobe typed` over the synthetic pairs prints the same tables with the two
-builds, and `pdfprobe digest` the same line for every synthetic PDF: none of them has a
-grid of a device and a stroke of this kind.
+builds, and `pdfprobe digest` the same line for every synthetic PDF and for the 462 of the
+paired folder: the digest is of `drawing()`, which this does not change, and no synthetic
+PDF has a grid of a device and a stroke of this kind. Each guard of the rule has a
+hand-built stroke that only it refuses, but one: no page was built on which an ellipse
+takes a part of such a stroke, and that guard is tested on a plan put in that state by
+hand.
 
 **Limits.**
 
@@ -7361,9 +7376,21 @@ grid of a device and a stroke of this kind.
 - The circle is half a device unit in radius, which is what the file has, and 0.5 to 1.5
   units under the drawing's. A caller gets a `CIRCLE` of r 0.021 or 0.042 mm, under
   `minimumRadius`: the option no longer bounds every fit from below where the page has a
-  grid and the option `gridGapCircles` is on. The doc comments of the two options in
-  `ArcFitting.swift` do not say so yet (the file is under change in other open pull
-  requests and was left alone).
+  grid and the option `gridGapCircles` is on. That holds while `minimumRadius` is at its
+  default or under it: a caller who raises it over the default is asking for no smaller
+  fit, so it is then asked of this circle too, and a stroke whose circle is under it is
+  left as it was read (the gap rule needs no such care: its circle is an arc the
+  tolerances took, of which the option was asked). The doc comments of the two options
+  say so.
+- Four curves that are a circle from their end in a box of no whole number of steps, 1.5
+  units say, are left as they were read, by intent: a driver that lays out in whole units
+  cannot draw that box, so the grid does not say that the start was rounded, and the rule
+  takes only what the grid explains. Such a stroke is a true circle with a stray start,
+  and it is not read; none was found.
+- At 300 to the inch the arc and the spline of a stroke become one entity. Where the
+  painted path has more subpaths after it, the pieces that follow are numbered one lower
+  than before (`p1:op70:2` becomes `p1:op70:1`). The driver's usual stroke is a path of
+  one subpath, where nothing follows.
 - A real stroke of four quarter curves round a circle of whole grid steps whose `m` stands
   up to half a step off its end is read as that circle. The driver's is the only one found.
 - A circle of one unit drawn with something else in its subpath, or in more or fewer than
@@ -7430,7 +7457,7 @@ today: on the 121 sheets no subpath of curves alone ends more than nothing and n
 0.51 of a step from its start, so neither grid rule would find a stroke. And a grid on these
 pages would let the gap rule close a real ring with an opening of half a step should one
 occur, on a writer whose rings are real: the gain is nothing and the risk is not nothing.
-It is described in the report as a defect of the grid search, for the maintainer.
+The defect of the grid search is issue 147.
 
 **Census.** First pages of the 461 PDFs of the paired folder, the pages with no grid (159
 files with a stroked subpath of curves alone; 171,345 such subpaths, 139,173 of them
@@ -7470,7 +7497,7 @@ arc and `el39`'s lens and gain no circle. Nothing is changed.
 paired sheets (79 Distiller's, 9 of MicroArts PDF Exchange): 77 are paired with one
 reference `ARC` (of 318.5 degrees or more but `el39`'s), 2 on `dt71.pdf` with none, and 9
 with two reference arcs of 180 degrees each. Those 9 are a defect of another kind, found
-here and not changed: on `ec02.pdf` (1), `ec41.pdf` (4) and `ec42.pdf` (4) a circle of r
+here and not changed (issue 148): on `ec02.pdf` (1), `ec41.pdf` (4) and `ec42.pdf` (4) a circle of r
 0.55 or 1.08 mm is drawn as two strokes, each a half circle of two curves, and one of the
 two has a straight curve of one step (0.06 point) at each end, so that the halves meet
 exactly and the loop closes. The reader joins the two strokes into one `ARC` of 357.8 or

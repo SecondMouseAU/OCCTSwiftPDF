@@ -487,13 +487,20 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   the box to 0.0001 mm. **Its radius is half a step of the grid, 0.042 mm at 300 to the
   inch and 0.021 at 600, which is under `minimumRadius` (0.05 mm by default)**: for this
   one rule the least radius is half a step of the grid the page shows, and
-  `minimumRadius` is not asked, so a caller that relied on no fit being smaller than that
-  option must now allow for these on a page with a grid. That is the file's circle; the
+  `minimumRadius` is not asked while it is at its default or under it, so a caller that
+  relied on no fit being smaller than the default must now allow for these on a page with
+  a grid. A caller who has raised `minimumRadius` over its default keeps what was asked:
+  the option is then asked of this circle as of every other fit, and a stroke whose circle
+  is under it is left as it was read. **Piece numbers**: at 300 to the inch two pieces of
+  the stroke, the arc `p1:op<n>:0:FITTED` and the spline `p1:op<n>:1:FITTED`, become one,
+  so where the same painted path has more subpaths after it their pieces are numbered one
+  lower than before (`p1:op<n>:2` becomes `p1:op<n>:1`). A path of one subpath, which is
+  the driver's usual stroke, has nothing after it and no other identity moves. That is the file's circle; the
   drawing's is half a unit to a unit and a half larger, by the driver's truncation. In
   OCCTSwiftIO each becomes a closed edge. On the 326 paired sheets 6,204 strokes on 41
   sheets become circles, all from Acrobat PDFWriter 3.0J: 1,907 at 300 to the inch (1,831
-  of them on a reference `CIRCLE` as the arc was, 76 on the one sheet whose reference is
-  another drawing) and 4,297 at 600 to the inch, every one on a reference `CIRCLE` that
+  of them on a reference `CIRCLE` as the arc was, 76 on the one sheet whose reference
+  covers a third of it) and 4,297 at 600 to the inch, every one on a reference `CIRCLE` that
   had no fit. The fits go from 261,653 to 265,950, the circles from 74,601 to 80,805, the
   arcs from 187,052 to 185,145, and the reference circles and arcs with no fit from
   116,821 to 112,527; no fit is gone and no other fit changes, and the synthetic pairs
@@ -503,8 +510,10 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   `m` stands up to half a step off its end is read as that circle; small ovals, squares
   with rounded sides or corners, hexagons, obrounds and C shapes hand-built at 40
   placements read the same as before. A circle of one unit with anything else in its
-  subpath, or in more or fewer than four curves, is left as it was, and so is every
-  stroke on a page that shows no grid. One driver and one family of sheets. **No option is
+  subpath, or in more or fewer than four curves, is left as it was; so are four curves in
+  a box of no whole number of steps (the grid does not say their start was rounded), a
+  stroke of which an arc is joined with a neighbour's, and every stroke on a page that
+  shows no grid. One driver and one family of sheets. **No option is
   new**: `PDF.ArcFitting(gridGapCircles: false)` turns this off with the rule of 0.19.0 and
   gives the read of 0.18.1. `drawing()` is unchanged.
 

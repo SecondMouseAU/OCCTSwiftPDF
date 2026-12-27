@@ -419,7 +419,11 @@ timestamp: 2026-12-26
       a whole number of steps across to 0.02 of a step (`gridStartBoxSlack`) and one step at
       least. **The least radius here is half a step of the page's grid, not
       `minimumRadius`**: 0.042 mm at 300 to the inch and 0.021 at 600, which is the one
-      place a fit may be under that option. The arcs the plan took inside the subpath are
+      place a fit may be under that option's default of 0.05. That holds while the option
+      is at its default or under it; a caller's value over the default is passed to
+      `ArcRecovery.evaluate` as it is, so a stroke whose circle is smaller is left as read
+      (the gap rule's circle is an arc the tolerances took, of which the option was asked
+      already). The arcs the plan took inside the subpath are
       released (`ArcPlan.release`), the curve plan's splines of it are dropped, and the
       circle is added in their place (`ArcPlan.add`) with `segments` 4, `decidedBy`
       `.gates` and the identity `p1:op<n>:0:FITTED`; its centre and radius are fitted over
@@ -430,9 +434,11 @@ timestamp: 2026-12-26
       the inch, 4,297 at 600), 6,128 of them on a reference `CIRCLE`. **The limits**: one
       driver and one family of sheets; the radius is the file's, half a unit to a unit and
       a half under the drawing's; a real stroke of four quarters round a circle of whole
-      steps with its `m` up to half a step off its end is read as the circle. The doc
-      comments of `gridGapCircles` and `minimumRadius` in `ArcFitting.swift` do not name
-      this rule yet. The experiment page has the trace and the negatives ("The driver's
+      steps with its `m` up to half a step off its end is read as the circle. Four curves
+      in a box of no whole number of steps are left as read by intent: the grid does not
+      say that their start was rounded. Where the path has more subpaths after such a
+      stroke at 300 to the inch, their piece numbers fall by one, the arc and the spline
+      having become one entity. The experiment page has the trace and the negatives ("The driver's
       circle of one device unit, read from where its stroke ends").
     - `splineChains`: each chain of two or more Bezier curves that no circle, arc or ellipse took,
       cut where a joint turns by more than `cornerDeg` (10) plus what the rounding explains, is ONE

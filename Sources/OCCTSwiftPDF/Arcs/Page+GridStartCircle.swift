@@ -51,9 +51,11 @@ extension PDF.Page {
     ///   step at least.
     ///
     /// The least radius is half a step of the grid the page shows, not
-    /// ``PDF/ArcFitting/minimumRadius``: the driver's smallest circle is in a box of one unit,
-    /// 0.042 mm in radius at 300 to the inch and 0.021 at 600, and the grid is what says that
-    /// so small a stroke is a circle. The circle is fitted over the points of the stroke read
+    /// ``PDF/ArcFitting/minimumRadius`` at its default or under it: the driver's smallest
+    /// circle is in a box of one unit, 0.042 mm in radius at 300 to the inch and 0.021 at
+    /// 600, and the grid is what says that so small a stroke is a circle. Where the caller
+    /// has set that option over its default, it is asked as it is of every other fit, and a
+    /// stroke whose circle is under it is left as it was read. The circle is fitted over the points of the stroke read
     /// from its end, so the rounded start is no point of it. The arcs the tolerances took of
     /// the subpath and the splines of the rest are given up. A subpath that is one circle
     /// already, one of which an ellipse took a part, and one with an arc that goes on in
@@ -67,9 +69,10 @@ extension PDF.Page {
         let step = PageGrid.step(of: paths, scale: scale)
         guard step > 0 else { return }
         let reach = Self.gridGapSteps * step
-        // The box is asked of the circle, so the smallest radius is not asked of the fit.
+        // The box is asked of the circle, so the usual smallest radius is not asked of the
+        // fit. One that the caller raised is: it says what the caller will not have.
         var free = options
-        free.minimumRadius = 0
+        if options.minimumRadius <= PDF.ArcFitting().minimumRadius { free.minimumRadius = 0 }
         for (pathIndex, path) in paths.enumerated() where path.paint != .fill {
             for (subpathIndex, subpath) in path.subpaths.enumerated()
             where searched[pathIndex][subpathIndex] {
@@ -114,7 +117,9 @@ extension PDF.Page {
     /// The whole circle that the four curves `elements` are when read from where the last of
     /// them ends, in a box of a whole number of `step` millimetres, or `nil`.
     ///
-    /// `options` has no smallest radius: the box, of one step at least, is the bound.
+    /// `options` has the smallest radius asked, 0 for none: the box is then the bound. A box
+    /// must be one step at least, which is asked beside the whole number because a circle
+    /// under a fiftieth of a step across is within ``gridStartBoxSlack`` of no steps at all.
     static func gridStartCircle(
         _ elements: [ArcElement], step: Double, grid: Double, _ options: PDF.ArcFitting
     ) -> RecoveredArc? {
