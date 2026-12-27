@@ -224,6 +224,72 @@ struct ClosedCurvePiecesTests {
         #expect(RepeatedPointTests.kinds(circle.page.fittedDrawing().drawing) == ["CIRCLE"])
     }
 
+    // MARK: The bounds
+
+    /// A ring of arcs of the `sweeps` given, in degrees, end to end about the origin at a
+    /// radius of 10, each one curve; a sweep of 0 is a curve of no length.
+    static func ring(_ sweeps: [Double]) -> (curves: [ArcElement], circle: Circle) {
+        var curves: [ArcElement] = []
+        var from = 0.0
+        for sweep in sweeps {
+            if sweep == 0 {
+                let at = ArcShapes.point(P(0, 0), 10, from)
+                curves.append(.curve(at, at, at, at))
+            } else {
+                curves += ArcShapes.bezierArc(
+                    centre: P(0, 0), radius: 10, from: from, sweep: sweep, curves: 1)
+            }
+            from += sweep
+        }
+        return (curves, Circle(centre: P(0, 0), radius: 10))
+    }
+
+    /// The pieces of `ring(sweeps)` in a file rounded to `step`.
+    static func pieces(of sweeps: [Double], step: Double) -> ClosedCurvePieces {
+        let ring = Self.ring(sweeps)
+        return ClosedCurvePieces(ring.curves, about: ring.circle, step: step, tolerance: 0.01)
+    }
+
+    @Test("two hooks are a circle's and a third is not, on the same four curves")
+    func thirdHook() {
+        // A hook of 4 degrees has a chord of 0.70, under 1.5 steps of 0.5.
+        let two = Self.pieces(of: [4, 88, 88, 4, 88, 88], step: 0.5)
+        #expect(two.hooks.count == 2 && two.sweeps.count == 4)
+        #expect(two.isCut(bound: 0.5, radius: 10))
+        let three = Self.pieces(of: [4, 87, 87, 4, 87, 4, 87], step: 0.5)
+        #expect(three.hooks.count == 3 && three.sweeps.count == 4)
+        // The four curves are of one sweep, so it is the third hook that refuses it.
+        let mean = three.sweeps.reduce(0, +) / 4
+        #expect(three.sweeps.allSatisfy { abs($0 - mean) < 1e-9 })
+        #expect(!three.isCut(bound: 0.5, radius: 10))
+    }
+
+    @Test("the first curve of no length is passed over and the second is a hook")
+    func secondCurveOfNoLength() {
+        let one = Self.pieces(of: [4, 88, 0, 88, 4, 88, 88], step: 0.5)
+        #expect(one.hooks.count == 2 && one.sweeps.count == 4)
+        #expect(one.isCut(bound: 0.5, radius: 10))
+        let two = Self.pieces(of: [4, 88, 0, 88, 4, 88, 0, 88], step: 0.5)
+        #expect(two.hooks.count == 3 && two.sweeps.count == 4)
+        #expect(two.hooks.filter { $0 == 0 }.count == 1)
+        #expect(!two.isCut(bound: 0.5, radius: 10))
+    }
+
+    @Test("a piece under a third of the longest chord is a hook, and one over it is a curve")
+    func hookShare() {
+        // A step of 100, so that the share alone decides. Chords of 4.414 and 4.482 where
+        // the longest are 13.334 and 13.321: 0.3310 and 0.3365 of them.
+        func chord(_ sweep: Double) -> Double { 20 * sin(sweep / 2 * .pi / 180) }
+        let under = Self.pieces(of: [25.5, 83.625, 83.625, 83.625, 83.625], step: 100)
+        #expect(chord(25.5) / chord(83.625) < ClosedCurvePieces.hookShare)
+        #expect(chord(25.5) / chord(83.625) > 0.33)
+        #expect(under.hooks.count == 1 && under.sweeps.count == 4)
+        let over = Self.pieces(of: [25.9, 83.525, 83.525, 83.525, 83.525], step: 100)
+        #expect(chord(25.9) / chord(83.525) > ClosedCurvePieces.hookShare)
+        #expect(chord(25.9) / chord(83.525) < 0.337)
+        #expect(over.hooks.isEmpty && over.sweeps.count == 5)
+    }
+
     // MARK: The option
 
     @Test("the option is on by default and takes nothing from a driver's circle")

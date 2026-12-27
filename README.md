@@ -632,17 +632,41 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   the 0.085 mm grid, the hexagons from 250 to 95, the pentagons from 233 to 104, the
   octagons from 379 to 131, and from 135, 269, 200 and 255 to 0, 0, 0 and 71 in exact
   numbers; no shape is read as a circle that was not. **The limits.** A shape with no
-  sides, or with sides the rounding left no length, a few steps across (an ellipse of
-  axis ratio up to 1.25, four curves with long handles, a lens of two arcs, an obround a
-  tenth longer than wide, a polygon under about three steps of half-width) has the stored
-  points a circle's could have and is a `CIRCLE` still, within half a step of the outline
-  at nine in ten and 1.2 steps at most: every question of size or distance that refuses
-  them refuses the 406 confirmed circles of four steps too, so they stay as read. The
+  sides a few steps across (an ellipse of axis ratio up to 1.25, four curves with long
+  handles, a lens of two arcs, an obround a tenth longer than wide) has the stored points a
+  circle's could have and is a `CIRCLE` still. **So is a polygon with rounded corners
+  while it is small, and not only under three steps:** its sides are then curves of the
+  cut that are over a third of the longest chord, so no hooks, and their sweep differs
+  from the corners' by less than the rounding of two ends allows (on a hexagon with
+  corners of 0.6 of its half-width at 3 steps, 19 degrees against 42, where 38 either
+  side of the mean are allowed). Hand-built at 40 placements, any stage of the reader,
+  the largest half-width at which any placement is a `CIRCLE`, on grids of 0.085, 0.042
+  and 0.021 mm: a square with corners of 0.8 of its half-width 0.42, 0.2 and 0.2 mm (5,
+  4.7 and 9.4 steps; none from 0.5 mm on any grid), a hexagon 0.75, 0.3 and 0.3 mm (8.9,
+  7.1 and 14.2 steps; none from 1 mm), a pentagon 0.3, 0.2 and 0.3 mm (none from 0.5 mm),
+  a triangle 0.2, 0.1 and 0.075 mm (none from 0.3 mm), an octagon 2.5, 1.0 and 0.75 mm
+  (2.5 mm, 29.5 steps, is the largest tried, at 1 of 40; none from 1.5 mm on the finer
+  two), an obround a tenth longer than wide 0.75, 0.3 and 0.2 mm (none from 1 mm). In the
+  band a caller might take for safe, on the 0.085 mm grid and in the table of the issue
+  (whose shapes are not turned): a hexagon with corners of 0.6 is a `CIRCLE` at 31, 22, 8
+  and 9 of 40 at 3, 4, 5 and 6 steps and at none at 8 and 12; one with corners of 0.8 at
+  14, 7, 6 and 9 and at none at 8 and 12; a square with corners of 0.8 at 13, 25 and 13 at
+  3, 4 and 5 steps and at none from 6. Each such circle is within
+  half a step of the outline at nine in ten and 1.2 steps at most. Every question of size
+  or distance that refuses these refuses the 406 confirmed circles of four steps too, and
+  a tighter bound on the sweeps does not reach them (the experiment page has the two that
+  were measured), so they stay as read. The
   circles the tolerances alone read (a rounded square within 0.01 mm of a circle all the
-  way round, in another stage) are not touched. **What it costs:** a true circle in 16 or
-  32 curves at 2 to 5 grid steps of radius on a coarse grid, whose curves round to chords
-  of nothing, one step and two, stays the arcs it was in 0.16.0 (32 of 3,600 hand-built
-  circles on the 0.085 mm grid, none on the 0.021 mm grid, none in 4 to 12 curves). **One
+  way round, in another stage) are not touched. **What it costs:** a true circle whose
+  curves round to chords of nothing, one step and two stays the arcs it was in 0.16.0.
+  Hand-built on the 0.085 mm grid, that is 32 of 3,600 circles of 2 to 300 steps of
+  radius, all in 16 or 32 curves at 2 to 5 steps (none in 4 to 12 curves from 2 steps),
+  and 34 of 1,164 circles of 0.05 to 2.5 mm, all in 8 or 12 curves at a radius of 1.2
+  steps or less (0.05 to 0.1 mm); none on the 0.021 mm grid. A true circle that a writer
+  cut into curves of unequal sweep (120, 120, 60 and 60 degrees, say) is refused too,
+  where the difference is more than two ends moved by the bound add to a sweep; it
+  matters only where the tolerances had already cut the stroke into arcs, and it then
+  stays those arcs. None was found on the sheets and none was hand-built. **One
   option is new:** `closedCurvePieces` (on by default), a property of `PDF.ArcFitting`
   that is not a parameter of its initialiser: `var options = PDF.ArcFitting();
   options.closedCurvePieces = false` gives the read of 0.22.0. `pdfprobe` has no flag for

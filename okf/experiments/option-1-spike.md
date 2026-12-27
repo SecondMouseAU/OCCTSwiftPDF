@@ -8584,10 +8584,11 @@ they differ:
 
 **What the file cannot tell apart**, and what was chosen for it.
 
-- A shape with no sides, or with sides the rounding left no length, a few steps across: an
-  ellipse, four curves with long handles, a lens, an obround whose two flats are a step (it
-  is the driver's circle, hooks and all), a polygon under about three steps of half-width.
-  Its stored points are those a circle's could be. **These stay as they are read today, a
+- A shape with no sides a few steps across: an ellipse, four curves with long handles, a
+  lens, an obround whose two flats are a step (it is the driver's circle, hooks and all).
+  And a polygon with rounded corners while it is small, which is further than three steps
+  (the table and the reason are under "The limit by shape and size" below). Its stored
+  points are those a circle's could be. **These stay as they are read today, a
   `CIRCLE`.** The more conservative read was weighed and not taken: every question that
   refuses them by size or by distance refuses the 406 confirmed circles of the symbol too
   (4.0 steps in radius, 0.67 of a step off), and the emitted circle is within the rounding
@@ -8639,8 +8640,9 @@ built.
 
 The 32 lost are circles of 2 to 5 steps of radius in 16 or 32 curves, whose curves are a
 step or less and round to chords of nothing, one step and two. In the set of the table
-above 34 of 1,164 are lost on the coarse grid, all of 1.2 steps of radius or less in 6
-curves or more. They are read as with the rule off, which is how 0.16.0 read them.
+above 34 of 1,164 are lost on the coarse grid, all in 8 or 12 curves at a radius of 1.2
+steps or less (0.05 to 0.1 mm of radius). They are read as with the rule off, which is
+how 0.16.0 read them.
 
 **The pairs.** The rule makes 422 circles on the 326 pairs at 0.21.0, the same 422 as when
 it was introduced: `es06.pdf` 384, `en01.pdf` 22, `ec11.pdf`, `en09.pdf`, `en10.pdf`,
@@ -8662,9 +8664,16 @@ tables and the same three files of rows.
 
 **On the reader of 0.22.0**, with which this change was merged (the grid of 121 more
 Distiller sheets, and the circle in two half strokes), everything was measured again. The
-rule asks the noise of the stroke's own coordinates and not the page's grid, so the 422
-are asked with the same grid and the same noise as before, each is a circle still, and the
-table of `arc-pairs` is that of 0.22.0 to the byte: 265,950 fits, 80,824 circles, 185,126
+rule's noise, and with it the step of a hook, is that of the stroke's own grid where its
+coordinates show one, of the page's grid where they do not, and of the producer's after
+that (`CoordinateNoise.sigma(grid:)`), or what the caller sets as `coordinateNoise`. So a
+page that gains a grid can change what the rule asks of a stroke whose own coordinates
+show none, and 121 pages gained one. What was measured: each of the 422 is asked with the
+same grid and the same noise as on 0.21.0, to the last digit printed, and is a circle
+still; and the table of `arc-pairs` over the 326 pairs with this change is that of 0.22.0
+without it to the byte, as it was that of 0.21.0 before the merge, which is the evidence
+that on these sheets, the 121 included, the rule refuses no stroke that the reader
+without it reads as a circle, with either grid. Totals: 265,950 fits, 80,824 circles, 185,126
 arcs, 254,145 matched, 3,961 unmatched, 112,502 with no fit; `digest` and `typed` the
 same. The option's `false` is the read of 0.22.0. The hand-built tables above are of
 0.21.0 and move by a few strokes on the 0.0212 mm grid, none by this change: the rule of
@@ -8672,12 +8681,78 @@ same. The option's `false` is the read of 0.22.0. The hand-built tables above ar
 whose arc is all the stroke but one straight side of a step (5 squares, 5 octagons, 4
 pentagons, 3 hexagons and a triangle of 0.05 to 0.15 mm of half-width, up to 0.013 mm and
 22 per cent of the radius from the outline; each is an `ARC` and a `SPLINE` with
-`bridgedCircles` off), and 10 of the 720 hexagons of the issue's table, whose fine rows
+`bridgedCircles` off; issue 164), and 10 of the 720 hexagons of the issue's table, whose fine rows
 become 166, 249 and 208. In the first table the other stages' squares on that grid go
 from 111 to 116, the hexagons from 88 to 91, the pentagons from 76 to 81, the octagons
 from 108 to 114, and the rule's own counts fall by at most two a cell. One more true
 circle of 32 curves is read. The table of flats in the next part is the same on 0.22.0,
 cell for cell.
+
+**The limit by shape and size.** The largest half-width at which any of 40 placements is
+read as a `CIRCLE` by any stage of the reader as it is now (0.22.0 with this change), with
+how many of the 40, and in steps of the grid; then the smallest size tried at which none
+is. Sizes tried: 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1, 1.5 and 2.5 mm.
+
+| Shape, corners as a share of the half-width | 0.0847 mm grid | 0.0423 mm grid | 0.0212 mm grid | exact |
+|---|---|---|---|---|
+| Square, 0.8 | 0.3 mm, 14 (3.5 steps); none from 0.5 | 0.2 mm, 3 (4.7); none from 0.3 | 0.2 mm, 2 (9.4); none from 0.3 | 0.15 mm, 40; none from 0.2 |
+| Square, 0.6 | 0.2 mm, 13 (2.4); none from 0.3 | 0.1 mm, 9 (2.4); none from 0.15 | 0.1 mm, 3 (4.7); none from 0.15 | 0.1 mm, 40; none from 0.15 |
+| Square, 0.45 | 0.2 mm, 2 (2.4); none from 0.3 | 0.15 mm, 1 (3.5); none from 0.2 | 0.1 mm, 7 (4.7); none from 0.15 | none |
+| Square, 0.3 | 0.15 mm, 8 (1.8); none from 0.2 | 0.15 mm, 3 (3.5); none from 0.2 | 0.1 mm, 3 (4.7); none from 0.15 | none |
+| Hexagon, 0.8 | 0.5 mm, 1 (5.9); none from 0.75 | 0.2 mm, 4 (4.7); none from 0.3 | 0.3 mm, 1 (14.2); none from 0.5 | 0.3 mm, 40; none from 0.5 |
+| Hexagon, 0.6 | 0.75 mm, 1 (8.9); none from 1 | 0.3 mm, 4 (7.1); none from 0.5 | 0.2 mm, 6 (9.4); none from 0.3 | 0.2 mm, 40; none from 0.3 |
+| Hexagon, 0.3 | 0.2 mm, 11 (2.4); none from 0.3 | 0.1 mm, 10 (2.4); none from 0.15 | 0.1 mm, 2 (4.7); none from 0.15 | 0.15 mm, 10; none from 0.2 |
+| Triangle, 0.8 | 0.2 mm, 7 (2.4); none from 0.3 | 0.1 mm, 9 (2.4); none from 0.15 | 0.075 mm, 1 (3.5); none from 0.1 | none |
+| Triangle, 0.6 | 0.1 mm, 6 (1.2); none from 0.15 | 0.05 mm, 6 (1.2); none from 0.075 | none | none |
+| Pentagon, 0.8 | 0.3 mm, 4 (3.5); none from 0.5 | 0.2 mm, 1 (4.7); none from 0.3 | 0.3 mm, 1 (14.2); none from 0.5 | 0.3 mm, 40; none from 0.5 |
+| Pentagon, 0.6 | 0.3 mm, 9 (3.5); none from 0.5 | 0.2 mm, 2 (4.7); none from 0.3 | 0.15 mm, 2 (7.1); none from 0.2 | 0.15 mm, 40; none from 0.2 |
+| Pentagon, 0.3 | 0.2 mm, 2 (2.4); none from 0.3 | 0.1 mm, 3 (2.4); none from 0.15 | 0.075 mm, 1 (3.5); none from 0.1 | none |
+| Octagon, 0.8 | 0.3 mm, 11 (3.5); none from 0.5 | 0.15 mm, 17 (3.5); none from 0.2 | 0.75 mm, 2 (35.4); none from 1 | 0.75 mm, 40; none from 1 |
+| Octagon, 0.6 | 2.5 mm, 1 (29.5); the largest tried | 1 mm, 2 (23.6); none from 1.5 | 0.5 mm, 2 (23.6); none from 0.75 | 0.5 mm, 40; none from 0.75 |
+| Octagon, 0.3 | 0.75 mm, 8 (8.9); none from 1 | 0.3 mm, 2 (7.1); none from 0.5 | 0.2 mm, 6 (9.4); none from 0.3 | 0.2 mm, 40; none from 0.3 |
+| Obround, a tenth longer | 0.75 mm, 3 (8.9); none from 1 | 0.3 mm, 3 (7.1); none from 0.5 | 0.2 mm, 2 (9.4); none from 0.3 | 0.15 mm, 12; none from 0.2 |
+| Obround, a quarter longer | 0.2 mm, 6 (2.4); none from 0.3 | 0.1 mm, 10 (2.4); none from 0.15 | 0.1 mm, 2 (4.7); none from 0.15 | none |
+| Obround, a half longer | 0.15 mm, 5 (1.8); none from 0.2 | 0.075 mm, 6 (1.8); none from 0.1 | none | none |
+
+A triangle with corners of 0.3 is read once, at 0.05 mm on the coarse grid. The table of
+the issue, whose shapes are not turned and whose sizes are in whole steps, reaches a
+little further on the coarse grid for a square: corners of 0.8 at 13 of 40 at 5 steps
+(0.42 mm) and none from 6 (the by-cell table above), and on the fine grid a hexagon with
+corners of 0.8 at 14 of 40 at 12 steps (0.25 mm), the largest it has. So a polygon with
+rounded corners is not safe at 4 to 6 steps: on the coarse grid a hexagon with corners of
+0.6 is a circle at 31, 22, 8 and 9 of 40 at 3, 4, 5 and 6 steps.
+
+**Why they pass in that band, and whether the rule can do better.** Each of the 362
+squares and hexagons of the issue's coarse table that the rule still reads was parted
+into its pieces. Under 3 steps the sides round to nothing or to one step and the corners
+to one or two, and nothing is left to tell. From 3 steps the sides are not hooks: a side
+of 1.0 step beside corners of 2.2 (a hexagon with corners of 0.6 at 3 steps) is 0.45 of
+the longest chord, and a side of 2.0 beside corners of 5.7 (a square with corners of 0.8
+at 5 steps) is 0.35, where a hook is under a third. So they are curves of the cut, twelve
+or eight in all, and they pass the test of one sweep because what two moved ends add is
+wide at such a radius: the hexagon's sides sweep 19 degrees and its corners 43, 12 either
+side of the mean, where 2.02 steps over a radius of 3.02 allow 38; the square's sweep 23
+and 67, 22.4 either side, where 22.5 are allowed at 5.1 steps. Of the 362, 260 have no hook
+at all and 102 have one or two sides of a step as hooks and the rest as curves. Two
+tighter bounds on the sweeps were measured in a scratch build, each with the 422 of the
+pairs and the hand-built circles:
+
+| Bound on a point, for the sweeps | 422 of the pairs | True circles lost (7,200 and 7,040 hand-built) | Squares, hexagons of the issue's coarse table (217, 146) | Octagons, squares of the first table on 0.0847 mm (131, 224) |
+|---|---|---|---|---|
+| 3.5 noises, 1.01 steps (as built) | 422 | none | 217, 146 | 131, 224 |
+| 2.94 noises, 0.85 of a step | 422 | none | 189, 146 | 110, 222 |
+| 2.45 noises, 0.71 of a step, the most rounding moves a point | 422 | one, of 12 curves at 35 steps of radius on the 0.0423 mm grid | 156, 140 | 89, 206 |
+
+Neither was adopted. The bound that has a reason, 0.71 of a step, loses a true circle of a
+size that drawings have (its centre is fitted, so a sweep about it moves by more than its
+two ends do); 0.85 loses none of those tried, by a margin that is not known, takes 28
+squares of 960 and no hexagon. And no bound on the sweeps reaches the hexagons of 3 to 6
+steps: rounding alone moves a sweep of a true circle by up to 1.41 steps over the radius,
+27 degrees at 3 steps and 13 at 6, and the hexagon's sides are 12 and 5 from the mean
+there. What would reach them is the order of the sweeps (a polygon's go long, short, long,
+short all the way round, and noise does not), which is a new statistic to calibrate
+against the 406 circles of the symbol, whose four sweeps are 70 to 92 degrees; it was not
+built.
 
 **What a refused stroke becomes.** What it is with `closedCurveCircles` off, kind for kind
 on all 3,009 strokes refused here: the arcs the tolerances took of it, each an `ARC`, and
@@ -8688,24 +8763,31 @@ the file's vertex and an arc ends on its own circle, so between one piece and th
 there is a gap of 0.003 mm at the median in exact numbers and 0.007 on the grids, 0.014 at
 nine in ten and 0.02 at most on the 0.0212 mm grid and in exact numbers, 0.09 and 0.12 on
 the coarser two. That is so of every stroke read as arcs and splines, in every version,
-and is not of this change; it matters to a reader that builds a closed wire.
+and is not of this change; it matters to a reader that builds a closed wire (issue 159).
 
 **Limits.**
 
-- The misreads that are left are in the tables: on a grid, shapes with no sides and
-  polygons whose sides the rounding left a step or nothing (224 of 1,760 squares and 95 of
-  1,320 hexagons on the 0.0847 mm grid, from 282 and 250).
+- The misreads that are left are in the tables: on a grid, shapes with no sides, and
+  polygons with rounded corners up to the sizes of "The limit by shape and size" (224 of
+  1,760 squares and 95 of 1,320 hexagons on the 0.0847 mm grid, from 282 and 250).
 - With the sides written as lines the rule is not asked, as before, but where every side
   rounded to no length, which is a point the subpath repeats and no piece at all: 29
   squares, 31 hexagons, 19 pentagons, 7 octagons and 7 triangles of the same set on the
-  0.0847 mm grid are still circles by the rule so, all of 0.2 mm of half-width or less.
+  0.0847 mm grid are still circles by the rule so, all of 0.2 mm of half-width or less
+  (issue 160).
 - The circles the tolerances and the test of chains read are not touched: a rounded
   square, an ellipse of ratio 1.25 or a lens that is within 0.01 mm of a circle all the way
   round is a `CIRCLE` at any precision (the brackets of the first table: 160 squares, 411
   hexagons and 800 ellipses of the exact set, up to 18 per cent of the radius off). That
-  is the same defect in another stage, `ArcRecovery.evaluate`, and is not mended here.
+  is the same defect in another stage, `ArcRecovery.evaluate`, and is not mended here
+  (issue 158).
 - Two hooks is what one driver draws. A circle a writer cut into three arcs with a piece
   of a step at each joint would be refused; none was found.
+- One sweep is what the writers measured cut. A true circle cut into curves of unequal
+  sweep (120, 120, 60 and 60 degrees) is refused where the difference is more than two
+  ends moved by the bound add; the rule is asked only where the tolerances had already
+  cut the stroke into arcs, and it then stays those arcs. None was found and none was
+  hand-built.
 
 **Not verified.** One driver and one family of sheets for the confirmed circles. The
 shapes are those listed: no shape was turned on the table of the issue, the sides were
@@ -8809,8 +8891,15 @@ a straight segment inside a run of curves is its length, where the reader now as
 how far its middle is from the circle. A run of chords alone is not asked. The search then
 ends the arc at the flat and the flat stays a `LINE`.
 
+In the loop of `evaluate` that gathers the middles, where `a` and `b` are the ends of a
+line of a run that has curves:
+
+```swift
+if distance(a, b) > max(4.5 * options.tolerance, 1.5 * grid) { return .infeasible }
+```
+
 **That change measured in a scratch build** (the reader of 0.22.0 with this branch and
-the six lines above, not committed anywhere). Hand-built, in exact numbers: every flat of
+that line, not committed anywhere). Hand-built, in exact numbers: every flat of
 0.085 mm or more is an `ARC` and a `LINE` (2,360 strokes, each those two entities), and
 the flats of 0.021 and 0.042 mm are circles still, as the closing lines of the pairs
 are. On the grid of 0.0212 mm the 620 circles with a flat over 0.045 mm are gone and 652
