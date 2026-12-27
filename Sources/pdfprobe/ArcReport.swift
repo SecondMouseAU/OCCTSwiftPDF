@@ -399,7 +399,8 @@
                 continue
             }
             let comparison = PDF.compareArcs(
-                fitted, with: reference, placedBy: placement, within: bound, onCircle: onCircle)
+                fitted, with: reference, placedBy: placement, within: bound, onCircle: onCircle,
+                deviceStep: page.deviceStep)
             let result = ArcPairResult(
                 name: file, producer: producerName(document), scale: placement.scale,
                 fits: fitted.fits, comparison: comparison,
@@ -448,7 +449,7 @@
                     fields += ArcMatchQuality.fields(
                         fit, match: match,
                         sides: comparison.sides.indices.contains(position)
-                            ? comparison.sides[position] : nil)
+                            ? comparison.sides[position] : nil, in: comparison)
                     rows.append(fields.joined(separator: "\t"))
                 }
             }

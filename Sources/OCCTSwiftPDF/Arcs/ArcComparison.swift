@@ -10,7 +10,8 @@
 // it lies along for the greatest length, of those as long the one whose circle is nearest its own
 // in centre and radius, then the one whose angles are most nearly its own.
 // Arcs of the reference laid end to end that a fit covers, as seen from their centres, are one
-// arc to it (`ArcChains`).
+// arc to it (`ArcChains`). On a sheet a driver laid out in whole device units a whole turn has
+// the reference circle the layout gives, of those about one centre (`DeviceLayout`).
 // Two fits on one stretch of one reference are parted where another reference is free for one.
 // What lets a reader doubt a match is beside it: the fits that still share a stretch of one
 // reference (`ArcSharing`) and the reference's lines on a fit from chords (`ReferenceSides`).
@@ -72,6 +73,33 @@ extension PDF {
         /// reference is placed off it by more than its radius, which is seen from the placed
         /// centre somewhere else and is along its reference by its own angles (issue 126).
         public var along: Double = 1
+        /// The fit's radius less the reference's in device steps of the page, for a fitted
+        /// circle on a whole circle of the reference where the page has a device step
+        /// (``ArcComparison/deviceStep``); `nil` for any other.
+        public var radiusErrorSteps: Double?
+        /// The fit is a whole turn of curves drawn as the sheet's layout in device units
+        /// draws its reference (``DeviceLayout/follows(drawn:reference:)``).
+        ///
+        /// Its radius is then the driver's and not an error of the reader, however far under
+        /// the reference's it is.
+        public var followsLayout = false
+
+        /// How many times the reference's radius a fit's may be, or the reference's the
+        /// fit's, before the radius lets a reader doubt the match.
+        public static let radiusDoubtBound = 2.0
+
+        /// Whether the radius lets a reader doubt the match: ``radiusRatio`` is over
+        /// ``radiusDoubtBound`` or under one over it, and the fit is not a whole turn drawn
+        /// as its sheet's layout in device units draws its reference (``followsLayout``).
+        ///
+        /// A driver's circle of one unit is drawn at half a unit for a reference of 1 to 2
+        /// units, which is a quarter to a half of it and the circle the PDF has (issue
+        /// 140).
+        public var radiusIsDoubtful: Bool {
+            let past =
+                radiusRatio > Self.radiusDoubtBound || radiusRatio < 1 / Self.radiusDoubtBound
+            return past && !followsLayout
+        }
     }
 
     /// A circle or arc of the reference, placed on the paper.
@@ -123,6 +151,12 @@ extension PDF {
         /// (issue 115). Empty in a comparison that was not made by
         /// ``compareArcs(_:with:placedBy:within:onCircle:)``.
         public var sides: [ReferenceSides] = []
+        /// The device step of the page that the comparison was given, in millimetres on the
+        /// paper; 0 for none.
+        public var deviceStep: Double = 0
+        /// The layout in whole device units that the sheet's whole turns of curves show, or
+        /// `nil` where they show none or no step was given.
+        public var layout: DeviceLayout?
     }
 
     /// Match the circles and arcs of `fitted` (from a page of the PDF) with those of `reference`,
@@ -215,6 +249,30 @@ extension PDF {
     public static func compareArcs(
         _ fitted: FittedDrawing, with reference: DXF.Drawing, placedBy location: Placement,
         within bound: Double = 0.5, onCircle tolerance: Double = PDF.onCircleTolerance
+    ) -> ArcComparison {
+        compareArcs(
+            fitted, with: reference, placedBy: location, within: bound, onCircle: tolerance,
+            deviceStep: 0)
+    }
+
+    /// Match the circles and arcs of `fitted` with those of `reference` as
+    /// ``compareArcs(_:with:placedBy:within:onCircle:)`` does, on a page whose device step is
+    /// `deviceStep` millimetres on the paper (``Page/deviceStep``; 0 for none).
+    ///
+    /// With a step, a fitted circle matched with a whole circle of the reference has its
+    /// radius error in steps as well (``ArcMatch/radiusErrorSteps``), and the sheet's whole
+    /// turns of curves are asked whether they show a layout in whole device units
+    /// (``DeviceLayout``, ``ArcComparison/layout``): a driver that draws each circle at a
+    /// whole number of units less a half, up to a unit and a half inside the reference's
+    /// (issue 140). On such a sheet a whole turn may be nearer the next reference circle in
+    /// than its own, so of the reference's whole circles about one centre, within
+    /// `tolerance`, those the layout does not give for the turn's radius are left out where
+    /// it gives one; and a match says whether the turn is drawn as the layout draws its
+    /// reference (``ArcMatch/followsLayout``), which is then no error of the reader's.
+    /// Nothing else differs, and which fits are matched does not.
+    public static func compareArcs(
+        _ fitted: FittedDrawing, with reference: DXF.Drawing, placedBy location: Placement,
+        within bound: Double, onCircle tolerance: Double, deviceStep: Double
     ) -> ArcComparison {
         let placement = Similarity(
             scale: location.scale, rotation: location.rotationDeg * .pi / 180,
@@ -342,6 +400,8 @@ extension PDF {
             var number: Int = 0
             /// The end error of the fit on it, where both are arcs.
             var ends: Double?
+            /// A whole circle: a `CIRCLE`, or arcs laid end to end that close.
+            var isWhole: Bool { round.span == nil || run?.closed == true }
         }
         /// The end error of a fit on an option: against its arcs laid end to end, or its arc.
         func endError(_ fit: ArcFit, _ option: Option) -> Double? {
@@ -457,11 +517,36 @@ extension PDF {
             }
             offered.append(options(fit, among: candidates, off: offs))
         }
+        /// Whether the layout in device units is asked of `fit`: a whole turn of curves. A
+        /// circle from chords is not drawn in the driver's box.
+        func isTurn(_ fit: ArcFit) -> Bool { fit.shape == .circle && fit.input == .curves }
+        // The layout that the sheet's whole turns of curves show, if any.
+        let layout = DeviceLayout.shown(
+            step: deviceStep,
+            turns: zip(fitted.fits, offered).filter { isTurn($0.0) }.map { fit, found in
+                (fit.radius, found.filter(\.isWhole).map(\.round.radius))
+            })
         for (position, fit) in fitted.fits.enumerated() {
             let centre = DXF.Point2(fit.center.x, fit.center.y)
             // The fit may be on several circles of the reference within the noise, and each
             // may hold several arcs, in the order of the file here.
             var found = offered[position]
+            // On a sheet laid out in device units a whole turn is drawn inside its own
+            // circle, and may be nearer the next one in: of the reference's whole circles
+            // about one centre, those the layout does not give are no option beside one it
+            // gives (``DeviceLayout``).
+            if let layout, isTurn(fit) {
+                let given = found.filter {
+                    $0.isWhole && layout.follows(drawn: fit.radius, reference: $0.round.radius)
+                }
+                found.removeAll { option in
+                    option.isWhole
+                        && !layout.follows(drawn: fit.radius, reference: option.round.radius)
+                        && given.contains {
+                            $0.round.centre.distance(to: option.round.centre) <= tolerance
+                        }
+                }
+            }
             for number in found.indices { found[number].number = number }
             // An arc of the reference whose two ends the fit's two ends are within the noise
             // of an end of is the fit's own as far as ends can say, and the choice is among
@@ -566,6 +651,14 @@ extension PDF {
                     referenceIsCircle: round.span == nil || chosen.run?.closed == true,
                     endpointError: chosen.ends,
                     radiusRatio: round.radius > 0 ? fit.radius / round.radius : .infinity))
+            if deviceStep > 0, fit.shape == .circle, chosen.isWhole {
+                matches[matches.count - 1].radiusErrorSteps =
+                    (fit.radius - round.radius) / deviceStep
+            }
+            if let layout, isTurn(fit), chosen.isWhole {
+                matches[matches.count - 1].followsLayout = layout.follows(
+                    drawn: fit.radius, reference: round.radius)
+            }
             // The reference's angles: those of the arcs laid end to end, or its own.
             let drawn =
                 chosen.run?.span ?? round.span.map { ArcSpan(from: $0.start, to: $0.end) } ?? .whole
@@ -598,7 +691,8 @@ extension PDF {
                     index: $0.index, center: DXF.Point($0.centre.x, $0.centre.y), radius: $0.radius,
                     spanDeg: $0.span.map { [$0.start, $0.end] })
             },
-            bound: bound, onCircle: tolerance, sides: sides)
+            bound: bound, onCircle: tolerance, sides: sides, deviceStep: deviceStep,
+            layout: layout)
     }
 
     /// How far apart, in millimetres on the paper, the centres and the radii of two reference

@@ -777,7 +777,19 @@ after `grid`, at the end, so the columns it had are where they were: `radiusRati
 `sides`, `sideShare`, `width`, `reference` (the position of the reference entity), `centreX`,
 `centreY`, `along` and `doubt` (a letter for each flag: `s`, `r`, `a`, `p`). In the library
 they are `ArcMatch.radiusRatio`, `sharing` and `along`, `ArcComparison.sides` and
-`ArcFit.width`. A kept placement is the one a fresh run makes, to the bit, as long as the
+`ArcFit.width`. Four more follow `doubt`, for a sheet a driver laid out in whole device
+units (issue 140): `step` (the page's device step in mm on the paper, `PDF.Page.deviceStep`,
+empty where the page shows none), `layoutRule` (`truncated`, `nearest` or `either`: what
+the driver made of a reference radius in units, read from the sheet's own whole turns of
+curves; empty where they show no layout), `radiusSteps` (the radius error in steps, for a
+fitted circle on a whole reference circle) and `layout` (1 for a whole turn of curves drawn
+as the layout draws its reference, which is `k - 1/2` units for a reference of `k` units
+and a fraction, 0 for one that is not, empty for any other fit). On such a sheet a whole
+turn is paired with the reference circle the layout gives, of those about one centre, and
+the flag `r` is not raised for a turn that follows the layout; the summary counts those
+turns. In the library these are `compareArcs(_:with:placedBy:within:onCircle:deviceStep:)`,
+`ArcMatch.radiusErrorSteps` and `followsLayout`, and `ArcComparison.layout`. `arc-misses` gives
+the comparison the step too, so the two pair alike. A kept placement is the one a fresh run makes, to the bit, as long as the
 reader's `drawing()`, `PDF.compare` and the two files are what they were when it was kept: the file
 is keyed by the folder, the two files' names and sizes and the layers left out, so it sees no
 change to `drawing()`, none to `PDF.compare` and none to a file that keeps its size: after any of

@@ -5587,7 +5587,8 @@ fits):
 of 249,849 matched fits: 216 sharing, 501 under half along, 1,045 by the radius, 1,714 in
 all. Since "A fit on the arc its two ends are at": 192 sharing, 483 under half along,
 1,062 by the radius, 1,695 in all; since "Arcs laid end to end, covered as seen from
-their centre": 184 sharing and 1,687 in all.)
+their centre": 184 sharing and 1,687 in all; since "The scoring on sheets laid out in
+device units": 172 sharing and 1,675 in all.)
 
 By writer: Acrobat Distiller 1,802, Acrobat PDFWriter 586, MicroArts 16. (As first
 measured, with the stretch taken from a fit's two ends and middle alone and the copies
@@ -6341,8 +6342,9 @@ part above):
 
 (The right-hand column moves with "A fit on the arc its two ends are at", below:
 references with no fit 116,804, sharing 192, under half along 483, by the radius 1,062,
-any flag 1,695; and with "Arcs laid end to end, covered as seen from their centre":
-116,802, sharing 184, any flag 1,687.)
+any flag 1,695; with "Arcs laid end to end, covered as seen from their centre":
+116,802, sharing 184, any flag 1,687; and with "The scoring on sheets laid out in
+device units": 116,796, sharing 172, any flag 1,675.)
 
 Of the 479, 345 have a smaller end error, 50 a larger, 68 leave a circle for an arc and
 have an end error where they had none, and 16 have none before or after. Of the 395 with
@@ -6561,7 +6563,8 @@ box of the curves, and the largest residual of such a fit is 0.005 to 0.006 mm. 
 and fits from chords were not checked against a box. The same strokes are read as the
 wrong entity: an `ARC` where the reference has a `CIRCLE` (issue 138), and an arc and a
 spline for a circle of one unit (issue 139); both are at the end of this part. What
-the scoring makes of these sheets is issue 140.
+the scoring makes of these sheets is issue 140, and "The scoring on sheets laid out in
+device units", below, has what was done about it.
 
 **What the PDF holds.** The six sheets the issue names are written by Acrobat PDFWriter
 3.0J, with no `cm` and no fill operator on the page: every path is stroked (`S`). On
@@ -6800,6 +6803,11 @@ That was not done here: it is outside what this part set out to do.
 - The centre error on these sheets is the placement's (0.05 to 0.06 mm at the median)
   and not the fit's.
 
+(The first two are done in "The scoring on sheets laid out in device units", below. A
+ratio of 0.51 is inside the bound of the doubt flag, which is a half: what counts these
+fits by the thousand is the band of 0.8 to 1.25 in the summary, 18,100 of them. Of the
+ten off the rule, six were a choice between two circles and are paired right now.)
+
 **Two wrong reads the dumps showed, neither changed here** (the first is decided in
 `ArcRecovery.closed`, in a file an open pull request changes). The matter is not closed
 by this part: they are issues 138 and 139.
@@ -6970,7 +6978,8 @@ it starts and is a `CIRCLE` by the closing test already, with the option on or o
 | Circle on a reference arc | 33 | 35 |
 
 (References with no fit: 116,804 since "A fit on the arc its two ends are at", below,
-and 116,802 since "Arcs laid end to end, covered as seen from their centre".)
+116,802 since "Arcs laid end to end, covered as seen from their centre", and 116,796
+since "The scoring on sheets laid out in device units".)
 
 Every row of the table that changes is one of the 18,394, on 82 sheets, and changes in its
 kind alone; the pairing is the same row for row. 17,575 are paired: 17,573 with a reference
@@ -7256,6 +7265,143 @@ fitted circle of 0.05 mm at the joint of two quarter arcs, which has the one it 
 and a circle about the centre of two halves, and one 0.05 mm off it, which has the
 reference's circle; and the cover asked of each arc apart. The first three fail on the
 cover by the fit's own angles.
+
+### The scoring on sheets laid out in device units (2026-12-27)
+
+Issue 140: on a sheet a driver laid out in whole device units a whole circle is drawn in
+a square box of an odd number of units, at a radius of `k - 1/2` units, where `k` is the
+reference's radius in units with its fraction dropped or rounded ("Circles a driver laid
+out in whole device units"). The reader has the circle the PDF draws. The scoring read
+the half unit to a unit and a half as the reader's error, and paired some rings with the
+next reference circle in. **This changes which reference six fits are matched with**; it
+is measured against the part above, with both rules above in. The number of matched fits
+does not change, and the reader's output is the same.
+
+**The step and the layout.** `PDF.Page.deviceStep` is the step the reader's `PageGrid`
+finds for a page, in millimetres on the paper, and `compareArcs` takes it as
+`deviceStep:`. On the 326 pairs a page has a step on 168 sheets: 103 of PDFWriter's at
+0.0423 mm and 13 at 0.0847, and 52 of Distiller's at 0.0212. It has none on 121 of
+Distiller's and on the 37 of the other writers. With a step, the sheet's whole turns of
+curves (fitted circles from curves; a circle from chords is not drawn in the driver's
+box, and `2120.pdf`, `h15a.pdf` and `h15b.pdf`, whose circles are chords, do not follow
+it) show a layout where there are five or more and four in five are within 0.06 unit of
+a whole number of units and a half (`PDF.DeviceLayout`). The writer's name is not asked.
+Which rule the sheet follows is read from the turns that have one reference circle to be
+paired with: a reference over half a unit above `k` can only be the fraction dropped, one
+under `k` only the nearest unit, and the more of the two says which; where neither is
+more, a reference that either rule allows is taken.
+
+| | Sheets with a step | showing a layout | fraction dropped | nearest | either |
+| --- | --- | --- | --- | --- | --- |
+| Acrobat PDFWriter | 116 | 82 | 81 | 0 | 1 |
+| Acrobat Distiller | 52 | 4 | 0 | 3 | 1 |
+
+The 34 of PDFWriter's with a step and no layout have under five whole turns of curves,
+or circles from chords. Of the 52 of Distiller's, 48 have 0.11 to 0.77 of their whole
+turns at a half unit, so their pen positions lie on a grid and their circles do not:
+the 44 Distiller sheets the census of the part named above counted as laid out are for
+the most part not among the 52 that `PageGrid` finds a step on (it finds none on 121
+of Distiller's 173 sheets, issue 147), and are scored as before. So the radius error in
+units is reported on 168 of the 326 sheets and the layout on 86, 82 of them
+PDFWriter's. That is a limit of this change.
+
+**(a) The radius error in units.** `ArcMatch.radiusErrorSteps` has it for every fitted
+circle on a whole circle of the reference where the page has a step (26,609 fits), and
+`ArcMatch.followsLayout` says whether a whole turn of curves is drawn as the sheet's
+layout draws its reference. On the 86 sheets 20,288 whole turns of curves are matched
+with a whole circle, and 20,195 follow the layout: 17,567 of PDFWriter's 17,573, and
+2,628 of 2,715 on the four Distiller sheets. Their radius error is -1.46 to 0.00 units
+with a median of -1.03. Of the 93 that do not, 87 are on three Distiller sheets
+(`en07.pdf` 53, `es07.pdf` 25, `es20.pdf` 9) and are circles not drawn at a half
+unit. Of the six of PDFWriter's, four are read below; the other two (`to20000r.pdf` and
+`to20000s.pdf`, one each) are a turn of 2.5 units on a reference of 2.96, 0.04 unit
+under what the fraction dropped allows.
+
+**(b) The reference circle the layout gives.** Of the reference's whole circles about
+one centre, within the on-circle tolerance, those the layout does not give for a turn's
+radius are left out where it gives one. Six fits change, and nothing else but the flag
+of the six fits beside them: the six of the issue, one stroke of 0.6358 mm (7.5 units)
+on `dd13r.pdf`, `dd13s.pdf` and `dd13t.pdf`, twice on each, at (94.955, 146.940) and
+(123.234, 146.940). Each was paired with the reference circle of 0.6253 mm (radius
+error +0.010 mm) that the ring of 0.5512 mm inside it has too, and is now paired with
+the one of 0.7504 mm (8.86 units: -0.115 mm, -1.36 units), which had no fit. All
+twelve follow the layout and none shares its reference. References with no fit 116,802
+to 116,796; fits sharing a stretch 184 to 172; any flag 1,687 to 1,675.
+
+The issue counts ten such turns. The census before the change has eleven whole turns
+that neither rule allows on sheets that show a layout: those six, two on `dd16.pdf`,
+two on `tm5000.pdf` and one on `en59.pdf`. The other five were read and are not a
+choice between two circles the fit may have:
+
+- `dd16.pdf`, a turn of 19.5 units (1.652 mm) about (250.549, 87.649) on a reference
+  circle of 1.5634 mm, and one of 4.5 units (0.382 mm) about (41.867, 95.574) on one of
+  0.3127 mm. The reference has the circles the layout gives, of 1.7510 and 0.5003 mm
+  about the same centres, and the fits are 0.21 and 0.203 mm from them at the farthest
+  point, their centres being 0.07 and 0.085 mm off: past the on-circle tolerance of 0.2
+  mm, so they are no candidates and the layout has nothing to choose. These two are
+  still paired with the wrong ring. Left as it is: the tolerance is what says a fit is
+  on a circle at all.
+- `tm5000.pdf`, two turns of 1.5 units (0.064 mm) on reference circles of 3.55 units
+  (0.150 mm), the only circle in reach of each: two units inside, which neither rule
+  gives. Not explained.
+- `en59.pdf` (Distiller, the nearest unit), a turn of 18.449 units on a reference of
+  18.499: an accurate circle that is near a half unit by chance, 0.001 unit outside
+  what the rule allows.
+
+**(c) The radius flag.** The doubt flag `r` (a radius over twice or under half the
+reference's; `ArcMatch.radiusIsDoubtful` in the library, which `pdfprobe` asks) is not
+raised for a turn that follows the layout. The case it is for is the driver's circle of
+one unit: drawn at half a unit for a reference of 1 to 2 units, a quarter to a half of
+its radius, `k` being 1. **On these sheets with the reader of 0.19.0 that changes no
+count**: the reader has no such circle as a whole turn yet (issue 139, below), and no
+turn that follows is past the bound, the smallest ratio among them being 0.512 (1.5
+units for a reference just under 3), so the flag stays at 1,062.
+What the layout does explain is the wider band of the summary: 18,100 of the 20,195
+have a radius outside 0.8 to 1.25 of their reference's, and the summary of `arc-pairs`
+now says so in a line of its own. The 484 fits with the flag on PDFWriter's sheets are
+not whole turns: 478 are arcs of 120 degrees and 0.66 units on reference circles of
+between 1 and 2 units (median 1.48), the circle of one unit that the reader does not
+yet read as a circle (issue 139), where the flag is right.
+
+**New columns** of `arc-pairs --table`, after `doubt`: `step` (the page's device step
+in mm on the paper, empty for none), `layoutRule` (`truncated`, `nearest` or `either`,
+empty where the sheet shows no layout), `radiusSteps` (the radius error in steps of a
+fitted circle on a whole reference circle) and `layout` (1 for a whole turn of curves
+that follows the layout, 0 for one that does not, empty for any other fit). The thirty
+columns before them are byte for byte those of the table without the change but in the
+six rows above and the six beside them.
+
+**Tests** (`ArcDeviceLayoutTests`, written by hand): the rule a sheet shows, from turns
+whose references are over the whole number, under it, both and too few; what each rule
+makes of a reference radius; a sheet of four rings and a symbol of two rings about one
+centre, drawn at 7.5 and 6.5 units for references of 8.86 and 7.39, in which each ring
+has its own circle in five orders of the fits and both orders of the file, and with no
+step the outer ring has the inner circle as before; the same sheet 1.07 times the size,
+which shows no layout and is paired by the nearer circle; a ring with only the wrong
+circle in reach, which keeps it and does not follow; and circles of half a unit for
+references of 1.03, 1.5 and 1.99 units, which follow, are under half their reference's
+radius and are not doubted, where with no step, or for a reference of 2.2 units, they
+are.
+
+**Checks, for the three parts of this date together** (0.19.0 against the tree with all
+three): `digest` over the 326 PDFs is byte-identical, and no column of the fit differs
+in the table. Matched 249,849, on a reference point 7,844 and unmatched 3,960 are the
+same; references with no fit 116,821 to 116,796; 90 fits have another reference or end
+error (77 end errors smaller, none larger, 7 fits leave a whole circle for an arc, 6
+rings change circle); sharing 216 to 172, under half along 502 to 483, the radius flag
+1,045 to 1,062, any flag 1,715 to 1,675. With the fits of every pair reversed the
+sorted tables are identical. `arc-misses`, which is given the step too, writes the same
+bytes twice (116,796 misses, 261,653 fits). `typed` on the 364 synthetic pairs writes
+the report and the three tables of 0.19.0, byte for byte. With `--dashes merged` the
+fits and their pairing are those above, what comes from dashes is the same (2,185
+circles and arcs, 2,147 matched, the table of them byte-identical), and the references
+with no fit and none from dashes go from 114,734 to 114,709.
+
+**Not verified.** One family of sheets and one CAD program's references, as in the
+parts above. The fits read by coordinates are those named in the three parts (more than
+50, 37 and 11); the classes and the counts are by script. The rule of the nearest unit
+rests on four Distiller sheets. The one-unit circle is tested on arcs written by hand
+and not on a sheet, the reader of 0.19.0 having none as a whole turn.
 
 ### Known limits of the spike reader
 

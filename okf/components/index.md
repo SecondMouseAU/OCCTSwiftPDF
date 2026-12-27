@@ -1088,7 +1088,27 @@ timestamp: 2026-12-26
     no free reference within 0.05 mm); `ArcMatch.along` is the share of the
     fit that lies within the reference's angles as seen from the reference's centre, 1
     against a whole circle (under a half it is one of the three cases above other than half
-    of the fit inside); and `ArcComparison.sides` has, for each fit that came from chords
+    of the fit inside); `ArcMatch.radiusErrorSteps` and `ArcMatch.followsLayout` are of a
+    sheet a driver laid out in whole device units (issue 140;
+    [the experiment](../experiments/option-1-spike.md), "The scoring on sheets laid out in
+    device units"): `compareArcs(_:with:placedBy:within:onCircle:deviceStep:)` takes the
+    page's device step in millimetres on the paper (`PDF.Page.deviceStep`, what the
+    reader's `PageGrid` finds, 0 for none; the overload without it compares as with 0),
+    gives the radius error of a fitted circle on a whole reference circle in steps, and
+    asks the sheet's whole turns of curves whether they show a layout
+    (`PDF.DeviceLayout`, in `ArcComparison.layout`: five or more turns, four in five
+    within 0.06 unit of a whole number of units and a half; the rule, the reference's
+    radius with its fraction dropped, rounded to the nearest unit, or either, is read
+    from the turns with one reference circle in reach and not from the writer's name).
+    On such a sheet a turn of `k - 1/2` units is drawn up to a unit and a half inside
+    its reference and may be nearer the next circle in, so of the reference's whole
+    circles about one centre (within the on-circle tolerance) those the layout does not
+    give for the turn's radius are left out where it gives one, and `followsLayout` says
+    that the turn is drawn as the layout draws its reference, which is no error of the
+    reader's; `ArcMatch.radiusIsDoubtful` (a radius over twice or under half the
+    reference's, the flag `r` of `pdfprobe`) is false for such a turn, as for the
+    driver's circle of one unit, half a unit for a reference of 1 to 2. This is the one place where the step changes who is paired with what: six
+    rings on the 326 pairs; and `ArcComparison.sides` has, for each fit that came from chords
     whether matched or not, the reference's `LINE`s and straight polyline sides with both
     ends on the fit's circle that are about one chord long (`PDF.ReferenceSides`: `count`,
     the `share` of the fit's chords that have one, and `isPolygon` over a half), which is
@@ -1234,7 +1254,7 @@ timestamp: 2026-12-26
   arc that ends half such a step from its start is a circle), `ArcEndChords` (the chord a driver leaves at the end of a flattened
   arc, taken into it), `Page+ArcPlan` (what the page's
   paths hold, across subpaths and strokes, before anything is put in the drawing) and
-  `ArcComparison`, `ArcOnCircle`, `ArcAlong`, `ArcSpan`, `ArcChains`, `ArcSharing`, `ArcParting`, `ReferenceSides`, `ArcFit+Width`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
+  `ArcComparison`, `ArcOnCircle`, `ArcAlong`, `ArcSpan`, `ArcChains`, `ArcSharing`, `ArcParting`, `ArcDeviceLayout`, `Page+DeviceStep`, `ReferenceSides`, `ArcFit+Width`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
   unrecovered, and what the page draws along them and at their ends). `Page+Drawing.swift` puts the plan in the
   drawing. An arc of Bezier curves only is taken from `minimumCurveSweepDeg` (25 degrees), where
   one of chords, or of chords and curves, needs `minimumSweepDeg` (45); the first is never larger
@@ -1338,7 +1358,10 @@ timestamp: 2026-12-26
   ratio by the width of the fit; `--table` has a row for each fit, whose columns after
   `grid` are `radiusRatio`, `sharing`, `sides`, `sideShare`, `width`, `reference`,
   `centreX`, `centreY`, `along` and `doubt` (the letters `s`, `a`, `r` and `p` of those
-  flags), added at the end so that the columns before them are where they were;
+  flags), added at the end so that the columns before them are where they were, and after
+  those `step`, `layoutRule`, `radiusSteps` and `layout` for a page with a device step
+  (issue 140; the flag `r` is not raised for a whole turn that follows its sheet's layout
+  in device units, and the summary counts those turns);
   `ArcMatchQuality.swift`)
   (`PDFPROBE_PLACEMENTS=<file>` keeps the placements between runs: each is the one a fresh run
   makes, to the bit, until `drawing()`, `PDF.compare` or a file of the pair changes, which the
