@@ -7817,6 +7817,9 @@ the most part not among the 52 that `PageGrid` finds a step on (it finds none on
 of Distiller's 173 sheets, issue 147), and are scored as before. So the radius error in
 units is reported on 168 of the 326 sheets and the layout on 86, 82 of them
 PDFWriter's. That is a limit of this change.
+(Since, 2026-12-27: with the grid of "The grid of a page whose offset falls on half a
+thousandth" below, a step is found on all 173 of Distiller's sheets, so on 289 of the 326,
+and a layout on 114. That part has what the scoring then reports.)
 
 **(a) The radius error in units.** `ArcMatch.radiusErrorSteps` has it for every fitted
 circle on a whole circle of the reference where the page has a step (26,609 fits), and
@@ -7999,7 +8002,8 @@ no fit and none from dashes go from 110,440 to 110,415.
 **Not verified.** One family of sheets and one CAD program's references. The five
 circles of `dd20-1.pdf` were read from the table (centre, radius, reference radius)
 and not in the PDF. The layout is reported on 85 of the 326 sheets: `PageGrid` finds
-no step on 121 of Distiller's 173 (issue 147), and those are scored as before.
+no step on 121 of Distiller's 173 (issue 147), and those are scored as before. (Since,
+2026-12-27: that grid is found, in the part below, which has the counts with it.)
 
 ### The grid of a page whose offset falls on half a thousandth (2026-12-27)
 
@@ -8105,16 +8109,52 @@ are 1,366. By the distance between their ends, in steps of 0.06 point:
 | 1.98 to 2.02 | 109 |
 | over that, to 3.05 | 876 |
 
-So neither rule has a stroke to ask on those pages. `pdfprobe arc-pairs --detail --table`
-over the 326 pairs is the same with the two builds, byte for byte: the table of 265,950
-fits (80,805 circles, 185,145 arcs; 254,145 matched, 3,961 unmatched, 112,527 reference
-circles and arcs with no fit), every line of the report, and the placements kept. No fit
-changes kind, so there is none to read against the reference. The two strokes the part
+So neither rule has a stroke to ask on those pages. With the scoring of 0.20.0, which
+does not ask the page's step, `pdfprobe arc-pairs --detail --table` over the 326 pairs is
+the same with the two builds, byte for byte: the table of 265,950 fits (80,805 circles,
+185,145 arcs; 254,145 matched, 3,961 unmatched, 112,527 reference circles and arcs with no
+fit), every line of the report, and the placements kept. No fit changes kind, so there is
+none to read against the reference. (The scoring of 0.21.0 does ask the step; what it
+reports with this grid is below.) The two strokes the part
 above names stay as they were read: the lens of `el39.pdf` ends 0.93 of a step from its
 start by the fit and one step in the file, and the open arc of `el23.pdf` two steps. The 70
 lenses and teardrops and the 7 loops of that part's census end one step or more from their
 start where they are on these pages; the loops are MicroArts PDF Exchange's, on pages with
 no grid under any rule.
+
+**What the scoring of 0.21.0 reports with this grid.** The scoring of 0.21.0 takes the
+page's step (`PDF.Page.deviceStep`, which is `PageGrid`'s) and reads a layout from the
+sheet's whole turns of curves ("The scoring on sheets laid out in device units" above). The
+reader of 0.21.0 is that of 0.20.0, so this is measured against 0.21.0, with this change
+alone (the rule of the next part off) and no change to any scoring rule:
+
+| | 0.21.0 | with this grid |
+|---|---|---|
+| sheets with a step | 168 | 289 (all 173 of Distiller's) |
+| sheets that show a layout | 85 (82 of PDFWriter's, 3 of Distiller's) | 114 (82, and 32) |
+| whole turns of curves on a whole reference circle, on those sheets | 26,416 | 51,266 |
+| of them drawn as the layout draws their reference | 26,324 | 50,185 |
+| of them not | 92 | 1,081 |
+| fits, circles, arcs | 265,950, 80,805, 185,145 | the same |
+| matched, unmatched, reference with no fit | 254,145, 3,961, 112,502 | the same |
+| doubtful among the matched | 1,198 | 1,198 |
+| flag `r` (a radius over twice or under half the reference's) | 585 | 585 |
+| flags `s` and `a` | 172 and 483 | the same |
+
+128,766 rows of the table of fits change, all on the 121 sheets, and only in the four
+columns of the layout: `step` on every one (0.0212 mm), `layoutRule` on 50,186,
+`radiusSteps` on 33,848 and `layout` on 24,850. No fit is paired with another reference,
+none gains or loses a flag of doubt, and the two lines of the report that differ are the
+count of sheets laid out, for all writers and for Distiller. Of the 121 sheets 29 show a
+layout: 25 by the nearest unit and 4 by either rule, none by the dropped fraction, which
+is what the 3 of Distiller's that had a step before show (2 nearest, 1 either). On the 29,
+23,861 whole turns follow the layout (their radius error is -1.05 to 0.02 units, 13,933
+of them about one unit under and 6,394 about none) and 989 do not, with radii a tenth of a
+unit off the half (6.6, 8.6, 13.4 and 10.6 units are 627 of them) and errors of a unit
+under to half a unit over. The 989 were counted from the table and not read in the file or
+against the reference, and whether a layout by the nearest unit is what Distiller does,
+as it is not a driver that draws in a box, was not asked here: the scoring's rules are
+left as they are, and its flag `r` moves on no fit of these sheets.
 
 **What the grid on these pages opens, and the guard.** A later rule that reaches one step
 would meet the 125 (`en45` 21, `en27` 14, `en01` 14, `ec02` 11, `en43` 10 and sixteen more
@@ -8138,8 +8178,8 @@ the reach is not widened for it.
   0.06 with the rounding has no grid by this rule; none was found.
 - A page whose positions take two values a thousandth apart along one axis and lie on a
   grid along the other has that grid, as a page with one value along an axis did before.
-- The grid found changes no read today. It is used by the two grid rules and by the rule
-  of the next part.
+- The grid found changes no read today. It is used by the two grid rules, by the rule of
+  the next part and, through `PDF.Page.deviceStep`, by the scoring (above).
 
 **Not verified.** Why Distiller's grid sits half a thousandth off along y on these sheets
 and not on the 52 (the offsets are 0.028, 0.041, 0.059 and 0 there) was not looked into.
@@ -8152,7 +8192,7 @@ Issue 148, which the part on issue 144 found and left: a circle that the file dr
 half strokes was read as one `ARC` of 357.8 or 358.9 degrees. This part has every such fit
 read by coordinates, where the decision sits, the rule as built
 (`PDF.ArcFitting.bridgedCircles`, on by default), what it changes and the negatives. The
-baseline is 0.20.0 with the grid of the part above.
+baseline is 0.21.0, whose reader is that of 0.20.0, with the grid of the part above.
 
 **The fits: 19 on seven sheets, not 9 on three.** Every fitted `ARC` of the first pages of
 the paired folder that sweeps 330 degrees or more (176) was listed with the distance between
@@ -8206,7 +8246,7 @@ one step past an end of the piece along its chord's line (`ec39` and `en48`, the
 radii); nothing else varies. The reference has, at each, two `ARC`s of 180 degrees of one
 radius about one centre, on one layer, and no `CIRCLE` of that radius: a whole circle in
 two halves, which the scoring pairs as a circle (the 19 are "arc on a reference circle"
-before, of 220).
+before, of 213).
 
 **Where the decision sits.** Arc recovery takes, of the first stroke, the two quarters and
 the piece at its end, and not the piece at its start (the joined arc starts at 270.2
@@ -8246,7 +8286,7 @@ a real flat of one step that a writer drew with `c`, and nothing longer.
 
 **Before and after, the 326 pairs.**
 
-| | 0.20.0 | with the rule |
+| | 0.21.0 with the grid above | with the rule |
 |---|---|---|
 | fits | 265,950 | 265,950 |
 | circles | 80,805 | 80,824 |
@@ -8254,18 +8294,23 @@ a real flat of one step that a writer drew with `c`, and nothing longer.
 | matched | 254,145 | 254,145 |
 | circles on a reference point | 7,844 | 7,844 |
 | unmatched fits | 3,961 | 3,961 |
-| reference circles and arcs with no fit | 112,527 | 112,527 |
+| reference circles and arcs with no fit | 112,502 | 112,502 |
+| doubtful among the matched, and the flag `r` | 1,198 and 585 | 1,198 and 585 |
+| sheets with a step, and with a layout | 289 and 114 | 289 and 114 |
 | circle on a reference circle | 71,814 | 71,833 |
-| arc on a reference circle | 220 | 201 |
+| arc on a reference circle | 213 | 194 |
 | circle on a reference arc | 39 | 39 |
-| arc on a reference arc | 182,072 | 182,072 |
+| arc on a reference arc | 182,079 | 182,079 |
 
 19 rows of the table of fits change, the 19 above, and no other: the shape, the sweep,
-`segments` from 5 to 6, on 12 of them which of the two reference halves is listed, and on 6
-`along` in its sixth decimal. The radius, the centre, the residuals, the errors against the
-reference and the flags of doubt of those rows are the same, and so are the summary of
-every writer and the placements kept. The 19 lines of the report that differ are those
-fits'.
+`segments` from 5 to 6, on 12 of them which of the two reference halves is listed, on 6
+`along` in its sixth decimal, and `radiusSteps`, which the scoring gives a fitted circle
+on a whole reference circle: the 19 are 0.48 of a step under to 0.38 over their
+reference. One, on `ec02`, a sheet that shows a layout, is counted with the whole turns
+that do not follow it (26.98 units in radius, no half unit), which are 1,082 with it. The radius, the centre, the residuals, the errors against the
+reference and the flags of doubt of those rows are the same, and so are the placements
+kept. The lines of the report that differ are those 19 fits' and the two that count the
+whole turns on sheets laid out.
 
 **The three checks on the 19 new circles.**
 
@@ -8303,8 +8348,8 @@ Every cell with a straight segment reads the same with the rule off and on (75 c
 folders (2,426 pages) was read with the rule off and on: the fits, the circles and the
 entities are the same in number on 2,419, and the seven that differ are the seven sheets
 above, with 19 circles more and 19 entities fewer (the splines of the pieces). `pdfprobe
-digest` over the paired folder prints the same 461 lines with the build of 0.20.0 and
-this one (`drawing()` is not touched), and `pdfprobe typed` over the 364 synthetic pairs
+digest` over the paired folder prints the same 461 lines with the builds of 0.20.0, of
+0.21.0 and this one (`drawing()` is not touched), and `pdfprobe typed` over the 364 synthetic pairs
 the same report: no synthetic PDF has a grid.
 
 **What the last two rows say of 0.20.0, which this part does not change.** A flat drawn
@@ -8331,7 +8376,8 @@ tolerance and not about this rule; it is not filed and not changed.
 - Where the piece comes before the arc in its painted path, the circle takes its piece
   number, one lower than the arc's was, and the pieces after it are one lower too.
 - `pdfprobe` has no flag for the option (its `main.swift` is under change in other open
-  pull requests); the figures with the rule off are those of the binary of 0.20.0.
+  pull requests); the figures with the rule off are those of a build of this tree with
+  the option's default turned to `false`.
 - The rule asks no smallest radius of its own. The arc it reads was asked
   `minimumRadius`, and the 20 degrees it may lack keep it to circles of three steps in
   radius or more.

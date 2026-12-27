@@ -156,7 +156,7 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // one step of the grid, is a CIRCLE of half a step in radius, under `minimumRadius`
 // ("Upgrading from 0.19.0" below). A circle drawn as two half strokes that close in the file,
 // read a step of that grid short of the turn, is a CIRCLE as well (`bridgedCircles`, on by
-// default; "Upgrading from 0.20.0" below).
+// default; "Upgrading from 0.21.0" below).
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
 // Every entity says how it was stroked, as a DXF's does ("Line types" below; a dashed line that
 // the writer drew dash by dash is recovered only with `PDF.ArcFitting(dashedLines: .merged)`).
@@ -437,7 +437,7 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   one where it has at least 32 such positions and that step is 0.01 point to 0.09 mm. All
   of them must lie on it: one stray position leaves no grid, or a finer one (half the step
   where it is half a step off), and the page is then read as before (a grid whose offset
-  the file's three decimals split in two is found after 0.20.0; "Upgrading from 0.20.0"
+  the file's three decimals split in two is found after 0.21.0; "Upgrading from 0.21.0"
   below). On a page with a grid
   an arc that is the whole of its subpath, every segment a curve, is a circle where its
   ends are within 0.51 of a step of each other (as a distance) and the sweep it lacks is
@@ -520,8 +520,8 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   shows no grid. One driver and one family of sheets. **No option is
   new**: `PDF.ArcFitting(gridGapCircles: false)` turns this off with the rule of 0.19.0 and
   gives the read of 0.18.1. `drawing()` is unchanged.
-- **Upgrading from 0.20.0**, the grid of a page is found on Acrobat Distiller's sheets
-  too (issue 147), and nothing in a drawing changes by it. The two rules above read the
+- **Upgrading from 0.21.0** (or from 0.20.0, whose read is the same), the grid of a page
+  is found on Acrobat Distiller's sheets too (issue 147), and nothing in a drawing changes by it. The two rules above read the
   page's grid as the greatest step that every pen position is a whole number of, in
   thousandths of a point. Distiller lays its pages out on steps of 0.06 point (1200 to the
   inch) with the grid half a thousandth of a point off along y, so a file that keeps three
@@ -539,8 +539,11 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   nearer than 0.98 of a step to its start, and the two rules reach 0.51. A lens of two
   arcs on `el39.pdf` that ends one step from its start, and an open arc of 318.5 degrees
   on `el23.pdf` that ends two steps from it, stay `ARC`s. What it changes is what a later
-  rule can ask of those pages. `drawing()` is unchanged.
-- **Upgrading from 0.20.0**, also: a circle that Acrobat Distiller drew as two half strokes
+  rule can ask of those pages, and what the spike's scoring reports: `PDF.Page.deviceStep`
+  is no longer 0 on those sheets, so `arc-pairs` has a step on 289 of the 326 paired sheets
+  where it had one on 168 and reads a layout on 114 where it read one on 85, with no fit
+  paired otherwise and no flag of doubt moved. `drawing()` is unchanged.
+- **Upgrading from 0.21.0**, also: a circle that Acrobat Distiller drew as two half strokes
   is a `CIRCLE` and no longer an `ARC` one device step short of the turn (issue 148). The
   two strokes meet exactly, so the file has a closed loop, and one of them starts and ends
   with a `c` operator one step of the grid long (0.06 point) whose control points lie on

@@ -381,7 +381,8 @@ timestamp: 2026-12-26
       split axis lies on a finer step than the other (x on 0.12 point and y on 0.06 with the
       rounding), which no page of the corpus is. Distiller's sheets are found by this (121
       of its 173 paired sheets; on them no stroke is within reach of either rule below, so
-      no read changes by it). **The rule**: an arc that is all its
+      no read changes by it; `PDF.Page.deviceStep` is this step, so the spike's scoring
+      has one on 289 of the 326 paired sheets where it had 168). **The rule**: an arc that is all its
       subpath draws, every segment of it a curve, is a circle where the subpath's start and
       end are within 0.51 of a step of each other as a distance (the driver's start is half a
       step along one axis in every case, and the hundredth is for the thousandth of a point
