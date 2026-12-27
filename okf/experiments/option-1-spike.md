@@ -9397,6 +9397,139 @@ stay out. That the reference of `tm5000.pdf` differs at the two rings is inferre
 radius and the offset; the drawing that was printed is not at hand. The reading of
 Distiller's rings is eight strokes and a count by boxes; the driver's rule was not derived.
 
+### A loop and a pointed stroke that are cut as no circle is, and the order of the sweeps (2026-12-27)
+
+Issues 164, 160 and 125: what the cut of a closed stroke (the part above on hooks and sweeps)
+was not yet asked of, and the one question that part left unbuilt. The baseline is 0.23.0,
+whose `fittedDrawing()` is that of 0.24.0. **Every misread here is hand-built. None was found
+on a real sheet.** The sets are those of the parts above unless said: hand-built outlines at 40
+placements, rounded to grids of 0.085, 0.042 and 0.021 mm and in numbers of five decimals.
+The one change made can only refuse a circle: in the loop's stage the new question is a
+`continue` before the plan is touched. In every hand-built loop whose read changed, the read
+is that with `bridgedCircles` off.
+
+**The loop `bridgedCircles` closes (issue 164).** The rule of 0.22.0 asked nothing of how its
+loop is cut, and arc recovery's tolerances can take all of a small polygon with rounded
+corners but one side of one step: 18 of the 7,040 polygons of the 0.021 mm grid and 10 of the
+720 hexagons of issue 125's table were a `CIRCLE` by it, 0.05 to 0.15 mm in half-width. With
+`closedCurvePieces` on, the loop is now asked what a closed stroke is asked
+(`ClosedCurvePieces`), about the arc's circle and with the step of the page's grid as the
+rounding: the one piece is a hook of the cut, so under a third of the loop's longest chord;
+there are no more than two hooks; and the other curves are of one sweep. The loop's strokes
+are first put in the order of the ring, a stroke drawn the other way being turned round, so
+that every curve sweeps the same way. A refused loop is read as with `bridgedCircles` off.
+
+| Set | `CIRCLE` by this rule, 0.23.0 | now |
+|---|---|---|
+| Polygons of the 0.021 mm grid (7,040) | 18 | 2 |
+| Hexagons of the issue's table (720) | 10 | 0 |
+| Two half strokes as the driver makes them (3,200 hand-built loops: radii of 0.065 to 5 mm that are 2.9 steps or more, grids of 0.021, 0.042 and 0.085 mm, the pieces along x and along y) | 1,680 | 1,680 |
+| Circles in 4 to 32 curves (74,880, of which 47,970 are read as a `CIRCLE` by some stage) | 9 | 0 |
+
+The last row is the cost: **every circle that this rule read in the circle sets is refused**, 3
+in 14 curves, 3 in 16, 2 in 20 and 1 in 32, 0.063 to 0.127 mm in radius, all on the 0.021 mm
+grid; none in 12 curves or fewer. All nine are refused by the first condition alone, that the
+piece is a hook: their longest curve is under three steps. Without that condition the guard
+refuses 17 of the 28 misreads of the first two rows and none of the nine; with it, 26 and all
+nine. It is kept: 6 of the 10 hexagons of the issue depend on it, and what it loses is circles
+of 14 curves or more that are 3 to 6 steps in radius. The 2 polygons left are pentagons, of 0.05 and
+0.1 mm, whose sides and corners differ in sweep by less than two moved ends add.
+
+With the sides as curves the limits of the part above move on the 0.021 mm grid only: of
+the shapes of its first set, 16 fewer strokes are a `CIRCLE` by any stage (2,388 to 2,372),
+and one cell of "The limit by shape and size" changes, the pentagon with corners of 0.3, from
+1 of 40 at 0.075 mm to 8 of 40 at 0.05 and none from 0.075. The fine row of the issue's table
+for hexagons is 198 of 960 (208 in 0.23.0).
+
+**Sides written as lines that round to no length (issue 160): measured, not adopted.** A polygon whose sides are
+written with `l`, each rounded to nothing, is curves and repeated points, and the points were
+left out before the cut is asked. The rule tried made a joint where the stroke repeats its
+point a hook of no chord. Points written one after another are one joint, and so are one before the first
+curve and one after the last. The set with its sides as lines, `CIRCLE` by any stage:
+
+| Grid | Square | Hexagon | Pentagon | Triangle | Octagon | Obround |
+|---|---|---|---|---|---|---|
+| 0.085 mm | 31 to 2 | 31 to 0 | 19 to 0 | 7 to 0 | 11 to 4 | 191 to 188 |
+| 0.042 mm | as before | 1 to 0 | 2 to 0 | as before | as before | as before |
+
+By the closed curve rule these are 29 squares, 31 hexagons, 19 pentagons, 7 octagons, 7
+triangles and 3 obrounds on the 0.085 mm grid, 1 hexagon and 2 pentagons on 0.042, and none
+of the polygons is left; what stays is by the tolerances. The 0.021 mm grid and the exact
+numbers do not change.
+
+**What it costs.** Circles in 4 to 32 curves, 15 radii from 2 to 300 steps at 40 placements,
+600 for each number of curves, with a `l` to where the pen is written at some joints.
+`CIRCLE` by any stage, 0.23.0 and now:
+
+*After every curve.* A writer that does this writes, number for number, what a polygon whose
+sides rounded to nothing is, so no rule can keep one and refuse the other:
+
+| Grid | 4 curves | 6 | 8 | 12 | 16 | 32 |
+|---|---|---|---|---|---|---|
+| 0.085 mm | 597, 23 | 548, 0 | 464, 2 | 326, 0 | 263, 8 | 165, 24 |
+| 0.042 mm | 595, 161 | 548, 39 | 450, 19 | 295, 7 | 225, 0 | 144, 0 |
+| 0.021 mm | 553, 513 | 510, 384 | 455, 328 | 331, 175 | 268, 113 | 143, 17 |
+| exact | 600, 600 | 600, 600 | 600, 600 | 600, 600 | 600, 600 | 600, 600 |
+
+*At fewer joints.* Between the two halves only, as Distiller writes it: 4 to 12 curves lose
+none; 16 curves go from 263 to 260 on the 0.085 mm grid; 32 curves from 165 to 162 there and
+from 143 to 142 on 0.021. Between the halves and at the end: on the 0.085 mm grid 12 curves go
+from 326 to 325, 16 from 263 to 256 and 32 from 165 to 159; on 0.042, 12 curves from 295 to
+293; on 0.021, 32 curves from 143 to 142. A circle with the driver's two hooks and one
+repeated point has three hooks and would be refused; none of the 422 on the pairs has a
+repeated point.
+
+**Not built.** What the rule refuses differs from a circle by less than the file's rounding:
+a polygon whose sides are all under a step is a circle to the precision of its own file. The
+price is paid by true circles, and by almost all the small ones of a writer that repeats its
+point after every curve. No sheet shows either shape or writer. The choice is the one made for
+`closedCurveCircles` (issue 98), to keep the circles; issue 160 stays open, and commit
+`84c6dc2` holds the rule with its tests.
+
+**The order of the sweeps (issue 125): measured, not adopted.** A polygon's sweeps go long,
+short, long, short all the way round, and the rounding of a circle's does not as a rule. For
+a stroke of an even number m of pieces (6 or more) in which every longer one is longer than
+both its neighbours, let D be the mean of the even sweeps less the mean of the odd, and
+z = |D| sqrt(m) r / (4 sigma), which is D in its own standard deviations where the rounding
+is taken as noise of sigma, a step over the square root of 12. Rounding moves a point by 0.71
+of a step at most, so a circle has z of no more than sqrt(6 m), to the error of its fitted
+centre. A stroke was to be refused where z is over a bound. Measured over every stroke the
+closed curve rule reads in the sets (29,246 of them circles):
+
+| Bound on z | Circles lost | Squares, hexagons of the issue's 0.085 mm table (216, 146 read by the rule) | Misreads of the first set on 0.085 mm (4,307) | In exact numbers (100) |
+|---|---|---|---|---|
+| sqrt(6 m), which the rounding cannot pass | none | 28, 0 | 9 | 0 |
+| 4, raised for a symmetric cut (the lesser of 4 s and sqrt(6 m), s = 2 where 8 divides m, 1.41 where 4 does) | none | 28, 15 | 27 | 0 |
+| 6 | 10, all in 24 curves | 38, 15 | 46 | 38 |
+| 5 | 2 in 8 curves, 6 in 16, 9 in 20, 17 in 24, 2 in 32 | 38, 21 | 67 | 38 |
+
+None of the 422 circles of the pairs alternates so, and no bound refuses one. **None was
+built.** The bound that has a reason removes no hexagon, which is what the issue stays open
+for, and the 28 squares it takes are as many as the tighter bound of 0.85 of a step took,
+which was not adopted. The bound of 6 loses no circle of 12 curves or fewer in these sets and
+takes 10, all of 24 curves; for that it removes 15 of the 146 hexagons of the issue's table, 1 of the 95
+of the first set and 46 of its 4,307 misreads. It is also fitted to these sets: the largest z
+of a circle of 8 curves in them is 5.51, and the rounding allows 6.9.
+
+The bound of 4 raised for a symmetric cut does better than either on these sets: it loses no
+circle and removes 28 squares, 15 hexagons and 27 misreads. It was not built because the
+number 4 has no argument behind it and was fitted to the sets it is scored on. It is the one
+to take up again, with sets it has not seen.
+
+**Checks.** Every page of the paired folder, of the synthetic pairs and of the unpaired
+folders (954 files, 2,426 pages) gives the same fits, to the last digit printed, and the same
+number of entities of each kind as 0.23.0: no loop of any of them is one the new question
+refuses. So the 19 circles of the loop rule and the 422 of the closed curve rule on the pairs
+are circles still, and the table of `arc-pairs` over the 326 pairs is that of 0.24.0: 265,950
+fits, 80,824 circles, 185,126 arcs, 254,506 matched, 3,600 unmatched, 112,140 reference
+circles and arcs with no fit.
+
+**Not verified.** No sheet has the misread, so nothing here is shown on a file a writer
+made. Whether any writer repeats its point after every curve is not known. The half strokes of the third row of the
+first table are built from the driver's operators and are not its file. The order of the
+sweeps was tried with this one statistic, and a stroke of an odd number of pieces cannot
+alternate so and is not asked.
+
 ### Known limits of the spike reader
 
 - A dashed line is a line type only where the writer used the dash operator, unless

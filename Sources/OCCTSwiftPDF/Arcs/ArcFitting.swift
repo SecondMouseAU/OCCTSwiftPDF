@@ -445,7 +445,10 @@ extension PDF {
         /// one closed loop, all that they have beside the arc is one curve no longer than a
         /// step with its control points along its chord, that curve runs from one end of
         /// the arc to the other, and the arc is short of the turn by no more than 20
-        /// degrees. The circle is the fit the arc had, and the piece is part of it and no
+        /// degrees. With ``closedCurvePieces`` on, the loop must also be cut as a circle is
+        /// cut, the one curve being a hook of the cut (issue 164): a small polygon with
+        /// rounded corners can otherwise be all arc but one side of a step, and was a
+        /// `CIRCLE`. The circle is the fit the arc had, and the piece is part of it and no
         /// entity of its own. A straight segment between the ends is not taken by this rule
         /// (arc recovery may have taken it already). A page that shows no grid is read as
         /// before. It is not an argument of the initialiser: set it on a value.
@@ -457,23 +460,25 @@ extension PDF {
         /// another page, a caller who wants the older read of the strokes those two rules
         /// ask sets `gridGapCircles` to `false` as well.
         public var bridgedCircles = true
-        /// Whether a closed stroke of curves that ``closedCurveCircles`` asks whole must also
-        /// be cut as a circle is cut (the default).
+        /// Whether a closed stroke of curves that ``closedCurveCircles`` asks whole, and a loop
+        /// that ``bridgedCircles`` closes, must be cut as a circle is cut (the default).
         ///
         /// A writer cuts a circle into curves of one sweep, and the one driver measured puts
         /// a piece of one device step where each of its two halves ends. So the stroke may
         /// have two hooks at most (a curve whose chord is no more than 1.5 steps of the
         /// file's rounding, or three times ``tolerance`` where that is more, and under a
-        /// third of the stroke's longest chord; one curve of no length is not counted), and
-        /// its other curves each sweep the same angle about the centre, to within what two
+        /// third of the stroke's longest chord; one curve of no length is not counted), and its
+        /// other curves each sweep the same angle about the centre, to within what two
         /// ends moved by the bound on a point add to one. A square or a hexagon with rounded
         /// corners has a side between every two corners and fails one or the other. Where
         /// the tolerance decides and not the noise (numbers finer than the tolerance), the
         /// stroke is also within a fifth of a per cent of the radius of its circle, with 3.5
         /// noises and half its longest hook more. A stroke that is refused is read as with
         /// ``closedCurveCircles`` off: the arcs the tolerances took and the splines of the
-        /// rest. `false` gives the read of 0.22.0. It is a property and not an argument of
-        /// the initialiser: set it on a value.
+        /// rest. The loop that ``bridgedCircles`` closes is asked for its hooks and sweeps
+        /// only, with the step of the page's grid as the rounding, and a refused one is
+        /// read as with that option off. `false` gives the read of 0.22.0. It is a
+        /// property and not an argument of the initialiser: set it on a value.
         ///
         /// What it costs: a true circle cut into so many curves that rounding leaves three
         /// or more of them under a third of the longest stays the arcs it was before
@@ -485,6 +490,10 @@ extension PDF {
         /// ends moved by the bound add to a sweep. That matters only where the tolerances
         /// had already cut the stroke into arcs, and it then stays those arcs; none was
         /// found, and none was hand-built.
+        ///
+        /// Of the loops of ``bridgedCircles``, 9 hand-built true circles of 14 to 32 curves,
+        /// 3 to 6 steps in radius, are refused. A polygon whose sides are written with `l` and
+        /// rounded to nothing is not refused for those sides (issue 160).
         public var closedCurvePieces = true
 
         public init(
