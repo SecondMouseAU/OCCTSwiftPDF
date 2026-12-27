@@ -39,6 +39,16 @@ extension CurveClassifier {
     /// recovery asks nothing more of a run: the harmonics of points that are known that well
     /// are all significant, and the tolerance is what says how far from a circle a circle
     /// may be.
+    ///
+    /// With ``PDF/ArcFitting/closedCurvePieces`` the stroke must also be cut as a circle is
+    /// cut (``ClosedCurvePieces``, issue 125): no more than two hooks, and its other curves
+    /// of one sweep. That is asked whatever the noise, since it is of how the writer cut the
+    /// stroke and not of how far its points are from a circle: a polygon with rounded corners
+    /// has a side between every two corners, and a side is a hook where the rounding left it
+    /// a step and a curve of another sweep where it is longer. And where the tolerance is the
+    /// wider, the stroke is within a fifth of a per cent of the radius of its circle, with
+    /// 3.5 `sigma` and half its longest hook more: in a file of numbers finer than the
+    /// tolerance, nothing else moves a point of a circle that far.
     static func closedCurveCircle(
         _ elements: [ArcElement], sigma: Double, grid: Double, _ options: PDF.ArcFitting
     ) -> CurveCircle? {
@@ -61,6 +71,18 @@ extension CurveClassifier {
                 length: positions[positions.count - 1], sigma: sigma)
         else { return nil }
         let allowed = max(options.tolerance, options.relativeTolerance * test.circle.radius)
+        // How the stroke is cut, and how round it is where the tolerance is the wider.
+        if options.closedCurvePieces {
+            let pieces = ClosedCurvePieces(
+                curves, about: test.circle, step: sigma * 12.0.squareRoot(),
+                tolerance: options.tolerance)
+            guard pieces.isCut(bound: max(allowed, 3.5 * sigma), radius: test.circle.radius)
+            else { return nil }
+            let round =
+                ClosedCurvePieces.roundness * test.circle.radius + 3.5 * sigma
+                + pieces.longestHook / 2
+            guard 3.5 * sigma >= allowed || test.maxResidual <= round else { return nil }
+        }
         if 3.5 * sigma >= allowed {
             let distinct = DistinctPoints.indices(Array(points[..<once])).map { points[$0] }
             guard

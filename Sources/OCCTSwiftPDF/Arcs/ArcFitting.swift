@@ -257,16 +257,23 @@ extension PDF {
         /// rounded to a grid it refuses none in 4 curves, 6 per cent in 6, 22 in 8, 47 in 12
         /// and 66 in 32, and those stay the arcs they were.
         ///
-        /// The limit: a shape whose harmonics are no larger than a rounded circle's is read
-        /// as a circle. Of hand-built shapes of half-width a at 40 placements on a grid of
-        /// 0.085 mm: under 3 grid steps nearly every rounded shape is (a square with corners
-        /// of 0.6 a or more at 39 or 40, a triangle with corners of 0.8 a at 22 to 32, an
-        /// obround a quarter longer than wide at 25 or 26); from 3 steps a square with
-        /// corners of 0.8 a at 33 to 40 up to 5 steps and at none from 6, a hexagon with
-        /// corners of 0.8 a at 12 to 34 at every size to 12 steps, an obround a tenth longer
-        /// than wide at 15 to 34 up to 6 steps. On a grid of 0.021 mm nothing under 3 steps
-        /// is read as a circle, and from 3 steps the counts are much the same. The README
-        /// and the experiment page have every figure.
+        /// The stroke must also be cut as a circle is cut, where ``closedCurvePieces`` is on.
+        ///
+        /// The limit: a shape cut as a circle is, whose harmonics are no larger than a
+        /// rounded circle's, is read as a circle. On a grid that is a shape with no sides
+        /// (an oval, four curves with long handles, a lens of two arcs, an obround a tenth
+        /// longer than wide), and a polygon with rounded corners while it is small: its
+        /// sides are then curves of the cut whose sweep differs from the corners' by less
+        /// than the rounding of two ends allows. Of hand-built shapes at 40 placements, the
+        /// largest half-width at which any is a circle, on grids of 0.085, 0.042 and
+        /// 0.021 mm: a square with corners of 0.8 of its half-width 0.42, 0.2 and 0.2 mm (5,
+        /// 4.7 and 9.4 steps), a hexagon 0.75, 0.3 and 0.3 mm (8.9, 7.1 and 14.2 steps), a
+        /// pentagon 0.3, 0.2 and 0.3 mm, a triangle 0.2, 0.1 and 0.075 mm, an octagon 2.5,
+        /// 1.0 and 0.75 mm (2.5 mm is the largest tried), an obround a tenth longer than
+        /// wide 0.75, 0.3 and 0.2 mm. Between 3 and 6 steps on the 0.085 mm grid a hexagon
+        /// with corners of 0.6 of its half-width is a circle at 31, 22, 8 and 9 of 40. Such
+        /// a circle is within about half a grid step of the outline (1.2 steps at most).
+        /// The README and the experiment page have every figure.
         public var closedCurveCircles: Bool
         /// The largest turn, in degrees, that two curves may make where they meet and still be one
         /// chain, whatever the rounding of the file allows.
@@ -450,6 +457,35 @@ extension PDF {
         /// another page, a caller who wants the older read of the strokes those two rules
         /// ask sets `gridGapCircles` to `false` as well.
         public var bridgedCircles = true
+        /// Whether a closed stroke of curves that ``closedCurveCircles`` asks whole must also
+        /// be cut as a circle is cut (the default).
+        ///
+        /// A writer cuts a circle into curves of one sweep, and the one driver measured puts
+        /// a piece of one device step where each of its two halves ends. So the stroke may
+        /// have two hooks at most (a curve whose chord is no more than 1.5 steps of the
+        /// file's rounding, or three times ``tolerance`` where that is more, and under a
+        /// third of the stroke's longest chord; one curve of no length is not counted), and
+        /// its other curves each sweep the same angle about the centre, to within what two
+        /// ends moved by the bound on a point add to one. A square or a hexagon with rounded
+        /// corners has a side between every two corners and fails one or the other. Where
+        /// the tolerance decides and not the noise (numbers finer than the tolerance), the
+        /// stroke is also within a fifth of a per cent of the radius of its circle, with 3.5
+        /// noises and half its longest hook more. A stroke that is refused is read as with
+        /// ``closedCurveCircles`` off: the arcs the tolerances took and the splines of the
+        /// rest. `false` gives the read of 0.22.0. It is a property and not an argument of
+        /// the initialiser: set it on a value.
+        ///
+        /// What it costs: a true circle cut into so many curves that rounding leaves three
+        /// or more of them under a third of the longest stays the arcs it was before
+        /// 0.17.0. Hand-built on a grid of 0.085 mm: 32 of 3,600 circles of 2 to 300 steps
+        /// of radius, all in 16 or 32 curves at 2 to 5 steps, and 34 of 1,164 smaller ones,
+        /// all in 8 or 12 curves at a radius of 1.2 steps or less; none on a grid of
+        /// 0.021 mm. And a true circle that a writer cut into curves of unequal sweep (120,
+        /// 120, 60 and 60 degrees, say) is refused where the difference is more than two
+        /// ends moved by the bound add to a sweep. That matters only where the tolerances
+        /// had already cut the stroke into arcs, and it then stays those arcs; none was
+        /// found, and none was hand-built.
+        public var closedCurvePieces = true
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,
