@@ -116,7 +116,7 @@ extension PDF.Page {
     ) -> Bool {
         guard let ring = ring(loop) else { return false }
         let pieces = ClosedCurvePieces(
-            ring.filter { !$0.isPoint }, about: circle, step: step, tolerance: options.tolerance)
+            ring, about: circle, step: step, tolerance: options.tolerance)
         let transform = toPaper
         let from = bridge.from.applying(transform)
         let to = bridge.to.applying(transform)

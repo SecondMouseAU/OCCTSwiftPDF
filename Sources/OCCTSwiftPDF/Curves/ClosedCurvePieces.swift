@@ -35,17 +35,29 @@ struct ClosedCurvePieces: Sendable {
     /// the way the stroke goes round.
     var sweeps: [Double] = []
     /// The chord of each hook: a curve no longer than a step and a half of the file's rounding,
-    /// or three tolerances where that is more, and under ``hookShare`` of the longest.
+    /// or three tolerances where that is more, and under ``hookShare`` of the longest; and a
+    /// joint where the stroke repeats a point, whose chord is 0.
     ///
     /// One curve of no length is none: a writer that closes its stroke with a curve to where
-    /// the pen is leaves one, and it says nothing of the cut. A second is a hook.
+    /// the pen is leaves one, and it says nothing of the cut. A second is a hook. A straight
+    /// segment of no length (``ArcElement/isPoint``) is a side that the rounding left nothing
+    /// of (issue 160): those at one joint are one hook, and the stroke's two ends are a joint.
     var hooks: [Double] = []
     /// The longest chord a hook of this stroke may have: the smaller of the two bounds above.
     var hookLimit = 0.0
 
-    /// The pieces of the closed stroke `curves` about `circle`, in a file rounded to `step`
+    /// The pieces of the closed stroke `elements` about `circle`, in a file rounded to `step`
     /// and read with `tolerance`.
-    init(_ curves: [ArcElement], about circle: Circle, step: Double, tolerance: Double) {
+    ///
+    /// The elements are its curves in order, with any straight segments of no length between
+    /// them.
+    init(_ elements: [ArcElement], about circle: Circle, step: Double, tolerance: Double) {
+        let curves = elements.filter { !$0.isPoint }
+        // The joints with a repeated point: the first of each run of them, round the stroke.
+        let repeated = elements.indices.filter {
+            elements[$0].isPoint && !elements[($0 + elements.count - 1) % elements.count].isPoint
+        }
+        hooks = Array(repeating: 0, count: repeated.count)
         let chords = curves.map { ArcRecovery.distance($0.start, $0.end) }
         let longest = chords.max() ?? 0
         let limit = min(

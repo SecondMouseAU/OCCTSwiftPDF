@@ -45,7 +45,8 @@ extension CurveClassifier {
     /// of one sweep. That is asked whatever the noise, since it is of how the writer cut the
     /// stroke and not of how far its points are from a circle: a polygon with rounded corners
     /// has a side between every two corners, and a side is a hook where the rounding left it
-    /// a step and a curve of another sweep where it is longer. And where the tolerance is the
+    /// a step, or nothing of it but a repeated point (issue 160), and a curve of another
+    /// sweep where it is longer. And where the tolerance is the
     /// wider, the stroke is within a fifth of a per cent of the radius of its circle, with
     /// 3.5 `sigma` and half its longest hook more: in a file of numbers finer than the
     /// tolerance, nothing else moves a point of a circle that far.
@@ -74,7 +75,7 @@ extension CurveClassifier {
         // How the stroke is cut, and how round it is where the tolerance is the wider.
         if options.closedCurvePieces {
             let pieces = ClosedCurvePieces(
-                curves, about: test.circle, step: sigma * 12.0.squareRoot(),
+                elements, about: test.circle, step: sigma * 12.0.squareRoot(),
                 tolerance: options.tolerance)
             guard pieces.isCut(bound: max(allowed, 3.5 * sigma), radius: test.circle.radius)
             else { return nil }

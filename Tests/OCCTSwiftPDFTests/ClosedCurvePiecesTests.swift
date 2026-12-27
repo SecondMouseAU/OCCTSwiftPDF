@@ -224,6 +224,99 @@ struct ClosedCurvePiecesTests {
         #expect(RepeatedPointTests.kinds(circle.page.fittedDrawing().drawing) == ["CIRCLE"])
     }
 
+    // MARK: Sides the rounding left nothing of (issue 160)
+
+    // Three hand-built polygons with rounded corners, sides written as lines, in steps of 0.24
+    // point. Every side rounded to no length, so the stroke is curves and repeated points, and
+    // each was a CIRCLE by the rule.
+
+    /// A square with corners of 0.8 of its half-width of 0.1 mm: four curves of 90 degrees.
+    static let pointedSquare: Shapes.Stroke = [
+        [(0, 1), (0, 1), (-1, 1)], [(-1, 1)], [(-2, 1), (-2, 1), (-2, 0)], [(-2, 0)],
+        [(-2, -1), (-2, -1), (-1, -1)], [(-1, -1)], [(0, -1), (0, -1), (0, 0)], [(0, 0)],
+    ]
+
+    /// A triangle with corners of 0.8 of its inradius of 0.1 mm: three repeated points, which
+    /// is one more than a circle's two hooks.
+    static let pointedTriangle: Shapes.Stroke = [
+        [(0, 1), (-1, 1), (-1, 1)], [(-1, 1), (-1, 1), (-2, 1)], [(-2, 1)],
+        [(-3, 1), (-3, 0), (-3, 0)], [(-3, 0), (-3, -1), (-2, -1)], [(-2, -1)],
+        [(-1, -1), (-1, -1), (-1, -1)], [(-1, -1), (0, -1), (0, 0)], [(0, 0)],
+    ]
+
+    /// An octagon with corners of 0.8 of its inradius of 0.15 mm.
+    static let pointedOctagon: Shapes.Stroke = [
+        [(0, 1), (0, 1), (-1, 1)], [(-1, 1)], [(-1, 2), (-2, 2), (-2, 2)], [(-2, 2)],
+        [(-3, 2), (-3, 2), (-3, 1)], [(-3, 1)], [(-4, 1), (-4, 1), (-4, 0)], [(-4, 0)],
+        [(-4, 0), (-4, -1), (-3, -1)], [(-3, -1)], [(-3, -2), (-3, -2), (-2, -2)], [(-2, -2)],
+        [(-2, -2), (-1, -2), (-1, -1)], [(-1, -1)], [(0, -1), (0, 0), (0, 0)], [(0, 0)],
+    ]
+
+    @Test(
+        "a polygon whose sides are lines of no length is read as with the rule off",
+        arguments: [pointedSquare, pointedTriangle, pointedOctagon])
+    func sidesOfNoLength(stroke: Shapes.Stroke) throws {
+        let read = try Shapes.read(stroke, scale: 4)
+        #expect(read.elements.contains { $0.isPoint })
+        #expect(read.elements.allSatisfy { $0.isPoint || $0.isCurve })
+        #expect(read.whole == nil)
+        let fitted = read.page.fittedDrawing()
+        let off = read.page.fittedDrawing(PDF.ArcFitting(closedCurveCircles: false))
+        let kinds = RepeatedPointTests.kinds(fitted.drawing)
+        #expect(!kinds.contains("CIRCLE") && kinds.contains("ARC"))
+        #expect(
+            FittedDrawingTests.described(fitted.drawing)
+                == FittedDrawingTests.described(off.drawing))
+        #expect(fitted.fits == off.fits)
+    }
+
+    @Test("a circle of four curves that repeats its point at two joints is one circle still")
+    func twoRepeatedPoints() throws {
+        // Hand-built, 0.254 mm in radius on a grid of 0.085 mm: two arcs without the rule.
+        let circle: Shapes.Stroke = [
+            [(1, -1), (2, -2), (4, -1)], [(5, 0), (6, 2), (5, 3)], [(5, 3)],
+            [(5, 5), (3, 5), (1, 4)], [(0, 4), (-1, 2), (0, 0)], [(0, 0)],
+        ]
+        let read = try Shapes.read(circle, scale: 4)
+        #expect(read.elements.filter { $0.isPoint }.count == 2)
+        #expect(read.whole != nil)
+        let page = read.page
+        #expect(RepeatedPointTests.kinds(page.fittedDrawing().drawing) == ["CIRCLE"])
+        let off = page.fittedDrawing(PDF.ArcFitting(closedCurveCircles: false))
+        #expect(!RepeatedPointTests.kinds(off.drawing).contains("CIRCLE"))
+    }
+
+    /// The pieces of a ring of four curves of 90 degrees, in a file rounded to 0.5, with a
+    /// line of no length before the curve at each of `joints`, 4 being after the last.
+    static func pieces(repeatingAt joints: [Int]) -> ClosedCurvePieces {
+        let ring = Self.ring([90, 90, 90, 90])
+        var elements = ring.curves
+        for joint in joints.sorted(by: >) {
+            let point = joint < ring.curves.count ? ring.curves[joint].start : ring.curves[0].start
+            elements.insert(.line(point, point), at: joint)
+        }
+        return ClosedCurvePieces(elements, about: ring.circle, step: 0.5, tolerance: 0.01)
+    }
+
+    @Test("a repeated point is a hook at its joint: two are a circle's and three are not")
+    func repeatedPointHooks() {
+        let two = Self.pieces(repeatingAt: [1, 2])
+        #expect(two.hooks == [0, 0] && two.sweeps.count == 4)
+        #expect(two.isCut(bound: 0.5, radius: 10))
+        let three = Self.pieces(repeatingAt: [1, 2, 3])
+        #expect(three.hooks.count == 3 && three.sweeps.count == 4)
+        #expect(!three.isCut(bound: 0.5, radius: 10))
+    }
+
+    @Test("points repeated at one joint are one hook, also where that joint is the stroke's end")
+    func oneJoint() {
+        #expect(Self.pieces(repeatingAt: [2, 2, 2]).hooks.count == 1)
+        // Before the first curve and after the last one is one joint.
+        #expect(Self.pieces(repeatingAt: [0]).hooks.count == 1)
+        #expect(Self.pieces(repeatingAt: [4]).hooks.count == 1)
+        #expect(Self.pieces(repeatingAt: [0, 4]).hooks.count == 1)
+    }
+
     // MARK: The bounds
 
     /// A ring of arcs of the `sweeps` given, in degrees, end to end about the origin at a
