@@ -54,7 +54,8 @@
             pairs += 1
             let fitted = page.fittedDrawing(options)
             let comparison = PDF.compareArcs(
-                fitted, with: reference, placedBy: placement, within: bound, onCircle: onCircle)
+                fitted, with: reference, placedBy: placement, within: bound, onCircle: onCircle,
+                deviceStep: page.deviceStep)
             if let look {
                 let drawing = page.drawing()
                 for round in comparison.unmatchedReference where look.refs.contains(round.index) {
