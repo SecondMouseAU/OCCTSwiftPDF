@@ -7160,7 +7160,9 @@ circles above has it). The reference has no circle at any of them, and the likel
 reason is that it holds another revision. No change to the reader follows.
 
 **What the scoring should do** (issue 149; described here, not built: the scoring is under
-change in another branch). "Unmatched fit" counts these as if the reader had invented them. Two
+change in another branch; built since, in "Sheets whose reference has less than the PDF, and
+circles it has none of" below, which has 663 of these 679 in the class and why 16 are not).
+"Unmatched fit" counts these as if the reader had invented them. Two
 things would say what they are:
 
 - A class of its own for a fit that is a whole circle the file strokes as one subpath of
@@ -8923,6 +8925,477 @@ two arcs gone were listed on the same references as the arcs that replace them).
 the bound asked only of a run with a single line the table is the same, row for row.
 The 11 lines were not read against the reference one by one: whether each is a short
 straight the drawing has or the end of a neighbouring line is not known.
+### Sheets whose reference has less than the PDF, and circles it has none of (2026-12-27)
+
+Issue 149, scoring and reporting only: the reader's output is the same (`digest` and `typed`
+byte for byte), and no fit changes its reference. "Unmatched fit" counted a circle the
+reference does not draw with a circle the reader made of something else, and most of the
+unmatched fits are on a few sheets whose reference has much less than the PDF. Two things
+are now in the report of `arc-pairs`, and every count that was there is still there.
+
+**(a) The covered share, both ways.** `PDF.coveredShare(of:with:placedBy:tolerance:)` gives,
+for a reference that is already placed, the share of the PDF's length that the reference has
+within 0.2 mm and the share of the reference's that the PDF has: each drawing sampled every
+0.25 mm along all it draws, a sample covered where the other has geometry of any kind within
+the tolerance. They are the `pdfCovered` and `referenceCovered` of `PDF.compare`, which now
+computes them through the same code, without the placing. `arc-pairs` prints both at the end
+of each sheet's line and in two columns of the table, of the default `drawing()` as `pairs`
+has them.
+
+The share of the PDF that the reference has, over the 326 pairs with the placements of
+0.21.0:
+
+| Share of the PDF's length the reference has | Sheets | Unmatched fits | Reference circles and arcs with no fit |
+| --- | --- | --- | --- |
+| under 50 % | 1 | 353 | 1,206 |
+| 50 to under 75 % | 3 | 1,895 | 4,579 |
+| 75 to under 90 % | 9 | 692 | 3,743 |
+| 90 to under 95 % | 5 | 33 | 438 |
+| 95 to under 99 % | 11 | 22 | 1,422 |
+| 99 % and over | 297 | 966 | 101,114 |
+| all | 326 | 3,961 | 112,502 |
+
+The median is 100.0 %, and 297 sheets are at 99 % or over. The thirteenth lowest is at
+88.9 % and the fourteenth at 93.1 %, with no sheet between, so the summary counts apart the
+sheets **under 90 %** (`ArcSheetCoverage.leastShare`): the bound is in the one gap of the
+distribution and is not fitted to a count. The five sheets from 93.1 to under 95 % have 33
+unmatched fits between them, all on `h15b.pdf`.
+
+| Sheet | PDF covered | Reference covered | Unmatched fits | of which the reference lacks | Reference with no fit |
+| --- | --- | --- | --- | --- | --- |
+| `dd20-1` | 35.5 % | 37.7 % | 353 | 173 | 1,206 |
+| `dt71` | 50.5 | 11.2 | 578 | 141 | 2,614 |
+| `ec33` | 54.2 | 58.0 | 731 | 0 | 942 |
+| `ec34` | 63.5 | 56.1 | 586 | 0 | 1,023 |
+| `tm19000z` | 84.7 | 71.8 | 70 | 65 | 411 |
+| `tm19000y` | 84.8 | 72.0 | 65 | 64 | 414 |
+| `tr4000` | 85.1 | 72.8 | 80 | 79 | 428 |
+| `to20000s` | 85.3 | 69.0 | 66 | 62 | 368 |
+| `to20000r` | 85.3 | 69.6 | 74 | 70 | 375 |
+| `tm50000` | 86.7 | 73.0 | 48 | 47 | 484 |
+| `tr1` | 87.8 | 74.4 | 124 | 119 | 462 |
+| `tm16000` | 88.6 | 75.0 | 100 | 95 | 412 |
+| `tm5000` | 88.9 | 74.2 | 65 | 62 | 389 |
+| the 13 | | | 2,940 | 977 | 9,528 |
+| the other 313 | | | 1,021 | 0 | 102,974 |
+
+So the headline of the scoring, with and without the sheets under 90 %: **3,961 unmatched
+fits, 1,021 without the 13 sheets; 112,502 reference circles and arcs with no fit, 102,974
+without them.** (The issue has 2,939 of 3,960 on the reader of 0.19.0; 0.20.0 added one.)
+
+A low share says that the two drawings differ as they are placed. It does not say why. That
+the reference holds another revision is an inference from the shares for the nine sheets at
+84.7 to 88.9 % ("Small whole circles that the reference has none of"), and **it is wrong
+for two of the thirteen**: `dd20-1.pdf` and `dt71.pdf` are placed wrongly, and with the
+right placement the reference has 99.9 % of each PDF (the next part, issue 142). `ec33.pdf`
+and `ec34.pdf` were not looked into here. (The figures of this part are with the placements
+of 0.21.0. Since the next part `dd20-1.pdf` is placed rightly: twelve sheets are under
+90 %, with 2,587 unmatched fits, and 804 unmatched fits are of the class.)
+
+**(b) A class of its own for a circle the reference lacks.** `PDF.UnmatchedFitClass` has
+three cases (two when this part was written; the third was split off in review, below), and
+`ArcComparison.unmatchedClasses(of:on:)` gives one for each unmatched fit.
+
+- `referenceLacks`: the file strokes the fit as one closed subpath of curves, and the
+  reference has nothing round within reach.
+- `referenceLacksUnclosed`: the same of a subpath that does not close in the file.
+- `undecided`: every other unmatched fit. The reader may have got it wrong, or the
+  reference differs there or is placed off; the comparison does not say which.
+
+Both halves are exact and neither is a new tolerance. *One subpath of curves*
+(`PDF.Page.strokesAsOneSubpath`): the fit is a circle from curves alone, one operator drew
+it, the path that operator painted is stroked and is one subpath, and that subpath is
+curves alone, as many as the fit replaced. No distance is asked. That alone does not make
+the circle the file's: a driver's turn that starts half a device unit from where it ends
+passes all four, and it is the reader that closes it, by the grid of the page. So the
+closing is asked too (`strokesAsOneClosedSubpath`: the subpath ends with `h` or at the
+very point it starts at), and only then is the stroke a closed round thing in the file
+whatever the reader does. A stroke that passes the four and does not close is
+`referenceLacksUnclosed`: the circle is the reader's reading of it. *Within reach*: a reference `CIRCLE` or `ARC` whose centre is within the bound of the
+comparison (0.5 mm, `--bound`) of the fit's centre and whose radius is within that bound of
+the fit's radius. Those are the circles and arcs the comparison measures the fit against at
+all, and `ArcComparison.inReach` has their number for each fit. A reference arc counts by
+its circle, wherever its span is, which keeps a fit out of the class and not in it. A circle
+the reference draws as an `ELLIPSE` whose axes are equal within a thousandth, or as bulged
+segments of a polyline, is no `CIRCLE` or `ARC` and no fit is paired with it, but it is not
+lacking: `ArcComparison.otherRoundsInReach` counts those by the same reach, and a fit with
+one is `undecided`. **Of the 804 unmatched fits of the two classes on the reader of 0.22.0 (and of 0.23.0,
+whose table over the pairs is the same),
+141 close in the file (`referenceLacks`, all on `dt71.pdf`, whose placement is wrong: issue
+161) and 663 do not (`referenceLacksUnclosed`, the nine sheets: each starts 0.50 unit from
+where it ends); none has an `ELLIPSE` or a bulged segment within reach. The counts of 977
+and 804 in this part and the next are of the two together.**
+
+| Unmatched fits, 326 pairs, placements of 0.21.0 | Count |
+| --- | --- |
+| The reference lacks it | 977 |
+| Undecided | 2,984 |
+| of which arcs of curves, nothing within reach | 2,219 |
+| arcs of curves, a circle or arc within reach | 382 |
+| arcs of chords or mixed | 252 |
+| circles of curves, a circle or arc within reach | 65 |
+| circles of curves that are not one stroked subpath, nothing within reach | 56 |
+| circles of chords | 10 |
+| all | 3,961 |
+
+All 977 are on eleven of the thirteen sheets, and none on any other sheet. 663 are on the
+nine sheets of the part named above (of its 679 small circles, the other 16 have a
+reference circle or arc within reach that they are not on, and stay undecided). 314 are on
+`dd20-1.pdf` and `dt71.pdf`, and there the class is an effect of the placement: a reference
+placed more than the reach off has no circle within reach of anything. **The class says
+"as placed", so a sheet with a low share is to have its placement checked before its
+circles are read as lacking.** By radius the 977 are 449 of 0.064 mm, 185 of 0.149, 65 of
+0.042, 29 of 0.106 and 249 others up to 0.89 mm.
+
+Twelve of the 663 were read by coordinates, drawn at random on seven of the nine sheets
+(`tm50000`, `tm19000y` twice, `to20000s`, `tm16000` three times, `tr1` twice, `to20000r`,
+`tr4000`, `tm19000z`): each is one `m`, four `c` and an `S` in a box of 3 or 7 device units;
+within 0.6 mm of its centre the reference has `LINE`s only for ten (none at all for four of
+those), an `ARC` of 0.150 mm whose centre is 0.71 mm away for one, and a `CIRCLE` of 0.150
+mm 0.66 mm away, which another fit has, for one.
+
+**The report.** After the lines it had, the summary of each block has the unmatched fits by
+class, the sheets by share with the median, and the unmatched fits and the reference circles
+and arcs with no fit on the sheets under 90 % and on the others. `--detail` ends the line of
+an unmatched fit of the class with `the reference lacks it`. The table has four columns
+after `layout`: `pdfCovered` and `referenceCovered` (the sheet's, the same on each of its
+rows), `inReach` and `unmatchedClass` (`referenceLacks`, `undecided`, or empty for a fit
+that is not unmatched). The thirty-four columns before them are byte for byte those of
+0.21.0 on every one of the 265,950 rows.
+
+**Tests** (written by hand): `CoveredShareTests` (three lines against two of them and a
+fourth, two thirds and four fifths; a reference turned a quarter, scaled and moved; the
+tolerance; the shares of `PDF.compare` for its own placement; a drawing with no length) and
+`ArcUnmatchedClassTests` (pages written with `MiniPDF`: a circle of four curves, the same
+near a reference circle 0.4 mm larger, a circle of chords, an arc and a circle of two
+subpaths, with the reference's entities in both orders; a subpath with a fifth curve and a
+filled one; the path alone by its paint and its pieces; the reach at 0.45 and 0.55 mm and
+with a bound of 1 mm; a comparison with no count of what is within reach).
+
+**Not verified.** One family of sheets and one CAD program's references (sixteen of the
+326 are a JWW read as a DXF, of the same program). The class is as good as the placement,
+as the two sheets show. That the nine sheets' references are another revision is inferred
+from the shares and from what was read at the circles; no revision mark was read. The
+shares are of length, so a sheet whose reference lacks many small circles and little else
+is not under 90 % by them. `ec33.pdf` and `ec34.pdf` (1,317 unmatched fits, none in the
+class) were not read. The 2,984 undecided were not classified further.
+
+### The placement of a reference, asked of the geometry (2026-12-27)
+
+Issue 142: the placement of `dd20-1.pdf` came out turned by 0.63 degrees. Scoring only: the
+reader's output is the same, and `PDF.compare` gives every other sheet of the pairs the
+placement it gave, to the last digit of every column of the table.
+
+**What was wrong.** Neither drawing is turned: the long lines of the PDF and of its
+reference (a JWW) are along the axes in both. The placement was also 4.7 % small (a scale
+of 0.011917 where the sheet is at 1:80, 0.0125), which the rotation had hidden. The two
+drawings share 18 texts that occur once in each. Twelve of them land within 2 mm under a
+placement at 1:83.9 turned 0.63 degrees, and eleven under the right one. All twelve are in
+the right 60 mm of the sheet (the list of particulars and the dimensions beside it), where a
+placement that is wrong by that much is still within 2 mm of each; the dimension texts over
+the rest of the sheet are 3 to 9 mm off under it. The start took the agreement with the
+most anchors, and the refining on the geometry matches within 1 mm and then 0.5 mm, which
+cannot bring back 4.7 % of scale over 280 mm. So the sheet was not "another revision", as
+its covered shares of 35.5 and 37.7 % had suggested: it was placed wrongly.
+
+**The rule.** The count of anchors is not asked alone where it decides little. `PDF.compare`
+now places the reference through `PDF.ReferencePlacer`:
+
+- The placement that the most anchors agree with is refined on the geometry, as before
+  (the same six passes).
+- Where the share of the PDF and the share of the reference that it leaves uncovered add
+  to a tenth or more (the two covered shares added come to 1.9 or less: 5 per cent of each
+  is enough, or 10 of one), up to five other agreements are refined too
+  (`Similarity.agreements`): those of at least three anchors and at least half as many as
+  the first has, each putting some corner of the PDF's box more than 0.5 mm from where
+  every placement tried before puts it.
+- One of them is taken in place of the first only where it covers more of each drawing and
+  a tenth more of the two together; of several, the one that covers most.
+
+`Comparison.placementsTried` and `placementTaken` say what was done. The shares are the ones
+the comparison reports, at its tolerance, so no new distance is in the rule; the tenth is
+`ReferencePlacer.gain`.
+
+**Measured on all the pairs.** Every agreement of the texts was first tried on every sheet,
+without the bound of a tenth: 105 other placements on 75 sheets. One gains: `dd20-1.pdf`,
+1.265 of the two shares. The next largest gain is 0.0006 (`el14.pdf`), two starts that the
+refining brings to one place. With the rule as it is, the first placement's two uncovered
+shares add to a tenth or more on 112 sheets, 23 others are tried on 12 of them, and one is taken.
+
+| `dd20-1.pdf` | 0.21.0 | now |
+| --- | --- | --- |
+| Anchors agreeing, of 18 | 12 | 11 |
+| Scale | 0.011917 | 0.012504 |
+| Rotation, degrees | 0.630 | -0.014 |
+| PDF covered by the reference | 35.5 % | 99.9 % |
+| Reference covered by the PDF | 37.7 % | 99.8 % |
+| Fits matched, of 360 | 7 | 357 |
+| Unmatched fits | 353 | 3 |
+| of which "the reference lacks it" | 173 | 0 |
+| Reference circles and arcs with no fit, of 1,213 | 1,206 | 857 |
+| Matched fits flagged for the radius | 5 | 0 |
+
+No other sheet has a row of the table that differs in any of its thirty-eight columns
+(the rows of the other sheets are byte for byte the same). Of
+the seven fits that were matched, all whole circles, each is now on another reference
+circle and nearer it (centre error 0.050 to 0.496 mm before, 0.044 to 0.112 after); none
+had an end error. The 162 arcs matched now have end errors of 0.079 mm at the median and
+0.184 at the most; 194 of the 195 matched whole turns follow the sheet's layout in device
+units. Twelve places were read by coordinates, every thirtieth matched fit (15 fits): each
+reference has the fit's centre within 0.02 to 0.11 mm and the angles the fit has (a quarter
+from 90 to 180 on one from 90 to 180, an arc from 213.8 to 270.6 on one from 214.1 to 270,
+three rings of 8.5, 4.5 and 1.5 units on circles of 9.60, 5.54 and 2.22 about one centre).
+The five circles of half a unit that kept the radius flag on this sheet (issue 151) were
+mispairings of the placement and are gone.
+
+| 326 pairs | 0.21.0 | now |
+| --- | --- | --- |
+| Fits | 265,950 | 265,950 |
+| Matched | 254,145 | 254,495 |
+| Circles on a reference point | 7,844 | 7,844 |
+| Unmatched fits | 3,961 | 3,611 |
+| of which "the reference lacks it" | 977 | 804 |
+| Reference circles and arcs with no fit | 112,502 | 112,153 |
+| Doubtful among the matched | 1,198 | 1,193 |
+| sharing a stretch of their reference | 172 | 174 |
+| under half along their reference | 483 | 481 |
+| radius over twice or under half | 585 | 580 |
+| Sheets whose reference has under 90 % of the PDF | 13 | 12 |
+| unmatched fits there, and on the others | 2,940 and 1,021 | 2,587 and 1,024 |
+| reference with no fit there, and on the others | 9,528 and 102,974 | 8,322 and 103,831 |
+
+Every difference is `dd20-1.pdf`. The two fits more that share are a ring of 4.5 units and
+one of 2.5 on one circle of that sheet (the next part).
+
+**A second fault, measured and not fixed (issue 161): the refining stops before it has
+settled.** The
+six passes are a fixed number. Continued until a pass moves no corner of the PDF's box by
+more than 0.001 mm, the refining takes 1 to 30 passes more and moves the placement of every
+sheet: 0.015 mm at the median, over 0.05 mm on 34 sheets, over 0.2 mm on two.
+
+| Sheet | Moved | PDF covered | Reference covered |
+| --- | --- | --- | --- |
+| `dt71` | 2.05 mm | 50.5 to 99.9 % | 11.2 to 22.5 % |
+| `ec33` | 0.32 | 54.2 to 57.9 | 58.0 to 61.9 |
+| `dmh17` | 0.20 | 99.82 to 99.89 | 98.82 to 98.98 |
+| `tm16000` | 0.03 | 88.56 to 88.54 | 75.00 to 74.74 |
+| `tm5000` | 0.10 | 88.90 to 88.89 | 74.18 to 74.00 |
+| `ec34` | 0.10 | 63.46 to 63.44 | 56.06 to 55.92 |
+
+`dt71.pdf` is the clear case: five anchors within 10 by 33 mm start it at a scale of
+0.033651 turned 0.29 degrees, and the settled placement is 0.033326 and 0.002 degrees with
+the reference on 99.9 % of the PDF (its DXF holds four variants of the sheet, so the PDF
+has 22.5 % of it). Its 578 unmatched fits and its 141 of the class above are an effect of
+that placement, as was said of it in the part before. But settling is not adopted: a share
+goes down on 155 of the 326 sheets, by 0.26 % of the reference at the most (`tm16000`), and
+the rule here was to take a change to the placement only where no sheet is worse. With the settled
+placements (on the reader of 0.21.0 with the rule of the next part) 14 sheets gain 645
+matched fits (`dt71.pdf` 41 to 604, `ec33.pdf` 386 to 453, twelve others one to three) and
+five lose 14 (`dd16.pdf` 7, `dd11b.pdf`, `ec34.pdf` and `en02.pdf` 2 each, `dd50a.pdf` 1);
+fits sharing a reference go from 170 to 98; the end error of a matched arc is over 0.01 mm
+smaller on 17,250 fits and larger on 12,313, and over 0.1 mm larger on 27 (`dmh17.pdf` 18,
+`dml30.pdf` 8, `dd16.pdf` 1). The losses were not read.
+
+**Tests** (written by hand): `ReferencePlacerTests`. A sheet at 1:80 with two sets of
+texts, one standing 6 mm to the right on the paper: with six of those and five of the
+others the placement of the five is taken and both drawings are covered; with five and six,
+and a view in the reference that the paper lacks, the other is tried and not taken; where
+the first covers both drawings nothing else is tried; where all agree there is one. The
+choice among placements by their shares (a fifth more taken, a fiftieth more not, less not,
+the most of several). The agreements: most anchors first, the first the one `robustFit`
+gives, no two of the same anchors, the same sets with the anchors in the other order.
+
+**Not verified.** One sheet shows the fault and one sheet is fixed, so the rule is shown
+to do no harm on the other 325 and to be right on one. A sheet whose right placement has
+under half the anchors of a wrong one, or fewer than three, is not found by it. The shares
+are of length: a wrong placement that covers long lines by chance could outdo a right one
+on a sheet of parallel lines, which no pair here shows. A file of kept placements
+(`PDFPROBE_PLACEMENTS`) made before this change holds the old placement of `dd20-1.pdf` and
+is to be deleted.
+
+### Whole turns still off their circle, and marks the reference draws in lines (2026-12-27)
+
+Issues 151, 133 and 156, with what 136 and 127 have left. Scoring only. The figures are on
+the reader of 0.22.0 (a device step on 289 of the 326 sheets, a layout on 114), with the
+placement of the part above; the table over the pairs is the same on the reader of 0.23.0.
+
+**`dd16.pdf`, two whole turns (issue 151), read by coordinates.** About (250.5495, 87.6488)
+the reference has three `CIRCLE`s of 140, 125 and 20 drawing units: 20.68, 18.47 and 2.95
+device units of 0.0847 mm. The PDF strokes three rings in boxes of 39, 35 and 3 units (19.5,
+17.5 and 1.5 units), about (250.572, 87.758), which is 0.111 mm or 1.31 units from the
+reference's centre. Each ring is what the layout makes of its own circle (the fraction
+dropped: 20, 18 and 2 units, less a half). The farthest point of the outer ring from its own
+circle is 1.18 + 1.31 = 2.49 units, 0.2105 mm, past the on-circle tolerance of 0.2 mm, and
+from the next circle in 1.03 + 1.31 units, 0.199 mm: so it was on the circle of 125 with the
+ring of 17.5, and the two were flagged as sharing. The second place is the same with
+`CIRCLE`s of 40 and 25 (5.91 and 3.69 units) about (41.867, 95.574) and rings of 4.5 and 2.5
+units 0.087 mm off: 0.205 mm from its own.
+
+So nothing is wrong in the file or the reference. A turn is up to a unit and a half inside
+its circle by the layout, its box is laid on whole units, and at 300 to the inch those two
+together pass 0.2 mm.
+
+**The rule.** On a sheet with a layout, a whole turn of curves is also on a reference
+`CIRCLE` that the layout gives for its radius where no point of it is more than 2.5 units
+from that circle (`DeviceLayout.farthestUnits`: a unit and a half of shortfall and one of
+the box). What the code asks is that the distance between the two centres and the
+difference of the two radii add to no more than 2.5 units, which for a turn that goes
+round the centre of its circle is the distance of its farthest point from it, and which
+keeps out a small ring wholly outside a circle (every point of such a ring is near the
+circle; asking the farthest point alone would have let its centre be about 4 units off).
+Nothing in the pairs is admitted by the difference: the table is the same with either.
+The length is capped at the bound of the search (0.5 mm), which a grid coarser than 127 to
+the inch would reach; no pair has one. "Past the tolerance only at 300 to the inch" is for
+the default on-circle tolerance of 0.2 mm; with a smaller one the finer grids are asked
+too. The layout is the one the plain tolerance shows; an arc of the reference, a circle
+from chords and a circle the layout does not give are asked the tolerance as before. On a
+grid finer than 0.08 mm 2.5 units are under the tolerance and nothing is asked: of the 289
+sheets with a step, 173 are at 1200 to the inch (0.053 mm), 103 at 600 (0.106 mm) and 13 at
+300 (0.212 mm), so the rule can act on those 13 and on none of the other 276, and the table
+of the other 313 sheets is byte for byte what it was.
+
+*What a plain wider tolerance does was measured first* (2.5 units for every fit on the 13
+sheets): 15 fits gain a reference and 6 move, and among them two arcs from chords of
+`dd16.pdf` leave an arc of 1.2507 mm for one of 1.0006 with their end errors going from
+0.064 and 0.100 mm to 0.208 and 0.223, one of `dd13r.pdf` and one of `dd13t.pdf` move
+likewise (0.231 to 0.201), and two rings of `dd16.pdf` go onto the next circle in, which
+the layout does not give. That is why the rule asks the layout and whole turns only.
+
+| Sheet | Fit | Ring, units | Was | Now on a `CIRCLE` of, units | Centre off, mm |
+| --- | --- | --- | --- | --- | --- |
+| `dd13r` | 107 | 7.5 | unmatched | 8.87 | 0.097 |
+| `dd13t` | 56 | 7.5 | unmatched | 8.87 | 0.095 |
+| `dd16` | 268 | 17.5 | unmatched | 18.47 | 0.122 |
+| `dd16` | 276 | 19.5 | on 18.47, sharing | 20.68 | 0.111 |
+| `dd16` | 323 | 4.5 | on 3.69, sharing | 5.91 | 0.087 |
+| `dd16` | 344 | 1.5 | unmatched | 2.95 | 0.083 |
+| `dd20-1` | 286 | 17.5 | unmatched | 18.46 | 0.130 |
+| `dd50a` | 16 | 16.5 | unmatched | 17.72 | 0.098 |
+| `dd50a` | 219 | 1.5 | unmatched | 2.95 | 0.088 |
+| `dd50a` | 224 | 1.5 | unmatched | 2.95 | 0.084 |
+| `dd50b` | 36 | 2.5 | unmatched | 3.69 | 0.102 |
+| `dd50b` | 147 | 12.5 | unmatched | 13.30 | 0.134 |
+| `dd50b` | 311 | 4.5 | unmatched | 5.91 | 0.091 |
+
+Those are all the fits that change: eleven gain a reference, two move, and the two rings
+they shared with (`dd16.pdf` 277 and 324) lose the flag. All thirteen were read by
+coordinates: each is a ring about the centre of one to three reference circles, the other
+rings of the symbol that are matched are on the other circles, and the one it has now is the
+one of its rank.
+All follow the layout (radius error -0.79 to -1.44 units). None has an end error, being
+whole circles.
+
+| 326 pairs | 0.22.0 | with the placement (issue 142) | and this rule |
+| --- | --- | --- | --- |
+| Fits | 265,950 | 265,950 | 265,950 |
+| Matched | 254,145 | 254,495 | 254,506 |
+| Unmatched fits | 3,961 | 3,611 | 3,600 |
+| of which "the reference lacks it" | 977 | 804 | 804 |
+| Reference circles and arcs with no fit | 112,502 | 112,153 | 112,140 |
+| Doubtful among the matched | 1,198 | 1,193 | 1,189 |
+| sharing a stretch of their reference | 172 | 174 | 170 |
+| under half along their reference | 483 | 481 | 481 |
+| radius over twice or under half | 585 | 580 | 580 |
+| Whole turns on a sheet with a layout that follow it | 50,185 of 51,267 | | 50,392 of 51,472 |
+
+(The middle column is of the reader of 0.21.0, whose counts in these rows are those of
+0.22.0.) Six turns stay out by a little, 2.51 to 2.60 units from their own circle:
+`dd16.pdf` 182 and 266 (2.53), `dd50b.pdf` 310 (2.51), `dd20-1.pdf` 318 (2.52, sharing with
+319), 294 (2.52) and 179 (2.60). The bound was taken from the issue before they were seen and
+was not moved to take them. On the placements of 0.21.0 the rule also paired one circle of
+half a unit on `dd20-1.pdf` with a centre 0.277 mm away: a layout rule is as good as the
+placement.
+
+**`tm5000.pdf`, two whole turns (issue 151), read by coordinates.** At (74.613, 150.644)
+and (87.525, 150.644) the PDF strokes rings in boxes of 3 units (1.5 units of 0.0423 mm),
+and the reference has one `CIRCLE` at each, of 12 drawing units (3.55 device units), in a
+slot between two `LINE`s 0.75 mm apart. On the same sheet 83 turns on a reference of 3.55
+units are drawn at 2.5 units, as the layout says, and 1,307 on the other sheets that drop
+the fraction (counted on the reader of 0.21.0); its 210
+turns of 1.5 units are on references of 2.95 (10 drawing units). So these two rings are what
+the driver makes of a circle of 2 to 3 units, 6.8 to 10.2 drawing units, where the reference
+has 12. The second is also 0.217 mm to the right of its reference circle, and the PDF has
+an upright there at x 87.715 where the reference's is at 87.309. The inference is that the
+reference differs from the drawing that was printed at these two places (the sheet is one
+of the twelve under 90 %); no rule follows.
+
+The rest of the issue: the five circles of half a unit on `dd20-1.pdf` that kept the
+radius flag were mispairings of its placement and are gone. Which Distiller sheet stopped
+showing a layout, and the four circles between 6,132 and 6,128, were not looked into.
+
+**Distiller's turns that do not follow the layout (issue 156).** On the 32 Distiller sheets
+with a layout, 1,077 matched whole turns do not follow it (26,489 do). Eight were read in
+the file, on `el12`, `el23`, `el03` (two), `en01`, `en45`, `ec03` and `es19`. Each is one
+stroke of two halves (`m`, two `c`, an `l` of no length, two `c`) in a square box of an odd
+number of units: 17, 13, 27, 15, 21, 23, 21 and 17 for reference radii of 8.86, 7.09, 14.21,
+7.90, 10.51, 11.54, 10.72 and 9.45 units, which is twice the nearest unit less one each
+time. So Distiller does not draw them at their true radius: it draws them as the layout
+says, at the nearest unit less a half. They fail the test because the stroke is lopsided:
+its four points are 8 units to the left of and below the point the halves are drawn about
+and 9 to the right and above (for the box of 17), so the circle fitted to it has a radius
+0.06 to 0.14 unit from the half box, and `DeviceLayout.onHalf` asks 0.06. By the box of
+the turn's own stroke, over all of them: 1,012 of the 1,077 are in a square box of an odd
+number of units whose half is the nearest unit to the reference's radius less a half (the
+fitted radius is 0.088 unit over half the box at the median, against 0.034 for the turns
+that follow); 34 are in a box of an even number; for 31 the measure picked no single
+square stroke. Not built: asking the box of the stroke in place of the fitted radius, which
+would be a change to what shows a layout and needs its own measurement. The 34 were not
+read.
+
+**`c3000x.pdf`: the marks are not mirrored (issue 133).** The reference has 16 `ARC`s on
+its mark layer with sweeps of 65.6 and 64.0 degrees (four each of 12.8, 16, 32 and 40
+drawing units, from 90 to 155.6 and from 206 to 270 degrees). All 16 are matched, by fits
+within 0.006 mm in centre and end. The fits the issue took for their mirror images (from
+32 to 96 degrees, radii 0.24 and 0.60 mm) are another part of the same mark: the curve on
+its right-hand side, which the PDF strokes as two curves and the reference draws as a chain
+of 18 short `LINE`s (the layer has 4,017 `LINE`s, 457 `ARC`s and 6 `CIRCLE`s). Read at six
+marks. So no reference fault is there to name. What the sheet shows is general: every one
+of its 170 unmatched fits is an arc of curves with all of its points within 0.02 mm of
+reference geometry, where the reference has lines and no arc. Over the pairs, 1,291 of the
+3,600 unmatched fits have every point within 0.2 mm of reference geometry and 881 within
+0.05 mm (`c3000x` 170, `hkpc2` 124, `c5000x` 116, `hk60000` 107). A class for them ("the
+reference draws it otherwise", issue 163, which also corrects the diagnosis of 133) was
+measured so far and not built; none was read outside
+`c3000x.pdf`, and whether the reader's arcs there are right (an ellipse read as two arcs
+would look the same) is not shown by lying on the lines.
+
+**Issues 136 and 127, what is left.** The `along` flag is on 481 matched fits on 64 sheets
+(511 at the issue): 240 wholly past the end of their arc, 442 of a radius of 0.2 mm or
+less; `en12` 77, `es04` 56, `el12` 53, `es03` 52, `ec33` 38, `dmh17` 26, and `ec29.pdf`
+still its 15. The two doubtful gains on `dd20-1.pdf` went with its placement. The residual
+the issue asks for now exists per sheet (the covered shares, and `geometryResidual`), but
+no allowance is scaled by it: that rule was not built. 170 matched fits share a reference
+(216 at the issue's last count): `au13` 46, `dmh17` 34, `es18` 20, `ec19` 16, `en45` 10,
+`ec11` 8 and 36 on thirteen other sheets. The chains of `au13.pdf` and `dmh17.pdf` need an
+assignment along the whole chain, and `es18.pdf` a bound for copies; neither was tried.
+With the settled placements of the part above 98 share, so part of this is the placement.
+
+**The order of the file (issue 162).** With the fits and the reference's entities both
+reversed, 33 of
+the 326 sheets give a line of the comparison that differs, and none a different count of
+matched or unmatched fits. All are ties between reference entities that are the same
+circle: 15 sheets pair an arc with one or the other of two half arcs of one circle (the end
+error differs by 0.0003 mm), 17 pair a circle with one or the other of two copies a few
+millionths of a millimetre apart, and on `en41.pdf` an arc the reference draws both whole
+and as three pieces end to end has the whole or the pieces, which moves the count of
+reference arcs with no fit by two. They are in arcs and copies, which nothing here changes.
+
+**Tests** (written by hand): `ArcLayoutReachTests`. A symbol of two rings 1.3 units off the
+centre of its two circles: the outer ring has its own circle and follows, in three orders of
+the fits and both of the file, and with no step is on the inner circle; 1.4 units off it is
+not; a circle the layout does not give at 2.5 units, a circle from chords and an arc of the
+layout's radius are not taken; a ring of half a unit wholly outside a circle the layout
+gives, 2.47 units from it at the farthest, is not taken; at 1200 to the inch nothing is
+asked. Added in review to `ArcUnmatchedClassTests`: the driver's stroke of `dd16.pdf` that
+starts half a unit from its end is `referenceLacksUnclosed`; an `ELLIPSE` of equal axes and
+a polyline of two bulged halves within reach make a fit `undecided`, and an ellipse half as
+high or the same corners joined straight do not; the circle of a bulged segment.
+
+**Not verified.** The rule acts on 13 sheets of one driver and changed 15 fits, all read.
+The 2.5 units are an argument (1.5 and 1), not a measured limit, and six turns just past it
+stay out. That the reference of `tm5000.pdf` differs at the two rings is inferred from the
+radius and the offset; the drawing that was printed is not at hand. The reading of
+Distiller's rings is eight strokes and a count by boxes; the driver's rule was not derived.
 
 ### Known limits of the spike reader
 

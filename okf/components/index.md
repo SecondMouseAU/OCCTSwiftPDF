@@ -1100,7 +1100,17 @@ timestamp: 2026-12-26
     (the pair of anchors most others agree with) and refined on the geometry, and reports how much
     of each drawing lies within the tolerance of the other, with the reference's uncovered
     geometry by layer and entity type. The result's `placement` (`PDF.Placement`: scale, rotation,
-    translation) is where the reference lies on the paper.
+    translation) is where the reference lies on the paper. Where the share of the PDF and
+    the share of the reference that this placement leaves uncovered add to a tenth or more
+    (5 per cent of each is enough), up to five other agreements of the texts
+    (at least three anchors and half as many as the first, somewhere else by 0.5 mm) are
+    refined too, and one is taken where it covers more of each drawing and a tenth more of
+    the two shares added (`PDF.ReferencePlacer`, `Similarity.agreements`; issue 142: a cluster
+    of twelve texts had outvoted eleven over the sheet on `dd20-1.pdf`). `placementsTried`
+    and `placementTaken` say what was done. The refining is six passes and is not run until
+    it settles, which leaves `dt71.pdf` placed wrongly
+    ([the experiment](../experiments/option-1-spike.md), "The placement of a reference,
+    asked of the geometry").
   - `PDF.compareArcs(_:with:placedBy:within:onCircle:)` (spike tooling) matches a
     `FittedDrawing`'s circles and arcs with the reference's, placed by that transform: each fit to one of the reference
     circles and arcs within the bound in centre and radius
@@ -1250,7 +1260,13 @@ timestamp: 2026-12-26
     its reference and may be nearer the next circle in, so of the reference's whole
     circles about one centre (within the on-circle tolerance) those the layout does not
     give for the turn's radius are left out where it gives exactly one (and never one of
-    the turn's own radius within 0.06 unit, an accurately drawn circle's), and `followsLayout` says
+    the turn's own radius within 0.06 unit, an accurately drawn circle's). A turn is also on
+    the reference `CIRCLE` the layout gives for its radius where the distance between the two
+    centres and the difference of the two radii add to no more than 2.5 units
+    (`DeviceLayout.farthestUnits`; for a turn round the centre that is its farthest point
+    from the circle) and to no more than the bound, which is past the default on-circle
+    tolerance of 0.2 mm only on a grid coarser than 0.08 mm, at 300 to the inch (0.212 mm; issue 151: a ring 1.2 units inside its circle
+    and 1.3 off its centre was on the next circle in). `followsLayout` says
     that the turn is drawn as the layout draws its reference, which is no error of the
     reader's; `ArcMatch.radiusIsDoubtful` (a radius over twice or under half the
     reference's, the flag `r` of `pdfprobe`) is false for such a turn, as for the
@@ -1276,6 +1292,29 @@ timestamp: 2026-12-26
     the reach (before issue 111 the reach was asked of points too); the fits with no reference circle or arc; the reference's that no
     fit matched (an arc of a chain has a fit where one covers it); and for each fit the fraction of its length within 0.1 mm of any reference
     geometry.
+  - `PDF.coveredShare(of:with:placedBy:tolerance:)` (spike tooling) gives a `PDF.CoveredShare`
+    for a reference that is already placed: the share of the PDF drawing's length that the
+    reference has within the tolerance (0.2 mm) and the share of the reference's that the PDF
+    has, each sampled every 0.25 mm, with the numbers of samples. They are the `pdfCovered` and
+    `referenceCovered` of `PDF.compare`, which computes them through the same code
+    (`CoveredShare.swift`), without the placing. A reference that has much less than the PDF
+    leaves fits with no reference that the reader read rightly (issue 149).
+  - `ArcComparison.inReach` (spike tooling) has, for each fit, how many circles and arcs of
+    the reference are within the reach of the search (centre and radius both within the bound
+    of the fit's), and `ArcComparison.unmatchedClasses(of:on:)` the class of each unmatched
+    fit (`PDF.UnmatchedFitClass`, `Arcs/ArcUnmatchedClass.swift`): `referenceLacks` where the
+    file strokes the fit as one closed subpath of curves (`PDF.Page.strokesAsOneClosedSubpath`:
+    a circle from curves alone, one operator, whose stroked path is one subpath of as many
+    curves as the fit replaced and nothing else, ended with `h` or at the point it starts at,
+    so no distance is asked) and nothing round of the reference is within reach (`inReach` and
+    `otherRoundsInReach`, the second counting an `ELLIPSE` whose axes are equal within a
+    thousandth and the bulged segments of polylines, `Arcs/ReferenceRoundEntities.swift`),
+    `referenceLacksUnclosed` where the same holds of a subpath that does not close in the file
+    (`PDF.Page.strokesAsOneSubpath` asks all but the closing: the driver's turn that starts
+    half a unit along, which the reader closes by the grid, so the circle is its reading),
+    and `undecided` for every other. The class is as the reference is
+    placed: a reference placed more than the reach off lacks everything. Neither changes
+    which fits are matched.
   - `PDF.compareLineTypes(_:with:placedBy:within:coverage:)` (spike tooling) matches each stroked
     entity of a page's drawing with the reference geometry it lies along (points every 0.25 mm
     along it, each asked which reference entities pass within 0.2 mm) and gives, for each match
@@ -1515,8 +1554,14 @@ timestamp: 2026-12-26
   flags), added at the end so that the columns before them are where they were, and after
   those `step`, `layoutRule`, `radiusSteps` and `layout` for a page with a device step
   (issue 140; the flag `r` is not raised for a whole turn that follows its sheet's layout
-  in device units, and the summary counts those turns);
-  `ArcMatchQuality.swift`)
+  in device units, and the summary counts those turns; and after those `pdfCovered`,
+  `referenceCovered`, `inReach` and `unmatchedClass` (issue 149): the line of a sheet ends
+  with the share of the PDF's length its reference has and the share of the reference's the
+  PDF has, the summary counts the unmatched fits by class and gives the unmatched fits and
+  the reference circles and arcs with no fit on the sheets whose reference has under 90 % of
+  the PDF and on the others, beside the totals, and `--detail` ends the line of an unmatched
+  fit that the reference lacks with those words);
+  `ArcMatchQuality.swift`, `ArcSheetCoverage.swift`)
   (`PDFPROBE_PLACEMENTS=<file>` keeps the placements between runs: each is the one a fresh run
   makes, to the bit, until `drawing()`, `PDF.compare` or a file of the pair changes, which the
   file's key does not see, so it is deleted then; a run with `--exclude-layer` places the

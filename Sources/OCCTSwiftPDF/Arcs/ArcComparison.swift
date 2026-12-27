@@ -142,6 +142,10 @@ extension PDF {
         public var bound: Double
         /// How far a point of a fit could be from its reference's circle, in millimetres on the
         /// paper.
+        ///
+        /// One kind of fit may be farther: on a sheet with a ``layout``, a whole turn of
+        /// curves on the `CIRCLE` the layout gives for its radius, which is asked
+        /// ``DeviceLayout/farthestUnits`` device units where that is more than this.
         public var onCircle: Double = PDF.onCircleTolerance
         /// For each fit, in order, the straight sides the reference has on its circle.
         ///
@@ -157,6 +161,23 @@ extension PDF {
         /// The layout in whole device units that the sheet's whole turns of curves show, or
         /// `nil` where they show none or no step was given.
         public var layout: DeviceLayout?
+        /// For each fit, in order, how many circles and arcs of the reference are within the
+        /// reach of the search: the centre within ``bound`` of the fit's and the radius
+        /// within ``bound`` of the fit's.
+        ///
+        /// These are the circles and arcs the fit was measured against at all, whether or
+        /// not it is on one. None says that the reference has no circle or arc there for
+        /// the fit to be, as placed (issue 149: ``unmatchedClasses(of:on:)``). Empty in a
+        /// comparison that was not made by ``compareArcs(_:with:placedBy:within:onCircle:)``.
+        public var inReach: [Int] = []
+        /// For each fit, in order, how many circles the reference draws as something else
+        /// are within the same reach: an `ELLIPSE` whose axes are equal within a thousandth,
+        /// and the bulged segments of its polylines.
+        ///
+        /// No fit is paired with these, and ``inReach`` does not count them; a fit that has
+        /// one in reach is not a circle the reference lacks. Empty in a comparison that was
+        /// not made by ``compareArcs(_:with:placedBy:within:onCircle:)``.
+        public var otherRoundsInReach: [Int] = []
     }
 
     /// Match the circles and arcs of `fitted` (from a page of the PDF) with those of `reference`,
@@ -273,9 +294,20 @@ extension PDF {
     /// than its own, so of the reference's whole circles about one centre, within
     /// `tolerance`, those the layout does not give for the turn's radius are left out where
     /// it gives exactly one, but never one of the turn's own radius within
-    /// ``DeviceLayout/onHalf`` of a unit, which is an accurately drawn circle's; and a match says whether the turn is drawn as the layout draws its
-    /// reference (``ArcMatch/followsLayout``), which is then no error of the reader's.
-    /// Nothing else differs, and which fits are matched does not.
+    /// ``DeviceLayout/onHalf`` of a unit, which is an accurately drawn circle's; and a match
+    /// says whether the turn is drawn as the layout draws its reference
+    /// (``ArcMatch/followsLayout``), which is then no error of the reader's.
+    ///
+    /// A step changes which reference a fit has, and whether it has one, in two ways and
+    /// only for whole turns of curves on a sheet that shows a layout. The leaving out above
+    /// can give a turn another of the circles about its centre. And a turn is also on the
+    /// `CIRCLE` the layout gives for its radius where its centre is no farther from the
+    /// circle's, and its radius no farther from the circle's, than
+    /// ``DeviceLayout/farthestUnits`` units together (and no more than `bound`), which
+    /// matters where that is more than `tolerance`: with the default tolerance, on a grid
+    /// coarser than 0.08 mm (issue 151; on the paired sheets eleven turns gain a reference
+    /// by it and two change theirs). On a sheet that shows no layout, and for every fit
+    /// that is not a whole turn of curves, the pairing is the one made with no step.
     public static func compareArcs(
         _ fitted: FittedDrawing, with reference: DXF.Drawing, placedBy location: Placement,
         within bound: Double, onCircle tolerance: Double, deviceStep: Double
@@ -520,19 +552,46 @@ extension PDF {
         var markers: [Int] = []
         // What each fit may be paired with, before any is chosen.
         var offered: [[Option]] = []
-        for fit in fitted.fits {
+        // How many circles and arcs of the reference each fit was measured against.
+        var inReach: [Int] = []
+        /// Whether the layout in device units is asked of `fit`: a whole turn of curves. A
+        /// circle from chords is not drawn in the driver's box.
+        func isTurn(_ fit: ArcFit) -> Bool { fit.shape == .circle && fit.input == .curves }
+        /// The circles and arcs of the reference that `fit` may be paired with, in the
+        /// order of the file, how far it is off the circle of each, and how many are
+        /// within the reach of the search.
+        ///
+        /// With a layout, a whole turn of curves may also be on a `CIRCLE` that the layout
+        /// gives for its radius, where the distance between the two centres and the
+        /// difference of the two radii come to no more than
+        /// ``DeviceLayout/farthestUnits`` units together, and no more than `bound`
+        /// (issue 151).
+        func reachable(
+            _ fit: ArcFit, layout: DeviceLayout?
+        ) -> (rounds: [Round], offs: [Double], reached: Int) {
             let centre = DXF.Point2(fit.center.x, fit.center.y)
             var candidates: [Round] = []
             var offs: [Double] = []
+            var reached = 0
+            let wide: Double = layout.map { min(DeviceLayout.farthestUnits * $0.step, bound) } ?? 0
             for round in rounds {
                 let centreError = centre.distance(to: round.centre)
                 let radiusError = abs(fit.radius - round.radius)
                 guard centreError <= bound, radiusError <= bound else { continue }
+                reached += 1
                 // The fit's own points say whether it is on this circle: a short arc fixes its
                 // centre and radius only loosely, and a neighbour of a long one can be as near
                 // as the bound asks in both.
                 let off = Self.farthest(of: fit, fromCircleAt: round.centre, radius: round.radius)
-                guard off <= tolerance else { continue }
+                if off > tolerance {
+                    // A driver's turn is drawn up to a unit and a half inside its circle
+                    // and in a box of whole units, so it is asked in units of its own.
+                    // The centre and the radius are asked, and not the farthest point: a
+                    // small ring wholly outside a circle has every point near it.
+                    guard let layout, centreError + radiusError <= wide, round.span == nil,
+                        layout.follows(drawn: fit.radius, reference: round.radius)
+                    else { continue }
+                }
                 // And where on the circle it is, for an arc of the reference, is asked from
                 // that arc's centre and not by the fit's own angles, for the same reason.
                 if let span = round.span,
@@ -545,17 +604,35 @@ extension PDF {
                 candidates.append(round)
                 offs.append(off)
             }
-            offered.append(options(fit, among: candidates, off: offs))
+            return (candidates, offs, reached)
         }
-        /// Whether the layout in device units is asked of `fit`: a whole turn of curves. A
-        /// circle from chords is not drawn in the driver's box.
-        func isTurn(_ fit: ArcFit) -> Bool { fit.shape == .circle && fit.input == .curves }
+        let others = ReferenceRoundEntity.all(of: reference, placedBy: placement)
+        var otherRoundsInReach: [Int] = []
+        for fit in fitted.fits {
+            let found = reachable(fit, layout: nil)
+            offered.append(options(fit, among: found.rounds, off: found.offs))
+            inReach.append(found.reached)
+            let centre = DXF.Point2(fit.center.x, fit.center.y)
+            otherRoundsInReach.append(
+                others.filter {
+                    centre.distance(to: $0.centre) <= bound
+                        && abs(fit.radius - $0.radius) <= bound
+                }.count)
+        }
         // The layout that the sheet's whole turns of curves show, if any.
         let layout = DeviceLayout.shown(
             step: deviceStep,
             turns: zip(fitted.fits, offered).filter { isTurn($0.0) }.map { fit, found in
                 (fit.radius, found.filter(\.isWhole).map(\.round.radius))
             })
+        // Where the layout's own measure of a turn is wider than the tolerance, the turns
+        // are asked again with it. The layout is the one the tolerance showed.
+        if let layout, min(DeviceLayout.farthestUnits * layout.step, bound) > tolerance {
+            for (position, fit) in fitted.fits.enumerated() where isTurn(fit) {
+                let found = reachable(fit, layout: layout)
+                offered[position] = options(fit, among: found.rounds, off: found.offs)
+            }
+        }
         for (position, fit) in fitted.fits.enumerated() {
             let centre = DXF.Point2(fit.center.x, fit.center.y)
             // The fit may be on several circles of the reference within the noise, and each
@@ -731,7 +808,7 @@ extension PDF {
                     spanDeg: $0.span.map { [$0.start, $0.end] })
             },
             bound: bound, onCircle: tolerance, sides: sides, deviceStep: deviceStep,
-            layout: layout)
+            layout: layout, inReach: inReach, otherRoundsInReach: otherRoundsInReach)
     }
 
     /// How far apart, in millimetres on the paper, the centres and the radii of two reference
