@@ -4,7 +4,7 @@
 // Spike tooling: which arcs of a reference lie end to end on one circle. A reference may draw
 // one arc as two or more (an arc cut where it crosses 0 degrees, a circle in halves), and a PDF
 // of the same sheet may draw it as one; `compareArcs` scores a fit that covers several such
-// arcs against all of them together.
+// arcs, as seen from their centres, against all of them together.
 
 import Foundation
 import SwiftDXF
@@ -244,24 +244,43 @@ extension PDF {
             }
         }
 
-        /// Whether a fit of the angles `fit` covers the arc at `position`: lies along more than
-        /// half of it.
+        /// Whether a fit that is seen under the angles `seen` from the centre of the arc at
+        /// `position` covers that arc.
         ///
-        /// Half is where an end of the fit is nearer the far end of the arc than the near one.
-        func covers(_ fit: ArcSpan, _ position: Int) -> Bool {
-            let span = arcs[position].span
-            return fit.shared(with: span) > span.sweep / 2
+        /// It does where it lies along more than half of the arc: half is where an end of
+        /// the fit is nearer the far end of the arc than the near one. This is the first case
+        /// of ``PDF/lies(_:along:onCircle:)`` asked of the arc in place of the fit, and from
+        /// the same place, the arc's centre, where the fit's own angles were asked before
+        /// (issue 134): a short fit with a loose centre has by its own angles two or three
+        /// times the angle it is seen under, and a fitted circle has every angle. The other
+        /// two cases are not carried over. An arc shorter than the noise of an end that the
+        /// fit stops short of is not covered: taken in, it moved the end the fit is measured
+        /// to away from the fit's own on 16 fits of the pairs and nearer on one. Nor is an
+        /// arc covered by the fit's own angles where it is near the fit along its circle,
+        /// as a reference placed off is asked: the arc beside the fit's own is as near.
+        func covers(_ seen: ArcSpan, _ position: Int) -> Bool {
+            let arc = arcs[position]
+            return seen.shared(with: arc.span) > arc.span.sweep / 2
         }
 
-        /// The runs of two or more arcs of the chain at `chain` that `fit` covers, one after
+        /// The runs of two or more arcs of the chain at `chain` that a fit seen under the
+        /// angles `fit` from the chain's centre covers (``covers(_:_:)``).
+        func runs(of chain: Int, under fit: ArcSpan) -> [Run] {
+            runs(of: chain) { _ in fit }
+        }
+
+        /// The runs of two or more arcs of the chain at `chain` that a fit covers, one after
         /// another: each as long as it can be, so no arc is in two.
         ///
-        /// Where `fit` covers every arc of a chain that closes, the one run is closed: the
-        /// reference's circle, whatever of it `fit` leaves out. The cost is the length of the
-        /// chain.
-        func runs(of chain: Int, under fit: ArcSpan) -> [Run] {
+        /// `seen` gives the angles the fit is seen under from the centre of the arc at a
+        /// position, and each arc is asked of those (``covers(_:_:)``): the arcs of a chain
+        /// are of one circle within ``PDF/sameCircleTolerance``, and each has its own centre
+        /// in the file. Where the fit covers every arc of a chain that closes, the one run is
+        /// closed: the reference's circle, whatever of it the fit leaves out. The cost is
+        /// the length of the chain, and what `seen` costs for each arc of it.
+        func runs(of chain: Int, seen: (Int) -> ArcSpan) -> [Run] {
             let members = chains[chain].arcs
-            let covered = members.map { covers(fit, $0) }
+            let covered = members.map { covers(seen($0), $0) }
             // A chain that closes is read from after an arc that is not covered, so that a
             // run across its first arc is not cut there.
             var first = 0

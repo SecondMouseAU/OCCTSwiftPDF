@@ -1088,7 +1088,20 @@ timestamp: 2026-12-26
     is found apart by on the paired sheets: the worst placement of a reference with the error
     of a radius ([the experiment](../experiments/option-1-spike.md), "A fit on the circle of
     its reference"). A fit may be on several circles of the reference, and each may hold
-    several arcs. The fit is paired with the one it lies along for the greatest length, in
+    several arcs. Where one or more reference arcs have both ends within 0.05 mm
+    (`PDF.endNoise`) of the fit's two ends, the choice is among those arcs alone. Such an
+    arc must also be on the circle the fit's points are nearest of all its candidates,
+    within 0.01 mm (`PDF.ownCircleTolerance`), and have more than half of itself under
+    the fit and more than half of the fit within it as seen from its centre, since ends
+    that near say little of a fit or an arc not much longer than the noise; a reference
+    `ARC` of a whole turn is not asked (issue 122:
+    the rest of the order goes by the fit's own centre and angles, which are loose for a
+    short fit. On the 326 pairs 78 fits have another reference by it: 71 leave an arc of
+    a nearer circle for an arc with their own ends and a smaller end error, 5 leave a
+    whole circle for such an arc, and 2 that were on their own arc and its neighbour as
+    one go to a whole circle, wrong before and after until the cover of arcs laid end
+    to end was asked from their centres, below; [the experiment](../experiments/option-1-spike.md), "A fit on the arc its two
+    ends are at"); where none has, among all. Among those, the fit is paired with the one it lies along for the greatest length, in
     millimetres measured on the fit so that it says the same of two radii; of those within
     0.1 mm of the greatest (the noise of two ends, so an end a little past its arc does not
     give the fit to a circle under it), with one of the circle nearest its own in centre and
@@ -1115,7 +1128,10 @@ timestamp: 2026-12-26
     ends within those figures, is no third arc: the first in the file stands for both, and the
     other stays an arc on its own, issue 120; copies are grouped through one another, so
     which arcs are copies and what follows them does not depend on the order of the file) and that the fit covers, which is to lie along more than half of
-    each, are one arc to pair with: `ArcMatch.references` lists them in order along the circle,
+    each as seen from that arc's own centre (issue 134: the fit's own angles were asked
+    before, by which a short fit with a loose centre covers an arc it is beside and a
+    fitted circle every arc; [the experiment](../experiments/option-1-spike.md), "Arcs laid
+    end to end, covered as seen from their centre"), are one arc to pair with: `ArcMatch.references` lists them in order along the circle,
     `reference` is the one of them the fit lies along for the greatest length, and the endpoint
     error is from the start of the first and the end of the last. Arcs that together close a
     circle (their sweeps add to a turn) and are all covered are a whole circle
@@ -1137,7 +1153,8 @@ timestamp: 2026-12-26
     has, on them or on a copy of them where the reference draws a circle or arc twice, and
     on which the fit is no more than 0.05 mm worse, by the end error where it has one on
     both and by its distance off the circle where it has none on one. The offers of the
-    whole sheet are then taken in order, the least worse first and of two alike the one
+    whole sheet are then taken in order, the least worse first, of two alike the one with
+    the smaller end error on its new reference (issue 122), and of two alike in that the one
     whose fit, and then whose reference, comes first by its centre, radius and angles as
     numbers, so the result does not depend on the order of the fits, and on the order of
     the reference's file only between two references with the same numbers. An offer is
@@ -1167,7 +1184,33 @@ timestamp: 2026-12-26
     no free reference within 0.05 mm); `ArcMatch.along` is the share of the
     fit that lies within the reference's angles as seen from the reference's centre, 1
     against a whole circle (under a half it is one of the three cases above other than half
-    of the fit inside); and `ArcComparison.sides` has, for each fit that came from chords
+    of the fit inside); `ArcMatch.radiusErrorSteps` and `ArcMatch.followsLayout` are of a
+    sheet a driver laid out in whole device units (issue 140;
+    [the experiment](../experiments/option-1-spike.md), "The scoring on sheets laid out in
+    device units"): `compareArcs(_:with:placedBy:within:onCircle:deviceStep:)` takes the
+    page's device step in millimetres on the paper (`PDF.Page.deviceStep`, what the
+    reader's `PageGrid` finds, 0 for none; the overload without it compares as with 0),
+    gives the radius error of a fitted circle on a whole reference circle in steps, and
+    asks the sheet's whole turns of curves whether they show a layout
+    (`PDF.DeviceLayout`, in `ArcComparison.layout`: five or more turns, four in five
+    within 0.06 unit of a whole number of units and a half, and those of three different
+    radii; a reference may be 0.05 unit past the end of the range a rule allows; the rule, the reference's
+    radius with its fraction dropped, rounded to the nearest unit, or either, is read
+    from the turns with one reference circle in reach, where turns of three different radii
+    say it, and not from the writer's name).
+    On such a sheet a turn of `k - 1/2` units is drawn up to a unit and a half inside
+    its reference and may be nearer the next circle in, so of the reference's whole
+    circles about one centre (within the on-circle tolerance) those the layout does not
+    give for the turn's radius are left out where it gives exactly one (and never one of
+    the turn's own radius within 0.06 unit, an accurately drawn circle's), and `followsLayout` says
+    that the turn is drawn as the layout draws its reference, which is no error of the
+    reader's; `ArcMatch.radiusIsDoubtful` (a radius over twice or under half the
+    reference's, the flag `r` of `pdfprobe`) is false for such a turn, as for the
+    driver's circle of one unit, half a unit for a reference of 1 to 2. This is the one place where the step changes who is paired with what: six
+    rings on the 326 pairs. With the reader of 0.20.0, which reads the driver's circle
+    of one unit, 6,127 such circles follow the layout and the radius flag is on 585
+    matched fits for 6,695 ([the experiment](../experiments/option-1-spike.md), "The
+    three scoring rules on the reader of 0.20.0"); and `ArcComparison.sides` has, for each fit that came from chords
     whether matched or not, the reference's `LINE`s and straight polyline sides with both
     ends on the fit's circle that are about one chord long (`PDF.ReferenceSides`: `count`,
     the `share` of the fit's chords that have one, and `isPolygon` over a half), which is
@@ -1317,7 +1360,7 @@ timestamp: 2026-12-26
   piece of curve one such step long between its ends is a circle), `ArcEndChords` (the chord a driver leaves at the end of a flattened
   arc, taken into it), `Page+ArcPlan` (what the page's
   paths hold, across subpaths and strokes, before anything is put in the drawing) and
-  `ArcComparison`, `ArcOnCircle`, `ArcAlong`, `ArcSpan`, `ArcChains`, `ArcSharing`, `ArcParting`, `ReferenceSides`, `ArcFit+Width`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
+  `ArcComparison`, `ArcOnCircle`, `ArcAlong`, `ArcSpan`, `ArcChains`, `ArcSharing`, `ArcParting`, `ArcDeviceLayout`, `Page+DeviceStep`, `ReferenceSides`, `ArcFit+Width`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went
   unrecovered, and what the page draws along them and at their ends). `Page+Drawing.swift` puts the plan in the
   drawing. An arc of Bezier curves only is taken from `minimumCurveSweepDeg` (25 degrees), where
   one of chords, or of chords and curves, needs `minimumSweepDeg` (45); the first is never larger
@@ -1421,7 +1464,10 @@ timestamp: 2026-12-26
   ratio by the width of the fit; `--table` has a row for each fit, whose columns after
   `grid` are `radiusRatio`, `sharing`, `sides`, `sideShare`, `width`, `reference`,
   `centreX`, `centreY`, `along` and `doubt` (the letters `s`, `a`, `r` and `p` of those
-  flags), added at the end so that the columns before them are where they were;
+  flags), added at the end so that the columns before them are where they were, and after
+  those `step`, `layoutRule`, `radiusSteps` and `layout` for a page with a device step
+  (issue 140; the flag `r` is not raised for a whole turn that follows its sheet's layout
+  in device units, and the summary counts those turns);
   `ArcMatchQuality.swift`)
   (`PDFPROBE_PLACEMENTS=<file>` keeps the placements between runs: each is the one a fresh run
   makes, to the bit, until `drawing()`, `PDF.compare` or a file of the pair changes, which the

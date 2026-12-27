@@ -869,11 +869,16 @@ the fit no more than 0.05 mm from the arc, or, for a fitted arc and not a fitted
 the fit within `--on-circle` of the arc along its circle and half of the shorter in both by the
 fit's own angles, which is the arc itself where the reference is placed off by more than the
 fit's radius), and no longer where the two share an angle as each has it about its own centre
-(issue 126). Two different fits that are given the same stretch of one reference are parted
+(issue 126). Reference arcs laid end to end are one arc to a fit that covers more than half
+of each, which is asked from each arc's centre too (issue 134). Of the references a fit may have, the choice is first among the arcs whose two
+ends the fit's two ends are within 0.05 mm of, where there are any (an arc on the circle the
+fit's points are nearest, within 0.01 mm, with more than half of each along the other), and then by the length
+the fit lies along, the nearest circle and the angles (issue 122). Two different fits that are given the same stretch of one reference are parted
 where one of them may have another reference that no fit has (nor a copy of it, where the
 reference draws it twice) and is no more than 0.05 mm worse
 on it, by its end error or, where it has none, by its distance off the circle. Of all such moves
-on a sheet the least worse is made first, so the result does not depend on the order of the
+on a sheet the least worse is made first, and of two as much worse the one with the smaller
+end error, so the result does not depend on the order of the
 fits; no fit loses its reference by it, and the copies of a stroke drawn twice move together or
 stay (issue 127). "Matched" says that a fit is on the circle of a reference within
 `--on-circle`, which a polygon drawn round a small circle is and which says little of a fit
@@ -888,7 +893,21 @@ after `grid`, at the end, so the columns it had are where they were: `radiusRati
 `sides`, `sideShare`, `width`, `reference` (the position of the reference entity), `centreX`,
 `centreY`, `along` and `doubt` (a letter for each flag: `s`, `r`, `a`, `p`). In the library
 they are `ArcMatch.radiusRatio`, `sharing` and `along`, `ArcComparison.sides` and
-`ArcFit.width`. A kept placement is the one a fresh run makes, to the bit, as long as the
+`ArcFit.width`. Four more follow `doubt`, for a sheet a driver laid out in whole device
+units (issue 140): `step` (the page's device step in mm on the paper, `PDF.Page.deviceStep`,
+empty where the page shows none), `layoutRule` (`truncated`, `nearest` or `either`: what
+the driver made of a reference radius in units, read from the sheet's own whole turns of
+curves; empty where they show no layout), `radiusSteps` (the radius error in steps, for a
+fitted circle on a whole reference circle) and `layout` (1 for a whole turn of curves drawn
+as the layout draws its reference, which is `k - 1/2` units for a reference of `k` units
+and a fraction, 0 for one that is not, empty for any other fit). On such a sheet a whole
+turn is paired with the reference circle the layout gives, of those about one centre, and
+the flag `r` is not raised for a turn that follows the layout; the summary counts those
+turns (on the 326 pairs with the reader of 0.20.0: a layout on 85 sheets, 26,324 of 26,416
+whole turns there follow it, 6,127 of them the driver's circle of one unit, and the flag `r`
+is on 585 matched fits where it was on 6,695). In the library these are `compareArcs(_:with:placedBy:within:onCircle:deviceStep:)`,
+`ArcMatch.radiusErrorSteps` and `followsLayout`, and `ArcComparison.layout`. `arc-misses` gives
+the comparison the step too, so the two pair alike. A kept placement is the one a fresh run makes, to the bit, as long as the
 reader's `drawing()`, `PDF.compare` and the two files are what they were when it was kept: the file
 is keyed by the folder, the two files' names and sizes and the layers left out, so it sees no
 change to `drawing()`, none to `PDF.compare` and none to a file that keeps its size: after any of
