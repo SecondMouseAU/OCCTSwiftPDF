@@ -1032,7 +1032,10 @@ timestamp: 2026-12-26
     ends within those figures, is no third arc: the first in the file stands for both, and the
     other stays an arc on its own, issue 120; copies are grouped through one another, so
     which arcs are copies and what follows them does not depend on the order of the file) and that the fit covers, which is to lie along more than half of
-    each, are one arc to pair with: `ArcMatch.references` lists them in order along the circle,
+    each as seen from that arc's own centre (issue 134: the fit's own angles were asked
+    before, by which a short fit with a loose centre covers an arc it is beside and a
+    fitted circle every arc; [the experiment](../experiments/option-1-spike.md), "Arcs laid
+    end to end, covered as seen from their centre"), are one arc to pair with: `ArcMatch.references` lists them in order along the circle,
     `reference` is the one of them the fit lies along for the greatest length, and the endpoint
     error is from the start of the first and the end of the last. Arcs that together close a
     circle (their sweeps add to a turn) and are all covered are a whole circle

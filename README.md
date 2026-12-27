@@ -754,7 +754,8 @@ the fit no more than 0.05 mm from the arc, or, for a fitted arc and not a fitted
 the fit within `--on-circle` of the arc along its circle and half of the shorter in both by the
 fit's own angles, which is the arc itself where the reference is placed off by more than the
 fit's radius), and no longer where the two share an angle as each has it about its own centre
-(issue 126). Of the references a fit may have, the choice is first among the arcs whose two
+(issue 126). Reference arcs laid end to end are one arc to a fit that covers more than half
+of each, which is asked from each arc's centre too (issue 134). Of the references a fit may have, the choice is first among the arcs whose two
 ends the fit's two ends are within 0.05 mm of, where there are any, and then by the length
 the fit lies along, the nearest circle and the angles (issue 122). Two different fits that are given the same stretch of one reference are parted
 where one of them may have another reference that no fit has (nor a copy of it, where the

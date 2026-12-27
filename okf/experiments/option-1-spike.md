@@ -4047,7 +4047,8 @@ meet end to end (`PDF.ArcChains`): the end of one within 0.001 mm on the paper o
 another whose centre and radius are within 0.0001 mm of its own ("How near", above), where no
 third arc of that circle ends or starts at the point (an arc drawn twice is no third arc since
 issue 120: "A reference arc drawn twice where two meet", below). A fit *covers* a reference arc when it
-lies along more than half of it. Arcs that meet end to end and that the fit covers, one after
+lies along more than half of it. (By the fit's own angles here; as seen from the arc's
+centre since "Arcs laid end to end, covered as seen from their centre", below.) Arcs that meet end to end and that the fit covers, one after
 another, are one arc for the fit to be paired with; an arc of the chain that it does not cover
 is on its own, as before. The steps of "The pairing of a fit with a reference arc" then choose
 among these as they did among single arcs.
@@ -5585,7 +5586,8 @@ fits):
 (Measured with the pairing as it was. Since "A fit along its reference arc" and "Two fits on one reference", below,
 of 249,849 matched fits: 216 sharing, 501 under half along, 1,045 by the radius, 1,714 in
 all. Since "A fit on the arc its two ends are at": 192 sharing, 483 under half along,
-1,062 by the radius, 1,695 in all.)
+1,062 by the radius, 1,695 in all; since "Arcs laid end to end, covered as seen from
+their centre": 184 sharing and 1,687 in all.)
 
 By writer: Acrobat Distiller 1,802, Acrobat PDFWriter 586, MicroArts 16. (As first
 measured, with the stretch taken from a fit's two ends and middle alone and the copies
@@ -6339,7 +6341,8 @@ part above):
 
 (The right-hand column moves with "A fit on the arc its two ends are at", below:
 references with no fit 116,804, sharing 192, under half along 483, by the radius 1,062,
-any flag 1,695.)
+any flag 1,695; and with "Arcs laid end to end, covered as seen from their centre":
+116,802, sharing 184, any flag 1,687.)
 
 Of the 479, 345 have a smaller end error, 50 a larger, 68 leave a circle for an arc and
 have an end error where they had none, and 16 have none before or after. Of the 395 with
@@ -6966,7 +6969,8 @@ it starts and is a `CIRCLE` by the closing test already, with the option on or o
 | Circle on a reference circle | 48,113 | 65,686 |
 | Circle on a reference arc | 33 | 35 |
 
-(References with no fit: 116,804 since "A fit on the arc its two ends are at", below.)
+(References with no fit: 116,804 since "A fit on the arc its two ends are at", below,
+and 116,802 since "Arcs laid end to end, covered as seen from their centre".)
 
 Every row of the table that changes is one of the 18,394, on 82 sheets, and changes in its
 kind alone; the pairing is the same row for row. 17,575 are paired: 17,573 with a reference
@@ -7178,6 +7182,80 @@ it was.
 **Checks.** `digest` is byte-identical with 0.19.0 over the 326 PDFs, and no column of
 the fit differs in the table. With the fits of every pair reversed the sorted tables
 are identical. `arc-misses` twice gives the same bytes.
+
+### Arcs laid end to end, covered as seen from their centre (2026-12-27)
+
+Issue 134: a single reference arc is asked of a fit from the arc's own centre ("A fit
+along its reference arc, seen from the arc's centre"), and arcs laid end to end
+("Reference arcs laid end to end") were still asked by the fit's own angles: a fit
+covered an arc of a chain where more than half of the arc was within the angles the fit
+has about its own centre. A short fit with a loose centre has two or three times the
+angle it is seen under, and a fitted circle has every angle, so either could be given
+an arc it is only beside. **This changes which reference a fit is matched with**; it is
+measured against the part above, with that part's rule in. The number of matched fits
+does not change, and the reader's output is the same.
+
+**Measured first** (326 pairs, the pairing of 0.19.0). 1,068 fits are offered arcs laid
+end to end as one and 928 are matched with them: 436 arcs on arcs that stay open, 19
+arcs and 472 fitted circles on arcs that close a circle, and one fitted circle on two
+arcs that do not quite close. Seen from the arcs' centres:
+
+- No fit has under half of itself along its chain.
+- All 473 fitted circles are seen under a whole turn: the case of the issue's title, a
+  fitted circle beside the joint of two arcs that takes both, is not on these sheets.
+- Six fits are matched with a chain one of whose arcs is not half under the fit as seen
+  from that arc's centre. All six were read. `es09.pdf` fits 622 and 844 (0.22 mm
+  radius, 45 degrees) are their own arc with the arc before it, which belongs to the
+  fit beside them: end errors 0.138 and 0.135 mm. `es16.pdf` fit 1831 (7.47 mm, 28
+  degrees, the fit of "A fit on the circle of its reference" whose reference's centre
+  is 0.42 mm away) has its own arc and a piece of 0.2 mm after it: end error 0.193 mm.
+  `ef57.pdf` fit 466, `tr217c.pdf` fit 432 and `es06.pdf` fit 1081 have their own arc
+  and a piece of 0.035, 0.013 and 0.07 mm at its end that they stop short of.
+
+**The rule.** An arc of a chain is covered where more than half of it is within the
+angles the fit is seen under from that arc's own centre (`PDF.ArcStretch.span`, the
+walk that `lies` makes). The three cases of `lies` do not all carry over, and the two
+that do not were measured:
+
+| Cover asked from the arcs' centres | fits with another reference | end error smaller | larger | gained | references with no fit |
+| --- | --- | --- | --- | --- | --- |
+| by the fit's own angles (the part above) | | | | | 116,804 |
+| more than half of the arc (taken) | 8 | 4 | 0 | 4 | 116,802 |
+| ... or all of the arc but 0.05 mm, no farther than that from the fit | 21 | 1 | 16 | 4 | 116,783 |
+| ... or, for a reference placed off, half by the fit's own angles | 5 | 3 | 0 | 2 | 116,803 |
+
+The second case of `lies` takes a piece shorter than the noise of an end into the
+chain: 19 references more have a fit, and the end the fit is measured to moves 0.02 mm
+away from the fit's own on 16 fits. It is not carried. The third case asks the fit's own
+angles where the arc is within the on-circle tolerance of the fit along its circle,
+which an arc beside the fit's own is: with it three of the eight below stay as they
+are (`es09.pdf` 622 and 844 on a whole circle, `tr217c.pdf` 432 on its piece). It is
+not carried either. A fit on a reference placed off still has its single arc by `lies`.
+
+**What changes**: eight fits, all read. `es09.pdf` 622 and 844 have their own arc
+alone (0.029 and 0.023 mm, for 0.138 and 0.135 in 0.19.0), and the same arcs of two
+more groups of that symbol, which the part above had left on a whole circle, have
+theirs (0.026 and 0.032 mm). `es16.pdf` 1831: 0.193 to 0.024 mm. `ef57.pdf` 466: 0.040
+to 0.017. `tr217c.pdf` 432: 0.059 to 0.051. `es06.pdf` 1081: 0.042 to 0.038. No end
+error is larger. 920 fits are matched with a chain after it. Fits sharing a stretch
+192 to 184, references with no fit 116,804 to 116,802, end errors over 0.05 and 0.1 mm
+18,525 and 6,612 to 18,524 and 6,611.
+
+**Read besides**: 29 of the 920 that keep their chain, by coordinates: five on each of
+the kinds above for each writer that has them (21), and the eight whose least covered
+arc is covered least (54 to 61 per cent of it under the fit; a fit of 229 to 250
+degrees on two arcs of 143 or 161, which it does cover and falls short of at one end,
+so its end error of 0.23 to 0.82 mm is the reader's). In all 29 the chain is the fit's
+reference.
+
+**Tests** (`ArcChainCoverTests`, written by hand): a fit of 0.12 mm radius through the
+ends of the second of two arcs of 25 degrees on a circle of 0.36 mm, which by its own
+angles covers both and from their centre is on the second, in both orders of the file;
+three such fits and a fit that does cover two arcs, in every order of the fits; a
+fitted circle of 0.05 mm at the joint of two quarter arcs, which has the one it is on,
+and a circle about the centre of two halves, and one 0.05 mm off it, which has the
+reference's circle; and the cover asked of each arc apart. The first three fail on the
+cover by the fit's own angles.
 
 ### Known limits of the spike reader
 

@@ -9,7 +9,8 @@
 // ends its own ends are at, where there are any, the one
 // it lies along for the greatest length, of those as long the one whose circle is nearest its own
 // in centre and radius, then the one whose angles are most nearly its own.
-// Arcs of the reference laid end to end that a fit covers are one arc to it (`ArcChains`).
+// Arcs of the reference laid end to end that a fit covers, as seen from their centres, are one
+// arc to it (`ArcChains`).
 // Two fits on one stretch of one reference are parted where another reference is free for one.
 // What lets a reader doubt a match is beside it: the fits that still share a stretch of one
 // reference (`ArcSharing`) and the reference's lines on a fit from chords (`ReferenceSides`).
@@ -171,7 +172,9 @@ extension PDF {
     ///
     /// A reference may draw as two or more arcs laid end to end what the PDF draws as one. Arcs
     /// of one circle that meet end to end (``endJoinTolerance``) and that the fit covers, lying
-    /// along more than half of each, are paired with as one arc: ``ArcMatch/references`` holds
+    /// along more than half of each as seen from that arc's centre (issue 134: by its own
+    /// angles a fit with a loose centre covers an arc it is beside, and a fitted circle
+    /// every arc), are paired with as one arc: ``ArcMatch/references`` holds
     /// them all, the end error is measured from the start of the first and the end of the last,
     /// and each of them has a fit. Where they close a circle the reference is a whole circle.
     /// An arc the fit does not cover is on its own, as an arc that meets no other is.
@@ -365,7 +368,18 @@ extension PDF {
                     continue
                 }
                 if runs[chain] == nil {
-                    let list = chains.runs(of: chain, under: fitSpan)
+                    // Seen from the centre of each arc, which the arcs of one circle have in
+                    // common to the last digit or nearly: one walk of the fit for each centre.
+                    var from: (centre: DXF.Point2, span: ArcSpan)?
+                    let list = chains.runs(of: chain) { member in
+                        let centre = chains.arcs[member].centre
+                        if let from, from.centre.x == centre.x, from.centre.y == centre.y {
+                            return from.span
+                        }
+                        let span = ArcStretch.span(of: fit, about: centre)
+                        from = (centre, span)
+                        return span
+                    }
                     var at: [Int?] = Array(repeating: nil, count: chains.chains[chain].arcs.count)
                     for (number, run) in list.enumerated() {
                         for member in run.arcs { at[chains.placeOf[member]] = number }
