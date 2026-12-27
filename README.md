@@ -150,8 +150,8 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // circle of up to 2,526 grid steps in radius), its second to sixth harmonics must also be under
 // a limit; on a finer file, or with a wider `tolerance`, the tolerance alone decides.
 // The stroke must also be cut as a circle is cut (`closedCurvePieces`, on by default): two
-// pieces of a step at most, and its other curves of one sweep, which a square or a hexagon with rounded corners is not ("Upgrading from 0.22.0"
-// and "from 0.24.0" below).
+// pieces of a step at most, and its other curves of one sweep, which a square or a hexagon
+// with rounded corners is not ("Upgrading from 0.22.0" and "from 0.24.0" below).
 // A stroke of curves alone that goes once round and ends half a step of the page's own grid from
 // where it starts is a CIRCLE too (`gridGapCircles`, on by default): a printer driver that
 // writes each `m` as a whole number of device units starts its circles so ("Upgrading from

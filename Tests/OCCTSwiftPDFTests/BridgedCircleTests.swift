@@ -413,6 +413,10 @@ struct BridgedCircleTests {
         let page = try Self.gridPage(
             ClosedCurveCircleTests.operators(stroke, from: (x, 2.88)) + " S")
         #expect(abs(PageGridOffsetTests.step(page) - 0.06) < 1e-9)
+        // The control: without the question the loop is a CIRCLE.
+        var unasked = PDF.ArcFitting()
+        unasked.closedCurvePieces = false
+        #expect(page.fittedDrawing(unasked).fits.map(\.shape) == [.circle])
         var options = PDF.ArcFitting()
         options.bridgedCircles = false
         let off = page.fittedDrawing(options)

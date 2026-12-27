@@ -362,7 +362,7 @@ timestamp: 2026-12-26
       stroke's longest chord; one curve of no length is not counted), and its other curves
       must each sweep the same angle about the centre, to within twice the bound on a point
       over the radius. A polygon with rounded corners has a side between every two corners:
-      a third hook where rounding left the side a step or nothing, a curve of another sweep
+      a third hook where rounding left the side a step, a curve of another sweep
       where it is longer. And where the tolerance decides and not the noise, the stroke must be within
       a fifth of a per cent of the radius of its circle, with 3.5 noises and half its
       longest hook more, which is what refuses a rounded shape in exact numbers. A stroke

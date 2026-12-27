@@ -9507,9 +9507,14 @@ None of the 422 circles of the pairs alternates so, and no bound refuses one. **
 built.** The bound that has a reason removes no hexagon, which is what the issue stays open
 for, and the 28 squares it takes are as many as the tighter bound of 0.85 of a step took,
 which was not adopted. The bound of 6 loses no circle of 12 curves or fewer in these sets and
-takes 10 of 24; for that it removes 15 of the 146 hexagons of the issue's table, 1 of the 95
+takes 10, all of 24 curves; for that it removes 15 of the 146 hexagons of the issue's table, 1 of the 95
 of the first set and 46 of its 4,307 misreads. It is also fitted to these sets: the largest z
 of a circle of 8 curves in them is 5.51, and the rounding allows 6.9.
+
+The bound of 4 raised for a symmetric cut does better than either on these sets: it loses no
+circle and removes 28 squares, 15 hexagons and 27 misreads. It was not built because the
+number 4 has no argument behind it and was fitted to the sets it is scored on. It is the one
+to take up again, with sets it has not seen.
 
 **Checks.** Every page of the paired folder, of the synthetic pairs and of the unpaired
 folders (954 files, 2,426 pages) gives the same fits, to the last digit printed, and the same

@@ -460,8 +460,8 @@ extension PDF {
         /// another page, a caller who wants the older read of the strokes those two rules
         /// ask sets `gridGapCircles` to `false` as well.
         public var bridgedCircles = true
-        /// Whether a closed stroke of curves that ``closedCurveCircles`` asks whole must also
-        /// be cut as a circle is cut (the default).
+        /// Whether a closed stroke of curves that ``closedCurveCircles`` asks whole, and a loop
+        /// that ``bridgedCircles`` closes, must be cut as a circle is cut (the default).
         ///
         /// A writer cuts a circle into curves of one sweep, and the one driver measured puts
         /// a piece of one device step where each of its two halves ends. So the stroke may
@@ -475,8 +475,9 @@ extension PDF {
         /// stroke is also within a fifth of a per cent of the radius of its circle, with 3.5
         /// noises and half its longest hook more. A stroke that is refused is read as with
         /// ``closedCurveCircles`` off: the arcs the tolerances took and the splines of the
-        /// rest. The loop that ``bridgedCircles`` closes is asked the same, and a refused
-        /// one is read as with that option off. `false` gives the read of 0.22.0. It is a
+        /// rest. The loop that ``bridgedCircles`` closes is asked for its hooks and sweeps
+        /// only, with the step of the page's grid as the rounding, and a refused one is
+        /// read as with that option off. `false` gives the read of 0.22.0. It is a
         /// property and not an argument of the initialiser: set it on a value.
         ///
         /// What it costs: a true circle cut into so many curves that rounding leaves three
