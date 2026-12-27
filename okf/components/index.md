@@ -371,7 +371,18 @@ timestamp: 2026-12-26
       unless it is off by a fraction of the step: half a step off leaves a grid of half the
       step, of which the driver's gap is a whole step, so the rule finds nothing on that
       page. A stray position can only turn the rule off, and no page of the corpus has
-      one. **The rule**: an arc that is all its
+      one. One case is not a stray position (issue 147): a grid whose offset along one axis
+      falls on half a thousandth of a point is written, at three decimals, with two
+      remainders a thousandth apart, and the divisor of the two axes together is then a
+      thousandth. So where that divisor shows no grid, the step is the divisor of one axis
+      alone, where it is a grid by the same bounds and every coordinate along the other axis
+      has one of two remainders of it that are a thousandth apart. Both axes split so, a
+      third remainder, or two that are further apart, is no grid; neither is a page whose
+      split axis lies on a finer step than the other (x on 0.12 point and y on 0.06 with the
+      rounding), which no page of the corpus is. Distiller's sheets are found by this (121
+      of its 173 paired sheets; on them no stroke is within reach of either rule below, so
+      no read changes by it; `PDF.Page.deviceStep` is this step, so the spike's scoring
+      has one on 289 of the 326 paired sheets where it had 168). **The rule**: an arc that is all its
       subpath draws, every segment of it a curve, is a circle where the subpath's start and
       end are within 0.51 of a step of each other as a distance (the driver's start is half a
       step along one axis in every case, and the hundredth is for the thousandth of a point
@@ -440,6 +451,50 @@ timestamp: 2026-12-26
       stroke at 300 to the inch, their piece numbers fall by one, the arc and the spline
       having become one entity. The experiment page has the trace and the negatives ("The driver's
       circle of one device unit, read from where its stroke ends").
+    - `bridgedCircles` (on by default; a stored property set on a value, not an argument of
+      the initialiser): **an arc whose strokes close on themselves in the file, with only a
+      piece of curve one step of the page's grid long between its two ends, is a `CIRCLE`**
+      (`Arcs/Page+BridgedCircle.swift`, issue 148). It runs last, after the two rules above,
+      and fits nothing. Acrobat Distiller draws some circles as two half strokes that meet
+      exactly; one of the two starts and ends with a `c` operator one device step long
+      whose control points lie on its ends (or one step past an end, along the chord's
+      line). Arc recovery takes the piece at the end of that stroke into its arc and not
+      the one at its start, `ArcJoining` joins the two strokes' arcs into one run that is
+      short of the turn by that piece, and its closing test (`ArcRecovery.closed`: 359
+      degrees, ends within twice the tolerance) reads an `ARC` of 357.8 to 359.1 degrees
+      whose ends are 0.021 mm apart, with the piece left over as a spline. The decision
+      sits in `ArcJoining.refit`, which sees the points of the arcs and not the segments
+      beside them, so the rule is a stage of its own over the plan. **The rule**: on a page
+      with a grid (`PageGrid`), an arc with no chord in it is a circle where the subpaths it
+      has segments in end on each other exactly (every end of one is, to the last decimal,
+      an end of one other, or its own other end, and they are one ring: one closed loop);
+      one segment of those subpaths and only one is not the arc's, a curve that no arc and
+      no ellipse took, of some length and no longer than one step plus the thousandth of a
+      point a coordinate is written to, with both control points within a thousandth of the
+      line of its chord and no further than that reach past its ends; that piece runs from
+      one end of the arc to the other (the same points of the file); and the arc is short
+      of the turn, by no more than 20 degrees (`gridGapMaximumLacking`). The piece's ends
+      are then points the circle was fitted over and the sweep lacking is what the piece
+      subtends, so neither is asked again; a notch or a spur of several pieces between the
+      ends is more than one segment and is left as read. The
+      arc becomes a circle with the fit it had, the piece becomes its segment (`owner`,
+      `segments` and `arc.curves` count it) and the curve plan's spline of it is
+      dropped, so no entity is left over: the spline's piece number is gone, the pieces after
+      it in its path are numbered one lower, and the circle is one of them where the piece
+      came before the arc. A straight segment between the ends is a flat and
+      fails the rule whatever its length, as does a piece of two steps, a loop that does
+      not close in the file, and any page without a grid. On the 326 paired sheets it reads
+      19 fits on 7 sheets, each on two reference `ARC`s of 180 degrees about one centre.
+      **The limits**: one writer and one family of sheets; a real flat of one step (0.021,
+      0.042 or 0.085 mm on the three grids) drawn as a `c` curve between the arc's ends is
+      read as part of the circle, at most 0.044 of a step off it at the smallest radius the
+      20 degrees allow (2.9 steps); the rule says nothing of a
+      flat drawn by `l` inside the arc's own stroke, which arc recovery takes into a mixed
+      run and closes where it lies within the tolerance (a `CIRCLE` in 0.20.0 already,
+      issue 153); and the option turns off this rule and not the grid it reads, which the
+      two rules above also ask (`gridGapCircles`). The
+      experiment page has the strokes, the reference at each and the negatives ("A circle
+      in two half strokes, one step short of the turn").
     - `splineChains`: each chain of two or more Bezier curves that no circle, arc or ellipse took,
       cut where a joint turns by more than `cornerDeg` (10) plus what the rounding explains, is ONE
       spline, exactly the curves (`BezierChain`: a double knot where two meet with one tangent;
@@ -1305,10 +1360,12 @@ timestamp: 2026-12-26
   width), `DashClasses` (the dash patterns of a page, numbered, a rounding apart being one), `CoordinateGrid` (the step of the
   grid a subpath's coordinates lie on, the greatest common divisor of their differences in
   thousandths of a point), `PageGrid` (the step of the grid the pen positions of a whole page
-  lie on, which a driver that lays out in device units leaves) and `Page+GridGapCircle` (an
+  lie on, which a driver that lays out in device units leaves, also where three decimals
+  split its offset along one axis in two) and `Page+GridGapCircle` (an
   arc that ends half such a step from its start is a circle), `Page+GridStartCircle` (four
   curves whose start was rounded to that grid are a circle in a box of whole steps, read
-  from where they end), `ArcEndChords` (the chord a driver leaves at the end of a flattened
+  from where they end), `Page+BridgedCircle` (an arc whose strokes close in the file with a
+  piece of curve one such step long between its ends is a circle), `ArcEndChords` (the chord a driver leaves at the end of a flattened
   arc, taken into it), `Page+ArcPlan` (what the page's
   paths hold, across subpaths and strokes, before anything is put in the drawing) and
   `ArcComparison`, `ArcOnCircle`, `ArcAlong`, `ArcSpan`, `ArcChains`, `ArcSharing`, `ArcParting`, `ArcDeviceLayout`, `Page+DeviceStep`, `ReferenceSides`, `ArcFit+Width`, `ArcMisses` and `PieceEnds` (the spike tooling above: which reference arcs went

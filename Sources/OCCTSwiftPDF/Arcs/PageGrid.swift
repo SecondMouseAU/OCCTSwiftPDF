@@ -35,36 +35,97 @@ enum PageGrid {
     /// not asked, since a driver that puts its pen on whole units does not put them there. A
     /// path that is only filled is not asked either: the typed read has no entity of it.
     ///
+    /// One case is not a stray position (issue 147). A grid that sits half a thousandth of a
+    /// point off along one axis is written, by a file that keeps three decimals, with two
+    /// remainders one thousandth apart (185.211 and 184.970 on a step of 0.06), and the
+    /// divisor of the two axes together is then a thousandth. So where that divisor shows no
+    /// grid, the step is the divisor of one axis alone where every coordinate along the other
+    /// is one of two remainders of that step that are a thousandth apart
+    /// (``isRounded(_:step:)``). Both axes split so, or a third remainder, is no grid.
+    ///
     /// There is no step where the page has fewer than ``minimumPoints`` positions, where the
     /// divisor is under ``finestStep``, or where `scale` times it (the step in millimetres on
     /// the paper) is over ``CoordinateNoise/coarsestGrid``.
     static func step(of paths: [PDF.Path], scale: Double) -> Double {
         var first: (x: Int, y: Int)?
-        var divisor = 0
+        // The divisor of the differences along each axis, in thousandths.
+        var along = (x: 0, y: 0)
         var count = 0
+        let whole = each(of: paths) { x, y in
+            count += 1
+            guard let first else {
+                first = (x, y)
+                return true
+            }
+            along.x = greatestCommonDivisor(along.x, x - first.x)
+            along.y = greatestCommonDivisor(along.y, y - first.y)
+            // A step of a thousandth along both is none, and no later position makes it larger.
+            return along.x != 1 || along.y != 1
+        }
+        guard whole, count >= minimumPoints else { return 0 }
+        func isGrid(_ divisor: Int) -> Bool {
+            let step = Double(divisor) / unitsPerPoint
+            return step >= finestStep && step * scale <= CoordinateNoise.coarsestGrid
+        }
+        let both = greatestCommonDivisor(along.x, along.y)
+        if isGrid(both) { return Double(both) / unitsPerPoint }
+        // The grid of one axis, where the other is on it to the rounding of an offset of half
+        // a thousandth.
+        if isGrid(along.x), isRounded(paths, step: along.x, axis: \.y) {
+            return Double(along.x) / unitsPerPoint
+        }
+        if isGrid(along.y), isRounded(paths, step: along.y, axis: \.x) {
+            return Double(along.y) / unitsPerPoint
+        }
+        return 0
+    }
+
+    /// Whether every pen position of `paths` has, along `axis`, one of two remainders of
+    /// `step` (in thousandths of a point) that are one thousandth apart.
+    ///
+    /// That is what three decimals leave of a grid whose offset falls on half a thousandth:
+    /// each coordinate is rounded up or down. One remainder is a grid without the rounding,
+    /// which the divisor finds; three, or two further apart, are positions off the step.
+    private static func isRounded(
+        _ paths: [PDF.Path], step: Int, axis: KeyPath<Position, Int>
+    ) -> Bool {
+        var remainders: [Int] = []
+        return each(of: paths) { x, y in
+            let value = Position(x: x, y: y)[keyPath: axis]
+            let remainder = ((value % step) + step) % step
+            if remainders.contains(remainder) { return true }
+            remainders.append(remainder)
+            guard remainders.count == 2 else { return remainders.count < 2 }
+            let apart = abs(remainders[0] - remainders[1])
+            return apart == 1 || apart == step - 1
+        }
+    }
+
+    /// A pen position in thousandths of a point.
+    private struct Position {
+        var x: Int
+        var y: Int
+    }
+
+    /// Calls `body` with each pen position of the stroked `paths`, in thousandths of a point,
+    /// until it returns `false`, and returns whether it went through them all.
+    ///
+    /// A position is the start of a subpath or the end of a straight segment. One that is no
+    /// number, or far outside any page, ends the walk.
+    private static func each(of paths: [PDF.Path], _ body: (Int, Int) -> Bool) -> Bool {
         for path in paths where path.paint != .fill {
             for subpath in path.subpaths {
-                var positions = [subpath.start]
-                for case .line(let to) in subpath.segments { positions.append(to) }
-                for position in positions {
-                    guard let x = units(position.x), let y = units(position.y) else { return 0 }
-                    count += 1
-                    guard let first else {
-                        first = (x, y)
-                        continue
+                guard let x = units(subpath.start.x), let y = units(subpath.start.y),
+                    body(x, y)
+                else { return false }
+                for case .line(let to) in subpath.segments {
+                    guard let x = units(to.x), let y = units(to.y), body(x, y) else {
+                        return false
                     }
-                    divisor = greatestCommonDivisor(divisor, x - first.x)
-                    divisor = greatestCommonDivisor(divisor, y - first.y)
-                    // A step of a thousandth is none, and no later position makes it larger.
-                    if divisor == 1 { return 0 }
                 }
             }
         }
-        let step = Double(divisor) / unitsPerPoint
-        guard count >= minimumPoints, step >= finestStep,
-            step * scale <= CoordinateNoise.coarsestGrid
-        else { return 0 }
-        return step
+        return true
     }
 
     /// A coordinate in thousandths of a point, or `nil` for one far outside any page or that
