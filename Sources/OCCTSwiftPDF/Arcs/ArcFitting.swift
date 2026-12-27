@@ -257,16 +257,15 @@ extension PDF {
         /// rounded to a grid it refuses none in 4 curves, 6 per cent in 6, 22 in 8, 47 in 12
         /// and 66 in 32, and those stay the arcs they were.
         ///
-        /// The limit: a shape whose harmonics are no larger than a rounded circle's is read
-        /// as a circle. Of hand-built shapes of half-width a at 40 placements on a grid of
-        /// 0.085 mm: under 3 grid steps nearly every rounded shape is (a square with corners
-        /// of 0.6 a or more at 39 or 40, a triangle with corners of 0.8 a at 22 to 32, an
-        /// obround a quarter longer than wide at 25 or 26); from 3 steps a square with
-        /// corners of 0.8 a at 33 to 40 up to 5 steps and at none from 6, a hexagon with
-        /// corners of 0.8 a at 12 to 34 at every size to 12 steps, an obround a tenth longer
-        /// than wide at 15 to 34 up to 6 steps. On a grid of 0.021 mm nothing under 3 steps
-        /// is read as a circle, and from 3 steps the counts are much the same. The README
-        /// and the experiment page have every figure.
+        /// The stroke must also be cut as a circle is cut, where ``closedCurvePieces`` is on.
+        ///
+        /// The limit: a shape cut as a circle is, whose harmonics are no larger than a
+        /// rounded circle's, is read as a circle. On a grid that is a shape of a few steps
+        /// with no sides, or with sides the rounding left no length: an oval, four curves
+        /// with long handles, a lens of two arcs, an obround a tenth longer than wide, and a
+        /// polygon with rounded corners under about three steps of half-width. Such a circle
+        /// is within about half a grid step of the outline (1.2 steps at most on hand-built
+        /// shapes). The README and the experiment page have every figure.
         public var closedCurveCircles: Bool
         /// The largest turn, in degrees, that two curves may make where they meet and still be one
         /// chain, whatever the rounding of the file allows.
@@ -427,6 +426,27 @@ extension PDF {
         /// 0.042 or 0.021 mm); a value of that option over its default is asked. With `false`
         /// the stroke is the arc and the spline, or the spline.
         public var gridGapCircles: Bool
+        /// Whether a closed stroke of curves that ``closedCurveCircles`` asks whole must also
+        /// be cut as a circle is cut (the default).
+        ///
+        /// A writer cuts a circle into curves of one sweep, and the one driver measured puts
+        /// a piece of one device step where each of its two halves ends. So the stroke may
+        /// have two hooks at most (a curve whose chord is no more than 1.5 steps of the
+        /// file's rounding, or three times ``tolerance`` where that is more, and under a
+        /// third of the stroke's longest chord; one curve of no length is not counted), and
+        /// its other curves each sweep the same angle about the centre, to within what two
+        /// ends moved by the bound on a point add to one. A square or a hexagon with rounded
+        /// corners has a side between every two corners and fails one or the other. Where
+        /// the tolerance decides and not the noise (numbers finer than the tolerance), the
+        /// stroke is also within a fifth of a per cent of the radius of its circle, with 3.5
+        /// noises and half its longest hook more. A stroke that is refused is read as with
+        /// ``closedCurveCircles`` off: the arcs the tolerances took and the splines of the
+        /// rest. `false` gives the read of 0.21.0.
+        ///
+        /// What it costs: a true circle cut into so many curves that rounding leaves three
+        /// or more of them under a third of the longest (hand-built: 32 curves at 2 to 5
+        /// grid steps of radius, 16 at 2) stays the arcs it was before 0.17.0.
+        public var closedCurvePieces = true
 
         public init(
             tolerance: Double = 0.01, relativeTolerance: Double = 0.0004,

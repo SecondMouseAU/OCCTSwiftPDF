@@ -7989,6 +7989,260 @@ circles of `dd20-1.pdf` were read from the table (centre, radius, reference radi
 and not in the PDF. The layout is reported on 85 of the 326 sheets: `PageGrid` finds
 no step on 121 of Distiller's 173 (issue 147), and those are scored as before.
 
+### How a closed stroke of curves is cut: hooks and sweeps (2026-12-27)
+
+Issue 125: the closed curve rule of 0.17.0 ("A closed stroke of curves, asked whole", above)
+reads small rounded squares, hexagons and obrounds made of curves as a `CIRCLE`. This part
+has the misreads of 0.21.0 on hand-built shapes, what in the file separates them from a
+circle and what does not, the guard that was added (`PDF.ArcFitting.closedCurvePieces`, on
+by default) and what is left. **Every misread here is hand-built. None was found on a real
+sheet, and the circles the rule is known to read rightly are one family of sheets from one
+driver.**
+
+**The shapes.** Exact outlines of half-width a (the inradius of a polygon, the radius of the
+half circles of an obround, the smaller half-axis of the rest), every stored point then
+rounded to the grid, 40 placements a cell (each at its own place between the grid's lines,
+the second twenty each turned by its own angle), sides written as curves that are straight.
+Squares, hexagons, triangles, pentagons and octagons with corners of 0.8, 0.6 and 0.3 of a
+(squares 0.45 too); obrounds 10, 25 and 50 per cent longer than wide and slots two and
+three times as long; ellipses of axis ratio 1.02, 1.05, 1.10 and 1.25 in four curves; four
+curves through the ends of two axes with handles of 0.62, 0.70 and 0.85 of a (a circle has
+0.5523); superellipses of exponent 2.5 and 4 in eight curves; a circle with a flat at 0.95,
+0.8 and 0.5 of a from the centre (a D); a circle and the two tangents from a point at 1.1,
+1.25 and 1.41 a (a teardrop); a lens of two arcs of 170, 150 and 120 degrees. a is 0.05,
+0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1, 1.5 and 2.5 mm, so 0.1 to 5 mm across; written to
+five decimals of a point ("exact") and on grids of 0.24, 0.12 and 0.06 point (0.0847, 0.0423
+and 0.0212 mm). 440 strokes for each shape and grid, 72,160 in all, and true circles in 4,
+6, 8 and 12 curves beside them.
+
+**What 0.21.0 reads as a `CIRCLE`**, by the stage that decides. "The rule" is a circle that
+is none with `closedCurveCircles` off; the bracket is what the other stages read (the
+tolerances of arc recovery, 0.01 mm, and the test of chains), which this change does not
+touch. Each cell is the rule at 0.21.0, the rule now, and the other stages in brackets.
+
+| Shape (strokes a grid) | exact | 0.0847 mm | 0.0423 mm | 0.0212 mm |
+|---|---|---|---|---|
+| circle (1,760) | 49, 49 (1,677) | 1,164, 1,130 (55) | 1,008, 1,008 (242) | 218, 218 (1,242) |
+| square (1,760) | 135, 0 (160) | 268, 210 (14) | 95, 70 (51) | 22, 17 (111) |
+| hexagon (1,320) | 269, 0 (411) | 250, 95 (0) | 140, 69 (0) | 60, 38 (88) |
+| triangle (1,320) | 79, 0 (0) | 125, 66 (0) | 22, 19 (0) | 4, 4 (1) |
+| pentagon (1,320) | 200, 0 (360) | 233, 104 (0) | 124, 71 (1) | 39, 21 (76) |
+| octagon (1,320) | 255, 71 (625) | 379, 131 (0) | 315, 103 (6) | 262, 55 (108) |
+| obround (1,320) | 115, 29 (80) | 370, 363 (20) | 170, 167 (49) | 22, 22 (113) |
+| slot (880) | 0, 0 (0) | 6, 6 (0) | 0, 0 (0) | 0, 0 (0) |
+| ellipse (1,760) | 0, 0 (800) | 1,046, 1,046 (123) | 673, 673 (245) | 76, 76 (581) |
+| four curves, long handles (1,320) | 120, 0 (400) | 783, 783 (143) | 501, 501 (138) | 103, 103 (327) |
+| superellipse (880) | 40, 0 (280) | 159, 152 (1) | 74, 74 (10) | 35, 35 (69) |
+| D (1,320) | 0, 0 (200) | 576, 432 (3) | 390, 246 (22) | 59, 26 (182) |
+| teardrop (1,320) | 18, 0 (94) | 539, 445 (2) | 344, 247 (3) | 98, 48 (90) |
+| lens (1,320) | 0, 0 (200) | 474, 474 (30) | 246, 246 (67) | 46, 46 (133) |
+
+How far the true outline is from the circle that is emitted, over the misreads of the
+rule (the largest distance of a stroke, in steps of the grid, and as a share of the
+emitted radius; median, nine in ten, largest):
+
+| Grid | Misreads at 0.21.0 | Distance in steps | Share of the radius | Misreads now | Distance in steps | Share of the radius |
+|---|---|---|---|---|---|---|
+| 0.0847 mm | 5,208 | 0.31, 0.53, 1.15 | 16, 41, 82% | 4,307 | 0.32, 0.52, 1.15 | 17, 40, 82% |
+| 0.0423 mm | 3,094 | 0.32, 0.60, 1.17 | 10, 24, 56% | 2,486 | 0.32, 0.57, 1.17 | 12, 25, 54% |
+| 0.0212 mm | 826 | 0.37, 0.72, 1.16 | 6, 16, 32% | 491 | 0.35, 0.57, 0.98 | 9, 18, 32% |
+| exact | 1,231 | up to 0.010 mm | 5, 10, 18% | 100 | up to 0.008 mm | 3, 5, 5% |
+
+The largest on the 0.0847 mm grid is 0.097 mm. A true circle that the rule reads is 0.15 to
+0.19 of a step from its emitted circle at the median and 0.47 to 0.57 at most: the two
+overlap. 3,641 of the 5,208 on the 0.0847 mm grid have an emitted radius under 3 steps
+(3,231 of the 4,307 now). The largest half-width the rule read as a circle on that grid is
+0.5 mm for a square, 1 mm for a hexagon, 1.5 mm for four curves with long handles, and
+2.5 mm, the largest tried, for an octagon and an ellipse.
+
+The table of the issue was rebuilt as well (40 placements, none turned, at eight half-widths
+of 1.5 to 12 steps; of 960 strokes a shape, 320 circles), any stage:
+
+| Grid | Circles | Squares | Hexagons | Triangles | Obrounds |
+|---|---|---|---|---|---|
+| 0.0847 mm, without the rule | 125 | 1 | 0 | 0 | 22 |
+| 0.0847 mm, 0.21.0 | 320 | 274 | 286 | 20 | 239 |
+| 0.0847 mm, now | 320 | 217 | 146 | 20 | 239 |
+| 0.0212 mm, without the rule | 240 | 249 | 154 | 2 | 168 |
+| 0.0212 mm, 0.21.0 | 240 | 260 | 239 | 4 | 168 |
+| 0.0212 mm, now | 240 | 255 | 198 | 4 | 168 |
+
+The coarse row of 0.21.0 is the issue's (280, 285, 65, 237) but for the triangles, which
+are placed another way round here. The fine rows are not: the issue has 50 squares and 5
+hexagons for 0.16.0 and 158 and 182 with the rule, and this build has 249 and 154 without
+the rule. Those are circles by the tolerances (a square of 6 steps with corners of 0.8 a is
+0.005 mm from its circle, where 0.01 is allowed), and the difference is in how the sides
+were written, which was not traced. By cell, on the 0.0847 mm grid, 0.21.0 and now where
+they differ:
+
+| Shape | a = 1.5 steps | 2 | 3 | 4 | 5 | 6 | 8 | 12 |
+|---|---|---|---|---|---|---|---|---|
+| Square, corners 0.8 a | 40, 33 | 40 | 40, 13 | 31, 25 | 30, 13 | 0 | 0 | 0 |
+| Square, corners 0.6 a | 39 | 40 | 14 | 0 | 0 | 0 | 0 | 0 |
+| Hexagon, corners 0.8 a | 20, 8 | 21, 1 | 29, 14 | 24, 7 | 37, 6 | 14, 9 | 17, 0 | 14, 0 |
+| Hexagon, corners 0.6 a | 5 | 8 | 31 | 22 | 8 | 9 | 0 | 0 |
+| Hexagon, corners 0.3 a | 10, 7 | 10, 4 | 7 | 0 | 0 | 0 | 0 | 0 |
+| Triangle, corners 0.8 a | 12 | 5 | 2 | 0 | 0 | 0 | 0 | 0 |
+| Obround, 10 per cent longer | 40 | 38 | 34 | 27 | 26 | 17 | 0 | 0 |
+| Obround, 25 per cent longer | 26 | 25 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+**What separates a circle from these shapes in the file, one question at a time.**
+
+- *The distance from the best circle* does not. The 406 circles of the symbol of `es06.pdf`
+  are 0.67 of a step from theirs, and the misread strokes are 0.37 to 0.52 of a step from
+  theirs at the median and under 0.67 at 87 to 97 in a hundred. A square of 1 mm with
+  corners of 0.45 mm is between 0.500 and 0.521 mm from its centre, so 0.010 mm from its
+  circle, 2 per cent of the radius (by the geometry; it is not in the set): 0.12 of a
+  step of 0.0847 mm, 0.25 of 0.0423 and 0.49 of 0.0212, under the rounding on each. The
+  same square with corners of 0.225 mm is 0.062 mm from its circle, 11 per cent of the
+  radius and 0.73, 1.5 and 2.9 steps, and no stage reads it on any grid or in exact
+  numbers. Rounding alone moves a stored point, and so
+  every point of a curve, 0.71 of a step at most; the rule allows 1.01 (3.5 noises). A bound
+  of 0.75 of a step would keep the symbol by 0.08 of a step and refuse few misreads, so the
+  bound is as it was.
+- *A bound that scales with the grid step* is what the rule has where the file shows a
+  grid, and is the right question there. *A bound as a share of the radius* is the right
+  question where it does not: in exact numbers the tolerance, 0.01 mm, is up to 18 per cent
+  of the radius of the misreads, and nothing in such a file moves a point of a circle that
+  far. A quarter circle as one curve is 0.027 per cent off its circle. The five circles of
+  the pairs in numbers of three decimals are 0.2 to 2.0 per cent off theirs (0.0046 to
+  0.0067 mm), which a share of the radius alone would refuse; what puts them there is their
+  two hooks of one device step, 0.0212 mm, which move one half of the circle against the
+  other, and half a hook covers each (0.0106 mm).
+- *The harmonics* of the distance by the angle (a polygon of n corners has a period of n,
+  the rounding has none) are what the rule asks already, and they are what refuses the
+  squares from 6 steps. Under that the amplitude is under the noise: a square with corners
+  of 0.8 a departs from its circle by 4 per cent of a, a fifth of a step at 5 steps.
+- *The handles.* A quarter circle has handles of 0.5523 of the radius. On a grid a handle
+  of 2.2 steps is written as 2 or 3, and the driver's own are not a quarter's (3 and 2 steps
+  on the symbol), so the handles refuse the confirmed circles before they refuse a
+  squircle. In exact numbers they are covered by the share of the radius: handles of 0.62
+  put the curve 2 per cent off.
+- *The curvature of a corner against the fitted radius* is the same fact as the sweeps
+  below: a corner of radius 0.8 a turns 90 degrees over 67 seen from the centre.
+- *The number and kind of the pieces* does, and is what was added. A circle is cut into
+  curves of one sweep: all 422 circles of the rule on the pairs are four curves of 70 to
+  92 degrees (85 to 90 on all but the symbol) and two pieces of one device step, one
+  where each half ends (chords of 1.0 and 1.41 steps; on the symbol the longest other
+  chord is 5.66). A polygon with rounded corners has a side between every two corners, so
+  as many short or straight pieces as corners: where rounding leaves a side a step, it is
+  a third, fourth or sixth piece of a step; where the side is longer, it is a curve that
+  sweeps far less than a corner (13 degrees against 47 on a hexagon with corners of 0.8 a
+  at 12 steps, where two ends moved by the noise add 9.5).
+
+**What the file cannot tell apart**, and what was chosen for it.
+
+- A shape with no sides, or with sides the rounding left no length, a few steps across: an
+  ellipse, four curves with long handles, a lens, an obround whose two flats are a step (it
+  is the driver's circle, hooks and all), a polygon under about three steps of half-width.
+  Its stored points are those a circle's could be. **These stay as they are read today, a
+  `CIRCLE`.** The more conservative read was weighed and not taken: every question that
+  refuses them by size or by distance refuses the 406 confirmed circles of the symbol too
+  (4.0 steps in radius, 0.67 of a step off), and the emitted circle is within the rounding
+  of the file of the true outline (half a step at nine in ten, 1.2 at most). A floor on
+  the radius in steps would be a decision about circles of under 4 steps, of which the
+  pairs have none either way: 3,231 of the 4,307 misreads left on the 0.0847 mm grid are
+  under 3 steps, and so are 418 of the 1,130 true circles the rule reads there. It is
+  left to the maintainer, with these counts.
+- A curve of no length. One is passed (a writer that closes its stroke with a curve to
+  where the pen is leaves one, and a test of 0.17.0 holds the rule to that); a second is a
+  hook. With none passed 34 more true circles of the coarse grid are lost; with all passed
+  the squares go from 282 to 265 only and the triangles do not fall at all.
+
+**The guard as built** (`Curves/ClosedCurvePieces.swift`, asked in
+`CurveClassifier.closedCurveCircle` before the harmonics; `PDF.ArcFitting.closedCurvePieces`,
+on by default, `false` gives the read of 0.21.0).
+
+- A *hook* is a curve whose chord is no more than 1.5 steps of the file's rounding (the
+  noise times the square root of 12), or three tolerances where that is more (0.03 mm, for
+  a file whose numbers are finer than the device its driver laid out on), and under a
+  third of the longest chord of the stroke. One curve of no length is not counted. **No
+  more than two hooks.**
+- **The other curves each sweep the same angle** about the fitted centre, to within twice
+  the bound on a point (the tolerance in force, or 3.5 noises) over the radius, which is
+  what two ends moved by that bound add to a sweep. On the symbol the sweeps are 70 to 92
+  degrees about a mean of 82, where 29 are allowed.
+- **Where the tolerance is the wider** (numbers finer than the tolerance), the stroke is
+  within 0.2 per cent of the radius of its circle, with 3.5 noises and half the longest
+  hook more. In exact numbers this is what refuses the shapes with no sides.
+
+The thresholds against the confirmed circles: the symbol's hooks are 1.0 and 1.41 steps
+and a quarter of its longest chord at most, and its sweeps are within 12 degrees of their
+mean where 29 are allowed. A share of a half in place of a third was tried while the rule
+was built and lost true circles of many curves for fewer misread polygons; the figures of
+that run were not kept, and no other value of the three constants was swept on the rule as
+built.
+
+**What it costs.** True circles, hand-built, 15 radii from 2 to 300 steps at 40 placements,
+600 for each number of curves. Read as a `CIRCLE` at 0.21.0 and now:
+
+| Curves | 0.0847 mm grid | 0.0212 mm grid |
+|---|---|---|
+| 4 | 597, 597 | 553, 553 |
+| 6 | 548, 548 | 510, 510 |
+| 8 | 464, 464 | 455, 455 |
+| 12 | 326, 326 | 331, 331 |
+| 16 | 266, 263 | 268, 268 |
+| 32 | 194, 165 | 142, 142 |
+
+The 32 lost are circles of 2 to 5 steps of radius in 16 or 32 curves, whose curves are a
+step or less and round to chords of nothing, one step and two. In the set of the table
+above 34 of 1,164 are lost on the coarse grid, all of 1.2 steps of radius or less in 6
+curves or more. They are read as with the rule off, which is how 0.16.0 read them.
+
+**The pairs.** The rule makes 422 circles on the 326 pairs at 0.21.0, the same 422 as when
+it was introduced: `es06.pdf` 384, `en01.pdf` 22, `ec11.pdf`, `en09.pdf`, `en10.pdf`,
+`en12.pdf` and `en14.pdf` 2 each, `el06.pdf`, `el18.pdf`, `el23.pdf`, `el31.pdf`,
+`el34.pdf` and `en49.pdf` 1 each. Each is six curves: two hooks and four curves of one
+sweep, as above. **All 422 are circles still, with the same centre and radius, and no
+other row of the table of `arc-pairs` changes**: 265,950 fits, 80,805 circles, 185,145
+arcs, 254,145 matched, 3,961 unmatched, 112,502 reference circles and arcs with no fit,
+before and after, and the table of rows is the same to the byte. So no circle is lost and
+none had to be read against its reference again; the reading of each against the
+reference is in the part on the rule above (no reference line ends on the circle at 417,
+ends of lines that run to it from outside at four, and 12 ends and two lines across the
+one of `el31.pdf`, which the reference draws as a `CIRCLE`; the radius 9.6 per cent under
+on the symbol of `es06.pdf` and 13.1 over on `el06.pdf`, which is the driver's rounding
+of a circle of 4.4 and 3.5 steps to 4, and 0.2 to 3.9 per cent on the 16 others; another
+fit on the circle at 3, where the file draws a half twice). `pdfprobe digest` over the folder is the same to the byte, and `typed` over
+the synthetic pairs prints the same tables and the same three files of rows.
+
+**What a refused stroke becomes.** What it is with `closedCurveCircles` off, kind for kind
+on all 3,009 strokes refused here: the arcs the tolerances took of it, each an `ARC`, and
+a `SPLINE` for each stretch between them, in the order of the stroke (a hexagon in exact
+numbers is three `ARC`s and three `SPLINE`s, each arc a corner with the sides beside it
+where they are within the tolerance). The pieces do not close exactly. A spline ends on
+the file's vertex and an arc ends on its own circle, so between one piece and the next
+there is a gap of 0.003 mm at the median in exact numbers and 0.007 on the grids, 0.014 at
+nine in ten and 0.02 at most on the 0.0212 mm grid and in exact numbers, 0.09 and 0.12 on
+the coarser two. That is so of every stroke read as arcs and splines, in every version,
+and is not of this change; it matters to a reader that builds a closed wire.
+
+**Limits.**
+
+- The misreads that are left are in the tables: on a grid, shapes with no sides and
+  polygons whose sides the rounding left a step or nothing (224 of 1,760 squares and 95 of
+  1,320 hexagons on the 0.0847 mm grid, from 282 and 250).
+- With the sides written as lines the rule is not asked, as before, but where every side
+  rounded to no length, which is a point the subpath repeats and no piece at all: 29
+  squares, 31 hexagons, 19 pentagons, 7 octagons and 7 triangles of the same set on the
+  0.0847 mm grid are still circles by the rule so, all of 0.2 mm of half-width or less.
+- The circles the tolerances and the test of chains read are not touched: a rounded
+  square, an ellipse of ratio 1.25 or a lens that is within 0.01 mm of a circle all the way
+  round is a `CIRCLE` at any precision (the brackets of the first table: 160 squares, 411
+  hexagons and 800 ellipses of the exact set, up to 18 per cent of the radius off). That
+  is the same defect in another stage, `ArcRecovery.evaluate`, and is not mended here.
+- Two hooks is what one driver draws. A circle a writer cut into three arcs with a piece
+  of a step at each joint would be refused; none was found.
+
+**Not verified.** One driver and one family of sheets for the confirmed circles. The
+shapes are those listed: no shape was turned on the table of the issue, the sides were
+written one way (control points at the thirds), and no size between those tried. The
+difference from the issue's fine-grid rows was not traced. The gaps between the pieces of
+a refused stroke were measured from the ends of the entities (an arc's from its angles)
+and not through OCCTSwiftIO. `--dashes marked` and `merged` and `--min-lines 8` were not
+run.
+
 ### Known limits of the spike reader
 
 - A dashed line is a line type only where the writer used the dash operator, unless

@@ -352,6 +352,34 @@ timestamp: 2026-12-26
       obround a tenth longer than wide at 15 to 34 up to 6 steps; a triangle at 6 of 40 at
       3 steps. An obround of 4 steps by 5 on the grid of 0.085 mm was two arcs of 199
       degrees in 0.16.0 and is a `CIRCLE` now.
+      **The cut** (`closedCurvePieces`, on by default; `Curves/ClosedCurvePieces.swift`,
+      issue 125) is asked first, whatever the noise, and takes some of the shapes above
+      away. A writer cuts a circle into curves of one sweep, and the driver of the pairs
+      puts a piece of one device step where each of its two halves ends: all 422 circles of
+      the rule on the pairs are four curves of 70 to 92 degrees and two such pieces. So the
+      stroke may have two *hooks* at most (a curve whose chord is no more than 1.5 steps of
+      the file's rounding, or three tolerances where that is more, and under a third of the
+      stroke's longest chord; one curve of no length is not counted), and its other curves
+      must each sweep the same angle about the centre, to within twice the bound on a point
+      over the radius. A polygon with rounded corners has a side between every two corners:
+      a third hook where rounding left the side a step, a curve of another sweep where it is
+      longer. And where the tolerance decides and not the noise, the stroke must be within
+      a fifth of a per cent of the radius of its circle, with 3.5 noises and half its
+      longest hook more, which is what refuses a rounded shape in exact numbers. A stroke
+      that is refused is read as with `closedCurveCircles` off: an `ARC` for each run the
+      tolerances took and a `SPLINE` for each stretch between. On hand-built shapes on the
+      0.085 mm grid the squares read as circles by the rule go from 268 to 210 of 1,760,
+      the hexagons from 250 to 95 of 1,320, the octagons from 379 to 131; in exact numbers
+      from 135 and 269 to none. **What it does not separate:** a shape with no sides, or
+      with sides the rounding left no length, a few steps across (an ellipse, four curves
+      with long handles, a lens, an obround a tenth longer than wide, a polygon under about
+      three steps of half-width) has the stored points a circle's could have and is a
+      `CIRCLE` still, within about half a step of the outline. **What it costs:** a true
+      circle in 16 or 32 curves at 2 to 5 steps of radius on a coarse grid, whose curves
+      round to chords of nothing, one step and two, stays arcs (32 of 3,600 hand-built on
+      the 0.085 mm grid, none on the 0.021 mm grid). `closedCurvePieces = false` gives the
+      read of 0.21.0. The property is not a parameter of the initialiser: set it on a
+      value.
     - `gridGapCircles` (on by default; it needs none of the others): **a stroke of curves
       alone that goes once round and ends half a step of the page's grid from where it
       starts** is a `CIRCLE` and not an `ARC` (`Arcs/Page+GridGapCircle.swift`, issue 138).
