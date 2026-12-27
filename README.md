@@ -840,7 +840,25 @@ turns (on the 326 pairs with the reader of 0.20.0: a layout on 85 sheets, 26,324
 whole turns there follow it, 6,127 of them the driver's circle of one unit, and the flag `r`
 is on 585 matched fits where it was on 6,695). In the library these are `compareArcs(_:with:placedBy:within:onCircle:deviceStep:)`,
 `ArcMatch.radiusErrorSteps` and `followsLayout`, and `ArcComparison.layout`. `arc-misses` gives
-the comparison the step too, so the two pair alike. A kept placement is the one a fresh run makes, to the bit, as long as the
+the comparison the step too, so the two pair alike. A fit with no reference is not always the
+reader's (issue 149), so `arc-pairs` also says how much of each sheet its reference has and what
+each unmatched fit is. The line of a sheet ends with the share of the PDF's length that the
+reference has within 0.2 mm and the share of the reference's that the PDF has
+(`PDF.coveredShare(of:with:placedBy:tolerance:)`, the `pdfCovered` and `referenceCovered` of
+`PDF.compare` for a reference already placed), and the summary gives the unmatched fits and the
+reference circles and arcs with no fit on the sheets whose reference has under 90 % of the PDF
+and on the others, beside the totals, which stay. An unmatched fit is of the class
+`referenceLacks` where the file strokes it as one subpath of curves (a circle from curves alone,
+drawn by one operator whose stroked path is one subpath of just those curves:
+`PDF.Page.strokesAsOneSubpath`) and the reference has no `CIRCLE` or `ARC` within reach (centre
+and radius both within `--bound` of the fit's: `ArcComparison.inReach`), and `undecided`
+otherwise (`ArcComparison.unmatchedClasses(of:on:)`); the summary counts both, and `--detail`
+marks the first. The table has `pdfCovered`, `referenceCovered`, `inReach` and `unmatchedClass`
+after `layout`. On the 326 pairs with the placements of 0.21.0: 13 sheets under 90 % hold 2,940
+of the 3,961 unmatched fits and 9,528 of the 112,502 reference circles and arcs with no fit, and
+977 unmatched fits are of the class. The class is as good as the placement: 314 of the 977 are on
+two sheets that are placed wrongly (`okf/experiments/option-1-spike.md`, "Sheets whose reference
+has less than the PDF"). A kept placement is the one a fresh run makes, to the bit, as long as the
 reader's `drawing()`, `PDF.compare` and the two files are what they were when it was kept: the file
 is keyed by the folder, the two files' names and sizes and the layers left out, so it sees no
 change to `drawing()`, none to `PDF.compare` and none to a file that keeps its size: after any of

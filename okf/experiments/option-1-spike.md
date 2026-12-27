@@ -7154,7 +7154,9 @@ circles above has it). The reference has no circle at any of them, and the likel
 reason is that it holds another revision. No change to the reader follows.
 
 **What the scoring should do** (issue 149; described here, not built: the scoring is under
-change in another branch). "Unmatched fit" counts these as if the reader had invented them. Two
+change in another branch; built since, in "Sheets whose reference has less than the PDF, and
+circles it has none of" below, which has 663 of these 679 in the class and why 16 are not).
+"Unmatched fit" counts these as if the reader had invented them. Two
 things would say what they are:
 
 - A class of its own for a fit that is a whole circle the file strokes as one subpath of
@@ -7988,6 +7990,144 @@ no fit and none from dashes go from 110,440 to 110,415.
 circles of `dd20-1.pdf` were read from the table (centre, radius, reference radius)
 and not in the PDF. The layout is reported on 85 of the 326 sheets: `PageGrid` finds
 no step on 121 of Distiller's 173 (issue 147), and those are scored as before.
+
+### Sheets whose reference has less than the PDF, and circles it has none of (2026-12-27)
+
+Issue 149, scoring and reporting only: the reader's output is the same (`digest` and `typed`
+byte for byte), and no fit changes its reference. "Unmatched fit" counted a circle the
+reference does not draw with a circle the reader made of something else, and most of the
+unmatched fits are on a few sheets whose reference has much less than the PDF. Two things
+are now in the report of `arc-pairs`, and every count that was there is still there.
+
+**(a) The covered share, both ways.** `PDF.coveredShare(of:with:placedBy:tolerance:)` gives,
+for a reference that is already placed, the share of the PDF's length that the reference has
+within 0.2 mm and the share of the reference's that the PDF has: each drawing sampled every
+0.25 mm along all it draws, a sample covered where the other has geometry of any kind within
+the tolerance. They are the `pdfCovered` and `referenceCovered` of `PDF.compare`, which now
+computes them through the same code, without the placing. `arc-pairs` prints both at the end
+of each sheet's line and in two columns of the table, of the default `drawing()` as `pairs`
+has them.
+
+The share of the PDF that the reference has, over the 326 pairs with the placements of
+0.21.0:
+
+| Share of the PDF's length the reference has | Sheets | Unmatched fits | Reference circles and arcs with no fit |
+| --- | --- | --- | --- |
+| under 50 % | 1 | 353 | 1,206 |
+| 50 to under 75 % | 3 | 1,895 | 4,579 |
+| 75 to under 90 % | 9 | 692 | 3,743 |
+| 90 to under 95 % | 5 | 33 | 438 |
+| 95 to under 99 % | 11 | 22 | 1,422 |
+| 99 % and over | 297 | 966 | 101,114 |
+| all | 326 | 3,961 | 112,502 |
+
+The median is 100.0 %, and 297 sheets are at 99 % or over. The thirteenth lowest is at
+88.9 % and the fourteenth at 93.1 %, with no sheet between, so the summary counts apart the
+sheets **under 90 %** (`ArcSheetCoverage.leastShare`): the bound is in the one gap of the
+distribution and is not fitted to a count. The five sheets from 93.1 to under 95 % have 33
+unmatched fits between them, all on `h15b.pdf`.
+
+| Sheet | PDF covered | Reference covered | Unmatched fits | of which the reference lacks | Reference with no fit |
+| --- | --- | --- | --- | --- | --- |
+| `dd20-1` | 35.5 % | 37.7 % | 353 | 173 | 1,206 |
+| `dt71` | 50.5 | 11.2 | 578 | 141 | 2,614 |
+| `ec33` | 54.2 | 58.0 | 731 | 0 | 942 |
+| `ec34` | 63.5 | 56.1 | 586 | 0 | 1,023 |
+| `tm19000z` | 84.7 | 71.8 | 70 | 65 | 411 |
+| `tm19000y` | 84.8 | 72.0 | 65 | 64 | 414 |
+| `tr4000` | 85.1 | 72.8 | 80 | 79 | 428 |
+| `to20000s` | 85.3 | 69.0 | 66 | 62 | 368 |
+| `to20000r` | 85.3 | 69.6 | 74 | 70 | 375 |
+| `tm50000` | 86.7 | 73.0 | 48 | 47 | 484 |
+| `tr1` | 87.8 | 74.4 | 124 | 119 | 462 |
+| `tm16000` | 88.6 | 75.0 | 100 | 95 | 412 |
+| `tm5000` | 88.9 | 74.2 | 65 | 62 | 389 |
+| the 13 | | | 2,940 | 977 | 9,528 |
+| the other 313 | | | 1,021 | 0 | 102,974 |
+
+So the headline of the scoring, with and without the sheets under 90 %: **3,961 unmatched
+fits, 1,021 without the 13 sheets; 112,502 reference circles and arcs with no fit, 102,974
+without them.** (The issue has 2,939 of 3,960 on the reader of 0.19.0; 0.20.0 added one.)
+
+A low share says that the two drawings differ as they are placed. It does not say why. That
+the reference holds another revision is an inference from the shares for the nine sheets at
+84.7 to 88.9 % ("Small whole circles that the reference has none of"), and **it is wrong
+for two of the thirteen**: `dd20-1.pdf` and `dt71.pdf` are placed wrongly, and with the
+right placement the reference has 99.9 % of each PDF (the next part, issue 142). `ec33.pdf`
+and `ec34.pdf` were not looked into here.
+
+**(b) A class of its own for a circle the reference lacks.** `PDF.UnmatchedFitClass` has
+two cases, and `ArcComparison.unmatchedClasses(of:on:)` gives one for each unmatched fit.
+
+- `referenceLacks`: the file strokes the fit as one subpath of curves, and the reference
+  has no circle or arc within reach.
+- `undecided`: every other unmatched fit. The reader may have got it wrong, or the
+  reference differs there or is placed off; the comparison does not say which.
+
+Both halves are exact and neither is a new tolerance. *One subpath of curves*
+(`PDF.Page.strokesAsOneSubpath`): the fit is a circle from curves alone, one operator drew
+it, the path that operator painted is stroked and is one subpath, and that subpath is
+curves alone, as many as the fit replaced. No distance is asked, so no tolerance of the
+reader is in it: such a stroke is a closed round thing in the file whatever the reader
+does. *Within reach*: a reference `CIRCLE` or `ARC` whose centre is within the bound of the
+comparison (0.5 mm, `--bound`) of the fit's centre and whose radius is within that bound of
+the fit's radius. Those are the circles and arcs the comparison measures the fit against at
+all, and `ArcComparison.inReach` has their number for each fit. A reference arc counts by
+its circle, wherever its span is, which keeps a fit out of the class and not in it.
+
+| Unmatched fits, 326 pairs, placements of 0.21.0 | Count |
+| --- | --- |
+| The reference lacks it | 977 |
+| Undecided | 2,984 |
+| of which arcs of curves, nothing within reach | 2,219 |
+| arcs of curves, a circle or arc within reach | 382 |
+| arcs of chords or mixed | 252 |
+| circles of curves, a circle or arc within reach | 65 |
+| circles of curves that are not one stroked subpath, nothing within reach | 56 |
+| circles of chords | 10 |
+| all | 3,961 |
+
+All 977 are on eleven of the thirteen sheets, and none on any other sheet. 663 are on the
+nine sheets of the part named above (of its 679 small circles, the other 16 have a
+reference circle or arc within reach that they are not on, and stay undecided). 314 are on
+`dd20-1.pdf` and `dt71.pdf`, and there the class is an effect of the placement: a reference
+placed more than the reach off has no circle within reach of anything. **The class says
+"as placed", so a sheet with a low share is to have its placement checked before its
+circles are read as lacking.** By radius the 977 are 449 of 0.064 mm, 185 of 0.149, 65 of
+0.042, 29 of 0.106 and 249 others up to 0.89 mm.
+
+Twelve of the 663 were read by coordinates, drawn at random on seven of the nine sheets
+(`tm50000`, `tm19000y` twice, `to20000s`, `tm16000` three times, `tr1` twice, `to20000r`,
+`tr4000`, `tm19000z`): each is one `m`, four `c` and an `S` in a box of 3 or 7 device units;
+within 0.6 mm of its centre the reference has `LINE`s only for ten (none at all for four of
+those), an `ARC` of 0.150 mm whose centre is 0.71 mm away for one, and a `CIRCLE` of 0.150
+mm 0.66 mm away, which another fit has, for one.
+
+**The report.** After the lines it had, the summary of each block has the unmatched fits by
+class, the sheets by share with the median, and the unmatched fits and the reference circles
+and arcs with no fit on the sheets under 90 % and on the others. `--detail` ends the line of
+an unmatched fit of the class with `the reference lacks it`. The table has four columns
+after `layout`: `pdfCovered` and `referenceCovered` (the sheet's, the same on each of its
+rows), `inReach` and `unmatchedClass` (`referenceLacks`, `undecided`, or empty for a fit
+that is not unmatched). The thirty-four columns before them are byte for byte those of
+0.21.0 on every one of the 265,950 rows.
+
+**Tests** (written by hand): `CoveredShareTests` (three lines against two of them and a
+fourth, two thirds and four fifths; a reference turned a quarter, scaled and moved; the
+tolerance; the shares of `PDF.compare` for its own placement; a drawing with no length) and
+`ArcUnmatchedClassTests` (pages written with `MiniPDF`: a circle of four curves, the same
+near a reference circle 0.4 mm larger, a circle of chords, an arc and a circle of two
+subpaths, with the reference's entities in both orders; a subpath with a fifth curve and a
+filled one; the path alone by its paint and its pieces; the reach at 0.45 and 0.55 mm and
+with a bound of 1 mm; a comparison with no count of what is within reach).
+
+**Not verified.** One family of sheets and one CAD program's references (sixteen of the
+326 are a JWW read as a DXF, of the same program). The class is as good as the placement,
+as the two sheets show. That the nine sheets' references are another revision is inferred
+from the shares and from what was read at the circles; no revision mark was read. The
+shares are of length, so a sheet whose reference lacks many small circles and little else
+is not under 90 % by them. `ec33.pdf` and `ec34.pdf` (1,317 unmatched fits, none in the
+class) were not read. The 2,984 undecided were not classified further.
 
 ### Known limits of the spike reader
 

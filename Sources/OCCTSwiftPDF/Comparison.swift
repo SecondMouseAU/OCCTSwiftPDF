@@ -116,12 +116,11 @@ extension PDF {
                 matched.map { pow(refit.apply($0.from).distance(to: $0.to), 2) }.reduce(0, +)
                     / Double(matched.count))
         }
-        let refSegments = segments(reference, transform: fit)
-        let refIndex = SegmentIndex(refSegments, cell: radius)
-        let refSamples = samples(refSegments, step: step)
-        let pdfSamples = samples(pdfSegments, step: step)
-        let refDistances = refSamples.map { pdfIndex.distance(from: $0, within: radius) }
-        let pdfDistances = pdfSamples.map { refIndex.distance(from: $0, within: radius) }
+        let cover = CoverDistances(
+            pdf: pdfSegments, reference: reference, placedBy: fit, tolerance: tolerance,
+            pdfIndex: pdfIndex)
+        let refIndex = cover.referenceIndex
+        let refDistances = cover.reference
 
         var matched = 0
         let pdfByKey = Dictionary(grouping: pdfTexts, by: \.key)
@@ -140,11 +139,11 @@ extension PDF {
             rotationDeg: fit.rotation * 180 / .pi, translationX: fit.tx, translationY: fit.ty,
             anchorResidual: residual,
             geometryResidual: refinedResidual,
-            referenceCovered: fraction(refDistances, tolerance),
-            pdfCovered: fraction(pdfDistances, tolerance),
+            referenceCovered: cover.fraction(cover.reference),
+            pdfCovered: cover.fraction(cover.pdf),
             referenceDistances: [percentile(0.5), percentile(0.9), percentile(0.99)],
             tolerance: tolerance, textsMatched: matched, referenceTexts: refTexts.count,
-            referenceSamples: refSamples.count, pdfSamples: pdfSamples.count,
+            referenceSamples: cover.reference.count, pdfSamples: cover.pdf.count,
             uncovered: uncovered(
                 reference, fit: fit, index: pdfIndex, step: step, tolerance: tolerance),
             pdfUncovered: uncovered(
@@ -184,11 +183,6 @@ extension PDF {
         case .point(_, let layer, _): (layer, "POINT")
         default: ("?", "OTHER")
         }
-    }
-
-    private static func fraction(_ distances: [Double], _ tolerance: Double) -> Double {
-        distances.isEmpty
-            ? 0 : Double(distances.filter { $0 <= tolerance }.count) / Double(distances.count)
     }
 
     struct PlacedText {

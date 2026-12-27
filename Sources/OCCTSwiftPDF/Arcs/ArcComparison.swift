@@ -157,6 +157,15 @@ extension PDF {
         /// The layout in whole device units that the sheet's whole turns of curves show, or
         /// `nil` where they show none or no step was given.
         public var layout: DeviceLayout?
+        /// For each fit, in order, how many circles and arcs of the reference are within the
+        /// reach of the search: the centre within ``bound`` of the fit's and the radius
+        /// within ``bound`` of the fit's.
+        ///
+        /// These are the circles and arcs the fit was measured against at all, whether or
+        /// not it is on one. None says that the reference has no circle or arc there for
+        /// the fit to be, as placed (issue 149: ``unmatchedClasses(of:on:)``). Empty in a
+        /// comparison that was not made by ``compareArcs(_:with:placedBy:within:onCircle:)``.
+        public var inReach: [Int] = []
     }
 
     /// Match the circles and arcs of `fitted` (from a page of the PDF) with those of `reference`,
@@ -520,14 +529,18 @@ extension PDF {
         var markers: [Int] = []
         // What each fit may be paired with, before any is chosen.
         var offered: [[Option]] = []
+        // How many circles and arcs of the reference each fit was measured against.
+        var inReach: [Int] = []
         for fit in fitted.fits {
             let centre = DXF.Point2(fit.center.x, fit.center.y)
             var candidates: [Round] = []
             var offs: [Double] = []
+            var reached = 0
             for round in rounds {
                 let centreError = centre.distance(to: round.centre)
                 let radiusError = abs(fit.radius - round.radius)
                 guard centreError <= bound, radiusError <= bound else { continue }
+                reached += 1
                 // The fit's own points say whether it is on this circle: a short arc fixes its
                 // centre and radius only loosely, and a neighbour of a long one can be as near
                 // as the bound asks in both.
@@ -546,6 +559,7 @@ extension PDF {
                 offs.append(off)
             }
             offered.append(options(fit, among: candidates, off: offs))
+            inReach.append(reached)
         }
         /// Whether the layout in device units is asked of `fit`: a whole turn of curves. A
         /// circle from chords is not drawn in the driver's box.
@@ -731,7 +745,7 @@ extension PDF {
                     spanDeg: $0.span.map { [$0.start, $0.end] })
             },
             bound: bound, onCircle: tolerance, sides: sides, deviceStep: deviceStep,
-            layout: layout)
+            layout: layout, inReach: inReach)
     }
 
     /// How far apart, in millimetres on the paper, the centres and the radii of two reference
