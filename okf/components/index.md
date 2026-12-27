@@ -352,6 +352,46 @@ timestamp: 2026-12-26
       obround a tenth longer than wide at 15 to 34 up to 6 steps; a triangle at 6 of 40 at
       3 steps. An obround of 4 steps by 5 on the grid of 0.085 mm was two arcs of 199
       degrees in 0.16.0 and is a `CIRCLE` now.
+      **The cut** (`closedCurvePieces`, on by default; `Curves/ClosedCurvePieces.swift`,
+      issue 125) is asked first, whatever the noise, and takes some of the shapes above
+      away. A writer cuts a circle into curves of one sweep, and the driver of the pairs
+      puts a piece of one device step where each of its two halves ends: all 422 circles of
+      the rule on the pairs are four curves of 70 to 92 degrees and two such pieces. So the
+      stroke may have two *hooks* at most (a curve whose chord is no more than 1.5 steps of
+      the file's rounding, or three tolerances where that is more, and under a third of the
+      stroke's longest chord; one curve of no length is not counted), and its other curves
+      must each sweep the same angle about the centre, to within twice the bound on a point
+      over the radius. A polygon with rounded corners has a side between every two corners:
+      a third hook where rounding left the side a step, a curve of another sweep where it is
+      longer. And where the tolerance decides and not the noise, the stroke must be within
+      a fifth of a per cent of the radius of its circle, with 3.5 noises and half its
+      longest hook more, which is what refuses a rounded shape in exact numbers. A stroke
+      that is refused is read as with `closedCurveCircles` off: an `ARC` for each run the
+      tolerances took and a `SPLINE` for each stretch between. On hand-built shapes on the
+      0.085 mm grid the squares read as circles by the rule go from 268 to 210 of 1,760,
+      the hexagons from 250 to 95 of 1,320, the octagons from 379 to 131; in exact numbers
+      from 135 and 269 to none. **What it does not separate:** a shape with no sides a
+      few steps across (an ellipse, four curves with long handles, a lens, an obround a
+      tenth longer than wide), and a polygon with rounded corners while it is small: its
+      sides are curves over a third of the longest chord, so no hooks, and their sweep
+      differs from the corners' by less than the rounding of two ends allows. Hand-built
+      at 40 placements, the largest half-width at which any is a `CIRCLE` on grids of
+      0.085, 0.042 and 0.021 mm: a square with corners of 0.8 of its half-width 0.42, 0.2
+      and 0.2 mm (5, 4.7 and 9.4 steps), a hexagon 0.75, 0.3 and 0.3 mm (8.9, 7.1 and 14.2
+      steps), a pentagon 0.3, 0.2 and 0.3 mm, a triangle 0.2, 0.1 and 0.075 mm, an octagon
+      2.5 (the largest tried), 1.0 and 0.75 mm, an obround a tenth longer than wide 0.75,
+      0.3 and 0.2 mm. On the 0.085 mm grid, not turned, a hexagon with corners of 0.6 is a
+      circle at 31, 22, 8 and 9 of 40 at 3, 4, 5 and 6 steps and at none at 8 and 12, and a
+      square with corners of 0.8 at 25 and 13 at 4 and 5 and at none from 6. Each is within
+      about half a step of the outline. **What it costs:** a true circle whose curves round to
+      chords of nothing, one step and two stays arcs: on the 0.085 mm grid 32 of 3,600
+      hand-built circles of 2 to 300 steps of radius, all in 16 or 32 curves at 2 to 5 steps,
+      and 34 of 1,164 of 0.05 to 2.5 mm, all in 8 or 12 curves at 1.2 steps of radius or less;
+      none on the 0.021 mm grid. A true circle cut into curves of unequal sweep is refused
+      too where the difference is over what two moved ends add, and stays the arcs the
+      tolerances had made of it; none was found. `closedCurvePieces = false` gives the
+      read of 0.22.0. The property is not a parameter of the initialiser: set it on a
+      value.
     - `gridGapCircles` (on by default; it needs none of the others): **a stroke of curves
       alone that goes once round and ends half a step of the page's grid from where it
       starts** is a `CIRCLE` and not an `ARC` (`Arcs/Page+GridGapCircle.swift`, issue 138).
