@@ -154,7 +154,9 @@ for fit in fitted.fits { print(fit.shape, fit.radius, fit.radiusSigma as Any, fi
 // writes each `m` as a whole number of device units starts its circles so ("Upgrading from
 // 0.18.1" below). Under the same option the driver's smallest circle, four curves in a box of
 // one step of the grid, is a CIRCLE of half a step in radius, under `minimumRadius`
-// ("Upgrading from 0.19.0" below).
+// ("Upgrading from 0.19.0" below). A circle drawn as two half strokes that close in the file,
+// read a step of that grid short of the turn, is a CIRCLE as well (`bridgedCircles`, on by
+// default; "Upgrading from 0.20.0" below).
 // A dashed (hidden) arc is never joined to a solid one: `fit.dash` is the pattern, empty for solid.
 // Every entity says how it was stroked, as a DXF's does ("Line types" below; a dashed line that
 // the writer drew dash by dash is recovered only with `PDF.ArcFitting(dashedLines: .merged)`).
@@ -538,6 +540,49 @@ print(document.pageCount, document.layers, document.layersOff)   // the document
   arcs on `el39.pdf` that ends one step from its start, and an open arc of 318.5 degrees
   on `el23.pdf` that ends two steps from it, stay `ARC`s. What it changes is what a later
   rule can ask of those pages. `drawing()` is unchanged.
+- **Upgrading from 0.20.0**, also: a circle that Acrobat Distiller drew as two half strokes
+  is a `CIRCLE` and no longer an `ARC` one device step short of the turn (issue 148). The
+  two strokes meet exactly, so the file has a closed loop, and one of them starts and ends
+  with a `c` operator one step of the grid long (0.06 point) whose control points lie on
+  its ends: a piece of the circle too short for the grid to bend. The reader joined the
+  two strokes into one arc that took in one of the two pieces and not the other, so it
+  swept 357.8 to 359.1 degrees with its ends 0.021 mm apart, and the closing test (359
+  degrees, and ends within 0.02 mm) read an `ARC`, with the piece left over as a `SPLINE`
+  0.021 mm long. Now, on a page that shows a grid, an arc of curves is a circle where the
+  subpaths it is in end on each other exactly (one closed loop in the file), every segment
+  of them that is not the arc's is a curve no other fit took, no longer than a step of the
+  grid, with its control points on the line of its chord and no further than a step past
+  its ends, the arc's two ends are no further apart than a step, and the sweep it lacks is
+  no more than 1.1 times what those pieces subtend on its circle, nor than 20 degrees.
+  **What changes for a caller**: on such a PDF there is one `CIRCLE` where there were an
+  `ARC` and a `SPLINE`, so `fittedDrawing().fits` has `shape == .circle` and one more in
+  `segments` there, `curvesReplaced` is one more and the splines one fewer for each. **Piece
+  numbers**: the spline is gone, so the pieces after it in its painted path are numbered
+  one lower than before, and the circle is one of them where the piece comes before the
+  arc in that path (`p1:op<n>:1:FITTED` becomes `p1:op<n>:0:FITTED`). The centre, the
+  radius, the residuals and `decidedBy` of the fit are the arc's.
+  In OCCTSwiftIO the circle is a closed edge where there was an open one with a gap. On
+  the 326 paired sheets 19 fits on 7 of Distiller's sheets change (`ec39` 6, `ec41` 4,
+  `ec42` 4, `ec08` 2, `ec02`, `en48` and `es08` 1 each; radii of 0.55 to 1.33 mm): the
+  circles go from 80,805 to 80,824 and the arcs from 185,145 to 185,126. All 19 were read
+  by coordinates: at each the reference has two `ARC`s of 180 degrees about one centre, a
+  whole circle in two halves, with a radius within 1.5 per cent of the fit's, and no other
+  fit is that circle. No other fit changes, the pairing is the same but for which of the
+  two halves a circle is listed with, and the synthetic pairs read the same. **The
+  limits.** A flat is a straight segment: an arc with a flat drawn by `l`, of any length,
+  is not touched by this rule (hand-built at flats of 1, 2 and 5 steps and radii of 0.3 to
+  5 mm, as a second stroke, in a keyed hole, and inside the arc's stroke: the same read
+  with the rule on and off in every cell). What the rule lets through is a real flat of
+  one step drawn with a `c` operator that the grid has made straight, which is 0.0002 mm
+  off its circle at a radius of 0.3 mm and no device shows; a piece of two steps or more
+  stays an arc and a spline. It does not say what the reader made of a flat before: a flat
+  drawn by `l` inside the arc's own stroke, short enough to lie within the tolerance of
+  the circle (5 steps at a radius of 0.3 mm, 10 at 0.55 to 2 mm), was a `CIRCLE` in 0.20.0
+  already and still is (30 steps at 5 mm likewise). A page that shows no grid is read as before, and so is a loop that
+  does not close in the file to the last decimal. One writer and one family of sheets.
+  **One option is new**, and it is not an argument of the initialiser: `var options =
+  PDF.ArcFitting(); options.bridgedCircles = false` gives the read of 0.20.0. `drawing()`
+  is unchanged.
 
 ## Line types
 
