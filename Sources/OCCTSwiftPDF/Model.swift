@@ -209,6 +209,9 @@ extension PDF {
     public struct Image: Sendable {
         /// The image's corners on the page.
         public var corners: [CGPoint]
+        /// The transform from the image's unit square to page coordinates: the matrix it was
+        /// placed under.
+        public var transform: CGAffineTransform
         public var pixelWidth: Int
         public var pixelHeight: Int
         /// The area it covers, in square page units.

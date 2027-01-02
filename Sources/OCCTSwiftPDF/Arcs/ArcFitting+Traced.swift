@@ -17,17 +17,34 @@ extension PDF.ArcFitting {
     /// which was not measured on traced input. See the README's "Traced drawings" for what this
     /// recovers and what it can not.
     ///
+    /// The rules that read how a CAD writer or a printer driver rounds and cuts a circle are
+    /// off, since a tracer does neither:
+    ///
+    /// - ``gridMaximumChord`` is `.infinity`, so a whole turn of long chords on a coarse grid is
+    ///   not read as a polygon. A tracer that writes whole pixels at 300 or 600 to the inch
+    ///   puts its points on such a grid, and with the default 3 its circles were lost.
+    /// - ``closedCurveCircles``, ``gridGapCircles`` and ``bridgedCircles`` are off. None of the
+    ///   three changed a fit on the traced input that was tried.
+    ///
+    /// ``chainCircles`` stays on: turning it off changed nothing on the traced input that was
+    /// tried. ``dashedLines`` is off, as by default, and was not tried on it.
+    ///
+    /// A regular polygon of seven sides or more whose corners are exact is read as the circle
+    /// through them, since the middle of a chord is not counted in a run of chords.
+    ///
     /// - Parameter pixel: The size of a pixel of the picture, in millimetres on the paper; a
     ///   value that is not above 0 gives the default options.
     /// - Returns: The options, which a caller may then change.
     public static func traced(pixel: Double) -> PDF.ArcFitting {
         guard pixel.isFinite, pixel > 0 else { return PDF.ArcFitting() }
-        return PDF.ArcFitting(
+        var options = PDF.ArcFitting(
             tolerance: pixel, relativeTolerance: 0, lineTolerance: pixel,
             minimumSweepDeg: 15, minimumCurveSweepDeg: 15, maximumLineStepDeg: 60,
             minimumLineSegments: 3, maximumStepRatio: .infinity,
-            minimumRadius: 5 * pixel, gridLineTolerance: 0,
-            coordinateNoise: pixel / 12.0.squareRoot(), ellipses: false,
-            minimumSagitta: 3.5 * pixel)
+            minimumRadius: 5 * pixel, gridLineTolerance: 0, gridMaximumChord: .infinity,
+            coordinateNoise: pixel / 12.0.squareRoot(), closedCurveCircles: false,
+            ellipses: false, gridGapCircles: false, minimumSagitta: 3.5 * pixel)
+        options.bridgedCircles = false
+        return options
     }
 }

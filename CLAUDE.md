@@ -50,7 +50,7 @@ With `PDF_CORPUS` set to the corpus folder (the maintainer has one) the `CorpusT
 ordinary tests and fail like any other; they skip where their files are absent. `pdfprobe` has more
 subcommands (`compare`, `pairs`, `debug-text`, `arcs`, `arc-pairs`, `arc-misses`, `curve-study`,
 `curve-census`, `ellipse-study`, `ellipse-census`, `smooth-census`, `digest`, `ocr`, `dimensions`,
-`dimension-pairs`, `typed`, `line-types`, `line-type-pairs`); see the README. `typed` scores `fittedDrawing()` against synthetic PDF
+`dimension-pairs`, `typed`, `line-types`, `line-type-pairs`, `raster`); see the README. `typed` scores `fittedDrawing()` against synthetic PDF
 and DXF pairs, with the scoring in the `TypedScoring` target (SwiftDXF only).
 
 ## Architecture
@@ -71,6 +71,21 @@ One rule to hold while editing: `Process` is macOS only, so a use of it sits beh
 - `CorpusTests` read real drawings from `PDF_CORPUS` and gate each test with
   `.enabled(if: CorpusTests.exists(...))`. One test also reads a DXF kept outside the corpus
   (`~/Documents/Modelling/2DFiles/2120_from_2120j.dxf`).
+- Do not time a wait for blocks on Dispatch's global queue from the moment they were queued. In a
+  full parallel run the other tests keep every thread of Swift's pool busy, and Dispatch starts no
+  thread for the global queue until they let go, which took over a minute on a loaded machine
+  (issue 81). `FontServiceTests` waits through `Tests/.../BlockProgress.swift`, which gives up only
+  when no block has started or ended for 30 s in a process that is itself idle, or after ten
+  minutes (the rule is `StallWatch`).
+- Do not show that a search is linear with `.timeLimit`: it is the time on the clock, and a test
+  that takes 6.5 s alone took more than a minute in a full parallel run on a loaded machine (issue 85).
+  Measure with `Tests/.../CostGrowth.swift`: `CostGrowth.measure` runs the work on a small input
+  and on one sixteen times the size, takes the processor time of the calling thread for each, and
+  `isLinear` asks that the cost grows as less than the size to the power 1.5. Keep
+  `.timeLimit(CostGrowth.backstop)` on such a test, against a hang only. A square part of the
+  cost fails the test only where it is four times the linear part at the large size, so choose
+  the sizes by putting the fault the test names into the search and seeing the test fail: a cheap
+  copy for each stroke beside a costly step needed 128,000 strokes for the ellipse search.
 - Do not pair PDFKit text by `characterBounds(at:)`: it indexes PDFKit's own character list, not
   `PDFPage.string`, so it returns neighbouring characters. `TextPairing` goes through
   `selection(for:)` instead.

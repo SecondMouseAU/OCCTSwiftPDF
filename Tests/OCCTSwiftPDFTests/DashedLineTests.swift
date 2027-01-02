@@ -305,20 +305,29 @@ struct DashedLineTests {
 
     @Test(
         "the run search does not look at a run again for each stroke it adds",
-        .timeLimit(.minutes(1)))
+        .timeLimit(CostGrowth.backstop))
     func searchIsLinear() {
-        // A million strokes: a search that rechecks the run for each of them would take half a
-        // million million checks.
+        // Sixteen times as many strokes in the large run as in the small: a search that
+        // rechecks the run for each stroke would take 256 times as long for them, not sixteen.
         let style = DashStroke.Style(layer: "0", colour: 7, width: 0.1)
-        let strokes: [DashStroke?] = (0..<1_000_000).map {
-            DashStroke(
-                entity: $0, a: SIMD2(2 * Double($0), 0), b: SIMD2(2 * Double($0) + 1, 0),
-                style: style)
+        let (growth, runs) = CostGrowth.measure(
+            small: 25_000, large: 400_000,
+            input: { count -> [DashStroke?] in
+                (0..<count).map {
+                    DashStroke(
+                        entity: $0, a: SIMD2(2 * Double($0), 0), b: SIMD2(2 * Double($0) + 1, 0),
+                        style: style)
+                }
+            },
+            work: { DashRun.find($0, tolerance: 0.02, options: .merged) })
+        #expect(growth.isLinear, "\(growth)")
+        for (found, count) in [(runs.small, 25_000), (runs.large, 400_000)] {
+            // The large input is not run where the growth to the small one is not linear.
+            guard let found else { continue }
+            #expect(found.count == 1)
+            #expect(found.first?.strokes.count == count)
+            #expect(found.first?.gaps.allSatisfy { abs($0 - 1) < 1e-9 } == true)
         }
-        let runs = DashRun.find(strokes, tolerance: 0.02, options: .merged)
-        #expect(runs.count == 1)
-        #expect(runs.first?.strokes.count == 1_000_000)
-        #expect(runs.first?.gaps.allSatisfy { abs($0 - 1) < 1e-9 } == true)
     }
 
     @Test("a run that bends off its line by steps too small to see one at a time still ends")
@@ -416,21 +425,6 @@ struct DashedLineTests {
         let content = Self.strokes([12, 3, 12], gaps: [3, 3.4])
         try Self.expectSolid(
             content, entities: 3, PDF.ArcFitting(coordinateNoise: 0.05, dashedLines: .merged))
-    }
-
-    @Test("a dot drawn as a stroke of no length is not a dash: the line is cut at each")
-    func dots() throws {
-        // A long dash, a dot, a long dash, a dot, a long dash.
-        var content = ""
-        for index in 0..<3 {
-            content += "\(100 + 20 * index) 300 m \(112 + 20 * index) 300 l S\n"
-            if index < 2 { content += "\(116 + 20 * index) 300 m \(116 + 20 * index) 300 l S\n" }
-        }
-        let page = try FittedDrawingTests.page(content)
-        let fitted = page.fittedDrawing(Self.merged)
-        #expect(fitted.dashedLines.isEmpty)
-        // The dots do reach the drawing, as lines of no length.
-        #expect(fitted.drawing.entities.count == 5)
     }
 
     @Test("a short stroke each side of a long one is a line broken twice")

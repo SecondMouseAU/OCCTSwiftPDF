@@ -17,7 +17,8 @@ struct ArcDashStroke {
     var entity: Int
     /// The place of the operator that painted it among the page's operators.
     var order = 0
-    /// The vertices as drawn, each once where the writer repeated one: two or more.
+    /// The vertices as drawn, each once where the writer repeated one: two or more, or one
+    /// for a stroke of no length.
     var points: [SIMD2<Double>]
     var style: DashStroke.Style
 
@@ -26,8 +27,10 @@ struct ArcDashStroke {
         zip(points, points.dropFirst()).reduce(0) { $0 + DashStroke.distance($1.0, $1.1) }
     }
 
-    /// The stroke `entity` is, if it is a line or an open polyline of straight segments with
-    /// two distinct vertices or more.
+    /// Whether the stroke has no length: every vertex on one point.
+    var isPoint: Bool { points.count == 1 }
+
+    /// The stroke `entity` is, if it is a line or an open polyline of straight segments.
     init?(
         _ entity: DXF.Entity, index: Int, width: Double, forms: [String] = [], order: Int = 0
     ) {
@@ -52,7 +55,7 @@ struct ArcDashStroke {
             guard point.x.isFinite, point.y.isFinite else { return nil }
             if points.last != point { points.append(point) }
         }
-        guard points.count >= 2 else { return nil }
+        guard !points.isEmpty else { return nil }
         self.entity = index
         self.order = order
         self.points = points

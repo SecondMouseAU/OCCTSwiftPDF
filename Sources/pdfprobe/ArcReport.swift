@@ -14,8 +14,9 @@
     /// `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`, `--max-ratio`,
     /// `--min-radius`, `--max-radius`, the grid flags, `--noise <mm|producer>`, `--corner`,
     /// `--single-curve <noises>`, `--continuation never|changing|always`,
-    /// `--continuation-curvature`, `--no-spline-chains`, `--no-chain-circles`, `--no-ellipses`
-    /// and `--no-smooth-chords`, and what is left of the arguments.
+    /// `--continuation-curvature`, `--no-spline-chains`, `--no-chain-circles`,
+    /// `--no-closed-curve-circles`, `--no-ellipses` and `--no-smooth-chords`, and what is left
+    /// of the arguments.
     ///
     /// A flag whose value is not a number, or not one of its words, ends the run with a message.
     func arcOptions(_ raw: [String]) -> (options: PDF.ArcFitting, rest: [String]) {
@@ -30,7 +31,7 @@
             rest.removeSubrange(at...(at + 1))
             return value
         }
-        // The preset first, so that the flags after it change what it set.
+        // The preset first, wherever it stands, so that the other flags change what it set.
         if let pixel = take("--traced") {
             guard pixel.isFinite, pixel > 0 else {
                 print("--traced needs the size of a pixel in millimetres, above 0")
@@ -95,12 +96,27 @@
             rest.remove(at: at)
             options.dashedLines.arcs = false
         }
+        if let at = rest.firstIndex(of: "--no-zero-length") {
+            rest.remove(at: at)
+            options.dashedLines.zeroLengthStrokes = false
+        }
         if let value = take("--min-arc-dashes") {
             guard let whole = Int(exactly: value) else {
                 print("--min-arc-dashes needs a whole number")
                 exit(2)
             }
             options.dashedLines.minimumArcDashes = whole
+        }
+        if let at = rest.firstIndex(of: "--no-dashed-ellipses") {
+            rest.remove(at: at)
+            options.dashedLines.ellipses = false
+        }
+        if let value = take("--min-ellipse-dashes") {
+            guard let whole = Int(exactly: value) else {
+                print("--min-ellipse-dashes needs a whole number")
+                exit(2)
+            }
+            options.dashedLines.minimumEllipseDashes = whole
         }
         if let value = take("--arc-radius-error") {
             options.dashedLines.maximumArcRadiusError = value
@@ -133,6 +149,10 @@
         if let at = rest.firstIndex(of: "--no-chain-circles") {
             rest.remove(at: at)
             options.chainCircles = false
+        }
+        if let at = rest.firstIndex(of: "--no-closed-curve-circles") {
+            rest.remove(at: at)
+            options.closedCurveCircles = false
         }
         return (options, rest)
     }
@@ -237,7 +257,10 @@
             + String(format: "\tworst residual %.4f mm", worst) + "\tjoinable \(r.joinable)"
     }
 
-    func printArcFit(_ fit: PDF.ArcFit) {
+    func printArcFit(_ fit: PDF.ArcFit) { printArcFit(fit, note: "") }
+
+    /// Prints the line of a fit with `note` at its end.
+    func printArcFit(_ fit: PDF.ArcFit, note: String) {
         print(
             String(
                 format:
@@ -249,6 +272,7 @@
                 + (fit.dash.isEmpty
                     ? ""
                     : "  dash " + fit.dash.map { String(format: "%.3f", $0) }.joined(separator: " "))
+                + note
         )
     }
 
@@ -327,6 +351,15 @@
         /// The circles and arcs recovered from dashes, where the options ask for them and
         /// the page has one.
         var dashed: DashedArcPair?
+        /// The ellipses recovered from dashes, likewise.
+        var dashedEllipses: DashedEllipsePair?
+        /// The runs of dashes that were given a line type and no shape.
+        var dashedStrokes: [PDF.DashedStrokes] = []
+        /// How much of the PDF's length the reference has, and of the reference's the PDF.
+        var covered = PDF.CoveredShare(
+            pdf: 0, reference: 0, pdfSamples: 0, referenceSamples: 0, tolerance: 0)
+        /// The class of each fit with no reference, by its position among the fits.
+        var unmatchedClasses: [Int: PDF.UnmatchedFitClass] = [:]
         var matches: [PDF.ArcMatch] { comparison.matches }
     }
 
@@ -340,10 +373,12 @@
     ///
     /// Placing a reference takes minutes over the whole folder and does not depend on the options
     /// under test, so with `PDFPROBE_PLACEMENTS` set to a file path the placements are kept there
-    /// and read back on the next run.
+    /// and read back on the next run. `bound` and `onCircle` are the two measures of
+    /// `PDF.compareArcs`, the flags `--bound` and `--on-circle`.
     func arcPairs(
         _ folder: URL, _ options: PDF.ArcFitting, excluded: Set<String>, detail: Bool,
-        bound: Double, table: String? = nil, dashedTable: String? = nil
+        bound: Double, onCircle: Double = PDF.onCircleTolerance, table: String? = nil,
+        dashedTable: String? = nil
     ) -> [ArcPairResult] {
         var rows: [String] = []
         var dashedRows: [String] = []
@@ -356,7 +391,8 @@
                 let head =
                     "file\tproducer\tmatched\tshape\tinput\tsegments\tsweep\tradius"
                     + "\tmax\trms\tstepRatio\tradiusError\tcentreError\tendpointError\tscale\tsupport\tmarker"
-                    + "\tradiusSigma\tdecided\tgrid"
+                    + "\tradiusSigma\tdecided\tgrid" + ArcMatchQuality.head
+                    + ArcSheetCoverage.head
                 try? ([head] + rows).joined(separator: "\n").write(
                     toFile: table, atomically: true, encoding: .utf8)
             }
@@ -383,12 +419,27 @@
                 continue
             }
             let comparison = PDF.compareArcs(
-                fitted, with: reference, placedBy: placement, within: bound)
+                fitted, with: reference, placedBy: placement, within: bound, onCircle: onCircle,
+                deviceStep: page.deviceStep)
+            // The shares are of the default drawing, as `pairs` has them, and of the reference
+            // with the layers left out that the comparison leaves out.
+            let covered = PDF.coveredShare(of: page.drawing(), with: reference, placedBy: placement)
+            var classes: [Int: PDF.UnmatchedFitClass] = [:]
+            for (position, found) in zip(
+                comparison.unmatchedFits, comparison.unmatchedClasses(of: fitted, on: page))
+            {
+                classes[position] = found
+            }
             let result = ArcPairResult(
                 name: file, producer: producerName(document), scale: placement.scale,
                 fits: fitted.fits, comparison: comparison,
                 dashed: dashedArcPair(
-                    fitted, reference: reference, placement: placement, bound: bound))
+                    fitted, reference: reference, placement: placement, bound: bound,
+                    onCircle: onCircle),
+                dashedEllipses: dashedEllipsePair(
+                    fitted, reference: reference, placement: placement),
+                dashedStrokes: fitted.dashedStrokes, covered: covered,
+                unmatchedClasses: classes)
             results.append(result)
             if let dashed = result.dashed {
                 dashedRows += dashed.rows(
@@ -405,13 +456,15 @@
                     + "\tpoint markers \(comparison.pointMarkers.count)"
                     + "\tunmatched fits \(comparison.unmatchedFits.count)"
                     + "\tunmatched reference \(comparison.unmatchedReference.count)"
-                    + "\tfull-size radius error \(worst)" + (result.dashed?.line ?? ""))
+                    + "\tfull-size radius error \(worst)" + (result.dashed?.line ?? "")
+                    + (result.dashedEllipses?.line ?? "")
+                    + dashedStrokesLine(result.dashedStrokes) + ArcSheetCoverage.line(covered))
             if table != nil {
                 var byFit: [Int: PDF.ArcMatch] = [:]
                 for match in comparison.matches { byFit[match.fit] = match }
                 for (position, fit) in fitted.fits.enumerated() {
                     let match = byFit[position]
-                    let fields: [String] = [
+                    var fields: [String] = [
                         file, result.producer, match == nil ? "0" : "1", fit.shape.rawValue,
                         fit.input.rawValue, "\(fit.segments)", "\(fit.sweepDeg)", "\(fit.radius)",
                         "\(fit.maxResidual)", "\(fit.rmsResidual)", "\(fit.stepRatio)",
@@ -423,13 +476,23 @@
                         fit.radiusSigma.map { "\($0)" } ?? "", fit.decidedBy.rawValue,
                         "\(fit.gridStep)",
                     ]
+                    fields += ArcMatchQuality.fields(
+                        fit, match: match,
+                        sides: comparison.sides.indices.contains(position)
+                            ? comparison.sides[position] : nil, in: comparison)
+                    fields += ArcSheetCoverage.fields(
+                        position: position, share: covered, comparison: comparison,
+                        classes: classes)
                     rows.append(fields.joined(separator: "\t"))
                 }
             }
             if detail {
+                for line in result.dashedEllipses?.details ?? [] { print(line) }
+                for line in dashedStrokesDetails(result.dashedStrokes) { print(line) }
                 for position in comparison.unmatchedFits {
                     print("    unmatched ", terminator: "")
-                    printArcFit(fitted.fits[position])
+                    printArcFit(
+                        fitted.fits[position], note: ArcSheetCoverage.detail(classes[position]))
                 }
                 for round in comparison.unmatchedReference {
                     let span = round.spanDeg.map {
@@ -451,7 +514,11 @@
                             fit.radius - match.radiusError,
                             match.referenceIsCircle ? "circle" : "arc", match.radiusError,
                             match.centreError, end, fit.input.rawValue,
-                            fit.sources.map(\.description).joined(separator: ","), fit.lineWidth))
+                            fit.sources.map(\.description).joined(separator: ","), fit.lineWidth)
+                            + ArcMatchQuality.detail(
+                                match,
+                                sides: comparison.sides.indices.contains(match.fit)
+                                    ? comparison.sides[match.fit] : nil))
                 }
             }
         }
@@ -495,6 +562,8 @@
                 format: "median %.5f p90 %.5f max %.5f", median(relative),
                 percentile(relative, 0.9), relative.max() ?? 0)
             print("  radius error as a fraction of the radius: \(share)")
+            for line in ArcMatchQuality.summary(list) { print(line) }
+            for line in ArcSheetCoverage.summary(list) { print(line) }
         }
         block("all", results)
         for (producer, list) in Dictionary(grouping: results, by: \.producer).sorted(by: {

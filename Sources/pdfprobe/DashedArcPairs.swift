@@ -68,13 +68,13 @@ import Foundation
     /// there are none.
     func dashedArcPair(
         _ fitted: PDF.FittedDrawing, reference: DXF.Drawing, placement: PDF.Placement,
-        bound: Double
+        bound: Double, onCircle: Double = PDF.onCircleTolerance
     ) -> DashedArcPair? {
         guard !fitted.dashedArcs.isEmpty else { return nil }
         return DashedArcPair(
             arcs: fitted.dashedArcs,
             comparison: PDF.compareDashedArcs(
-                fitted, with: reference, placedBy: placement, within: bound))
+                fitted, with: reference, placedBy: placement, within: bound, onCircle: onCircle))
     }
 
     /// The totals of the circles and arcs recovered from dashes over every pair; nothing where
@@ -95,7 +95,7 @@ import Foundation
                 guard let dashed = result.dashed else {
                     return sum + result.comparison.unmatchedReference.count
                 }
-                let found = Set(dashed.comparison.matches.map(\.reference))
+                let found = Set(dashed.comparison.matches.flatMap(\.references))
                 return sum
                     + result.comparison.unmatchedReference.filter { !found.contains($0.index) }
                     .count

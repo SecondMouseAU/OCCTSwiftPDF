@@ -66,4 +66,30 @@ struct ArcCorpusTests {
             ).pages.first)
         #expect(page.fittedDrawing().fits.isEmpty)
     }
+
+    @Test(
+        "every circle and arc read with eight chords as the least is read with seven too",
+        .enabled(if: CorpusTests.exists("tecs-pairs/h15b.pdf")))
+    func longerArcsKept() throws {
+        // A sheet of Acrobat PDFWriter's with small circles ten grid steps in radius: one of
+        // the three of issue 78, and the one that lost most.
+        let page = try #require(
+            try PDF.read(contentsOf: CorpusTests.file("tecs-pairs/h15b.pdf"), maximumPages: 1)
+                .pages.first)
+        /// A fit as a sentence: what it is, where, and over how many segments.
+        func described(_ fit: PDF.ArcFit) -> String {
+            String(
+                format: "%@ %d (%.4f, %.4f) %.4f %.2f %.2f", fit.shape.rawValue, fit.segments,
+                fit.center.x, fit.center.y, fit.radius, fit.startDeg, fit.endDeg)
+        }
+        var eight = PDF.ArcFitting()
+        eight.minimumLineSegments = 8
+        let atEight = page.fittedDrawing(eight).fits.map(described)
+        let bySeven = Set(page.fittedDrawing().fits.map(described))
+        #expect(atEight.count > 200)
+        // Before, 14 of them were not: a run of seven chords had chords of theirs (issue 78).
+        let lost = atEight.filter { !bySeven.contains($0) }
+        #expect(lost.isEmpty, "\(lost.count) arcs of the read with eight are not arcs with seven")
+        #expect(bySeven.count > atEight.count)
+    }
 }

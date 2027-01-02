@@ -3,7 +3,9 @@
 //
 // The stretches of a subpath that no circle or arc took and that may still be one typed curve: a
 // chain of Bezier curves that runs smoothly from end to end, or a run of short chords. A corner
-// ends a stretch.
+// ends a stretch. A point the subpath repeats (a `lineto` to where the pen already is) does not:
+// the stretches are looked for in the elements that have length (`DrawnElements`), and one has
+// in its range the points between its elements.
 
 import Foundation
 
@@ -30,6 +32,10 @@ enum CurveRuns {
     static func curves(
         _ elements: [ArcElement], owners: [Int32], grid: Double, _ options: PDF.ArcFitting
     ) -> [CurveRun] {
+        if let drawn = DrawnElements(elements) {
+            return placed(
+                curves(drawn.elements, owners: drawn.drawn(owners), grid: grid, options), drawn)
+        }
         var runs: [CurveRun] = []
         var index = 0
         let limit = options.cornerDeg * .pi / 180
@@ -57,6 +63,10 @@ enum CurveRuns {
     static func chords(
         _ elements: [ArcElement], owners: [Int32], minimum: Int
     ) -> [CurveRun] {
+        if let drawn = DrawnElements(elements) {
+            return placed(
+                chords(drawn.elements, owners: drawn.drawn(owners), minimum: minimum), drawn)
+        }
         var runs: [CurveRun] = []
         var index = 0
         while index < elements.count {
@@ -90,6 +100,12 @@ enum CurveRuns {
         _ elements: [ArcElement], owners: [Int32], grid: Double, jointGrid: Double? = nil,
         chordStepDeg: Double, windowSigma: Double? = nil, _ options: PDF.ArcFitting
     ) -> [CurveRun] {
+        if let drawn = DrawnElements(elements) {
+            return placed(
+                smooth(
+                    drawn.elements, owners: drawn.drawn(owners), grid: grid, jointGrid: jointGrid,
+                    chordStepDeg: chordStepDeg, windowSigma: windowSigma, options), drawn)
+        }
         let cornerLimit = options.cornerDeg * .pi / 180
         let chordLimit = chordStepDeg * .pi / 180
         var runs: [CurveRun] = []
@@ -121,6 +137,11 @@ enum CurveRuns {
         }
         if !elements.isEmpty { close(at: elements.count) }
         return runs
+    }
+
+    /// `runs`, found in the elements of a subpath that have length, among all its elements.
+    private static func placed(_ runs: [CurveRun], _ drawn: DrawnElements) -> [CurveRun] {
+        runs.map { CurveRun(kind: $0.kind, range: drawn.placed($0.range)) }
     }
 
     /// How long the windows are that a corner is read over, in standard deviations of the noise:

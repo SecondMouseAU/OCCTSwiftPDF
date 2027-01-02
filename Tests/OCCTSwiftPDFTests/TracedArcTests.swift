@@ -46,6 +46,10 @@ struct TracedArcTests {
         #expect(abs(traced.minimumSagitta - 0.7) < 1e-12 && traced.minimumRadius == 1)
         #expect(traced.coordinateNoise == 0.2 / 12.0.squareRoot())
         #expect(traced.maximumStepRatio == .infinity && !traced.ellipses)
+        // The rules that read a CAD writer's rounding are off.
+        #expect(traced.gridMaximumChord == .infinity)
+        #expect(!traced.closedCurveCircles && !traced.gridGapCircles && !traced.bridgedCircles)
+        #expect(traced.chainCircles && traced.closedCurvePieces && traced.dashedLines == .off)
         #expect(PDF.ArcFitting.traced(pixel: 0) == PDF.ArcFitting())
         #expect(PDF.ArcFitting.traced(pixel: -.infinity) == PDF.ArcFitting())
         #expect(PDF.ArcFitting.traced(pixel: .nan) == PDF.ArcFitting())
@@ -87,6 +91,23 @@ struct TracedArcTests {
         #expect(fitted.fits.count == 1)
         if let fit = fitted.fits.first {
             #expect(fit.sweepDeg > 300 && abs(fit.radius - 4) < 0.15)
+        }
+    }
+
+    @Test("a traced circle in long chords on a coarse grid is a circle")
+    func longChordsOnAGrid() throws {
+        // A page traced at 300 to the inch in whole pixels lies on a grid of 0.085 mm, where
+        // the read of a CAD writer's page takes a whole turn of chords of more than three
+        // steps for a polygon. These chords are 6 to 9 pixels long.
+        let pixel = 25.4 / 300
+        let chords = Self.tracedArc(
+            centre: P(60, 80), radius: 20 * pixel, from: 0, sweep: 360,
+            stepsDeg: [20, 26, 18, 24], pixel: pixel)
+        let fitted = try TypedRecoveryTests.fitted(chords, .traced(pixel: pixel))
+        #expect(RepeatedPointTests.kinds(fitted.drawing) == ["CIRCLE"])
+        if let fit = fitted.fits.first {
+            #expect(abs(fit.radius - 20 * pixel) < pixel / 2)
+            #expect(abs(fit.gridStep - pixel) < 1e-6)
         }
     }
 
@@ -140,10 +161,10 @@ struct TracedArcTests {
         var options = PDF.ArcFitting.traced(pixel: grid)
         options.minimumSagitta = 0
         func found(_ options: PDF.ArcFitting) -> Int {
-            CurveClassifier.chordCircles(
+            let runs = CurveClassifier.chordRuns(
                 chords, range: 0..<chords.count, sigma: grid / 12.0.squareRoot(), grid: grid,
-                options
-            ).count
+                options)
+            return runs.count(where: { $0.circle != nil })
         }
         #expect(found(options) == 1)
         options.minimumSagitta = 0.45

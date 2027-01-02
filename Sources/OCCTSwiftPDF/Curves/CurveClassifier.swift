@@ -54,18 +54,37 @@ enum CurveClassifier {
     ///
     /// It needs the curves' points to be taken for a circle by the test at noise `sigma`, to lie
     /// within the legacy tolerance or 3.5 sigma of it where that is more, to go one way round and
-    /// not more than once, and to sweep at least the floor for curves.
+    /// not more than once, and to sweep at least the floor for curves. A point the subpath
+    /// repeats between two of the curves is in `range` and is none of them.
     static func circle(
         _ elements: [ArcElement], range: Range<Int>, sigma: Double, grid: Double,
         _ options: PDF.ArcFitting
     ) -> CurveCircle? {
-        let curves = Array(elements[range])
+        let curves = elements[range].filter { !$0.isPoint }
         let (points, positions) = samples(curves)
         guard
             let test = CircleTest.run(
                 points: points, positions: positions, length: positions[positions.count - 1],
                 sigma: sigma),
-            test.isCircular, test.circle.radius >= options.minimumRadius,
+            test.isCircular
+        else { return nil }
+        return built(
+            test, points: points, curves: curves, range: range, sigma: sigma, grid: grid, options)
+    }
+
+    /// The circle or arc of `test` as the fit of `curves`, whose samples are `points`, if it is
+    /// of a size the options allow, the points lie within the legacy tolerance or 3.5 sigma of
+    /// it where that is more, and they go one way round, not more than once, over at least the
+    /// floor for curves.
+    ///
+    /// Whether the points are a circle's is the caller's to ask: by the test's own verdict for
+    /// a chain (``circle(_:range:sigma:grid:_:)``), by the harmonics of a whole turn for a
+    /// stroke that closes (``closedCurveCircle(_:sigma:grid:_:)``).
+    static func built(
+        _ test: CircleTest, points: [SIMD2<Double>], curves: [ArcElement], range: Range<Int>,
+        sigma: Double, grid: Double, _ options: PDF.ArcFitting
+    ) -> CurveCircle? {
+        guard test.circle.radius >= options.minimumRadius,
             test.circle.radius <= options.maximumRadius
         else { return nil }
         let tolerance = max(
@@ -120,12 +139,15 @@ enum CurveClassifier {
 
     /// The spline that is the curves in `range` of `elements` exactly, with each joint the grid's
     /// rounding left a little off made smooth, or `nil` for fewer than two curves.
+    ///
+    /// A point the subpath repeats between two of the curves is in `range` and is none of them:
+    /// the two meet there as they would without it.
     static func spline(
         _ elements: [ArcElement], range: Range<Int>, sigma: Double, grid: Double,
         _ options: PDF.ArcFitting
     ) -> CurveSpline? {
-        guard range.count >= 2 else { return nil }
-        let curves = Array(elements[range])
+        let curves = elements[range].filter { !$0.isPoint }
+        guard curves.count >= 2 else { return nil }
         let healed = CurveJoints.healed(
             curves, grid: grid, limit: options.cornerDeg * .pi / 180)
         guard let spline = BezierChain.spline(healed.curves) else { return nil }
@@ -145,46 +167,49 @@ enum CurveClassifier {
     /// matched in the corpus), and it is not run there.
     static let chordGrids = 0.04...0.09
 
-    /// The circles and arcs in the run of straight segments `range` of `elements` that the test
-    /// takes for circles, where the tolerances of arc recovery did not.
+    /// Each run of the straight segments `range` of `elements` that the search for a circle
+    /// finds where the tolerances of arc recovery found none, and the circle or arc it is if
+    /// the test takes it for one.
     ///
     /// Only on a coarse grid (``chordGrids``), and only where the chords are at least one grid
     /// step long: shorter than that, what the rounding does to a vertex is as large as the chord
-    /// and nothing in the run tells a circle from a polyline (8 per cent matched). The search is
+    /// and nothing in the run tells a circle from a polyline (8 per cent matched). The chords
+    /// are counted as they were written, the points the subpath repeats between them with them,
+    /// since two distinct vertices on a grid are never less than a step apart. The search is
     /// arc recovery's, from the left, for the longest run one circle fits, with its tolerance
     /// widened to 3.5 sigma and its limit on the unevenness of the chords taken off; each run it
     /// finds is then held to the test, which reads what the circle leaves over against the noise
-    /// and does not mind the chords' unevenness.
-    static func chordCircles(
+    /// and does not mind the chords' unevenness. A run the test does not take comes back with
+    /// no circle.
+    ///
+    /// With `refused`, one flag for each of `elements`, the search is only that for the runs
+    /// of fewer chords than ``ArcRecovery/firstRun``, in the chords it does not mark
+    /// (``ArcRecovery/shortRuns(_:_:taken:grid:count:)``): the caller has asked for the longer
+    /// runs already, before any short run was taken, and marks those the test did not take.
+    static func chordRuns(
         _ elements: [ArcElement], range: Range<Int>, sigma: Double, grid: Double,
-        _ options: PDF.ArcFitting
-    ) -> [CurveCircle] {
+        _ options: PDF.ArcFitting, shortBeside refused: [Bool]? = nil
+    ) -> [(arc: RecoveredArc, circle: CurveCircle?)] {
         guard chordGrids.contains(grid) else { return [] }
-        var wide = options
-        wide.lineTolerance = max(options.lineTolerance, 3.5 * sigma)
-        wide.maximumStepRatio = .infinity
-        wide.gridLineTolerance = 0
-        wide.gridAbsorbEndChords = false
+        let wide = chordSearch(options, sigma: sigma)
         let base = range.lowerBound
-        var found: [CurveCircle] = []
-        for arc in ArcRecovery.recover(Array(elements[range]), wide, grid: 0) {
+        var found: [(arc: RecoveredArc, circle: CurveCircle?)] = []
+        let chords = Array(elements[range])
+        let arcs =
+            if let refused {
+                ArcRecovery.shortRuns(chords, wide, taken: Array(refused[range]))
+            } else {
+                ArcRecovery.recover(chords, wide, grid: 0)
+            }
+        for arc in arcs {
             var placed = arc
             placed.range = (arc.range.lowerBound + base)..<(arc.range.upperBound + base)
             placed.grid = grid
-            var positions = [0.0]
-            for (a, b) in zip(arc.points, arc.points.dropFirst()) {
-                let d = b - a
-                positions.append(
-                    positions[positions.count - 1] + (d.x * d.x + d.y * d.y).squareRoot())
-            }
-            let length = positions[positions.count - 1]
-            guard length / Double(positions.count - 1) >= grid,
-                let test = CircleTest.run(
-                    points: arc.points, positions: positions, length: length, sigma: sigma),
-                test.isCircular,
-                !ArcRecovery.isTooFlat(radius: arc.circle.radius, sweep: arc.sweep, options)
-            else { continue }
-            found.append(CurveCircle(arc: placed, test: test))
+            // A run that bows too little is not put to the test, and counts as one it refused.
+            let circle =
+                ArcRecovery.isTooFlat(radius: arc.circle.radius, sweep: arc.sweep, options)
+                ? nil : chordCircle(placed, elements, sigma: sigma, grid: grid)
+            found.append((placed, circle))
         }
         return found
     }
@@ -222,8 +247,10 @@ enum CurveClassifier {
             of: fit.points, turnLimit: options.cornerDeg * .pi / 180)
         guard standOff(sagittae) <= tolerance else { return nil }
         let off = standOff([Double](repeating: 0, count: sagittae.count))
+        // A vertex written twice is no chord.
         return ChordSpline(
-            spline: fit.spline, chords: chords.count, maxError: max(off, fit.maxError))
+            spline: fit.spline, chords: chords.count { !$0.isPoint },
+            maxError: max(off, fit.maxError))
     }
 
     /// How far the heading of `points` turns from the start to the end, in radians from 0 to
