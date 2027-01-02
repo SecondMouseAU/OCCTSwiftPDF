@@ -941,10 +941,12 @@ independent. Two arcs that run into each other with one tangent, whose radii the
 pixels do not tell apart, come back as one arc of a radius between them. A long arc that bows
 under three and a half pixels over its whole length is not found at all. Small round shapes that
 pass the limits (the loop of a large letter) are arcs like any other: the reader does not know
-text from geometry in a trace. A regular polygon of seven sides or more whose corners are exact
-comes back as the circle through its corners, since the middle of a chord is not counted in a run
-of chords: an octagon of 40 pixels in circumradius does, though its sides lie 3 pixels inside that
-circle. A dimension should be taken from the drawing's figures, not from a traced radius. The
+text from geometry in a trace. A regular polygon of six sides or more, a hex head among them, can
+come back as the circle through its corners, since the middle of a chord is not counted in a run
+of chords and a chord may span 60 degrees: an octagon of 40 pixels in circumradius does, though
+its sides lie 3 pixels inside that circle. With corners rounded as a PDF rounds them, a hexagon
+may come back as a circle, a part arc or lines. A dimension should be taken from the drawing's
+figures, not from a traced radius. The
 experiment page ("Traced input" and the section after it) has what this was measured on.
 
 ## Layers

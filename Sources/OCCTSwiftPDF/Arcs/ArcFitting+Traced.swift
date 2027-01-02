@@ -29,8 +29,10 @@ extension PDF.ArcFitting {
     /// ``chainCircles`` stays on: turning it off changed nothing on the traced input that was
     /// tried. ``dashedLines`` is off, as by default, and was not tried on it.
     ///
-    /// A regular polygon of seven sides or more whose corners are exact is read as the circle
-    /// through them, since the middle of a chord is not counted in a run of chords.
+    /// A regular polygon of six sides or more, a hex head among them, can be read as the circle
+    /// through its corners, since the middle of a chord is not counted in a run of chords and a
+    /// chord may span 60 degrees. With corners rounded as a PDF rounds them, a hexagon may come
+    /// back as a circle, a part arc or lines.
     ///
     /// - Parameter pixel: The size of a pixel of the picture, in millimetres on the paper; a
     ///   value that is not above 0 gives the default options.
