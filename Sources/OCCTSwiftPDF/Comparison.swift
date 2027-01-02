@@ -46,6 +46,13 @@ extension PDF {
         /// The PDF drawing's samples farther than `tolerance` from the reference's geometry, by
         /// layer and entity type (`"0 SPLINE"`), to tell what the reference does not have.
         public var pdfUncovered: [String: Int]
+        /// How many placements were tried: the one most anchors agree with, and those that
+        /// fewer agree with and that lie somewhere else (issue 142).
+        public var placementsTried = 1
+        /// Which of them this is, in the order they were tried: 0 for the one most anchors
+        /// agree with, which is the placement unless another covers much more of both
+        /// drawings.
+        public var placementTaken = 0
 
         /// ``translationX`` and ``translationY`` as a point.
         public var translation: DXF.Point2 { DXF.Point2(translationX, translationY) }
@@ -79,49 +86,22 @@ extension PDF {
         // Many values repeat on a sheet, so some texts that occur once in each drawing are
         // different texts that happen to match. Take the transform that most anchors agree with:
         // fitted to each pair of anchors, kept where the most land within 2 mm on the paper.
-        guard pairs.count >= 2, var fit = Similarity.robustFit(pairs, within: 2) else {
-            return nil
-        }
-        var used = pairs.filter { fit.apply($0.from).distance(to: $0.to) <= 2 }
-        if used.count >= 2, let refit = Similarity.fit(used) { fit = refit }
-        used = pairs.filter { fit.apply($0.from).distance(to: $0.to) <= 2 }
-        guard used.count >= 2 else { return nil }
-        let residual = sqrt(
-            used.map { pow(fit.apply($0.from).distance(to: $0.to), 2) }.reduce(0, +)
-                / Double(used.count))
-
-        let step = 0.25
-        let radius = max(tolerance * 10, 2)
-        let pdfSegments = segments(drawing, transform: nil)
-        let pdfIndex = SegmentIndex(pdfSegments, cell: radius)
-        // Texts are placed by different reference points in different formats, so refine the fit
-        // on the geometry: match reference samples to their nearest PDF geometry and refit.
-        // The reference is in its own units: sample it at the paper step through the fitted scale.
-        let refRaw = segments(reference, transform: nil, units: fit.scale)
-        let rawSamples = samples(refRaw, step: step / fit.scale)
-        let stride = max(1, rawSamples.count / 20_000)
-        let probe = Swift.stride(from: 0, to: rawSamples.count, by: stride).map { rawSamples[$0] }
-        var refinedResidual = residual
-        for pass in 0..<6 {
-            let reach = pass < 2 ? 1.0 : 0.5
-            var matched: [(from: DXF.Point2, to: DXF.Point2)] = []
-            for sample in probe {
-                if let near = pdfIndex.nearest(from: fit.apply(sample), within: reach) {
-                    matched.append((sample, near))
-                }
-            }
-            guard matched.count >= 10, let refit = Similarity.fit(matched) else { break }
-            fit = refit
-            refinedResidual = sqrt(
-                matched.map { pow(refit.apply($0.from).distance(to: $0.to), 2) }.reduce(0, +)
-                    / Double(matched.count))
-        }
-        let refSegments = segments(reference, transform: fit)
-        let refIndex = SegmentIndex(refSegments, cell: radius)
-        let refSamples = samples(refSegments, step: step)
-        let pdfSamples = samples(pdfSegments, step: step)
-        let refDistances = refSamples.map { pdfIndex.distance(from: $0, within: radius) }
-        let pdfDistances = pdfSamples.map { refIndex.distance(from: $0, within: radius) }
+        // Where another that fewer agree with covers much more of both drawings once it is
+        // refined on the geometry, that one is the placement (issue 142).
+        guard pairs.count >= 2 else { return nil }
+        let placer = ReferencePlacer(
+            pairs: pairs, drawing: drawing, reference: reference, tolerance: tolerance)
+        let tried = placer.tried()
+        guard let taken = ReferencePlacer.chosen(among: tried) else { return nil }
+        let placed = tried[taken]
+        let fit = placed.fit
+        let residual = placed.anchorResidual
+        let refinedResidual = placed.geometryResidual
+        let step = CoverDistances.step
+        let pdfIndex = placer.pdfIndex
+        let cover = placed.cover
+        let refIndex = cover.referenceIndex
+        let refDistances = cover.reference
 
         var matched = 0
         let pdfByKey = Dictionary(grouping: pdfTexts, by: \.key)
@@ -136,20 +116,21 @@ extension PDF {
             sorted.isEmpty ? .nan : sorted[min(sorted.count - 1, Int(Double(sorted.count) * p))]
         }
         return Comparison(
-            anchors: pairs.count, anchorsUsed: used.count, scale: fit.scale,
+            anchors: pairs.count, anchorsUsed: placed.anchorsUsed, scale: fit.scale,
             rotationDeg: fit.rotation * 180 / .pi, translationX: fit.tx, translationY: fit.ty,
             anchorResidual: residual,
             geometryResidual: refinedResidual,
-            referenceCovered: fraction(refDistances, tolerance),
-            pdfCovered: fraction(pdfDistances, tolerance),
+            referenceCovered: cover.fraction(cover.reference),
+            pdfCovered: cover.fraction(cover.pdf),
             referenceDistances: [percentile(0.5), percentile(0.9), percentile(0.99)],
             tolerance: tolerance, textsMatched: matched, referenceTexts: refTexts.count,
-            referenceSamples: refSamples.count, pdfSamples: pdfSamples.count,
+            referenceSamples: cover.reference.count, pdfSamples: cover.pdf.count,
             uncovered: uncovered(
                 reference, fit: fit, index: pdfIndex, step: step, tolerance: tolerance),
             pdfUncovered: uncovered(
                 drawing, fit: Similarity(scale: 1, rotation: 0, tx: 0, ty: 0), index: refIndex,
-                step: step, tolerance: tolerance))
+                step: step, tolerance: tolerance), placementsTried: tried.count,
+            placementTaken: taken)
     }
 
     /// A drawing's samples, placed by `fit`, that are farther than `tolerance` from the geometry in
@@ -184,11 +165,6 @@ extension PDF {
         case .point(_, let layer, _): (layer, "POINT")
         default: ("?", "OTHER")
         }
-    }
-
-    private static func fraction(_ distances: [Double], _ tolerance: Double) -> Double {
-        distances.isEmpty
-            ? 0 : Double(distances.filter { $0 <= tolerance }.count) / Double(distances.count)
     }
 
     struct PlacedText {

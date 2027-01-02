@@ -50,7 +50,8 @@ extension PDF.Page {
     /// millimetres on the paper (a dash positive, a gap negative): there is no line type scale
     /// to apply. A text has no line type. The dash phase is not read, and a dashed line that a
     /// writer draws as short solid strokes is `Continuous`, stroke by stroke
-    /// (``fittedDrawing(_:)`` can take it for one line: ``PDF/ArcFitting/dashedLines``).
+    /// (``fittedDrawing(_:)`` can take it for one line, circle or arc:
+    /// ``PDF/ArcFitting/dashedLines``).
     ///
     /// Text recovered from shapes by OCR (``PDF/TextDecoding/ocr``, only on a page from
     /// ``PDF/Document/recoveringShapeText(options:)``) is drawn like any other, and its entity's
@@ -76,18 +77,30 @@ extension PDF.Page {
     /// A corner ends any of them, and a real polyline stays lines. Everything else is as
     /// ``drawing()`` has it, except that the pieces of a path after a recovered run are numbered
     /// from where it left off (a circle of four curves is one piece, so a line after it is `:1`,
-    /// not `:4`). Each circle or arc has a ``PDF/ArcFit`` with its radius, centre and residual,
+    /// not `:4`), and that a point a subpath repeats (a `lineto` to where the pen already is, in
+    /// a subpath that also draws a line or a curve) is no entity and takes no number, where
+    /// ``drawing()`` has a `LINE` of no length for one that lies beside a curve. Such a point is
+    /// a vertex written twice: a circle, arc, ellipse or spline is fitted across it as if it
+    /// were written once, and it is no segment of the run. Where it lies between a run of lines
+    /// and a curve or a recovered entity, the polyline of those lines has the joint as one
+    /// vertex, and is a `LINE` where one line is left. A stroke of no length that is a
+    /// subpath of its own is an entity in both.
+    /// Each circle or arc has a ``PDF/ArcFit`` with its radius, centre and residual,
     /// each ellipse a ``PDF/EllipseFit``, and each spline a ``PDF/CurveChain``, all tagged
     /// `FITTED`, and the entity's identity locator ends in `:FITTED`. Each kind can be turned off
     /// on ``PDF/ArcFitting``. Line types are as ``drawing()`` gives them: a recovered entity has
     /// that of the strokes it replaced, which all have one dash pattern, and its report has the
     /// pattern in `dash`.
     ///
-    /// With ``PDF/ArcFitting/dashedLines`` set, which it is not by default, a dashed line that
-    /// the writer drew dash by dash as short solid strokes is recovered too: the strokes become
-    /// one `LINE` with a line type named from the measured pattern, or keep their entities and
-    /// take that line type, and ``PDF/FittedDrawing/dashedLines`` lists each line
-    /// (``PDF/DashRecovery`` says what is taken for one).
+    /// With ``PDF/ArcFitting/dashedLines`` set, which it is not by default, a dashed line,
+    /// circle or arc that the writer drew dash by dash as short solid strokes is recovered too:
+    /// the strokes become one `LINE`, `CIRCLE` or `ARC` with a line type named from the
+    /// measured pattern, or keep their entities and take that line type, and
+    /// ``PDF/FittedDrawing/dashedLines`` and ``PDF/FittedDrawing/dashedArcs`` list each
+    /// (``PDF/DashRecovery`` says what is taken for one). A dashed ellipse is in
+    /// ``PDF/FittedDrawing/dashedEllipses``, and a run of dashes that takes a line type and no
+    /// shape in ``PDF/FittedDrawing/dashedStrokes``, so that every entity whose line type was
+    /// read from its strokes, and not stated by the file, is in one of the four lists.
     public func fittedDrawing(_ fitting: PDF.ArcFitting = PDF.ArcFitting()) -> PDF.FittedDrawing {
         build(fitting: fitting)
     }
@@ -111,6 +124,21 @@ extension PDF.Page {
                 fitting, grids: grids, searched: searched, noise: noise, ends: ends)
             curvePlan = self.curvePlan(
                 fitting, arcs: &arcs, grids: grids, searched: searched, noise: noise, ends: ends)
+            // Last, over what all of that left: an arc that is a circle whose start the
+            // driver rounded to the page's grid.
+            // The second reads the driver's smallest circle, which the tolerances took no
+            // whole arc of, from where its stroke ends.
+            if fitting.gridGapCircles {
+                planGridGapCircles(&arcs)
+                planGridStartCircles(
+                    fitting, arcs: &arcs, curves: &curvePlan, grids: grids, searched: searched,
+                    noise: noise)
+            }
+            // And an arc joined from strokes that close on themselves, short of the turn
+            // by a piece of curve one step of that grid long.
+            if fitting.bridgedCircles {
+                planBridgedCircles(fitting, &arcs, curves: &curvePlan)
+            }
             plan = arcs
         }
         var fits: [PDF.ArcFit] = []
@@ -218,7 +246,20 @@ extension PDF.Page {
                 }
                 var run: [DXF.Point] = [point(subpath.start)]
                 var previous = subpath.start
-                func flush(closed: Bool) {
+                // Whether the run starts where a curve or a recovered entity ended.
+                var followsPiece = false
+                func flush(closed: Bool, beforePiece: Bool = false) {
+                    defer { followsPiece = true }
+                    // The typed read has no entity for a point the subpath's own geometry
+                    // starts or ends on (issue 56).
+                    if fitting != nil, Self.isOnePoint(run), hasLength(subpath) { return }
+                    // Nor a second vertex where the run meets a curve or a recovered entity:
+                    // the joint is a vertex once (issue 67).
+                    var run = run
+                    if fitting != nil {
+                        let once = Self.joined(run, after: followsPiece, before: beforePiece)
+                        if once.count < run.count, hasLength(subpath) { run = once }
+                    }
                     if run.count == 2 && !closed {
                         addPiece(.line(a: run[0], b: run[1], layer: layer, color: colour))
                         counts.line += 1
@@ -234,11 +275,27 @@ extension PDF.Page {
                 }
                 var hasCurve = false
                 let segments = subpath.segments
+                // Whether the subpath's first element that has length is a curve or part of a
+                // recovered entity: a run that comes back to the start then ends on that piece.
+                let startsOnPiece: Bool = {
+                    guard fitting != nil else { return false }
+                    var from = subpath.start
+                    for (place, segment) in segments.enumerated() {
+                        if let plan, plan.owner[pathIndex][subpathIndex][place] >= 0 { return true }
+                        switch segment {
+                        case .curve: return true
+                        case .line(let to):
+                            if to != from { return false }
+                            from = to
+                        }
+                    }
+                    return false
+                }()
                 var index = 0
                 while index < segments.count {
                     if let plan, case let id = plan.owner[pathIndex][subpathIndex][index], id >= 0 {
                         // A circle or arc takes this segment and those after it that it owns.
-                        flush(closed: false)
+                        flush(closed: false, beforePiece: true)
                         hasCurve = true
                         var end = index
                         while end < segments.count,
@@ -267,7 +324,7 @@ extension PDF.Page {
                     if !curvePlan.items.isEmpty,
                         let item = curvePlan.items[pathIndex][subpathIndex][index]
                     {
-                        flush(closed: false)
+                        flush(closed: false, beforePiece: true)
                         hasCurve = true
                         switch item {
                         case .spline(let chain):
@@ -296,9 +353,9 @@ extension PDF.Page {
                             ellipses.append(fit)
                             counts.ellipse += 1
                             if placed.input == .curves {
-                                curvesReplaced += placed.range.count
+                                curvesReplaced += placed.segments
                             } else {
-                                linesReplaced += placed.range.count
+                                linesReplaced += placed.segments
                             }
                         }
                         previous = segments[item.range.upperBound - 1].end
@@ -311,7 +368,7 @@ extension PDF.Page {
                         run.append(point(to))
                     case .curve(let c1, let c2, let to):
                         hasCurve = true
-                        flush(closed: false)
+                        flush(closed: false, beforePiece: true)
                         let spline = DXF.Spline(
                             degree: 3, flags: 8,
                             controlPoints: [point(previous), point(c1), point(c2), point(to)],
@@ -323,7 +380,10 @@ extension PDF.Page {
                     previous = segments[index].end
                     index += 1
                 }
-                flush(closed: subpath.isClosed && !hasCurve && run.count > 3)
+                let closed = subpath.isClosed && !hasCurve && run.count > 3
+                flush(
+                    closed: closed,
+                    beforePiece: !closed && startsOnPiece && run.last == point(subpath.start))
             }
         }
 
@@ -346,8 +406,12 @@ extension PDF.Page {
         }
         for _ in images { skip("IMAGE", layerName(nil)) }
 
-        // A dashed line drawn dash by dash: its strokes marked, or made one line.
+        // A dashed line, circle or arc drawn dash by dash: its strokes marked, or made one
+        // entity.
         var dashedLines: [PDF.DashedLine] = []
+        var dashedArcs: [PDF.DashedArc] = []
+        var dashedEllipses: [PDF.DashedEllipse] = []
+        var dashedStrokes: [PDF.DashedStrokes] = []
         if let recovery = fitting?.dashedLines, recovery.mode != .off {
             interruptions += texts.map(\.source.operatorIndex)
             interruptions += images.map(\.source.operatorIndex)
@@ -360,6 +424,9 @@ extension PDF.Page {
             lineTypes = pass.lineTypes
             counts = pass.counts
             dashedLines = pass.lines
+            dashedArcs = pass.arcs
+            dashedEllipses = pass.ellipses
+            dashedStrokes = pass.strokes
             for index in fits.indices {
                 fits[index].entityIndex = pass.moved[fits[index].entityIndex]
             }
@@ -382,7 +449,54 @@ extension PDF.Page {
         return PDF.FittedDrawing(
             drawing: drawing, fits: fits, curvesReplaced: curvesReplaced,
             linesReplaced: linesReplaced, chains: chains, ellipses: ellipses,
-            dashedLines: dashedLines)
+            dashedLines: dashedLines, dashedArcs: dashedArcs, dashedEllipses: dashedEllipses,
+            dashedStrokes: dashedStrokes)
+    }
+
+    /// Whether a run of vertices is one point written again: a `lineto` to where the pen is.
+    static func isOnePoint(_ run: [DXF.Point]) -> Bool {
+        guard let first = run.first, run.count >= 2 else { return false }
+        return run.allSatisfy { $0 == first }
+    }
+
+    /// A run of vertices without the copies of its first vertex that follow it, where the run
+    /// starts on the end of a curve or a recovered entity (`after`), and without those of its
+    /// last, where one starts on its end (`before`).
+    ///
+    /// Such a copy is a `lineto` to where the pen is, at the joint of the run and its neighbour:
+    /// the joint written twice. A run that is one point throughout comes back as it is.
+    static func joined(_ run: [DXF.Point], after: Bool, before: Bool) -> [DXF.Point] {
+        var run = run[...]
+        if after {
+            while run.count > 2, run[run.startIndex + 1] == run[run.startIndex] {
+                run = run.dropFirst()
+            }
+        }
+        if before {
+            while run.count > 2, run[run.endIndex - 2] == run[run.endIndex - 1] {
+                run = run.dropLast()
+            }
+        }
+        return Array(run)
+    }
+
+    /// Whether a subpath draws anything but one point.
+    ///
+    /// It does where it has a line or a curve that goes somewhere else on the paper than the
+    /// subpath starts. A curve whose controls and end are all on that start has no length.
+    func hasLength(_ subpath: PDF.Subpath) -> Bool {
+        let transform = toPaper
+        let start = subpath.start.applying(transform)
+        for segment in subpath.segments {
+            switch segment {
+            case .line(let end):
+                if end.applying(transform) != start { return true }
+            case .curve(let control1, let control2, let end):
+                let points = [control1, control2, end].map { $0.applying(transform) }
+                if points.contains(where: { $0 != start }) { return true }
+            }
+        }
+        return false
     }
 
     /// The subpaths that text recovered by OCR was drawn with, by path: ``drawing()`` leaves them

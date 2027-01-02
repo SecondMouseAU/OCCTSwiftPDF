@@ -8,10 +8,14 @@
 //   pdfprobe pairs <folder>                     every <name>.pdf beside <name>_dxf.zip, or beside
 //                                               <name>_jww.zip or .lzh where that is missing
 //   pdfprobe arcs [--detail] <file-or-folder>...  the circles and arcs recovered, by producer
-//   pdfprobe arc-pairs [--detail] [--bound <mm>] [--table <file>] <folder>
+//   pdfprobe arc-pairs [--detail] [--bound <mm>] [--on-circle <mm>] [--table <file>]
+//                      [--dashed-table <file>] <folder>
 //                                               the same against the circles and arcs of each
-//                                               PDF's paired DXF or JWW, by coordinates
-//   pdfprobe arc-misses [--bound <mm>] [--misses <file>] [--fits <file>] <folder>
+//                                               PDF's paired DXF or JWW, by coordinates; with
+//                                               `--dashes`, the circles and arcs recovered from
+//                                               dashes too, counted apart (DashedArcPairs.swift)
+//   pdfprobe arc-misses [--bound <mm>] [--on-circle <mm>] [--misses <file>] [--fits <file>]
+//                       <folder>
 //   pdfprobe arc-misses --look <pdf name> --refs <n,...> <folder>
 //                                               the reference arcs no fit matched, and the fits,
 //                                               with what the page has along and at their ends;
@@ -21,6 +25,9 @@
 //   pdfprobe ocr [--compare] [--detail] [--pages N] <file-or-folder>...
 //                                               text drawn as shapes, recovered by OCR where it
 //                                               agrees with the geometry (ShapeTextProbe.swift)
+//   pdfprobe raster [--page N] [--dpi D] <pdf> <png>
+//                                               a page's pixels as a PNG, and where each is on
+//                                               the sheet (RasterProbe.swift)
 //   pdfprobe dimensions <file-or-folder>...     the dimensions, scale and evidence of each PDF
 //   pdfprobe dimension-pairs <folder>           the same, against the DXF or JWW beside each PDF
 //   pdfprobe line-types <file-or-folder>...     the line types of each PDF's drawing, and the
@@ -39,7 +46,11 @@
 // `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`, `--relative`,
 // `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
 // `--max-ratio`, `--min-radius` and `--max-radius`, and with `typed` and `line-type-pairs`
-// `--dashes off|marked|merged` (a dashed line drawn as short solid strokes, taken as one).
+// `--dashes off|marked|merged` (a dashed line, circle, arc or ellipse drawn as short solid
+// strokes, taken as one), with `--no-dashed-arcs` (lines only), `--no-zero-length` (a stroke of
+// no length ends a run, as up to 0.7.0), `--no-dashed-ellipses` (the dashes of an ellipse are
+// left to the search for circles, as up to 0.8.0), `--min-arc-dashes <n>`,
+// `--min-ellipse-dashes <n>` and `--arc-radius-error <fraction>` (`PDF.DashRecovery`).
 // `PDFPROBE_PLACEMENTS=<file>` keeps the reference placements of `arc-pairs` and `arc-misses`
 // between runs.
 //
@@ -265,7 +276,9 @@ import Foundation
             "\tDXF covered \(percent(result.referenceCovered))\tPDF covered \(percent(result.pdfCovered))"
         line +=
             "\tdistances p50/p90/p99 \(d) mm\ttexts \(result.textsMatched)/\(result.referenceTexts)"
-        if let worst = result.uncovered.max(by: { $0.value < $1.value }) {
+        // The largest, and of two as large the first by name: a dictionary's order differs from
+        // run to run.
+        if let worst = result.uncovered.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }) {
             line +=
                 "\tmost uncovered: layer \(worst.key) \(percent(Double(worst.value) / Double(max(result.referenceSamples, 1))))"
         }
@@ -338,7 +351,10 @@ import Foundation
                 ? "1:\(Int((1 / result.scale).rounded()))" : String(format: "%.4f", result.scale)
             scales[key, default: 0] += 1
         }
-        let listed = scales.sorted { $0.value > $1.value }.map { "\($0.key) \($0.value)" }
+        // The most frequent first, and by name where two are as frequent: a dictionary gives its
+        // entries in an order that differs from run to run.
+        let listed = scales.sorted { ($0.value, $1.key) > ($1.value, $0.key) }
+            .map { "\($0.key) \($0.value)" }
         print("scales: \(listed.joined(separator: ", "))")
     }
 
@@ -355,6 +371,8 @@ import Foundation
         dimensionPairsCommand(Array(arguments.dropFirst()), excluded: excludedLayers)
     case "ocr":
         ShapeTextProbe.run(Array(arguments.dropFirst()), files: pdfs(in:))
+    case "raster":
+        RasterProbe.run(Array(arguments.dropFirst()))
     case "arcs" where arguments.count >= 2:
         var (options, rest) = arcOptions(Array(arguments.dropFirst()))
         let detail = rest.contains("--detail")
@@ -383,6 +401,15 @@ import Foundation
             bound = value
             rest.removeSubrange(at...(at + 1))
         }
+        var onCircle = PDF.onCircleTolerance
+        if let at = rest.firstIndex(of: "--on-circle") {
+            guard at + 1 < rest.count, let value = Double(rest[at + 1]) else {
+                print("--on-circle needs a number")
+                exit(2)
+            }
+            onCircle = value
+            rest.removeSubrange(at...(at + 1))
+        }
         var table: String?
         if let at = rest.firstIndex(of: "--table") {
             guard at + 1 < rest.count else {
@@ -392,14 +419,26 @@ import Foundation
             table = rest[at + 1]
             rest.removeSubrange(at...(at + 1))
         }
+        var dashedTable: String?
+        if let at = rest.firstIndex(of: "--dashed-table") {
+            guard at + 1 < rest.count else {
+                print("--dashed-table needs a file name")
+                exit(2)
+            }
+            dashedTable = rest[at + 1]
+            rest.removeSubrange(at...(at + 1))
+        }
         guard let folder = rest.first else {
             print("arc-pairs needs a folder")
             exit(2)
         }
         let results = arcPairs(
             URL(fileURLWithPath: folder), options, excluded: excludedLayers, detail: detail,
-            bound: bound, table: table)
+            bound: bound, onCircle: onCircle, table: table, dashedTable: dashedTable)
         printArcPairSummary(results)
+        printDashedArcSummary(results)
+        printDashedEllipseSummary(results)
+        printDashedStrokesSummary(results)
     case "arc-misses" where arguments.count >= 2:
         var (options, rest) = arcOptions(Array(arguments.dropFirst()))
         var bound = 0.5
@@ -422,6 +461,14 @@ import Foundation
             }
             bound = number
         }
+        var onCircle = PDF.onCircleTolerance
+        if let value = take("--on-circle") {
+            guard let number = Double(value) else {
+                print("--on-circle needs a number")
+                exit(2)
+            }
+            onCircle = number
+        }
         misses = take("--misses")
         fits = take("--fits")
         var look: (file: String, refs: Set<Int>)?
@@ -440,7 +487,7 @@ import Foundation
         }
         let done = arcMisses(
             URL(fileURLWithPath: folder), options, excluded: excludedLayers, bound: bound,
-            missesPath: misses, fitsPath: fits, look: look)
+            onCircle: onCircle, missesPath: misses, fitsPath: fits, look: look)
         if !done { exit(1) }
     case "curve-study":
         curveStudy(output: arguments.count > 1 ? arguments[1] : nil)
@@ -467,7 +514,9 @@ import Foundation
             print(
                 "  DXF geometry farther than \(result.tolerance) mm from the PDF, by layer and type:"
             )
-            for (key, count) in result.uncovered.sorted(by: { $0.value > $1.value }).prefix(10) {
+            for (key, count) in result.uncovered.sorted(by: {
+                ($0.value, $1.key) > ($1.value, $0.key)
+            }).prefix(10) {
                 print("    \(key): \(count) samples (\(percent(Double(count) / total)) of the DXF)")
             }
         }
@@ -476,7 +525,9 @@ import Foundation
             print(
                 "  PDF geometry farther than \(result.tolerance) mm from the DXF, by layer and type:"
             )
-            for (key, count) in result.pdfUncovered.sorted(by: { $0.value > $1.value }).prefix(10) {
+            for (key, count) in result.pdfUncovered.sorted(by: {
+                ($0.value, $1.key) > ($1.value, $0.key)
+            }).prefix(10) {
                 print("    \(key): \(count) samples (\(percent(Double(count) / total)) of the PDF)")
             }
         }
@@ -514,6 +565,7 @@ import Foundation
                     + "arcs [--detail] <file-or-folder>... | arc-pairs [--detail] <folder> | "
                     + "arc-misses <folder> | debug-text <pdf> <text> | "
                     + "ocr [--compare] [--detail] [--pages N] <file-or-folder>... | "
+                    + "raster [--page N] [--dpi D] <pdf> <png> | "
                     + "dimensions [flags] <file-or-folder>... | dimension-pairs [flags] <folder> | "
                     + "typed [--tsv <folder>] <folder> | line-types <file-or-folder>... | "
                     + "line-type-pairs [--detail] <folder>; "

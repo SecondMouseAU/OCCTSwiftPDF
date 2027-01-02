@@ -57,7 +57,8 @@ extension PDF {
         /// freedom it should have about; `nil` for a stretch of curves, whose sampled points are
         /// not independent measurements.
         public var chiSquare: Double?
-        /// The number of segments (lines and curves) the stretch replaced.
+        /// The number of segments (lines and curves) the stretch replaced: those that have
+        /// length, so a point a subpath repeats among them is none.
         public var segments: Int
         /// The operators that drew them, in order, each once.
         public var sources: [Source]
@@ -106,7 +107,7 @@ extension PDF.Page {
             semiMajor: e.major, semiMinor: e.minor, startParameter: found.startParameter,
             endParameter: found.endParameter, maxResidual: found.maxResidual,
             rmsResidual: found.rmsResidual, improvement: found.improvement,
-            chiSquare: found.chiSquare, segments: placed.range.count, sources: [placed.source],
+            chiSquare: found.chiSquare, segments: placed.segments, sources: [placed.source],
             lineWidth: placed.lineWidth)
     }
 }
