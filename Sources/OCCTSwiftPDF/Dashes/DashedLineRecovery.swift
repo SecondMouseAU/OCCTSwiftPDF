@@ -25,6 +25,9 @@ struct DashedLineRecovery {
     /// millimetres on the paper.
     var sigma = 0.0
     var tolerance = 0.0
+    /// The least a recovered circle, arc or ellipse bows, in millimetres on the paper
+    /// (``PDF/ArcFitting/minimumSagitta``); 0 for no limit.
+    var minimumSagitta = 0.0
     /// The lines recovered, in the order of their entities.
     var lines: [PDF.DashedLine] = []
     /// The circles and arcs recovered, in the order of their entities.
@@ -204,6 +207,9 @@ struct DashedLineRecovery {
             else { return nil }
             // A piece of an ellipse lies within the tolerance of a circle too.
             let oval = options.ellipses && run.isBetterAnEllipse(vertices, sigma: sigma)
+            // A circle or arc that bows under the floor is not claimed. A run that claims no
+            // shape (`oval`) makes no arc, and the floor is not asked of it.
+            if !oval && bowsTooLittle(run, pattern, tolerance) { return nil }
             return Taken(
                 shape: oval ? .dashes(run) : .arc(run), pattern: pattern, first: run.first,
                 count: run.count)
@@ -217,6 +223,18 @@ struct DashedLineRecovery {
             // run is read again cut where they meet.
             return run.hasSeam ? run.pieces(tolerance: tolerance).compactMap(taken) : []
         }
+    }
+
+    /// Whether the circle or arc that the dashes of `run` would be bows less than
+    /// ``minimumSagitta``: a circle by its radius, an arc from the start of its first dash to
+    /// its end.
+    private func bowsTooLittle(
+        _ run: ArcDashRun, _ pattern: DashPattern, _ tolerance: Double
+    ) -> Bool {
+        guard minimumSagitta > 0 else { return false }
+        let sweep =
+            Self.isCircle(run, pattern, tolerance) ? 2 * .pi : run.sweep + run.closingSweep
+        return ArcRecovery.sagitta(radius: run.circle.radius, sweep: sweep) < minimumSagitta
     }
 
     /// The runs of strokes all the way round one ellipse that show a line type.
@@ -236,6 +254,8 @@ struct DashedLineRecovery {
             strokes, tolerance: tolerance, options: options, least: least,
             interruptions: interruptions)
         return runs.compactMap { found -> Taken? in
+            // A whole ellipse bows by its semi-minor axis.
+            if minimumSagitta > 0 && found.ellipse.minor < minimumSagitta { return nil }
             for spacing in [PDF.DashedEllipse.Spacing.parameter, .length] {
                 var run = found
                 run.spacing = spacing

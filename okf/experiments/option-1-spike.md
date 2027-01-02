@@ -9530,6 +9530,115 @@ first table are built from the driver's operators and are not its file. The orde
 sweeps was tried with this one statistic, and a stroke of an odd number of pieces cannot
 alternate so and is not asked.
 
+### Traced input (2026-12-24)
+
+One page, so a first look and no more: a dimensioned section of a rail from a published standard,
+a picture of 1058 by 836 pixels (0.2024 mm to the pixel on the paper, the drawing at about
+1:2.2), traced two ways and read with `pdfprobe arcs`. Chords: the skeleton of the ink walked into
+425 polylines and simplified at 0.6 pixel, 863 segments. Bezier: the same points joined by
+Catmull-Rom curves, 748 curves. The page is not in the repository.
+
+| input | options | fits |
+|---|---|---|
+| chords | default | 0 |
+| Bezier | default | 279, radius 0.11 to 3.98 mm, median 0.53: the wobble of the trace |
+| chords | `--traced 0.2024` | 9 |
+| Bezier | `--traced 0.2024` | 9 |
+
+The nine, by where they are on the drawing (the radius it states, on the paper, in brackets):
+
+| what | chords | Bezier |
+|---|---|---|
+| the two corners of the head (5.9) | 4.68, 4.85 | 4.82, 4.84 |
+| the two fillets of web and foot (6.8 and 9.0, compound) | 8.12, 8.61 | 6.30, 9.44 |
+| a fillet under the head (compound) | 5.10 | 4.96 |
+| the two bolt holes of the side view | 1.37, 1.35 | 1.36, 1.32 |
+| a stroke of a letter | 1.07 | 1.09, 1.03 |
+| four chords along the lettering under the section, no arc of the drawing | 103.6 | none |
+
+So the preset takes the trace's wobble out (279 fits to 9) and finds the corners, fillets and
+holes, and the radii are rough: the two corners come back 17 to 20 per cent under what the
+drawing states, alike in both tracings, and a compound curve comes back as one arc. The crown of
+the head (36 and 134 mm on the paper, compound) and the sides of the web (224 mm, a bow of under
+three pixels) were not found. Two of the nine are a letter's strokes, and one in the chords is no
+arc at all. Which of the limits costs a true arc on other drawings, and what a better tracer
+changes, was not measured.
+
+### Traced input against the later rules (2027-01-02)
+
+The floor and the preset above were written on a reader 156 commits older than the one they were
+merged into, so both were checked against the rules added in between.
+
+**The floor.** `minimumSagitta` was asked in arc recovery and in the circle test of chains of
+curves and of runs of chords. It is now asked at every place a circle, arc or ellipse is made:
+also in the search of runs under eight chords, of a closed stroke of chords asked whole, of the
+driver's circle of one unit, of ellipses and elliptical arcs, and of dashed circles, arcs and
+ellipses. `MinimumSagittaTests` and `TracedArcTests` hold each check: with any one switched off,
+a test fails. The grid-gap and bridged-circle rules do not ask it, since the arc they close has
+passed it and bows by the same radius.
+
+One rule is asked only where the tolerances took an arc: the closed-stroke rule of curves. With
+the floor refusing those arcs it was not asked, and a circle far over the floor was lost. Of 415
+circles written by hand in 4 to 12 curves on a grid of 0.085 mm and found by default, a floor of
+a third of the radius lost 156. An arc the floor refuses now counts as taken there, and none of
+the 415 is lost.
+
+What the floor changes on the paired sheets, at 0.1, 0.3 and 1 mm: of the default read's fits
+that bow at least the floor (145,303, 47,451 and 9,321), all but 5, 2 and 0 are still there as
+they were, and no circle is gone. The 5 are arcs of the circle test of chains that go when a
+smaller arc beside them is refused; each of the 2 is now part of a longer arc. The fits that bow
+under the floor (38, 57 and 44) are each part of a circle stroked in more than one dash pattern.
+
+**The preset.** Read again on input made for this, none of it in the repository:
+
+- a sheet of 32 hand-drawn shapes, 3 pixels wide: 8 circles of 6 to 70 pixels in radius, 6
+  quarter fillets of 6 to 70, and 18 shapes with no circle (regular polygons sharp and rounded,
+  ovals, obrounds). Traced three ways (the skeleton of the ink as chords, Catmull-Rom curves
+  through the same points, potrace's outlines), each written at 125, 300 and 600 pixels to the
+  inch;
+- the rail section again, traced by a skeleton tracer (1,556 chords, so not the file of
+  2026-12-24) and by potrace (polygons and curves).
+
+Of the 14 shapes with a true circle, those that got one:
+
+| trace | older reader, preset as written | merged reader, preset as written | merged reader, preset now |
+|---|---|---|---|
+| chords, 125 | 9 | 9 | 9 |
+| chords, 300 and 600 | 9 | 3 | 9 |
+| Bezier, 125 / 300 / 600 | 9 / 10 / 10 | 9 / 10 / 10 | 9 / 10 / 10 |
+| potrace, 125 / 300 / 600 | 9 / 9 / 9 | 9 / 9 / 9 | 9 / 9 / 9 |
+
+What each new choice rests on:
+
+- `gridMaximumChord` is `.infinity`. The whole-turn rule of issue 108 takes a turn of chords
+  longer than three grid steps for a polygon. A chord trace in whole pixels at 300 or 600 to the
+  inch lies on a grid of 0.085 or 0.042 mm, where that rule is asked, and it lost the six circles.
+- `closedCurveCircles`, `gridGapCircles` and `bridgedCircles` are off. No fit on any of the 13
+  inputs differs with the three on or off. They are off for what they read (a writer's circle of
+  a few grid steps, a driver's device grid, Distiller's two half strokes), not for a measured
+  effect.
+- `chainCircles` stays on: with it off the counts on the sheet, and the fits on the skeleton
+  traces of the rail, are the same. `closedCurvePieces` stays on: it only refuses, within rules
+  that are now off. `ellipses` and `dashedLines` are off and were not measured on traced input.
+- The preset's numbers (5 pixels, 3.5 pixels, 15 and 60 degrees, 3 chords) are as they were.
+
+On the sheet's chord traces the merged reader finds 8 of the 8 circles whole where the older one
+found 6. On potrace's polygons of the rail it finds 38 arcs where the older one found 25: the
+difference is all in runs under eight chords (19 fits from both with `--min-lines 8`), which are
+now sought in a stage of their own. Neither count was checked against coordinates.
+
+**Limits seen**, with the preset as written and as it is now. Regular polygons of 7, 8 and 12
+sides with exact corners are read as the circle through the corners (an octagon of 40 pixels in
+circumradius, its sides 3 pixels inside; a dodecagon of 100, 3.4 pixels): a chord may subtend 60
+degrees, and the middle of a chord is not counted in a run of chords. On the sheet an obround of
+19 by 16 pixels is read as a circle, and so, in potrace's outlines, is a hexagon of 12 pixels in
+circumradius.
+
+**Default options.** With `minimumSagitta` 0 the read is that of the reader without this change.
+`pdfprobe digest` and `pdfprobe arcs --detail` over the 953 files of the corpus, `arc-pairs` over
+the paired sheets, and `arcs --dashes merged` over their 460 files, give output that is the same
+byte for byte.
+
 ### Known limits of the spike reader
 
 - A dashed line is a line type only where the writer used the dash operator, unless

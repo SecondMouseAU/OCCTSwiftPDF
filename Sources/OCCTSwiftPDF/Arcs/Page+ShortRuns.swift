@@ -20,7 +20,7 @@ extension PDF.Page {
     /// where that is an arc the tolerances took: the arc is fitted again over both, which is
     /// the one way an arc of that read is another arc here, and it is a longer one on its
     /// circle. Two arcs of `plan` are joined only through a short run between them, never
-    /// end to end.
+    /// end to end. What is placed bows at least ``PDF/ArcFitting/minimumSagitta``.
     func planShortRuns(
         _ options: PDF.ArcFitting, arcs plan: inout ArcPlan, taken: [[[Bool]]], grids: [[Double]],
         searched: [[Bool]], noise: CoordinateNoise
@@ -122,6 +122,11 @@ extension PDF.Page {
         // Puts `arc` in the plan for `parts`, in order along it: each a short run, or an arc
         // of the plan.
         func place(_ arc: RecoveredArc, _ parts: [(short: Int?, other: Int32?)]) {
+            // The floor is asked of the whole a join makes, as ``arcPlan`` asks it. An arc of
+            // the plan that the join carries on stands as it was.
+            if ArcRecovery.isTooFlat(radius: arc.circle.radius, sweep: arc.sweep, options) {
+                return
+            }
             let members = parts.compactMap(\.short)
             let others = parts.compactMap(\.other)
             var sources: [PDF.Source] = []

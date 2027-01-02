@@ -418,6 +418,7 @@ extension PDF.Page {
             var pass = DashedLineRecovery(
                 entities: entities, identities: identities, lineTypes: lineTypes, widths: widths,
                 counts: counts, orders: orders, interruptions: interruptions.sorted())
+            pass.minimumSagitta = fitting?.minimumSagitta ?? 0
             pass.recover(recovery, step: gridStep, table: &table)
             entities = pass.entities
             identities = pass.identities

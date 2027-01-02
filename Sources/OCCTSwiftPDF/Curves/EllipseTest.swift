@@ -32,6 +32,24 @@ struct StretchEllipse: Sendable {
     /// freedom; `nil` for curves, whose sampled points are not independent measurements.
     var chiSquare: Double?
     var degreesOfFreedom: Int
+
+    /// How far the stretch bows from the chord between its ends, in millimetres on the paper.
+    ///
+    /// An arc of under half a turn of its parameter bows by the farthest it is from that chord.
+    /// From half a turn on, and as a whole ellipse, it bows by its semi-minor axis, as a circle
+    /// bows by its radius (``ArcRecovery/sagitta(radius:sweep:)``).
+    var sagitta: Double {
+        let turn = abs(sweep)
+        guard !isFull, turn < .pi else { return ellipse.minor }
+        // An ellipse is a circle stretched, which keeps the farthest point from a chord at the
+        // middle of the arc's parameter.
+        let from = ellipse.point(atParameter: startParameter)
+        let chord = ellipse.point(atParameter: startParameter + turn) - from
+        let middle = ellipse.point(atParameter: startParameter + turn / 2) - from
+        let length = (chord.x * chord.x + chord.y * chord.y).squareRoot()
+        guard length > 0 else { return 0 }
+        return abs(chord.x * middle.y - chord.y * middle.x) / length
+    }
 }
 
 enum EllipseTest {

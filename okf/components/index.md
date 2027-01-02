@@ -78,9 +78,29 @@ timestamp: 2026-12-26
     an elliptical arc or of a spline passes the tolerance as easily as an arc does. It lifts the
     precision of arcs on the synthetic pairs and loses true arcs of writers whose rounding the file
     does not show on real drawings, which is why it is off; the numbers are on the experiment page
-    `okf/experiments/typed-pairs.md`. With `curveContinuation` set (`PDF.ArcFitting.Continuation`;
-    `never` by default, `--continuation changing|always` in the tools) a run of curves that is
-    no whole circle is given back to the longer curve it is a piece of, and is no arc, where
+    `okf/experiments/typed-pairs.md`. With `minimumSagitta` set (0 and off by default;
+    `--min-sagitta` in the tools) no arc, circle or ellipse of the typed read bows less than
+    that from the chord between its ends, in millimetres on the paper (a circle, and an arc of a
+    half turn or more, bows by its radius; a whole ellipse by its semi-minor axis). It is asked
+    where a shape is made (`ArcRecovery.isTooFlat`): of the whole a run or a join makes in arc
+    recovery, short runs included; of what the calibrated test takes in a chain of curves, a
+    closed stroke of curves or of chords, and a run of chords; of the driver's circle of one
+    unit; of an ellipse or elliptical arc; and of a dashed circle, arc or ellipse. The two rules
+    that close an arc into a circle (the grid gap and the bridged circle) do not ask it: their
+    arc has passed it and is 340 degrees or more, so the circle bows by the same radius. A
+    spline is no arc. An arc refused for its bow still counts as taken for the closed-stroke
+    rule of curves (`ArcPlan.refusedAsFlat`), so a circle is not lost because its arcs bow too
+    little. One case places an arc that bows less: parts of one circle in different dash
+    patterns are asked of the whole they make, as the sweep minimum asks them.
+    `PDF.ArcFitting.traced(pixel:)` (`--traced <pixel mm>`) is the options for a page traced
+    from a picture: tolerances of a pixel, a radius of five and a bow of three and a half at
+    least, the limits on chord steps lifted, the grid allowance and ellipses off, and the rules
+    for a CAD writer's or a driver's rounding off (`gridMaximumChord` `.infinity`;
+    `closedCurveCircles`, `gridGapCircles` and `bridgedCircles` false). The README's "Traced
+    drawings" says what it recovers and what it can not. With `curveContinuation` set
+    (`PDF.ArcFitting.Continuation`; `never` by default, `--continuation changing|always` in the
+    tools) a run of curves that is no whole circle is given back to the longer curve it is a
+    piece of, and is no arc, where
     another curve carries it on: the next curve of its subpath, or one of another subpath that
     ends where it does (`SubpathEnds`), meets it with one tangent and one curvature (within
     `continuationCurvature`, 5 per cent, and what the rounding does) and leaves its circle

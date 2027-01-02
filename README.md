@@ -906,6 +906,49 @@ for run in fitted.dashedStrokes {     // one for each run of dashes with a line 
 It is off by default; the experiment page ("Dashed lines drawn as strokes") has what it gains
 on the paired corpus and every case it takes that the reference draws solid.
 
+## Traced drawings
+
+A scan made into lines and curves by a tracer is a vector PDF, and is read as one, but its
+coordinates are off by about a pixel where a CAD writer's are off by a rounding. The default
+tolerances are set for the rounding: on a traced page they find no arc in chords and take the
+wobble of traced Bezier curves for arcs. `PDF.ArcFitting.traced(pixel:)` gives options for such a
+page, from the size of a pixel of the picture in millimetres on the paper:
+
+```swift
+let fitted = page.fittedDrawing(.traced(pixel: 25.4 / 125))   // a scan at 125 pixels to the inch
+```
+
+- A point may lie a pixel off its circle (`tolerance`, `lineTolerance`), and the noise of a
+  coordinate is a pixel over the square root of 12 (`coordinateNoise`).
+- An arc has a radius of at least five pixels (`minimumRadius`) and bows at least three and a half
+  pixels from the chord between its ends (`minimumSagitta`, a limit of its own, 0 and off by
+  default). A flatter bow is not told from a line at that noise. The limit holds for every arc,
+  circle and ellipse of the typed read, whichever rule found it; the parts of one circle in
+  different dash patterns are asked as the whole they make.
+- The sweep floor is 15 degrees for chords and curves, a chord may subtend 60 degrees, three
+  chords are enough, and their steps need not be alike: a tracer cuts a curve where it likes.
+- The rules that read how a CAD writer or a printer driver rounds and cuts a circle are off. A
+  whole turn of long chords on a coarse grid is not taken for a polygon (`gridMaximumChord` is
+  `.infinity`): a tracer that writes whole pixels at 300 or 600 to the inch puts its points on
+  such a grid, and with the default 3 most circles of such a trace were lost. `closedCurveCircles`,
+  `gridGapCircles` and `bridgedCircles` are off too.
+- The allowance for a writer's coordinate grid is off, and ellipses are not looked for (not
+  measured on traced input). `dashedLines` is off, as by default, and was not measured on it either.
+
+What it can not do. The radius of a traced arc is known to a few per cent at best, and
+`PDF.ArcFit.radiusSigma` understates the error, since a tracer's errors along a line are not
+independent. Two arcs that run into each other with one tangent, whose radii the picture's
+pixels do not tell apart, come back as one arc of a radius between them. A long arc that bows
+under three and a half pixels over its whole length is not found at all. Small round shapes that
+pass the limits (the loop of a large letter) are arcs like any other: the reader does not know
+text from geometry in a trace. A regular polygon of six sides or more, a hex head among them, can
+come back as the circle through its corners, since the middle of a chord is not counted in a run
+of chords and a chord may span 60 degrees: an octagon of 40 pixels in circumradius does, though
+its sides lie 3 pixels inside that circle. With corners rounded as a PDF rounds them, a hexagon
+may come back as a circle, a part arc or lines. A dimension should be taken from the drawing's
+figures, not from a traced radius. The
+experiment page ("Traced input" and the section after it) has what this was measured on.
+
 ## Layers
 
 Content in no optional content group is on layer `0`, and each group the file declares
@@ -971,7 +1014,8 @@ swift run -c release pdfprobe typed [--tsv <dir>] <folder>   # kinds of fittedDr
 
 `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`,
 `--relative`, `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`
-(the fewest chords of an arc of chords, 7 by default),
+(the fewest chords of an arc of chords, 7 by default), `--min-sagitta`, `--traced <pixel mm>` (the
+preset of "Traced drawings", taken before every other flag, wherever it stands),
 `--max-ratio`, `--min-radius`, `--max-radius`, `--grid-line-tolerance`, `--grid-min-step`,
 `--grid-max-step`, `--grid-radius`, `--grid-chord`, `--grid-max-chord` and `--grid-end-chords 0|1`
 (the allowance for a writer's coordinate grid, `--grid-line-tolerance 0` is off), and the

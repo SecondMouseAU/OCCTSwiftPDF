@@ -45,7 +45,8 @@
 //
 // `arcs`, `arc-pairs` and `arc-misses` take the options of `PDF.ArcFitting` as `--tolerance`, `--relative`,
 // `--line-tolerance`, `--min-sweep`, `--min-curve-sweep`, `--max-step`, `--min-lines`,
-// `--max-ratio`, `--min-radius` and `--max-radius`, and with `typed` and `line-type-pairs`
+// `--max-ratio`, `--min-radius`, `--max-radius`, `--min-sagitta` and `--traced <pixel mm>` (the
+// preset for traced drawings), and with `typed` and `line-type-pairs`
 // `--dashes off|marked|merged` (a dashed line, circle, arc or ellipse drawn as short solid
 // strokes, taken as one), with `--no-dashed-arcs` (lines only), `--no-zero-length` (a stroke of
 // no length ends a run, as up to 0.7.0), `--no-dashed-ellipses` (the dashes of an ellipse are

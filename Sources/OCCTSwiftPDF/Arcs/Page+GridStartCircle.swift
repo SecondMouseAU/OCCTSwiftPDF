@@ -135,7 +135,8 @@ extension PDF.Page {
         else { return nil }
         let across: Double = 2 * arc.circle.radius / step
         guard arc.maxResidual <= gridStartRoundness * arc.circle.radius, across.rounded() >= 1,
-            abs(across - across.rounded()) <= gridStartBoxSlack
+            abs(across - across.rounded()) <= gridStartBoxSlack,
+            !ArcRecovery.isTooFlat(radius: arc.circle.radius, sweep: arc.sweep, options)
         else { return nil }
         return arc
     }

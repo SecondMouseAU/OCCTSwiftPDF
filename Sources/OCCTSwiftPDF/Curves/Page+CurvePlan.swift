@@ -214,7 +214,8 @@ extension PDF.Page {
             }
             guard
                 let found = EllipseTest.run(
-                    points: points, curves: run.kind == .curves, sigma: work.sigma, options)
+                    points: points, curves: run.kind == .curves, sigma: work.sigma, options),
+                !ArcRecovery.isTooFlat(bow: found.sagitta, options)
             else { continue }
             // An arc lies wholly in the stretch when it owns as many of its segments as it has:
             // the segments that have length, which are what an arc counts.

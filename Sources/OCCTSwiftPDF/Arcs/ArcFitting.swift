@@ -77,6 +77,34 @@ extension PDF {
         public var minimumRadius: Double
         /// The largest radius accepted, in millimetres on the paper.
         public var maximumRadius: Double
+        /// The least an arc bows from the chord between its ends, in millimetres on the paper;
+        /// 0, the default, for no limit.
+        ///
+        /// A bow of a few times the noise of the points is not told from a straight line, and
+        /// the radius fitted to it means little. It is the limit to set for input whose noise
+        /// is large, as a traced scan's is (``traced(pixel:)``). No `ARC`, `CIRCLE` or
+        /// `ELLIPSE` that ``PDF/Page/fittedDrawing(_:)`` makes bows less than it, whichever
+        /// rule found the shape, but for the one case last below. A shape it refuses is read as
+        /// if that rule had not found it, which may leave lines, smaller arcs that pass, or a
+        /// spline, which is no arc. What it leaves is free for the rules that come after, so a
+        /// shape beside it can be read differently, or lost with it. A circle of
+        /// ``closedCurveCircles`` is not lost because the arcs the tolerances took of it bow
+        /// too little.
+        ///
+        /// - An arc of a circle of under half a turn bows by the distance of its middle from
+        ///   its chord; a longer one, and a circle, by its radius.
+        /// - An arc of an ellipse of under half a turn of its parameter bows by the distance
+        ///   from the chord of the point at its middle parameter; a longer one, and a whole
+        ///   ellipse, by its semi-minor axis.
+        /// - Arcs that are joined are asked as the one they make, not each by itself.
+        /// - A dashed circle or arc (``dashedLines``) is asked of all its dashes, from the
+        ///   start of the first to the end of the last, and a dashed ellipse, which is only
+        ///   taken whole, by its semi-minor axis. Dashes that are merged and claimed as no
+        ///   shape are not asked.
+        /// - Arcs of one circle stroked in different dash patterns stay separate arcs, and
+        ///   where one circle fits them together they are asked of the whole they make, as
+        ///   ``minimumSweepDeg`` asks them: one of them may bow less than this by itself.
+        public var minimumSagitta: Double
         /// How far a point of a run of chords may lie from the circle, as a multiple of the step of
         /// the grid the writer rounded the subpath's coordinates to, where that is more than
         /// ``lineTolerance``; 0 for ``lineTolerance`` alone.
@@ -516,7 +544,7 @@ extension PDF {
             minimumSmoothTurnDeg: Double = 20, smoothChordTolerance: Double = 3,
             singleCurveNoises: Double? = nil, curveContinuation: Continuation = .never,
             continuationCurvature: Double = 0.05, dashedLines: DashRecovery = .off,
-            gridGapCircles: Bool = true
+            gridGapCircles: Bool = true, minimumSagitta: Double = 0
         ) {
             self.tolerance = tolerance
             self.relativeTolerance = relativeTolerance
@@ -555,6 +583,7 @@ extension PDF {
             self.continuationCurvature = continuationCurvature
             self.dashedLines = dashedLines
             self.gridGapCircles = gridGapCircles
+            self.minimumSagitta = minimumSagitta
         }
 
         /// The smallest sweep, in degrees, of an arc of curves only: ``minimumCurveSweepDeg``, or

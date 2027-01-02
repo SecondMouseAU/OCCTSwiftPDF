@@ -245,6 +245,10 @@ extension CurveClassifier {
         // The vertices of a regular polygon are those of a circle so cut. A turn the driver
         // cut is in its chords already.
         if !turn, isLongChord(chords.count, on: circle, grid: grid, options) { return .polygon }
+        // A whole circle bows by its radius. Under the floor the stroke is read as any other.
+        guard !ArcRecovery.isTooFlat(radius: circle.radius, sweep: 2 * .pi, options) else {
+            return nil
+        }
         arc.circle = circle
         arc.startAngle = atan2(vertices[0].y - circle.centre.y, vertices[0].x - circle.centre.x)
         arc.maxResidual = worst
