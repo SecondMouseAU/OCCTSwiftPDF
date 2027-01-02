@@ -101,7 +101,7 @@ struct Circle: Equatable, Sendable {
     }
 
     /// Solves the 3 by 3 system `m x = rhs` by elimination with partial pivoting.
-    private static func solve3(_ m: [Double], _ rhs: [Double]) -> [Double]? {
+    static func solve3(_ m: [Double], _ rhs: [Double]) -> [Double]? {
         var a = m
         var b = rhs
         for column in 0..<3 {

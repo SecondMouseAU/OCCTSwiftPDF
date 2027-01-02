@@ -99,12 +99,13 @@ enum CurveContinuation {
     ///
     /// A curve drawn as an arc has its circle's curvature at both ends, however roughly the
     /// writer placed the circle. Where the rounding leaves a curvature unknown to within
-    /// ``undecided`` of itself the answer is no.
+    /// ``undecided`` of itself the answer is no. A point the subpath repeats among the curves
+    /// (``ArcElement/isPoint``) is none of them and is passed over.
     static func curvatureChanges(_ curves: ArraySlice<ArcElement>, grid: Double) -> Bool {
         var least = Double.infinity
         var most = 0.0
         var slack = 0.0
-        for curve in curves {
+        for curve in curves where !curve.isPoint {
             for atStart in [true, false] {
                 guard let end = side(curve, atStart: atStart, forward: true) else { return false }
                 least = min(least, abs(end.curvature))
@@ -128,7 +129,9 @@ enum CurveContinuation {
     /// or, at the subpath's own end, one of another subpath that ends there (`ends`).
     ///
     /// Under ``PDF/ArcFitting/Continuation/changing`` the run's own curvature must change along
-    /// it as well (``curvatureChanges``); under `never` the answer is no.
+    /// it as well (``curvatureChanges``); under `never` the answer is no. The points the subpath
+    /// repeats at an end of the run, in it or next to it, are passed over: the run's end is its
+    /// last curve, and what is next to it is the next element that has length.
     static func isPiece(
         _ elements: [ArcElement], range: Range<Int>, circle: Circle, path: Int, subpath: Int,
         ends: SubpathEnds, grid: Double, _ options: PDF.ArcFitting
@@ -144,9 +147,13 @@ enum CurveContinuation {
         let tolerance = ArcRecovery.tolerance(curves: 1, radius: circle.radius, options)
         let meeting = min(max(options.tolerance, 2 * grid), SubpathEnds.cell)
         for atStart in [true, false] {
-            let index = atStart ? range.lowerBound : range.upperBound - 1
+            let step = atStart ? 1 : -1
+            var index = atStart ? range.lowerBound : range.upperBound - 1
+            while range.contains(index), elements[index].isPoint { index += step }
+            guard range.contains(index) else { continue }
             let piece = elements[index]
-            let next = atStart ? index - 1 : index + 1
+            var next = atStart ? range.lowerBound - 1 : range.upperBound
+            while next >= 0, next < elements.count, elements[next].isPoint { next -= step }
             var others: [(element: ArcElement, atStart: Bool)] = []
             if next >= 0, next < elements.count {
                 others = [(elements[next], !atStart)]

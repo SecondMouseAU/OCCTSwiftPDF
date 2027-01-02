@@ -54,6 +54,24 @@
         /// whose entities are.
         var recoveredOnSolid = 0
         var recoveredWhollyOnSolid = 0
+        /// The dashed circles and arcs recovered from short solid strokes, how many of them
+        /// are whole circles, their strokes, and those with an entity on solid reference
+        /// geometry.
+        var recoveredArcs = 0
+        var recoveredCircles = 0
+        var recoveredArcStrokes = 0
+        var recoveredArcsOnSolid = 0
+        var recoveredArcsWhollyOnSolid = 0
+        /// The dashed ellipses recovered from short solid strokes, their strokes, and those
+        /// with an entity on solid reference geometry.
+        var recoveredEllipses = 0
+        var recoveredEllipseStrokes = 0
+        var recoveredEllipsesOnSolid = 0
+        /// The runs of dashes that were given a line type and no shape, their strokes, and
+        /// those with an entity on solid reference geometry.
+        var shapelessRuns = 0
+        var shapelessStrokes = 0
+        var shapelessOnSolid = 0
         /// For each pair of dashed line types of one shape, the PDF's period over the
         /// reference's on the paper (its pattern times `$LTSCALE` times the placement's scale).
         var periodRatios: [Double] = []
@@ -88,6 +106,17 @@
             recoveredNames += other.recoveredNames
             recoveredOnSolid += other.recoveredOnSolid
             recoveredWhollyOnSolid += other.recoveredWhollyOnSolid
+            recoveredArcs += other.recoveredArcs
+            recoveredCircles += other.recoveredCircles
+            recoveredArcStrokes += other.recoveredArcStrokes
+            recoveredArcsOnSolid += other.recoveredArcsOnSolid
+            recoveredArcsWhollyOnSolid += other.recoveredArcsWhollyOnSolid
+            recoveredEllipses += other.recoveredEllipses
+            recoveredEllipseStrokes += other.recoveredEllipseStrokes
+            recoveredEllipsesOnSolid += other.recoveredEllipsesOnSolid
+            shapelessRuns += other.shapelessRuns
+            shapelessStrokes += other.shapelessStrokes
+            shapelessOnSolid += other.shapelessOnSolid
             periodRatios += other.periodRatios
             names.merge(other.names, uniquingKeysWith: +)
         }
@@ -107,7 +136,34 @@
                 + "\tin runs on solid \(runsOnSolid)"
                 + "\tdashed lines recovered \(recoveredLines) from \(recoveredStrokes) strokes,"
                 + " \(recoveredNames) line types, \(recoveredOnSolid) with an entity on solid"
-                + " reference geometry (\(recoveredWhollyOnSolid) wholly)" + ratios
+                + " reference geometry (\(recoveredWhollyOnSolid) wholly)" + curved + oval
+                + shapeless
+                + ratios
+        }
+
+        /// The circles and arcs recovered from dashes, where there are any.
+        private var curved: String {
+            guard recoveredArcs > 0 else { return "" }
+            return "\tdashed circles and arcs recovered \(recoveredArcs)"
+                + " (\(recoveredCircles) circles) from \(recoveredArcStrokes) strokes,"
+                + " \(recoveredArcsOnSolid) with an entity on solid reference geometry"
+                + " (\(recoveredArcsWhollyOnSolid) wholly)"
+        }
+
+        /// The ellipses recovered from dashes, where there are any.
+        private var oval: String {
+            guard recoveredEllipses > 0 else { return "" }
+            return "\tdashed ellipses recovered \(recoveredEllipses) from"
+                + " \(recoveredEllipseStrokes) strokes, \(recoveredEllipsesOnSolid) with an"
+                + " entity on solid reference geometry"
+        }
+
+        /// The runs of dashes with a line type and no shape, where there are any.
+        private var shapeless: String {
+            guard shapelessRuns > 0 else { return "" }
+            return "\tdashes with no shape \(shapelessRuns) runs from"
+                + " \(shapelessStrokes) strokes, \(shapelessOnSolid) with an"
+                + " entity on solid reference geometry"
         }
 
         /// The middle and the range of ``periodRatios``, where there are any.
@@ -205,23 +261,69 @@
         for index in comparison.ambiguousEntities { outcome[index] = "ambiguous" }
         for index in comparison.partialEntities { outcome[index] = "partial" }
         for index in comparison.unmatchedEntities { outcome[index] = "unmatched" }
-        for line in fitted.dashedLines {
+        func kinds(of entities: Range<Int>) -> (found: String, onSolid: Int)? {
             var kinds: [String: Int] = [:]
-            for index in line.entities { kinds[outcome[index] ?? "none", default: 0] += 1 }
-            guard let onSolid = kinds["on solid"] else { continue }
+            for index in entities { kinds[outcome[index] ?? "none", default: 0] += 1 }
+            guard let onSolid = kinds["on solid"] else { return nil }
+            return (
+                kinds.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key)" }
+                    .joined(separator: ", "), onSolid
+            )
+        }
+        func lengths(_ dashes: [Double]) -> String {
+            dashes.prefix(8).map { String(format: "%.3f", $0) }.joined(separator: " ")
+                + (dashes.count > 8 ? " ..." : "")
+        }
+        for line in fitted.dashedLines {
+            guard let (found, onSolid) = kinds(of: line.entities) else { continue }
             tally.recoveredOnSolid += 1
             if onSolid == line.entities.count { tally.recoveredWhollyOnSolid += 1 }
-            let dashes = line.dashes.prefix(8).map { String(format: "%.3f", $0) }
-                .joined(separator: " ")
-            let found = kinds.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key)" }
-                .joined(separator: ", ")
             lines.append(
                 "    recovered on solid: \(line.strokes[0].id) \(line.strokes.count) strokes"
                     + String(
                         format: " from (%.2f, %.2f) to (%.2f, %.2f)", line.start.x, line.start.y,
                         line.end.x, line.end.y)
-                    + " dashes [\(dashes)\(line.dashes.count > 8 ? " ..." : "")]"
+                    + " dashes [\(lengths(line.dashes))]"
                     + String(format: " gap %.3f", line.gap) + " \(line.lineType): \(found)")
+        }
+        tally.recoveredArcs = fitted.dashedArcs.count
+        tally.recoveredCircles = fitted.dashedArcs.filter { $0.shape == .circle }.count
+        tally.recoveredArcStrokes = fitted.dashedArcs.reduce(0) { $0 + $1.strokes.count }
+        for arc in fitted.dashedArcs {
+            guard let (found, onSolid) = kinds(of: arc.entities) else { continue }
+            tally.recoveredArcsOnSolid += 1
+            if onSolid == arc.entities.count { tally.recoveredArcsWhollyOnSolid += 1 }
+            lines.append(
+                "    recovered \(arc.shape.rawValue) on solid: \(arc.strokes[0].id)"
+                    + " \(arc.strokes.count) strokes"
+                    + String(
+                        format: " centre (%.2f, %.2f) radius %.3f sweep %.1f", arc.center.x,
+                        arc.center.y, arc.radius, arc.sweepDeg)
+                    + " dashes [\(lengths(arc.dashes))]"
+                    + String(format: " gap %.3f", arc.gap) + " \(arc.lineType): \(found)")
+        }
+        tally.recoveredEllipses = fitted.dashedEllipses.count
+        tally.recoveredEllipseStrokes = fitted.dashedEllipses.reduce(0) { $0 + $1.strokes.count }
+        for ellipse in fitted.dashedEllipses {
+            guard let (found, _) = kinds(of: ellipse.entities) else { continue }
+            tally.recoveredEllipsesOnSolid += 1
+            lines.append(
+                "    recovered ellipse on solid: \(ellipse.strokes[0].id)"
+                    + " \(ellipse.strokes.count) strokes"
+                    + String(
+                        format: " centre (%.2f, %.2f) axes %.3f %.3f", ellipse.center.x,
+                        ellipse.center.y, ellipse.semiMajor, ellipse.semiMinor)
+                    + String(format: " gap %.3f", ellipse.gap) + " \(ellipse.lineType): \(found)")
+        }
+        tally.shapelessRuns = fitted.dashedStrokes.count
+        tally.shapelessStrokes = fitted.dashedStrokes.reduce(0) { $0 + $1.strokes.count }
+        for run in fitted.dashedStrokes {
+            guard let (found, _) = kinds(of: run.entities) else { continue }
+            tally.shapelessOnSolid += 1
+            lines.append(
+                "    dashes with no shape on solid: \(run.strokes[0].id)"
+                    + " \(run.strokes.count) strokes"
+                    + String(format: " gap %.3f", run.gap) + " \(run.lineType): \(found)")
         }
         return (tally, lines)
     }

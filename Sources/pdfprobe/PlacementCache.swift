@@ -13,6 +13,13 @@
     ///
     /// A placement depends on the two files and on the layers left out, not on the options under
     /// test, so it is kept under all of them. Placing a reference takes minutes over a folder.
+    /// The numbers are written as the shortest text that reads back as the same `Double`, so a
+    /// kept placement is the one that was made, to the bit (issue 113).
+    ///
+    /// A kept placement pins the comparison to the reader and the `PDF.compare` that made it: the
+    /// key holds the folder, the two files' names and sizes and the layers left out, and nothing
+    /// of the code. After a change to `drawing()` or to `PDF.compare`, or to a file that keeps
+    /// its size, the file is stale and is to be deleted.
     struct PlacementCache {
         var placements: [String: PDF.Placement] = [:]
         let path: String?

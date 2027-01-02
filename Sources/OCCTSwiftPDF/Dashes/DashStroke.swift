@@ -37,6 +37,11 @@ struct DashStroke {
 
     var length: Double { Self.distance(a, b) }
 
+    /// Whether the stroke has no length: a move and a line to the same point, which is how a
+    /// writer draws a dash that the page's grid rounds to nothing and the end of a line whose
+    /// last dash is cut to nothing.
+    var isPoint: Bool { a == b }
+
     static func distance(_ p: SIMD2<Double>, _ q: SIMD2<Double>) -> Double {
         let d = q - p
         return (d.x * d.x + d.y * d.y).squareRoot()
@@ -73,7 +78,13 @@ struct DashStroke {
                     far = point
                 }
             }
-            guard reach > 0 else { return nil }
+            guard reach > 0 else {
+                // Every vertex on one point: a stroke of no length, as a `LINE` of none is.
+                self.init(
+                    entity: index, a: start, b: start,
+                    style: Style(layer: layer, colour: colour, width: width, forms: forms))
+                break
+            }
             let u = (far - start) / reach
             var along = 0.0
             for point in points {
