@@ -119,6 +119,17 @@ struct MinimumSagittaTests {
             })
     }
 
+    @Test("a circle that bows enough is found though the arcs of it do not")
+    func wholeOverItsArcs() throws {
+        // The tolerances take this circle as four arcs that bow 0.8 mm each, and the
+        // closed-stroke rule, which is asked where they took arcs, makes it one of 2.75 mm.
+        let page = try ClosedCurveCircleTests.page(ClosedCurveCircleTests.fromHook, scale: 2)
+        let found = page.fittedDrawing(Self.floor(1.1))
+        #expect(RepeatedPointTests.kinds(found.drawing) == ["CIRCLE"])
+        #expect(found.fits.count == 1 && found.curvesReplaced == 6)
+        #expect(RepeatedPointTests.kinds(page.fittedDrawing(Self.floor(2.8)).drawing) != ["CIRCLE"])
+    }
+
     // MARK: Ellipses
 
     @Test("a whole ellipse bows by its semi-minor axis")

@@ -88,8 +88,10 @@ timestamp: 2026-12-26
     unit; of an ellipse or elliptical arc; and of a dashed circle, arc or ellipse. The two rules
     that close an arc into a circle (the grid gap and the bridged circle) do not ask it: their
     arc has passed it and is 340 degrees or more, so the circle bows by the same radius. A
-    spline is no arc. One case places an arc that bows less: parts of one circle in different
-    dash patterns are asked of the whole they make, as the sweep minimum asks them.
+    spline is no arc. An arc refused for its bow still counts as taken for the closed-stroke
+    rule of curves (`ArcPlan.refusedAsFlat`), so a circle is not lost because its arcs bow too
+    little. One case places an arc that bows less: parts of one circle in different dash
+    patterns are asked of the whole they make, as the sweep minimum asks them.
     `PDF.ArcFitting.traced(pixel:)` (`--traced <pixel mm>`) is the options for a page traced
     from a picture: tolerances of a pixel, a radius of five and a bow of three and a half at
     least, the limits on chord steps lifted, the grid allowance and ellipses off, and the rules

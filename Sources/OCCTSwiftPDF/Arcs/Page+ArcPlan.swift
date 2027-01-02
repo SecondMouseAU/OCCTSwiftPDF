@@ -31,6 +31,12 @@ extension PDF.Page {
         /// For each path, each subpath and each segment of it: the arc that takes the segment, or
         /// `-1`.
         var owner: [[[Int32]]] = []
+        /// The subpaths, by path and subpath, of which the tolerances took an arc that
+        /// ``PDF/ArcFitting/minimumSagitta`` then refused.
+        ///
+        /// What is asked only where an arc was taken is asked there too: the whole of such a
+        /// subpath can bow enough where its pieces do not.
+        var refusedAsFlat: Set<SIMD2<Int>> = []
 
         /// Gives up all that the arcs `ids` took of a subpath, their segments and the points it
         /// repeats among and next to them: the arcs no longer take them.
@@ -288,13 +294,17 @@ extension PDF.Page {
         for run in runs {
             let floor = run.arc.lines == 0 ? curveMinimum : minimum
             if run.arc.curves > 0 && sweep(run) < floor { continue }
+            if run.members.contains(where: givenBack.contains) { continue }
             // Too flat to tell from a line at the noise the caller gave, judged by the whole too.
             if ArcRecovery.isTooFlat(
                 radius: run.arc.circle.radius, sweep: sweep(run), options)
             {
+                // One drawn in several subpaths is the whole of none of them.
+                let within = Set(
+                    run.members.map { SIMD2(candidates[$0].path, candidates[$0].subpath) })
+                if within.count == 1 { plan.refusedAsFlat.formUnion(within) }
                 continue
             }
-            if run.members.contains(where: givenBack.contains) { continue }
             var sources: [PDF.Source] = []
             var segments = 0
             for member in run.members {

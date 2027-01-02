@@ -9577,6 +9577,18 @@ ellipses. `MinimumSagittaTests` and `TracedArcTests` hold each check: with any o
 a test fails. The grid-gap and bridged-circle rules do not ask it, since the arc they close has
 passed it and bows by the same radius.
 
+One rule is asked only where the tolerances took an arc: the closed-stroke rule of curves. With
+the floor refusing those arcs it was not asked, and a circle far over the floor was lost. Of 415
+circles written by hand in 4 to 12 curves on a grid of 0.085 mm and found by default, a floor of
+a third of the radius lost 156. An arc the floor refuses now counts as taken there, and none of
+the 415 is lost.
+
+What the floor changes on the paired sheets, at 0.1, 0.3 and 1 mm: of the default read's fits
+that bow at least the floor (145,303, 47,451 and 9,321), all but 5, 2 and 0 are still there as
+they were, and no circle is gone. The 5 are arcs of the circle test of chains that go when a
+smaller arc beside them is refused; each of the 2 is now part of a longer arc. The fits that bow
+under the floor (38, 57 and 44) are each part of a circle stroked in more than one dash pattern.
+
 **The preset.** Read again on input made for this, none of it in the repository:
 
 - a sheet of 32 hand-drawn shapes, 3 pixels wide: 8 circles of 6 to 70 pixels in radius, 6

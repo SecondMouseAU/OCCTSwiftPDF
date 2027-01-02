@@ -86,7 +86,10 @@ extension PDF {
         /// `ELLIPSE` that ``PDF/Page/fittedDrawing(_:)`` makes bows less than it, whichever
         /// rule found the shape, but for the one case last below. A shape it refuses is read as
         /// if that rule had not found it, which may leave lines, smaller arcs that pass, or a
-        /// spline, which is no arc.
+        /// spline, which is no arc. What it leaves is free for the rules that come after, so a
+        /// shape beside it can be read differently, or lost with it. A circle of
+        /// ``closedCurveCircles`` is not lost because the arcs the tolerances took of it bow
+        /// too little.
         ///
         /// - An arc of a circle of under half a turn bows by the distance of its middle from
         ///   its chord; a longer one, and a circle, by its radius.
